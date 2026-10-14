@@ -2,7 +2,7 @@
 
 ## Docker
 
-Build: `docker build -f deploy/docker/Dockerfile -t aetheris-enterprise:local .`. Compila Rust 1.99.0 em Debian bookworm com Cargo.lock; inclui aetheris-server e aetheris-cli; executa como UID/GID 1000, suporta SIGTERM e healthcheck. Dados em /srv/aetheris/data. O binário nativo da máquina cloud pode exigir glibc mais nova; preferir artifact do build bookworm para outros hosts.
+Build: `docker build -f deploy/docker/Dockerfile -t aetheris-enterprise:local .`. Compila Rust 1.99.0 em Debian bookworm com Cargo.lock; inclui aetheris-server, aetheris-cli e aetheris-lua-worker; executa como UID/GID 1000, suporta SIGTERM e healthcheck. Dados em /srv/aetheris/data. O binário nativo da máquina cloud pode exigir glibc mais nova; preferir artifact do build bookworm para outros hosts.
 
 Em proxy com CA própria foi usado `docker build --secret id=build_ca,src="$CODEX_PROXY_CERT" -f deploy/docker/Dockerfile -t aetheris-enterprise:local .`. A CA é pública e já confiável do ambiente, não credencial. É instalada apenas no estágio de build; TLS/checksums continuam verificados. Em rede com CA padrão, omitir secret.
 
@@ -33,3 +33,7 @@ Unit: deploy/systemd/aetheris.service. Instalar binário/config/plugins em /opt/
 ## Limites
 
 Multicraft/AMP, licenciamento comercial, release e densidade de instâncias continuam pendentes. Quatro clientes locais não comprovam escala comercial. BuildKit/caches são reproduzíveis; não apagar dados do mundo para resolver falta de espaço de build.
+
+Lua opcional: habilite [[lua_plugins]] conforme docs/plugin-api/LUA.md. O worker está ao lado do servidor na imagem; o filtro de syscalls precisa ser aplicado com sucesso dentro do container, sem desativar o sandbox para obter um resultado positivo. O SDK Rust é compilado fora da imagem final (sem toolchain); monte o guest WASM e manifesto conforme ABI. Fontes históricas devem ser montadas read-only, com overlay/volume separado e snapshot parado.
+
+O launcher completa arquivos ausentes dos exemplos hello-world/example-events/lua-hello-world, preservando arquivos e TOML existentes. O build Docker atualiza mtimes de fontes do workspace e serializa o cache de target: COPY pode preservar uma data anterior ao artefato de outro build, causando reutilização incorreta se a invalidação for omitida. Dependências mantêm seu cache; os testes verificam a capacidade atual da CLI dentro da imagem.

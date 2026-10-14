@@ -21,6 +21,8 @@ const MAX_CONFIG_BYTES: usize = 16384;
 enum CliError {
     #[error("argumentos inválidos; use --help")]
     Arguments,
+    #[error(transparent)]
+    Activation(#[from] aetheris_licensing::activation::ActivationError),
     #[error("configuração de licenciamento inválida ou fora dos limites")]
     Config,
     #[error("arquivo excede o limite permitido")]
@@ -42,6 +44,7 @@ enum Operation {
     Init,
     Import,
     Status,
+    Activate,
 }
 struct Arguments {
     operation: Operation,
@@ -63,6 +66,7 @@ struct Settings {
     clock_skew_seconds: u64,
     #[serde(default = "default_language")]
     language: String,
+    activation: Option<aetheris_licensing::activation::ActivationConfig>,
 }
 fn default_grace() -> u64 {
     86400
@@ -116,6 +120,7 @@ fn arguments(input: impl IntoIterator<Item = OsString>) -> Result<Option<Argumen
         Some("init") => Operation::Init,
         Some("import") => Operation::Import,
         Some("status") => Operation::Status,
+        Some("activate") | Some("refresh") => Operation::Activate,
         _ => return Err(CliError::Arguments),
     };
     let mut result = Arguments {
@@ -163,7 +168,7 @@ fn arguments(input: impl IntoIterator<Item = OsString>) -> Result<Option<Argumen
         Operation::Import => {
             result.config.is_some() && result.license.is_some() && result.instance.is_none()
         }
-        Operation::Status => {
+        Operation::Status | Operation::Activate => {
             result.config.is_some() && result.license.is_none() && result.instance.is_none()
         }
     };
@@ -219,7 +224,7 @@ fn execute(arguments: &Arguments) -> Result<(Report, Catalog), CliError> {
                 operation: "license_init",
                 instance_id: store.instance_id(),
                 license_state: None,
-                online_activation_implemented: false,
+                online_activation_implemented: true,
                 server_policy_applied: false,
             },
             Catalog::new("pt-BR"),
@@ -266,6 +271,10 @@ fn execute(arguments: &Arguments) -> Result<(Report, Catalog), CliError> {
             now,
         )?,
         Operation::Status => store.evaluate(&verifier, now)?,
+        Operation::Activate => settings
+            .activation
+            .ok_or(CliError::Config)?
+            .activate(&verifier, &mut store, now)?,
         Operation::Init => unreachable!("init retorna antes de carregar configuração"),
     };
     Ok((
@@ -273,11 +282,15 @@ fn execute(arguments: &Arguments) -> Result<(Report, Catalog), CliError> {
             operation: if matches!(arguments.operation, Operation::Import) {
                 "license_import"
             } else {
-                "license_status"
+                if matches!(arguments.operation, Operation::Activate) {
+                    "license_activate"
+                } else {
+                    "license_status"
+                }
             },
             instance_id: store.instance_id(),
             license_state: Some(state),
-            online_activation_implemented: false,
+            online_activation_implemented: true,
             server_policy_applied: false,
         },
         catalog,
@@ -315,6 +328,7 @@ fn run() -> Result<u8, CliError> {
             Operation::Init => "initialized",
             Operation::Import => "imported",
             Operation::Status => "evaluated",
+            Operation::Activate => "activated",
         };
         println!(
             "{}\n{}: {}\n{}: {}\n{}",

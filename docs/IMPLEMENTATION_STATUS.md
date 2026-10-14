@@ -1,58 +1,69 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
-Continuação em 14/10/2026, após a publicação do ambiente informada pelo usuário. O snapshot anterior foi retomado com Rust/Python/artefato medido preservados: 61 testes e smokes passaram antes de novas alterações. A fundação foi publicada em `origin/main`, commit `e2bc750a70d2aae14ff16f67717b7c9bcdb1ca16`. Não houve worktree, execução PHP nem cópia de implementação de referência.
+Continuação de 14/10/2026 sobre `d51bcbf877715b8af9e18f61749b3272762c37be`, com publicação no GitHub autorizada pelo operador. Engenharia brasileira. Desempenho sem fronteiras. Implementação Rust independente, sem executar/copiar PHP. O workspace agora contém 20 crates/apps reais; SDK guest e seu plugin Rust são dois pacotes separados, compilados para wasm32-unknown-unknown.
 
-| Fase | Estado | Evidência / limite da aceitação |
+## Pendências solicitadas nesta continuação
+
+| Item | Estado real | Verificação / limite |
 | --- | --- | --- |
-| 1 — Fundação | COMPLETE / VERIFIED | Workspace, configuração, localização, logging e testes |
-| 2 — Rede/protocolo | PARTIAL / VERIFIED sintético | RakNet 6/protocolo 84/ES384; ações/animação/input históricos cobertos; original NOT VERIFIED |
-| 3 — Simulação/mundo | PARTIAL / VERIFIED sintético | Mundo plano, 25 chunks, spawn e cache; original não entrou em mundo nesta execução |
-| 4 — Gameplay/persistência | PARTIAL / VERIFIED sintético | Movimento, chat/comandos, seleção criativa, nove blocos, break/place e reinício; survival/PvP/crafting ausentes |
-| 5 — Plugin API | PARTIAL / VERIFIED contratos implementados | WASM comandos/tick e cinco eventos canceláveis reais; PlayerHandle/snapshots; World/getters/SDK completo pendentes |
-| 6 — Confiabilidade/licenciamento | PARTIAL | Traps/cotas/atomicidade; licenças ES384/cache/grace/CLI verificados; ativação HTTP e política comercial ausentes |
-| 7 — Hospedagem | PARTIAL | Docker/launcher testáveis e validados; Wings/systemd/Windows reais não executados |
-| 8 — Otimização/release | PARTIAL | Medições idle/quatro clientes; original, WAN, baseline PocketMine, densidade e release não aprovados |
+| Cliente original MCPE 0.15.10 | BLOCKED para aceitação / NOT VERIFIED | Operador possui iOS; sem controle remoto, conexão ou evidência desse dispositivo nesta execução. Guia IOS.md preparado; instalação/versão/renderização ainda precisam de teste |
+| Loader Anvil no servidor | COMPLETE para terreno do contrato / VERIFIED sintético | Fonte read-only por worker, spawn validado, 25 chunks, overlay/reinício e origem intacta; entidades/tiles/formatos modernos rejeitados |
+| LevelDB | PARTIAL / VERIFIED parser e loader sintéticos | CURRENT/MANIFEST/WAL/SST, versões/tombstones, CRC32C, Snappy/zlib e terrain legado; banco histórico real ainda NOT VERIFIED; sem escrita/recovery e limites explícitos |
+| Lua | PARTIAL / VERIFIED Linux x86_64 | LuaJIT em processo separado com JIT desligado, seccomp/rlimits, comandos/ticks assíncronos e supervisão; sem eventos canceláveis, Player/World Lua ou Windows |
+| Ativação HTTP de licença | COMPLETE cliente/CLI / VERIFIED loopback | HTTPS obrigatório, timeout, Bearer via ambiente, envelope ES384/cache/grace/revogação; CLI activate/refresh testada com socket real. Emissor externo/política comercial ainda NOT VERIFIED/pendentes |
+| SDK e Player/World | PARTIAL / VERIFIED contratos atuais | SDK Rust no_std sem WASI, Logger/CommandMap/EventManager/Event/Player/World/Block, getters com capability/contexto; não implementa toda API PocketMine/Entity/Inventory/Task/CommandSender |
 
-## Funcionalidades implementadas nesta sessão
+## Fases e aceitação
 
-17 crates/apps com responsabilidades reais: 14 existentes, licensing, CLI e anvil. Leitor Anvil é ferramenta independente; o servidor continua carregando .aech.
+| Fase | Estado | Evidência |
+| --- | --- | --- |
+| 1 — Fundação | COMPLETE / VERIFIED | Workspace/configuração/localização/logging/testes |
+| 2 — Rede/protocolo | PARTIAL / VERIFIED sintético | RakNet 6/protocolo 84/ES384; original NOT VERIFIED |
+| 3 — Simulação/mundo | PARTIAL / VERIFIED sintético | Flat/Anvil/LevelDB, chunks/spawn/cache/persistência; original ainda não entrou observado |
+| 4 — Gameplay | PARTIAL / VERIFIED sintético | Movimento, chat/comandos, nove blocos/inventário criativo, break/place; survival/PvP/crafting ausentes |
+| 5 — Plugin API | PARTIAL / VERIFIED implementado | WASM cancelável, getters/SDK Rust, Lua isolado assíncrono; API completa/reload público/dependências pendentes |
+| 6 — Confiabilidade/licenciamento | PARTIAL / VERIFIED fronteiras testadas | Traps/cotas/atomicidade, Lua process containment, cliente HTTPS/cache; política B2B/emissor/compilação isolada pendentes |
+| 7 — Hospedagem | PARTIAL / VERIFIED Docker/launcher | 512 MiB/2 cores, auth/UDP/CLI/Lua/shutdown/config preservada; Wings/systemd/Windows reais NOT VERIFIED |
+| 8 — Release | PARTIAL | Benchmarks curtos reais; original/baseline/WAN/densidade/fuzz contínuo/release não aprovados |
 
-- ABI WASM v1 estendida sem quebrar hello-world: Chat, BlockBreak, BlockPlace, Move e Command. PlayerHandle opaco não zero, snapshots de até 256 bytes, sem memória/pointer/FS/rede do host. Contexto expira após callback.
-- Game possui PluginManager no mesmo proprietário de simulação, sem mutex entre callbacks/estado. Eventos rodam antes da mutação, após listeners nativos, com ordenação/cancelamento monotônicos. Fuel por chamada e agregado por plugin/tick, máximo 128 callbacks de gameplay/tick.
-- `plugins/example-events` protege x/z entre -2 e 2 e cancela chat com prefixo bloquear:. Opcional, não habilitado no TOML padrão. Trap cancela a ação corrente, desativa só o módulo e remove subscriptions; proteções obrigatórias devem residir no engine.
-- PlayerAction 0x20, PlayerInput 0x33 e Animate 0x27 históricos. Controles auxiliares não concedem posição/velocidade. Sprint/sneak replicam flags; animações usam EID autoritativo para observadores. Ações desconhecidas são rejeitadas explicitamente. AdventureSettings corrigido para 2/2; metadata inicial limitada a flags, não metadata/atributos completos.
-- Distância de movimento contabiliza a posição final após listeners. Logs de eventos/console são drenados antes de responder jogador, evitando encaminhar diagnóstico operacional a outro sender. Status localizado PT-BR/en-US.
-- Relay UDP de um cliente, captura sanitizada e relatório por fases/IDs, sem JWT/skin/IP/UUID/chat. 11 testes Python e login real do executável via relay; relatório sempre NOT VERIFIED para original, inclusive se declarado original.
-- `aetheris-licensing`: envelope ES384 sobre payload literal/domínio, limites, raízes públicas, UUID persistente, expiração/revogação/generation, grace limitado e cache privado atômico. Watermark é operacional, não defesa contra administrador/snapshot malicioso.
-- `aetheris-cli license init/import/status`, TOML e PT-BR/en-US/JSON. Sem serviço HTTP fictício, chaves privadas distribuídas ou política de desconexão aplicada ao servidor.
-- `aetheris-anvil` read-only: header/offsets/overlap, gzip/zlib/checksum/trailing, NBT BE limitado e conversão explícita de IDs/nibbles/luz/heightmap/BiomeColors para columns 128. Recursos incompatíveis são rejeitados. CLI `world inspect` lê uma chunk e preserva fonte; não importa/carrega mundos no servidor.
+## Código entregue
 
-## Validação
+- `aetheris-leveldb`: leitor próprio limitado de snapshot parado, arquivos vivos do manifesto, WAL fragmentado e checksums, tombstones/sequências, SST/restarts/handles, compressão limitada. Escritor independente apenas em testes.
+- Game/world worker integra Anvil e LevelDB com escrita exclusivamente em `.aech` separado. Ausência/corrupção é erro, sem fallback plano. Configuração expõe formato/path/spawn; spawn e sobreposição são verificados antes do bind. Symlink seguido de `..` tem teste de regressão para impedir escrita na origem.
+- ABI WASM mantém v1 e adiciona players_read/world_read, PlayerSnapshot/WorldHandle e getters limitados ao evento corrente. Não há pointers do engine nem consulta/I/O arbitrários. Novo SDK Rust compila um guest real e executa `/brasil` com leitura de Player/World no servidor UDP.
+- `aetheris-plugin-lua` e `aetheris-lua-worker`: processos Linux, ambiente vazio, syscall allowlist/no_new_privs, RLIMIT_AS/CORE/FSIZE/NOFILE, heap/instruções limitados e timeout. Thread própria faz IPC; tick só usa filas sem espera. Loop/heap exhaustion/erro/timeout recolhem o filho. Comandos stop/status são reservados; conflito Lua/WASM rejeita instalação.
+- Cliente HTTPS/CLI license activate/refresh valida raiz/issuer/instance/generation antes do cache. Redirect/HTTP público/userinfo/query/fragment são recusados; resposta limitada mesmo sem Content-Length. Timeout/503/inválido preserva cache; sem chave privada no servidor.
+- Docker inclui os três executáveis. Cache target serializado e fontes locais com mtime atualizado corrigem reutilização de artefato antigo pelo COPY/cache. Launcher completa exemplos ausentes preservando configuração/arquivos existentes, incluindo Lua opcional. Testes não foram removidos para passar.
+- PT-BR/en-US atualizados para fontes históricas; startup/readiness não anunciam mundo plano quando o terreno é importado. Relatório PocketMine regenerado automaticamente com os contratos implementados.
 
-`bash scripts/check.sh` passou integralmente nesta sessão: fmt, Clippy workspace/all-targets com -D warnings, **113 testes Rust aprovados, zero falhas/ignorados**, build release e todos os testes funcionais. Logs locais em /tmp/aetheris-complete-check.log; scripts permitem reproduzir. Evidência consolidada em docs/validation/2026-10-14.json. CI remoto é NOT VERIFIED; verificações locais não são resultado do GitHub Actions.
+## Validação desta versão
 
-Smokes reais: HTTP/auth/RakNet/console/shutdown; JWT inválido rejeitado, 25 chunks/spawn, movimento/chat/comando, blocos e persistência; cancelamento WASM de chat/blocos, restauração/persistência e trap contido, diagnósticos não encaminhados ao jogador; relay discovery→login→chunks→movimento/chat sem erros do parser. CLI testes subprocess validam licença/revogação/replay e região NBT/zlib independente com contagens/luz exatas e fonte preservada. Anvil possui 11 testes, incluindo 128 mutações determinísticas; o corpus de protocolo de 12.000 mutações não equivale a fuzz contínuo.
+`bash scripts/check.sh` passou: fmt, Clippy workspace/all-targets com -D warnings, **130 testes Rust, zero falhas/ignorados**, release, fmt/Clippy/build do SDK guest e testes funcionais. Captura: **11 testes Python aprovados**. Evidências em `docs/validation/2026-10-14-world-runtime.json`. CI remoto NOT VERIFIED.
 
-Artefato nativo servidor: SHA-256 `6240f1fbd079160ae883c5028cbf0e8ae80bfc68f5b1ab777456dcc07d6d2a2c`; CLI: `55705cbba30be3c948a7ac4b8ec861a137be17d442b67f21eef319c42007b1b5`. Não misturar SHA nativo com binário bookworm/Docker.
+Smokes exercitam processo UDP real: login assinado/assinatura inválida, 25 chunks/spawn, movimento/chat/blocos/persistência, eventos WASM/trap, fontes Anvil/LevelDB com reinício e hashes de origem intactos, SDK compilado/getters, `/brasil`/`luabrasil`, conflito de comandos e relay sanitizado. Testes Lua usam processo real: acesso a arquivo/rede/exec negado, libs perigosas removidas, loop/memória e timeout mesmo com pcall capturando erros de hook. CLI activate usa socket HTTP loopback real, resposta assinada e falha de rede sem perder cache.
 
-Imagem Docker foi recompilada com servidor e CLI. A imagem final `sha256:32c18f453eed27f8ac3b8f4563217da1a5f22e747092429c704f4dcffab6c8d7` passou em Docker e launcher, incluindo CLI license init/Anvil inspect, 512 MiB/2 cores, HTTP auth, login/spawn, shutdown e preservação do TOML. A validação atual é registrada em docs/hosting/docker-validation.json; launcher não equivale a painel Wings. systemd/Windows/painel reais continuam NOT VERIFIED. Benchmark e SHA/condições em docs/benchmarks/API_EVENTS.md e JSONs. Um relatório adicional sem origem identificada foi preservado em /workspace/scratch/aetheris-load-events-four-clients.unverified.json e não foi usado como resultado aprovado.
+Docker e launcher Pterodactyl passaram com 512 MiB/2 cores: login/mundo, HTTP auth, CLI init/inspect atual, comando Lua, syscall probe, shutdown e TOML preservado. Imagem e condições em `docs/hosting/docker-validation.json`. Não equivale a painel Wings nem teste iOS.
 
-## Bloqueios e limites
+Medições e hashes atuais em `docs/benchmarks/WORLD_RUNTIME.md`/JSONs: idle 19,930 TPS, máximo RSS 13,723 MiB; quatro clientes sintéticos 19,990 TPS, RSS final 17,430 MiB. Zero overruns/intervalos pulados nos cenários reportados. Baseline PocketMine, fontes históricas/Lua/getters sob carga, WAN, densidade e join iOS: NOT MEASURED. Relatórios antigos de outras versões são históricos e não devem ser combinados com este artefato.
 
-**Cliente original: BLOCKED / NOT VERIFIED.** Nenhum APK/IPA foi disponibilizado nos diretórios de anexos/compartilhamento; ADB/emulador não estão instalados. Não houve instalação/dispositivo original executável. O guia docs/compatibility/ORIGINAL_CLIENT.md é o próximo passo de aceitação: conectar MCPE 0.15.10 não modificado em teste direto, registrar evidência visual e captura sanitizada, comparar primeiro estado/layout discordante. Não declarar original validado pelo cliente Python.
+## Limites e bloqueios
 
-/ready=200 significa auth/mundo/tick operacionais; client_compatibility_verified=false e gameplay_ready=false permanecem explícitos. Handshakes exigem porta embutida igual ao bind; relay usa endereços diferentes com mesma porta. UDP legado não é criptografado e ES384 não impede replay de bearer capturado. Metadata/atributos completos, receitas, dimensões, receipts 5..7, IPv6 e congestion control adaptativo continuam ausentes.
+O dispositivo iOS está disponível ao operador, mas não acessível ao agente. Não houve instalação, sessão original, captura desse dispositivo ou observação visual. Versão e entrada no mundo continuam NOT VERIFIED. `/ready=200` comprova operação auth/mundo/tick; client_compatibility_verified/gameplay_ready continuam false. Preview HTTP cloud não encaminha UDP do jogo. Use host LAN acessível conforme `docs/compatibility/IOS.md` e registre versão/commit/hash/configuração/observações/captura sanitizada.
 
-Anvil aceita somente o contrato histórico documentado em docs/storage/ANVIL.md, rejeitando recursos que não preserva; leitura não é importação, loader ou equivalência LevelDB. Plugins desativados não protegem futuras ações. OOM/abort/JIT/SO não são universalmente contidos dentro do mesmo processo. Há janela de perda de mutações ainda não persistidas; falha de energia/OS/ACL Windows não foi simulada como garantia.
+Terreno histórico não significa migração integral: entidades/tiles/ticks/extra-data não preservados são recusados, seed/spawn explícitos, sem level.dat automático, LevelDB moderno/repair/escrita ausentes. A origem deve permanecer consistente/parada/imutável; administrador que altera arquivos não é contido. Limites de tamanho podem recusar mundos maiores. Cliente original e banco de uma instalação histórica real são portas distintas de aceitação.
+
+Lua é opcional/Linux e distinto de WASM: sem eventos canceláveis/Player/World Lua, restart automático ou preservação arbitrária de estado. SDK é funcional para o ABI atual, não uma reprodução integral de PocketMine. Dano/saúde/PvP/survival/crafting/inventário transacional/mobs/permissões/persistência de jogador continuam ausentes. UDP legado não é criptografado nem impede replay de bearer; metadata/atributos completos, receitas, dimensões, receipts 5..7, IPv6 e congestion control adaptativo permanecem pendentes.
+
+Serviço emissor próprio, credenciais/endpoint comerciais, refresh automático e política B2B no servidor não foram provisionados; ativação cliente não é enforcement. OOM/abort/JIT/bug de VM/kernel/SO/falha global de recursos não são universalmente contidos. Há janela de mutações não persistidas. Energia/ACL/rename Windows reais não foram simulados como garantia.
 
 ## Próximos passos exatos
 
-1. Executar a aceitação com cliente original conforme guia, anexar evidência sanitizada e corrigir o primeiro desvio observado (login/skin/metadata/atributos/inventário/spawn).
-2. Estender ABI/SDK com CommandSender/argumentos, World/Player handles e getters/capacidades, cleanup unificado e reload controlado; manter compatibilidade gerada.
-3. Integrar leitura Anvil por worker e política explícita de geração/chunks ausentes; validar mundo real e escrita separadamente. LevelDB é outro formato e permanece NOT STARTED.
-4. Permissões e persistência de jogadores, inventário/transações/crafting, entidades/dano/PvP; Lua não confiável somente com isolamento de processo/IPC/limites.
-5. Serviço/emissor/cliente HTTP de licenças, timeout/retry/grace/credenciais e política B2B; compilação isolada, failure injection, stress/WAN/densidade e baseline PocketMine; Wings/Windows reais antes de release.
+1. Executar MCPE original 0.15.10 no iOS em host UDP alcançável conforme IOS.md; registrar entrada visual, versão/configuração/captura e corrigir o primeiro desvio com teste de bytes independente.
+2. Fornecer/exportar cópia parada de mundo histórico real para validar variantes Anvil/LevelDB, compressão/keys e rejeições; ampliar preservação de entities/tiles/ticks de forma explícita.
+3. Ampliar ABI/SDK com CommandSender/argumentos, Entity/Inventory/Task/permissions e consultas/mutações validadas; ownership/reload público, sem alegar compatibilidade PHP completa.
+4. Evoluir gameplay/persistência de jogadores, inventário/transações/crafting/dano e física; medir latência de fontes históricas e Lua/getters em carga.
+5. Integrar emissor/secret manager/refresh/política comercial, compilação isolada, failure injection adicional, WAN/perda/densidade/baseline e Wings/Windows reais antes de release.
 
-## Retomada e publicação
+## Retomada/publicação
 
-Use o checkout /workspace/aetheris-api, `source scripts/dev-env.sh`, `bash scripts/setup.sh` para instalação/verificação e `bash scripts/start.sh` para iniciar. Cada instância precisa de portas/mundo próprios; não apagar lock/corrupção para mascarar erro. Processos não sobrevivem ao snapshot. Ambiente anteriormente publicado foi retomado e validado nesta tarefa; novos arquivos/configuração exigem novo snapshot publicado. GitHub e publicação do ambiente são operações distintas. install_script/start_skill foram salvos com sucesso no rascunho atualizado; revise/salve nas configurações e publique pelo produto/usuário, sem confundir isso com testes já executados.
+`source scripts/dev-env.sh`; `bash scripts/setup.sh` instala/verifica, incluindo wasm32 e Lua vendorizado (C/make); `bash scripts/start.sh` inicia. Preserve instâncias/mundos/locks; use portas/diretórios próprios. Processos não sobrevivem ao snapshot. GitHub e publicação do ambiente são operações distintas; salvar install_script/start_skill no rascunho não publica um novo snapshot nem comprova restauração futura. O próximo agente deve ler este arquivo e retomar o primeiro bloqueio verificável, sem recomeçar a fundação ou declarar o original aprovado por testes sintéticos.

@@ -1,4 +1,5 @@
 //! Workers possuem filas finitas; autenticação, compressão e fsync nunca rodam no tick.
+use crate::source::Source;
 use aetheris_auth::{Authenticator, Identity};
 use aetheris_network::bridge::ConnectionId;
 use aetheris_protocol::{decode_login, encode_batch, game};
@@ -74,7 +75,7 @@ fn deliver<T>(tx: &mpsc::SyncSender<T>, mut value: T, stop: &AtomicBool) -> bool
     }
 }
 impl Workers {
-    pub fn start(authenticator: Authenticator, store: ChunkStore) -> Self {
+    pub fn start(authenticator: Authenticator, store: ChunkStore, source: Source) -> Self {
         let (auth, auth_rx) = mpsc::sync_channel::<AuthRequest>(16);
         let (identity_tx, identities) = mpsc::sync_channel(16);
         let (world, world_rx) = mpsc::sync_channel::<WorldRequest>(16);
@@ -126,7 +127,7 @@ impl Workers {
                             let chunk = match store.load(pos).map_err(|e| e.to_string())? {
                                 Some(c) => c,
                                 None => {
-                                    let c = Chunk::flat(pos);
+                                    let c = source.load(pos)?;
                                     store.save(&c).map_err(|e| e.to_string())?;
                                     c
                                 }

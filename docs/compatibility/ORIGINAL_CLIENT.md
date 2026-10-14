@@ -1,6 +1,6 @@
 # Aceitação com o cliente original MCPE 0.15.10
 
-Estado: **BLOCKED / NOT VERIFIED**. Este ambiente não possui um dispositivo Android/iOS com o cliente original nem uma cópia de instalação disponibilizada pelo operador. Os smokes Python, assinaturas de teste e consulta ao PHAR histórico não substituem sua execução. Não há APK, chave privada ou captura bruta distribuída pelo projeto.
+Estado: **BLOCKED / NOT VERIFIED**. O operador informou possuir um dispositivo iOS; não há controle remoto dele nem instalação/captura fornecida no workspace. A versão instalada e a entrada visual ainda precisam ser verificadas. Consulte IOS.md para o roteiro específico. Os smokes Python, assinaturas de teste e consulta ao PHAR histórico não substituem sua execução. Não há APK, chave privada ou captura bruta distribuída pelo projeto.
 
 ## Procedimento reproduzível
 

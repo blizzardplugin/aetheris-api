@@ -104,7 +104,7 @@ fn empty_historical_region_is_reported_missing_without_modification() {
     let report: Value = serde_json::from_slice(&inspected.stdout).unwrap();
     assert_eq!(report["operation"], "world_inspect");
     assert_eq!(report["read_only"], true);
-    assert_eq!(report["server_world_loading_implemented"], false);
+    assert_eq!(report["server_world_loading_implemented"], true);
     assert_eq!(report["chunk_present"], false);
     assert_eq!(report["chunk_x"], -1);
     assert_eq!(report["chunk_z"], -1);
@@ -171,7 +171,7 @@ fn populated_legacy_sections_are_inspected_without_source_changes() {
     );
     let report: Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(report["chunk_present"], true);
-    assert_eq!(report["server_world_loading_implemented"], false);
+    assert_eq!(report["server_world_loading_implemented"], true);
     assert_eq!(report["format"], "pocketmine_legacy_anvil_columns");
     let chunk = &report["chunk"];
     assert_eq!(chunk["timestamp"], 1234);

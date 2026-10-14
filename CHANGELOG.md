@@ -6,4 +6,6 @@ ES384, mundo plano/chunks, jogadores, movimento/chat/comandos, nove blocos criat
 
 Continuação: cinco eventos de gameplay WASM, snapshots/handles/cotas compartilhadas e plugin example-events; PlayerAction/PlayerInput/Animate históricos, metadata de flags e correção de AdventureSettings. Roteamento de diagnósticos de plugins separado das respostas ao jogador, orçamento de movimento calculado sobre a posição final dos listeners. Relay/captura sanitizada e procedimento de aceitação do cliente original. Licenciamento ES384 offline com cache/UUID/grace/revogação e CLI operacional.
 
-Leitor Anvil histórico read-only com parser NBT limitado, checksums e conversão explícita, CLI world inspect e fixtures independentes; loader do servidor/LevelDB continuam pendentes.
+Leitor Anvil histórico read-only com parser NBT limitado, checksums e conversão explícita, CLI world inspect e fixtures independentes; fontes Anvil/LevelDB agora integram o worker com overlay separado.
+
+SDK Rust guest compilado e getters Player/World por capability/snapshot; LuaJIT em processos Linux com seccomp/rlimits/IPC assíncrono e exemplos reais. Cliente HTTPS/CLI activate/refresh com cache/grace e testes de socket. Configuração de spawn/origem, guardas de caminhos e namespace entre runtimes, Docker/cache/launcher corrigidos e testes de integração/security. Guia iOS preparado; cliente original, banco histórico real, API completa e release comercial permanecem não aprovados.

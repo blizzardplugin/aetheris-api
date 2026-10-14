@@ -16,7 +16,7 @@ o catálogo secundário. Com JSON, apresenta
 posição, presença, classe de formato histórica, timestamp do header, metadados
 opcionais, contagens de IDs de bloco e resumo dos nibbles de iluminação.
 
-`read_only=true` e `server_world_loading_implemented=false` são sempre explícitos.
+`read_only=true` e `server_world_loading_implemented=true` são sempre explícitos.
 Uma entrada ausente é um resultado válido: `chunk_present=false`, `format=null`,
 `chunk=null`, retorno 0. Região inválida, coordenadas incompatíveis ou formato não
 suportado retornam 1 sem substituir dados nem inventar iluminação/bioma.
@@ -26,3 +26,5 @@ histórico documentado em `docs/storage`; Sections legadas com arrays de blocos 
 suportadas, enquanto chunks modernos com paletas e
 outros recursos não suportados são rejeitados. O comando não é importação para o
 servidor e não prova compatibilidade com mundos de produção.
+
+Ativação HTTPS: `aetheris-cli license activate --config config/licensing.toml --json`; refresh é alias. Resposta precisa ser ES384 válida; falha preserva cache e deve ser seguida por status offline. Configuração de fontes no servidor está em docs/storage/HISTORICAL_WORLD.md.

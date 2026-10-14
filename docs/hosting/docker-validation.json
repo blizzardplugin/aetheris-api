@@ -1,6 +1,6 @@
 {
   "image": "aetheris-enterprise:local",
-  "image_id": "sha256:32c18f453eed27f8ac3b8f4563217da1a5f22e747092429c704f4dcffab6c8d7",
+  "image_id": "sha256:db37d0726c89737fd2e00657f8f7cc391743c4723c86fac6ad6d537aeebbd101",
   "checks": [
     {
       "container": "Docker default",
@@ -9,6 +9,8 @@
       "graceful_shutdown": "PASS",
       "cli_license_init": "PASS",
       "cli_anvil_inspect": "PASS",
+      "lua_command": "PASS",
+      "lua_syscall_sandbox": "PASS",
       "operator_config_preserved": "N/A"
     },
     {
@@ -18,6 +20,8 @@
       "graceful_shutdown": "PASS",
       "cli_license_init": "PASS",
       "cli_anvil_inspect": "PASS",
+      "lua_command": "PASS",
+      "lua_syscall_sandbox": "PASS",
       "operator_config_preserved": "PASS"
     }
   ],

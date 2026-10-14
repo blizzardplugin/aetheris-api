@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/*", "apps/*"]
+exclude = ["sdk/rust", "plugins/sdk-example"]
 resolver = "2"
 
 [workspace.package]
@@ -25,6 +26,9 @@ p384 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
 uuid = { version = "1", features = ["serde"] }
 crc32fast = "1"
 tempfile = "3"
+crc32c = "0.6"
+snap = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

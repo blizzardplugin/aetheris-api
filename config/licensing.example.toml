@@ -9,3 +9,10 @@ data_path = "../data/licensing"
 max_offline_grace_seconds = 86400
 clock_skew_seconds = 60
 language = "pt-BR"
+
+# Ativação opcional; informe um endpoint real e mantenha a credencial só no ambiente.
+# [activation]
+# endpoint = "https://seu-emissor/api/v1/activate"
+# credential_env = "AETHERIS_LICENSE_TOKEN"
+# timeout_seconds = 10
+# allow_http_loopback = false

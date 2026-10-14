@@ -1,6 +1,6 @@
 //! Leitor limitado de terreno Anvil histórico do PocketMine, somente leitura.
 //!
-//! Decodifica terreno standalone; sem importador, loader de servidor ou paletas Java.
+//! Decodifica terreno histórico; o servidor o integra por worker com overlay separado.
 use aetheris_world::{BLOCKS, COLUMNS_BYTES, Chunk, ChunkPos};
 use std::{
     fs::File,

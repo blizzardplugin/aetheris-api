@@ -1,5 +1,7 @@
 //! Sandbox sem WASI: combustível, memória, chamadas host limitadas e ciclo supervisionado.
-use aetheris_plugin_api::{Capabilities, GameplayEvent, GameplayEventKind, Manifest, PlayerHandle};
+use aetheris_plugin_api::{
+    Capabilities, EngineSnapshot, GameplayEvent, GameplayEventKind, Manifest, PlayerHandle,
+};
 use std::{collections::BTreeMap, io::Read, path::Path};
 use wasmtime::{
     Caller, Config, Engine, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder,
@@ -49,6 +51,7 @@ pub struct EventDispatch {
 /// Teto global de callbacks de gameplay em um tick de simulação.
 pub const MAX_EVENT_CALLBACKS_PER_TICK: usize = 128;
 struct EventContext {
+    snapshot: Option<EngineSnapshot>,
     payload: Vec<u8>,
     cancelled: bool,
 }
@@ -72,6 +75,23 @@ fn text(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Option<String
     std::str::from_utf8(memory.data(&*caller).get(start..end)?)
         .ok()
         .map(str::to_owned)
+}
+
+fn write_snapshot(c: &mut Caller<'_, HostState>, ptr: i32, capacity: i32, bytes: &[u8]) -> i32 {
+    if ptr < 0 || !(0..=256).contains(&capacity) || bytes.len() > capacity as usize {
+        return -1;
+    }
+    let Some(memory) = c.get_export("memory").and_then(|e| e.into_memory()) else {
+        return -1;
+    };
+    let Some(end) = (ptr as usize).checked_add(bytes.len()) else {
+        return -1;
+    };
+    let Some(destination) = memory.data_mut(&mut *c).get_mut(ptr as usize..end) else {
+        return -1;
+    };
+    destination.copy_from_slice(bytes);
+    bytes.len() as i32
 }
 
 /// Instância isolada. Uma falha de callback desativa a instância inteira.
@@ -222,6 +242,86 @@ impl Plugin {
                         };
                         destination.copy_from_slice(&event.payload);
                         event.payload.len() as i32
+                    },
+                )
+                .map_err(runtime)?;
+        }
+        if manifest.permissions.players_read {
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "player_name",
+                    |mut c: Caller<'_, HostState>, handle: i64, ptr: i32, capacity: i32| -> i32 {
+                        let Some(snapshot) =
+                            c.data().event.as_ref().and_then(|e| e.snapshot.as_ref())
+                        else {
+                            return -1;
+                        };
+                        if snapshot.player.handle.get() != handle as u64 {
+                            return -1;
+                        }
+                        let name = snapshot.player.name.as_bytes().to_vec();
+                        write_snapshot(&mut c, ptr, capacity, &name)
+                    },
+                )
+                .map_err(runtime)?;
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "player_position",
+                    |mut c: Caller<'_, HostState>, handle: i64, ptr: i32, capacity: i32| -> i32 {
+                        let Some(snapshot) =
+                            c.data().event.as_ref().and_then(|e| e.snapshot.as_ref())
+                        else {
+                            return -1;
+                        };
+                        if snapshot.player.handle.get() != handle as u64 {
+                            return -1;
+                        }
+                        let bytes: Vec<_> = snapshot
+                            .player
+                            .position
+                            .iter()
+                            .flat_map(|v| v.to_le_bytes())
+                            .collect();
+                        write_snapshot(&mut c, ptr, capacity, &bytes)
+                    },
+                )
+                .map_err(runtime)?;
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "player_world",
+                    |c: Caller<'_, HostState>, handle: i64| -> i64 {
+                        c.data()
+                            .event
+                            .as_ref()
+                            .and_then(|e| e.snapshot.as_ref())
+                            .filter(|s| s.player.handle.get() == handle as u64)
+                            .map_or(0, |s| s.player.world.0.get() as i64)
+                    },
+                )
+                .map_err(runtime)?;
+        }
+        if manifest.permissions.world_read {
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "world_block",
+                    |c: Caller<'_, HostState>, world: i64, x: i32, y: i32, z: i32| -> i32 {
+                        let Some(snapshot) =
+                            c.data().event.as_ref().and_then(|e| e.snapshot.as_ref())
+                        else {
+                            return -1;
+                        };
+                        if snapshot.player.world.0.get() != world as u64 {
+                            return -1;
+                        }
+                        snapshot
+                            .blocks
+                            .iter()
+                            .find(|b| b.position == [x, y, z])
+                            .map_or(-1, |b| b.id as i32 | ((b.data as i32) << 8))
                     },
                 )
                 .map_err(runtime)?;
@@ -388,10 +488,12 @@ impl Plugin {
         kind: GameplayEventKind,
         player: PlayerHandle,
         payload: &[u8],
+        snapshot: Option<&EngineSnapshot>,
         cancelled: bool,
     ) -> Result<bool, PluginError> {
         let allowance = self.prepare_callback()?;
         self.store.data_mut().event = Some(EventContext {
+            snapshot: snapshot.cloned(),
             payload: payload.to_vec(),
             cancelled,
         });
@@ -541,6 +643,31 @@ impl PluginManager {
         event: &GameplayEvent<'_>,
         already_cancelled: bool,
     ) -> EventDispatch {
+        self.dispatch_with_snapshot(event, None, already_cancelled)
+    }
+    /// Leitura de Player/World requer capacidades e snapshot limitado do proprietário.
+    pub fn dispatch_with_snapshot(
+        &mut self,
+        event: &GameplayEvent<'_>,
+        snapshot: Option<&EngineSnapshot>,
+        already_cancelled: bool,
+    ) -> EventDispatch {
+        if snapshot.is_some_and(|s| {
+            s.player.handle != event.player()
+                || s.blocks.len() > 32
+                || s.player.name.len() > 64
+                || s.player.name.chars().any(char::is_control)
+                || !s.player.position.iter().all(|v| v.is_finite())
+        }) {
+            return EventDispatch {
+                cancelled: true,
+                errors: vec![(
+                    "host".into(),
+                    PluginError::Contract("snapshot Player/World inválido".into()),
+                )],
+                ..EventDispatch::default()
+            };
+        }
         let mut report = EventDispatch {
             cancelled: already_cancelled,
             ..EventDispatch::default()
@@ -586,7 +713,7 @@ impl PluginManager {
                 .plugins
                 .get_mut(&name)
                 .expect("assinatura pertence a módulo presente")
-                .gameplay(kind, event.player(), &payload, report.cancelled);
+                .gameplay(kind, event.player(), &payload, snapshot, report.cancelled);
             if !matches!(&result, Err(PluginError::Quota(_))) {
                 report.executed += 1;
             }
@@ -600,7 +727,18 @@ impl PluginManager {
         }
         report
     }
-    /// Roteia comando globalmente único.
+    /// Consulta o namespace ativo sem executar código de plugin.
+    pub fn owns_command(&self, name: &str) -> bool {
+        self.plugins.values().any(|p| {
+            p.enabled
+                && p.store
+                    .data()
+                    .commands
+                    .iter()
+                    .any(|command| command == name)
+        })
+    }
+    /// Roteia comando globalmente único dentro do runtime.
     pub fn command(&mut self, name: &str) -> Result<bool, PluginError> {
         for p in self.plugins.values_mut() {
             if p.command(name)? {
@@ -1008,5 +1146,72 @@ mod tests {
             "i32.const -1 i32.const 37 call $log i32.const -1 i32.ne if unreachable end",
         );
         m.install(manifest(), ptr.as_bytes()).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod snapshot_tests {
+    use super::*;
+    use aetheris_plugin_api::{BlockSnapshot, PlayerSnapshot, WorldHandle};
+    #[test]
+    fn player_world_handles_capacity_context_and_capabilities() {
+        let mut manifest: Manifest =
+            toml::from_str(include_str!("../../../plugins/sdk-example/plugin.toml")).unwrap();
+        let module = r#"(module
+          (import "aetheris" "subscribe_event" (func $sub (param i32 i32) (result i32)))
+          (import "aetheris" "player_name" (func $name (param i64 i32 i32) (result i32)))
+          (import "aetheris" "player_position" (func $pos (param i64 i32 i32) (result i32)))
+          (import "aetheris" "player_world" (func $world (param i64) (result i64)))
+          (import "aetheris" "world_block" (func $block (param i64 i32 i32 i32) (result i32)))
+          (memory (export "memory") 1 4)
+          (func (export "on_load") i64.const 1 i32.const 0 i32.const 64 call $name i32.const -1 i32.ne if unreachable end)
+          (func (export "on_enable") i32.const 1 i32.const 0 call $sub drop)
+          (func (export "on_disable")) (func (export "on_unload")) (func (export "on_error"))
+          (func (export "on_tick") (param i64)) (func (export "on_command") (param i32))
+          (func (export "on_event") (param i32 i64) (result i32)
+            local.get 1 i32.const 0 i32.const 64 call $name i32.const 7 i32.ne if unreachable end
+            i64.const 2 i32.const 0 i32.const 64 call $name i32.const -1 i32.ne if unreachable end
+            local.get 1 i32.const -1 i32.const 64 call $name i32.const -1 i32.ne if unreachable end
+            local.get 1 i32.const 0 i32.const 12 call $pos i32.const 12 i32.ne if unreachable end
+            local.get 1 call $world i64.const 1 i64.ne if unreachable end
+            i64.const 1 i32.const 0 i32.const 3 i32.const 0 call $block i32.const 2 i32.ne if unreachable end
+            i64.const 1 i32.const 99 i32.const 3 i32.const 0 call $block i32.const -1 i32.ne if unreachable end
+            i32.const 0))"#;
+        let mut manager = PluginManager::new().unwrap();
+        manager
+            .install(manifest.clone(), module.as_bytes())
+            .unwrap();
+        let handle = PlayerHandle::new(1).unwrap();
+        let event = GameplayEvent::Chat {
+            player: handle,
+            message: "olá",
+        };
+        let snapshot = EngineSnapshot {
+            player: PlayerSnapshot {
+                handle,
+                name: "TesteBR".into(),
+                position: [0.5, 4.0, 0.5],
+                world: WorldHandle(std::num::NonZeroU64::new(1).unwrap()),
+            },
+            blocks: vec![BlockSnapshot {
+                position: [0, 3, 0],
+                id: 2,
+                data: 0,
+            }],
+        };
+        let report = manager.dispatch_with_snapshot(&event, Some(&snapshot), false);
+        assert!(!report.cancelled);
+        assert!(report.errors.is_empty());
+        assert_eq!(report.executed, 1);
+        let mut invalid = snapshot.clone();
+        invalid.player.handle = PlayerHandle::new(2).unwrap();
+        assert!(
+            manager
+                .dispatch_with_snapshot(&event, Some(&invalid), false)
+                .cancelled
+        );
+        manifest.permissions.players_read = false;
+        let mut manager = PluginManager::new().unwrap();
+        assert!(manager.install(manifest, module.as_bytes()).is_err());
     }
 }

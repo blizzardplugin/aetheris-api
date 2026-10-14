@@ -27,13 +27,23 @@ mode = "trusted"
 clock_skew_seconds = 30
 
 [world]
-# Formato próprio crash-safe. Anvil/LevelDB ainda não são leitores suportados.
+# Overlay próprio crash-safe; fontes históricas opcionais são somente leitura.
 path = "../data/world"
 cache_mb = 16
 view_distance = 2
 chunks_per_tick = 2
 seed = 0
+spawn = [0.5, 4.0, 0.5]
+# Para uma fonte histórica, use formato explícito e diretório SEPARADO do overlay:
+# [world.source]
+# format = "anvil" # ou "leveldb"
+# path = "/copia-parada/do-mundo/region" # LevelDB aponta para db/
 
 [[plugins]]
 manifest = "../plugins/hello-world/plugin.toml"
 module = "../plugins/hello-world/plugin.wat"
+
+# Lua opcional: requer aetheris-lua-worker ao lado do executável, Linux x86_64.
+# [[lua_plugins]]
+# manifest = "../plugins/lua-hello-world/plugin.toml"
+# module = "../plugins/lua-hello-world/plugin.lua"

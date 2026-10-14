@@ -305,7 +305,11 @@ fn simulation(
                         tracing::info!(plugin=%output.plugin,message=%output.message,"plugin_output");
                     }
                 }
-                Ok(false) => game.reply(command.sender, locale.get("unknown_command")),
+                Ok(false) => {
+                    if !game.lua_command(command.sender, &command.name) {
+                        game.reply(command.sender, locale.get("unknown_command"));
+                    }
+                }
                 Err(error) => {
                     metrics.plugin_errors.inc();
                     game.reply(command.sender, locale.get("plugin_error"));
@@ -338,7 +342,8 @@ fn simulation(
         metrics.plugins_loaded.set(
             game.plugin_manager()
                 .expect("runtime instalado")
-                .active_count() as i64,
+                .active_count() as i64
+                + game.lua_active_count() as i64,
         );
         let dropped = log_errors.dropped_lines();
         metrics

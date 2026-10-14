@@ -1,4 +1,4 @@
-usage = "Usage: aetheris-cli license init --data DIRECTORY [--instance UUID] [--json]; license import --config FILE [--data DIRECTORY] --license RESPONSE [--json]; license status --config FILE [--data DIRECTORY] [--json]"
+usage = "Usage: aetheris-cli license init --data DIRECTORY [--instance UUID] [--json]; license import --config FILE [--data DIRECTORY] --license RESPONSE [--json]; license activate --config FILE [--json]; license status --config FILE [--data DIRECTORY] [--json]"
 initialized = "Instance identity prepared; no online activation performed."
 imported = "Signed response verified and persisted."
 evaluated = "Offline license state verified."
@@ -24,4 +24,6 @@ world_timestamp = "Header timestamp"
 world_blocks = "Total blocks"
 world_sky_light = "Sky light: minimum, maximum, lit blocks"
 world_block_light = "Block light: minimum, maximum, lit blocks"
-world_read_only = "No data modified. Anvil server world loading is not implemented yet."
+world_read_only = "No data modified. The server supports a read-only Anvil source with a separate overlay."
+
+activated = "Signed HTTPS response verified and persisted."

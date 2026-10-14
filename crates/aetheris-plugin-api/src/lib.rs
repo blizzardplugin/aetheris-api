@@ -1,5 +1,5 @@
 //! Contrato ABI v1: handles opacos, capacidades explícitas e limites finitos.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Versão do ABI, independente da versão do produto.
 pub const API_VERSION: u32 = 1;
@@ -12,6 +12,39 @@ pub struct PluginId(pub u64);
 /// Não é endereço de memória e não concede acesso a estado fora do callback corrente.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct PlayerHandle(std::num::NonZeroU64);
+/// Identificador opaco do mundo carregado nesta instância (não é ponteiro).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WorldHandle(pub std::num::NonZeroU64);
+/// Snapshot do jogador do callback corrente, sem consulta a outro jogador.
+#[derive(Clone, Debug)]
+pub struct PlayerSnapshot {
+    /// Handle autoritativo associado ao evento.
+    pub handle: PlayerHandle,
+    /// Nome validado e limitado pelo login.
+    pub name: String,
+    /// Posição autoritativa dos pés antes da decisão.
+    pub position: [f32; 3],
+    /// Mundo da instância.
+    pub world: WorldHandle,
+}
+/// Bloco disponível na janela de leitura explícita do callback.
+#[derive(Clone, Debug)]
+pub struct BlockSnapshot {
+    /// Coordenadas globais.
+    pub position: [i32; 3],
+    /// ID legado.
+    pub id: u8,
+    /// Metadata nibble.
+    pub data: u8,
+}
+/// Contexto somente leitura; validade termina no retorno do callback.
+#[derive(Clone, Debug)]
+pub struct EngineSnapshot {
+    /// Apenas o jogador corrente.
+    pub player: PlayerSnapshot,
+    /// Até 32 blocos selecionados pelo engine; ausência retorna -1.
+    pub blocks: Vec<BlockSnapshot>,
+}
 impl PlayerHandle {
     /// Constrói um handle a partir do ConnectionId autoritativo; zero não representa jogador.
     pub fn new(connection_id: u64) -> Option<Self> {
@@ -161,9 +194,13 @@ impl GameplayEvent<'_> {
 }
 
 /// Capacidades inicialmente implementadas; filesystem e rede não são concedidas.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Capabilities {
+    /// Leitura do jogador corrente durante um evento.
+    pub players_read: bool,
+    /// Leitura dos blocos no snapshot corrente, sem I/O nem geração sob demanda.
+    pub world_read: bool,
     /// Autoriza registro e execução de comandos.
     pub commands: bool,
     /// Autoriza assinatura de ServerTickEvent e snapshots síncronos de gameplay.
@@ -175,7 +212,7 @@ pub struct Capabilities {
 }
 
 /// Cotas validadas antes de criar a instância.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Limits {
     /// Memória linear máxima, em MiB.
@@ -185,7 +222,7 @@ pub struct Limits {
 }
 
 /// Manifesto obrigatório, sem concessões implícitas.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     /// Nome estável do plugin.
@@ -198,7 +235,7 @@ pub struct Manifest {
     pub description: String,
     /// ABI requerido.
     pub api_version: u32,
-    /// Somente wasm é implementado.
+    /// Runtime selecionado explicitamente pelo supervisor: wasm ou lua.
     pub runtime: String,
     /// Capacidades solicitadas.
     pub permissions: Capabilities,
@@ -214,6 +251,10 @@ pub struct ManifestError;
 impl Manifest {
     /// Verifica limites e capacidades; permissões não suportadas são rejeitadas.
     pub fn validate(&self) -> Result<(), ManifestError> {
+        self.validate_for("wasm")
+    }
+    /// Validação comum; o supervisor escolhe o runtime explicitamente.
+    pub fn validate_for(&self, runtime: &str) -> Result<(), ManifestError> {
         let valid = !self.name.is_empty()
             && self.name.len() <= 64
             && self
@@ -224,7 +265,8 @@ impl Manifest {
             && self.author.len() <= 128
             && self.description.len() <= 1024
             && self.api_version == API_VERSION
-            && self.runtime == "wasm"
+            && matches!(runtime, "wasm" | "lua")
+            && self.runtime == runtime
             && !self.permissions.filesystem
             && !self.permissions.network
             && (1..=64).contains(&self.limits.memory_mb)

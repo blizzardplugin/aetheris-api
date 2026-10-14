@@ -10,3 +10,5 @@
 8. Release: stress, fuzz continuado, testes de segurança, cliente real, baseline PocketMine reproduzível e benchmarks publicados com hardware e condições.
 
 Metas experimentais de fundação: 20 TPS alvo; p99 de execução abaixo de 50 ms no cenário definido; zero filas ilimitadas. RSS idle, throughput, carga de chunks, join latency, overhead de eventos de gameplay e densidade de instâncias precisam de medição própria; não são compromissos comerciais até aceitação.
+
+Continuação atual: loaders Anvil/LevelDB limitados, getters Player/World e SDK Rust guest, Lua Linux isolado e cliente de ativação HTTPS implementados. Aceitação iOS original, banco histórico real, API completa PocketMine/SDK (Entity/Inventory/Task/CommandSender), política comercial e release continuam com portas de aceitação próprias. Consulte IMPLEMENTATION_STATUS.md para resultados medidos, sem confundir roadmap com funcionalidades prontas.

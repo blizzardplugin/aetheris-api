@@ -63,6 +63,18 @@ pub struct ChunkStore {
 impl ChunkStore {
     /// Cria/carrega mundo plano v1. Não sobrescreve seed/generator de mundo existente.
     pub fn open(root: &Path, seed: i32) -> Result<Self, StorageError> {
+        Self::open_with_generator(root, seed, "flat-v1")
+    }
+    /// Associa overlay a uma origem exata; trocar fonte não reutiliza terreno antigo.
+    pub fn open_with_generator(
+        root: &Path,
+        seed: i32,
+        generator: &str,
+    ) -> Result<Self, StorageError> {
+        if generator.is_empty() || generator.len() > 2048 || generator.chars().any(char::is_control)
+        {
+            return Err(StorageError::Metadata);
+        }
         std::fs::create_dir_all(root)?;
         let root = std::fs::canonicalize(root)?;
         let lock = OpenOptions::new()
@@ -75,7 +87,7 @@ impl ChunkStore {
         let metadata = Metadata {
             format_version: 1,
             seed,
-            generator: "flat-v1".into(),
+            generator: generator.into(),
         };
         let path = root.join("world.toml");
         match File::open(&path) {

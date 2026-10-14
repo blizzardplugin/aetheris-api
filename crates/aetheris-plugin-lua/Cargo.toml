@@ -1,0 +1,15 @@
+[package]
+name = "aetheris-plugin-lua"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+aetheris-plugin-api = { path = "../aetheris-plugin-api" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+[dev-dependencies]
+tempfile.workspace = true
+[lints]
+workspace = true

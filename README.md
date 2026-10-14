@@ -6,11 +6,11 @@ Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, aplicaçã
 
 Disponível: tick 20 TPS alvo, ES384, skin, mundo persistente com cache limitado, spawn/movimento validado, chat, seleção de inventário, nove blocos criativos, quebra/colocação, eventos canceláveis, WASM com cotas e métricas. Consulte o [estado de implementação](docs/IMPLEMENTATION_STATUS.md).
 
-A ABI WASM v1 agora oferece Chat, BlockBreak, BlockPlace, Move e Command síncronos/canceláveis, com PlayerHandle opaco e snapshots limitados. O plugin [example-events](plugins/example-events/plugin.wat) protege a área inicial e filtra chat; é opcional e não está habilitado na configuração padrão. Callbacks não recebem referências de memória ou acesso arbitrário ao mundo.
+A ABI WASM v1 agora oferece Chat, BlockBreak, BlockPlace, Move e Command síncronos/canceláveis, com PlayerHandle opaco e snapshots limitados. O plugin [example-events](plugins/example-events/plugin.wat) protege a área inicial e filtra chat; é opcional e não está habilitado na configuração padrão. Callbacks não recebem referências de memória ou acesso arbitrário ao mundo. Getters Player/World possuem capacidades/contexto limitado e [SDK Rust guest](sdk/rust/README.md). [Lua opcional](docs/plugin-api/LUA.md) executa comandos/tick assíncrono em processos Linux x86_64 com sandbox, sem eventos canceláveis Lua.
 
 ## Compilar e executar
 
-Rust 1.99.0, linker C e Python para testes. No ambiente cloud: `source scripts/dev-env.sh` ativa ferramentas retidas.
+Rust 1.99.0, linker/compilador C, make e Python para testes; wasm32-unknown-unknown para o SDK. No ambiente cloud: `source scripts/dev-env.sh` ativa ferramentas retidas.
 
 ```bash
 cargo build --locked --release
@@ -36,9 +36,9 @@ O [procedimento do cliente original](docs/compatibility/ORIGINAL_CLIENT.md) incl
 
 ## Ferramentas do operador
 
-`aetheris-cli license init/import/status` cria identificação de instância e verifica respostas ES384, expiração, revogação e grace offline. As raízes públicas pertencem ao emissor do operador: não há chave fictícia nem ativação HTTP/política comercial aplicada ao servidor. [Contrato e comandos](docs/licensing/SIGNED_LICENSE.md).
+`aetheris-cli license init/import/status/activate/refresh` cria identificação de instância e verifica respostas ES384, expiração, revogação e grace offline. As raízes públicas pertencem ao emissor do operador: não há chave fictícia e a CLI oferece activate/refresh HTTPS; política comercial não é aplicada ao servidor. [Contrato e comandos](docs/licensing/SIGNED_LICENSE.md).
 
-A CLI também oferece `world inspect` para leitura Anvil histórica limitada, sem alterar arquivos nem carregar o mundo no servidor. [Comandos](docs/cli/COMMANDS.md) e [restrições do formato](docs/storage/ANVIL.md).
+A CLI também oferece `world inspect` para leitura Anvil histórica limitada, sem alterar arquivos. O servidor também carrega fontes Anvil/LevelDB históricas com overlay separado: [configuração e limites](docs/storage/HISTORICAL_WORLD.md). [Comandos](docs/cli/COMMANDS.md) e [restrições do formato](docs/storage/ANVIL.md).
 
 ## Hospedagem
 

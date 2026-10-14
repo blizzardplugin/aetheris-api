@@ -1,0 +1,11 @@
+name = "AetherisLuaBrasil"
+version = "1.0.0"
+author = "Aetheris Brasil"
+description = "Comando luabrasil em processo isolado, sem filesystem/rede."
+api_version = 1
+runtime = "lua"
+[permissions]
+commands = true
+[limits]
+memory_mb = 8
+execution_fuel = 100000

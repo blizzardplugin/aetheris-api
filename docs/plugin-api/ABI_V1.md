@@ -54,6 +54,12 @@ O WAT completo é executado diretamente por Wasmtime. Os testes cobrem leitura d
 
 `plugins/hello-world` registra `ola` e assina ticks. `on_command` recebe somente índice, sem argumentos/CommandSender; no servidor, a saída do comando é encaminhada ao jogador que o invocou e ao console. `log` em callback de evento continua saída operacional, não uma função de mensagem arbitrária para Player.
 
-Recarga por `PluginManager::install` inicializa o candidato antes da troca. Falha do candidato mantém o anterior. Se shutdown antigo falhar após aprovação, a nova instância permanece instalada e o erro declara esse resultado. Não há rollback de efeitos de shutdown nem promessa de preservação de estado; o comando público de reload ainda não existe. LuaJIT, dependências de plugins, scheduler WASM e gameplay APIs de consulta/mutação permanecem pendentes.
+Recarga por `PluginManager::install` inicializa o candidato antes da troca. Falha do candidato mantém o anterior. Se shutdown antigo falhar após aprovação, a nova instância permanece instalada e o erro declara esse resultado. Não há rollback de efeitos de shutdown nem promessa de preservação de estado; o comando público de reload ainda não existe. Lua opcional já possui supervisor isolado (LUA.md). Dependências de plugins, scheduler WASM e setters de gameplay permanecem pendentes.
 
 Overhead de eventos WASM sob carga: **NOT MEASURED**. As cotas tornam o trabalho finito, mas não provam 20 TPS; os testes de correção não substituem profiling/benchmarks.
+
+## Player/World e SDK guest
+
+Capacidades `players_read` e `world_read` habilitam imports independentes. `player_name(i64 handle,i32 ptr,i32 capacity)->i32` copia UTF-8; `player_position` tem mesma assinatura e copia 12 bytes f32 little-endian; `player_world(i64)->i64` retorna handle de mundo ou zero. `world_block(i64 world,i32 x,i32 y,i32 z)->i32` retorna ID | metadata<<8, ou -1. Demais erros de getters retornam -1.
+
+Só o jogador corrente pode ser consultado durante on_event. O contexto usa estado autoritativo anterior à decisão. A janela contém os pés e o bloco alvo de break/place ou abaixo dos pés em outros eventos; máximo estrutural 32 blocos. Ausência não gera/carrega chunks e não faz I/O no tick. Getters fora de contexto, outro handle, buffer insuficiente/inválido ou import sem capability são rejeitados. Não há setters nem acesso geral a entidades/inventário. SDK executável e exemplo em sdk/rust e plugins/sdk-example.

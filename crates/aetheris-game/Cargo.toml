@@ -10,10 +10,13 @@ aetheris-network = { path = "../aetheris-network" }
 aetheris-protocol = { path = "../aetheris-protocol" }
 aetheris-world = { path = "../aetheris-world" }
 aetheris-storage = { path = "../aetheris-storage" }
+aetheris-anvil = { path = "../aetheris-anvil" }
+aetheris-leveldb = { path = "../aetheris-leveldb" }
 aetheris-events = { path = "../aetheris-events" }
 aetheris-observability = { path = "../aetheris-observability" }
 aetheris-plugin-api = { path = "../aetheris-plugin-api" }
 aetheris-plugin-wasm = { path = "../aetheris-plugin-wasm" }
+aetheris-plugin-lua = { path = "../aetheris-plugin-lua" }
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true

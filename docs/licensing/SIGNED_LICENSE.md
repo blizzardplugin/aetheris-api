@@ -121,7 +121,16 @@ payload literal, limites/algoritmo/campos duplicados, validade/grace, revogaçã
 geração conflitante, restart, relógio, cache corrompido, exclusividade e permissões.
 Resultado da execução deve constar em `docs/IMPLEMENTATION_STATUS.md`.
 
-Ainda pendentes: serviço real de emissão/ativação, cliente HTTP com timeout/retry
-limitado, provisionamento/rotação de credenciais em secret store, política B2B,
+Ainda pendentes: serviço próprio de emissão, refresh automático com política B2B, provisionamento/rotação de credenciais em secret store, política B2B,
 testes de interrupção real de energia e ACL/rename no Windows. Offline verification
 não é apresentada como ativação online concluída.
+
+## Ativação HTTPS implementada
+
+Configure [activation] como no exemplo TOML: endpoint HTTPS, credential_env e timeout_seconds (1..30). Injete Bearer ASCII 32..1024 bytes pela variável/secret manager; nenhuma credencial literal é gravada em TOML/cache ou impressa em erros. Execute `aetheris-cli license activate --config config/licensing.toml --json`; `refresh` usa a mesma operação.
+
+POST envia JSON `{"schema_version":1,"instance_id":"UUID"}`. Resposta bem-sucedida precisa ser o envelope ES384 v1, com emissor/instância/generation válidos. Redirects/userinfo/query/fragment são recusados, TLS permanece validado e response tem limite 8192 bytes mesmo sem Content-Length. Exceção HTTP só com allow_http_loopback explícito e IP loopback; localhost/DNS/público não é aceito.
+
+Timeout/503/resposta inválida/assinatura incorreta não substitui o cache nem desconecta jogadores. A operação retorna erro operacional e o operador pode consultar license status; o grace é calculado a partir dos claims anteriores. Revogação assinada é persistida e não recebe grace. Cliente bloqueante deve rodar fora do tick/executor async. Não há retry ilimitado, assinatura privada embutida, serviço emissor fictício ou renovação automática anunciada.
+
+Testes com socket HTTP loopback real cobrem ativação assinada, revogação, indisponibilidade preservando grace/cache, resposta excessiva, erro HTTP, assinatura/formato inválidos e políticas de URL. CLI/cliente são implementados; a ativação com um endpoint comercial externo e a política aplicada ao servidor ainda precisam de integração do operador.

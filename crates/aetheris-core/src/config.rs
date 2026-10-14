@@ -25,6 +25,9 @@ pub struct Config {
     pub admin: AdminConfig,
     /// Plugins carregados no startup.
     pub plugins: Vec<PluginConfig>,
+    /// Lua opcional em processo isolado; não tem eventos canceláveis nesta versão.
+    #[serde(default)]
+    pub lua_plugins: Vec<PluginConfig>,
     /// Verificação de identidades de login.
     #[serde(default)]
     pub authentication: AuthenticationConfig,
@@ -76,6 +79,28 @@ pub struct WorldConfig {
     pub chunks_per_tick: usize,
     /// Seed do mundo plano determinístico.
     pub seed: i32,
+    /// Fonte histórica imutável; alterações persistem somente no overlay .aech.
+    pub source: Option<WorldSourceConfig>,
+    /// Posição inicial dos pés, validada antes de abrir sockets.
+    pub spawn: [f32; 3],
+}
+/// Formato de origem; não há detecção pelo nome do diretório.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum WorldSourceFormat {
+    /// Regiões MCA históricas de 128 blocos.
+    Anvil,
+    /// Banco LevelDB histórico com keys/terrain legado.
+    Leveldb,
+}
+/// Fonte de terreno separada do diretório autoritativo de escrita.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorldSourceConfig {
+    /// Formato explícito.
+    pub format: WorldSourceFormat,
+    /// Diretório region/ ou db/ de snapshot consistente e parado.
+    pub path: PathBuf,
 }
 impl Default for WorldConfig {
     fn default() -> Self {
@@ -85,6 +110,8 @@ impl Default for WorldConfig {
             view_distance: 2,
             chunks_per_tick: 2,
             seed: 0,
+            source: None,
+            spawn: [0.5, 4.0, 0.5],
         }
     }
 }
@@ -173,11 +200,18 @@ impl Config {
         let mut config: Self = toml::from_str(&text)?;
         config.validate()?;
         let base = path.parent().unwrap_or(Path::new("."));
-        for p in &mut config.plugins {
+        for p in config
+            .plugins
+            .iter_mut()
+            .chain(config.lua_plugins.iter_mut())
+        {
             p.manifest = base.join(&p.manifest);
             p.module = base.join(&p.module);
         }
         config.world.path = base.join(&config.world.path);
+        if let Some(source) = &mut config.world.source {
+            source.path = base.join(&source.path);
+        }
         Ok(config)
     }
     /// Rejeita valores que comprometem cotas e semântica de rede.
@@ -221,8 +255,8 @@ impl Config {
         {
             return Err(EngineError::Invalid("admin.token_env"));
         }
-        if self.plugins.len() > 16 {
-            return Err(EngineError::Invalid("plugins: máximo 16"));
+        if self.plugins.len() > 16 || self.lua_plugins.len() > 8 {
+            return Err(EngineError::Invalid("plugins: máximo 16 WASM e 8 Lua"));
         }
         if self.authentication.clock_skew_seconds > 120
             || self.authentication.trusted_keys.len() > 4
@@ -240,6 +274,17 @@ impl Config {
             || !(1..=4).contains(&self.world.view_distance)
             || !(1..=8).contains(&self.world.chunks_per_tick)
             || self.world.path.as_os_str().is_empty()
+            || self
+                .world
+                .spawn
+                .iter()
+                .any(|v| !v.is_finite() || v.abs() > 1_000_000.0)
+            || !(1.0..=125.0).contains(&self.world.spawn[1])
+            || self
+                .world
+                .source
+                .as_ref()
+                .is_some_and(|s| s.path.as_os_str().is_empty())
         {
             return Err(EngineError::Invalid("world"));
         }

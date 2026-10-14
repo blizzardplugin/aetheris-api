@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+rustup target add wasm32-unknown-unknown
+cargo fmt --manifest-path sdk/rust/Cargo.toml -- --check
+cargo fmt --manifest-path plugins/sdk-example/Cargo.toml -- --check
+cargo clippy --manifest-path sdk/rust/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
+cargo clippy --locked --manifest-path plugins/sdk-example/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
+cargo build --locked --manifest-path plugins/sdk-example/Cargo.toml --target wasm32-unknown-unknown --release
 python3 scripts/update_compatibility.py --check
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -9,5 +15,7 @@ cargo build --locked --release
 python3 scripts/smoke.py
 python3 scripts/mcpe_smoke.py
 python3 scripts/plugin_gameplay_smoke.py
+python3 scripts/historical_world_smoke.py
+python3 scripts/sdk_lua_smoke.py
 python3 scripts/compatibility_capture_test.py
 python3 scripts/compatibility_relay_smoke.py

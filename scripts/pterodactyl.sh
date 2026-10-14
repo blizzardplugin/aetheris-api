@@ -4,8 +4,13 @@ cd /home/container
 # Arquivos existentes do operador são preservados; defaults só completam instalação nova.
 mkdir -p config plugins/hello-world data/world
 if [[ ! -e config/server.toml ]]; then cp /srv/aetheris/config/server.toml config/server.toml; fi
-for item in plugin.toml plugin.wat; do
-  if [[ ! -e "plugins/hello-world/$item" ]]; then cp "/srv/aetheris/plugins/hello-world/$item" "plugins/hello-world/$item"; fi
+for plugin in hello-world example-events lua-hello-world; do
+  mkdir -p "plugins/$plugin"
+  for file in "/srv/aetheris/plugins/$plugin/"*; do
+    [[ -f "$file" ]] || continue
+    destination="plugins/$plugin/$(basename "$file")"
+    if [[ ! -e "$destination" ]]; then cp "$file" "$destination"; fi
+  done
 done
 if [[ ! ${SERVER_PORT:-} =~ ^[0-9]+$ ]] || ((SERVER_PORT < 1 || SERVER_PORT > 65535)); then
   echo 'SERVER_PORT deve ser uma porta UDP válida.' >&2

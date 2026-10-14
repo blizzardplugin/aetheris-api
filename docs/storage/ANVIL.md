@@ -116,8 +116,7 @@ ao tamanho total do arquivo. O chunk final passa por
 `Chunk::from_columns`, com extra count zero.
 
 Este componente é um leitor standalone de terreno histórico. Não é um
-importador, loader do servidor, provedor LevelDB ou camada de
-compatibilidade com clientes. Não emite entidades, ticks ou NBT de tiles.
+importador integral, provedor LevelDB ou camada de compatibilidade com clientes. O loader do servidor o usa com origem read-only e overlay separado. Não emite entidades, ticks ou NBT de tiles.
 A compatibilidade com recursos e renderer do cliente original não foi
 comprovada por este leitor; decodificar terreno não estabelece essa
 compatibilidade visual ou de protocolo.
@@ -126,3 +125,7 @@ Testes independentes constroem bytes MCA/NBT em Rust e cobrem conversão
 de eixos e nibbles, luzes, cores, coordenadas negativas, seções ausentes,
 gzip/zlib, integridade de streams, cabeçalhos corruptos, limites e
 representações não suportadas. Execute `cargo test -p aetheris-anvil`.
+
+## Loader do servidor
+
+A integração atual usa este leitor no worker de mundo com fonte read-only e overlay próprio. Veja [HISTORICAL_WORLD.md](HISTORICAL_WORLD.md). A CLI inspect continua somente leitura; não copia o mundo. Não há suporte irrestrito a qualquer MCA nem preservação de recursos rejeitados.

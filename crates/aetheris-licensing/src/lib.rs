@@ -1,7 +1,8 @@
-//! Verificação offline de respostas assinadas; ativação HTTP pertence a um serviço futuro.
+//! Verificação offline e ativação HTTPS de respostas assinadas, fora do tick.
 //!
 //! A assinatura protege os claims, enquanto o cache local mantém um watermark operacional.
 //! Um administrador que pode alterar/restaurar o diretório não é contido por esse watermark.
+pub mod activation;
 mod store;
 
 pub use store::InstanceStore;

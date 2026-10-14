@@ -180,7 +180,7 @@ pub(super) fn run(input: impl IntoIterator<Item = OsString>) -> Result<u8, CliEr
     let report = Report {
         operation: "world_inspect",
         read_only: true,
-        server_world_loading_implemented: false,
+        server_world_loading_implemented: true,
         region_x: arguments.region_x,
         region_z: arguments.region_z,
         chunk_x: arguments.chunk_x,

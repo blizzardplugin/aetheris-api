@@ -1,0 +1,48 @@
+{
+  "timestamp_utc": "2026-10-14T23:13:58.476416+00:00",
+  "base_commit": "d51bcbf877715b8af9e18f61749b3272762c37be",
+  "rust": {
+    "passed": 130,
+    "failed": 0,
+    "ignored": 0
+  },
+  "fmt": "PASS",
+  "clippy_workspace_all_targets_deny_warnings": "PASS",
+  "release_build": "PASS",
+  "guest_sdk_build_fmt_clippy": "PASS",
+  "python_capture_tests": {
+    "passed": 11,
+    "failed": 0
+  },
+  "smokes": {
+    "http_raknet_console_shutdown": "PASS",
+    "signed_login_chunks_gameplay_persistence": "PASS",
+    "wasm_cancellation_trap_controls": "PASS",
+    "anvil_leveldb_source_overlay_restart_unchanged": "PASS",
+    "rust_guest_player_world_and_lua_command": "PASS",
+    "cross_runtime_duplicate_command_rejected": "PASS",
+    "udp_sanitized_relay": "PASS"
+  },
+  "binaries_sha256": {
+    "aetheris-server": "a67766575b783d299319af83990e1955cc85c85f869cb6d4fb4921fa3ff352bd",
+    "aetheris-cli": "2ed3ec1b1d6ce84177ce532033f12bfd51abff4b4b70538d0d1a2843d48ac67b",
+    "aetheris-lua-worker": "5fe3e60f92515ac63b8d72780770f6ac98cf67cccff2e7f2ca304099d1d8f6dd",
+    "sdk-example.wasm": "ddb4c40be7b4b5857488169ecff686b32608d76b25a544eb942eb3def78f3de5"
+  },
+  "docker_image_id": "sha256:db37d0726c89737fd2e00657f8f7cc391743c4723c86fac6ad6d537aeebbd101",
+  "docker_and_pterodactyl_launcher": "PASS",
+  "ios_original_client": "NOT VERIFIED",
+  "historical_real_database": "NOT VERIFIED",
+  "commercial_license_endpoint": "NOT VERIFIED",
+  "github_actions_remote": "NOT VERIFIED",
+  "logs_local": [
+    "/tmp/aetheris-head-check.log",
+    "/tmp/aetheris-docker-complete.json",
+    "/tmp/aetheris-cli-localization-check.log",
+    "/tmp/aetheris-docker-published.json"
+  ],
+  "benchmarks": [
+    "docs/benchmarks/world-runtime-idle.json",
+    "docs/benchmarks/world-runtime-four-clients.json"
+  ]
+}

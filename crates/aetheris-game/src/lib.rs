@@ -1,4 +1,5 @@
 //! Proprietário autoritativo de jogadores, mundo, inputs e decisões síncronas de gameplay.
+mod source;
 #[cfg(test)]
 mod tests;
 mod workers;
@@ -7,7 +8,9 @@ use aetheris_core::{config::Config, locale::Catalog};
 use aetheris_events::*;
 use aetheris_network::bridge::{ConnectionId, GameSide, NetworkCommand, NetworkEvent};
 use aetheris_observability::Metrics;
-use aetheris_plugin_api::{GameplayEvent, PlayerHandle};
+use aetheris_plugin_api::{
+    BlockSnapshot, EngineSnapshot, GameplayEvent, PlayerHandle, PlayerSnapshot, WorldHandle,
+};
 use aetheris_plugin_wasm::PluginManager;
 use aetheris_protocol::{
     decode_batch,
@@ -173,6 +176,7 @@ pub struct Game {
     decoded_bytes: usize,
     commands: VecDeque<PlayerCommand>,
     plugins: Option<PluginManager>,
+    lua: Option<aetheris_plugin_lua::LuaManager>,
     metrics: Metrics,
     locale: Catalog,
     config: Config,
@@ -196,8 +200,65 @@ impl Game {
     /// Abre store exclusivo e workers. I/O inicial ocorre antes do início da simulação.
     pub fn new(config: Config, side: GameSide, metrics: Metrics) -> Result<Self, GameError> {
         let auth = Authenticator::new(&config.authentication)?;
-        let store = ChunkStore::open(&config.world.path, config.world.seed)?;
-        let workers = Workers::start(auth, store);
+        let lua = if config.lua_plugins.is_empty() {
+            None
+        } else {
+            let worker = std::env::current_exe()
+                .map_err(|e| GameError::Service(e.to_string()))?
+                .with_file_name("aetheris-lua-worker");
+            let plugins = config
+                .lua_plugins
+                .iter()
+                .map(|p| (p.manifest.clone(), p.module.clone()))
+                .collect::<Vec<_>>();
+            Some(
+                aetheris_plugin_lua::LuaManager::load(&worker, &plugins)
+                    .map_err(|e| GameError::Service(e.to_string()))?,
+            )
+        };
+        let (source, generator) =
+            source::Source::open(&config.world).map_err(GameError::Service)?;
+        let store =
+            ChunkStore::open_with_generator(&config.world.path, config.world.seed, &generator)?;
+        let spawn = config.world.spawn;
+        let spawn_pos = ChunkPos::from_block(spawn[0].floor() as i32, spawn[2].floor() as i32);
+        let chunk = match store.load(spawn_pos)? {
+            Some(chunk) => chunk,
+            None => source.load(spawn_pos).map_err(GameError::Service)?,
+        };
+        for x in [
+            (spawn[0] - 0.3).floor() as i32,
+            (spawn[0] + 0.3).floor() as i32,
+        ] {
+            for z in [
+                (spawn[2] - 0.3).floor() as i32,
+                (spawn[2] + 0.3).floor() as i32,
+            ] {
+                let pos = ChunkPos::from_block(x, z);
+                let adjacent;
+                let terrain = if pos == spawn_pos {
+                    &chunk
+                } else {
+                    adjacent = match store.load(pos)? {
+                        Some(c) => c,
+                        None => source.load(pos).map_err(GameError::Service)?,
+                    };
+                    &adjacent
+                };
+                for y in spawn[1].floor() as u8..=(spawn[1] + 1.79).floor() as u8 {
+                    if terrain
+                        .block(x.rem_euclid(16) as u8, y, z.rem_euclid(16) as u8)?
+                        .id
+                        != 0
+                    {
+                        return Err(GameError::Service(
+                            "spawn configurado colide com terreno".into(),
+                        ));
+                    }
+                }
+            }
+        }
+        let workers = Workers::start(auth, store, source);
         let world = World::new(config.world.cache_mb * 1024 * 1024)?;
         let locale = Catalog::new(&config.language);
         let mut game = Self {
@@ -216,14 +277,21 @@ impl Game {
             decoded_bytes: 0,
             commands: VecDeque::new(),
             plugins: None,
+            lua,
             metrics,
             locale,
             config,
             tick: 0,
             events: GameEvents::default(),
         };
-        game.request_load(ChunkPos { x: 0, z: 0 });
+        game.request_load(game.spawn_chunk());
         Ok(game)
+    }
+    fn spawn_chunk(&self) -> ChunkPos {
+        ChunkPos::from_block(
+            self.config.world.spawn[0].floor() as i32,
+            self.config.world.spawn[2].floor() as i32,
+        )
     }
     /// Instala o runtime uma vez, antes de aceitar jogadores; não é hot reload.
     pub fn install_plugins(&mut self, plugins: PluginManager) -> Result<(), GameError> {
@@ -232,6 +300,15 @@ impl Game {
                 "runtime já instalado ou jogadores ativos".into(),
             ));
         }
+        if let Some(lua) = &self.lua {
+            for name in lua.command_names() {
+                if plugins.owns_command(name) {
+                    return Err(GameError::Service(format!(
+                        "comando registrado por runtimes diferentes: {name}"
+                    )));
+                }
+            }
+        }
         self.plugins = Some(plugins);
         Ok(())
     }
@@ -239,11 +316,110 @@ impl Game {
     pub fn plugin_manager(&mut self) -> Option<&mut PluginManager> {
         self.plugins.as_mut()
     }
-    fn wasm_cancelled(&mut self, event: &GameplayEvent<'_>, cancelled: bool) -> bool {
-        let Some(plugins) = self.plugins.as_mut() else {
-            return cancelled;
+    /// Processos Lua ativos, para observabilidade sem IPC bloqueante.
+    pub fn lua_active_count(&self) -> usize {
+        self.lua.as_ref().map_or(0, |lua| lua.active_count())
+    }
+    /// Enfileira comando Lua fora do tick; retorno true consome o comando registrado.
+    pub fn lua_command(&mut self, id: ConnectionId, name: &str) -> bool {
+        let Some(lua) = &self.lua else {
+            return false;
         };
-        let report = plugins.dispatch_gameplay(event, cancelled);
+        match lua.command(name, id.0) {
+            Ok(found) => found,
+            Err(error) => {
+                self.metrics.plugin_errors.inc();
+                tracing::error!(%error,runtime="lua","{}",self.locale.get("plugin_error"));
+                let message = self.locale.get("plugin_error").to_owned();
+                self.reply(id, &message);
+                true
+            }
+        }
+    }
+    fn lua_results(&mut self, tick: u64) {
+        let Some(lua) = &self.lua else {
+            return;
+        };
+        if let Err(error) = lua.tick(tick) {
+            self.metrics.plugin_errors.inc();
+            tracing::warn!(%error,runtime="lua","{}",self.locale.get("plugin_error"));
+        }
+        let dropped = lua.take_dropped_outputs();
+        if dropped > 0 {
+            self.metrics.plugin_errors.inc_by(dropped);
+            tracing::warn!(
+                runtime = "lua",
+                dropped,
+                "{}",
+                self.locale.get("plugin_error")
+            );
+        }
+        let output = lua.drain();
+        for result in output {
+            if result.failed {
+                self.metrics.plugin_errors.inc();
+                tracing::error!(plugin=%result.plugin,runtime="lua","{}",self.locale.get("plugin_error"));
+            }
+            for message in result.messages {
+                if result.sender != 0
+                    && self
+                        .players
+                        .get(&ConnectionId(result.sender))
+                        .is_some_and(|p| p.phase == Phase::Spawned)
+                {
+                    self.reply(ConnectionId(result.sender), &message);
+                }
+                tracing::info!(plugin=%result.plugin,%message,"lua_output");
+            }
+        }
+    }
+    fn wasm_cancelled(&mut self, event: &GameplayEvent<'_>, cancelled: bool) -> bool {
+        if self.plugins.is_none() {
+            return cancelled;
+        }
+        let snapshot = self
+            .players
+            .get(&ConnectionId(event.player().get()))
+            .and_then(|p| {
+                p.identity.as_ref().map(|identity| PlayerSnapshot {
+                    handle: event.player(),
+                    name: identity.name.clone(),
+                    position: [p.position.x, p.position.y, p.position.z],
+                    world: WorldHandle(std::num::NonZeroU64::new(1).expect("mundo da instância")),
+                })
+            });
+        let mut blocks = Vec::with_capacity(2);
+        if let Some(player) = &snapshot {
+            let feet = [
+                player.position[0].floor() as i32,
+                player.position[1].floor() as i32,
+                player.position[2].floor() as i32,
+            ];
+            let target = match event {
+                GameplayEvent::BlockBreak { position, .. }
+                | GameplayEvent::BlockPlace { position, .. } => *position,
+                _ => [feet[0], feet[1] - 1, feet[2]],
+            };
+            for position in [feet, target] {
+                if (0..128).contains(&position[1])
+                    && let Ok(block) = self
+                        .world
+                        .block(position[0], position[1] as u8, position[2])
+                {
+                    blocks.push(BlockSnapshot {
+                        position,
+                        id: block.id,
+                        data: block.data,
+                    });
+                }
+            }
+        }
+        let snapshot = snapshot.map(|player| EngineSnapshot { player, blocks });
+        let report = self
+            .plugins
+            .as_mut()
+            .expect("runtime presente")
+            .dispatch_with_snapshot(event, snapshot.as_ref(), cancelled);
         for (plugin, error) in report.errors {
             self.metrics.plugin_errors.inc();
             tracing::error!(%plugin, %error, "{}", self.locale.get("plugin_error"));
@@ -481,7 +657,7 @@ impl Game {
                             .values()
                             .filter(|p| p.identity.is_some())
                             .map(Player::center)
-                            .chain([ChunkPos { x: 0, z: 0 }])
+                            .chain([self.spawn_chunk()])
                             .collect();
                         if self.world.insert(chunk, &pinned).is_err() {
                             for id in self
@@ -522,7 +698,7 @@ impl Game {
                     self.blocked.insert(pos);
                     self.metrics.storage_errors.inc();
                     tracing::error!(x=pos.x,z=pos.z,%message,"{}",self.locale.get("storage_failed"));
-                    if pos == (ChunkPos { x: 0, z: 0 }) {
+                    if pos == self.spawn_chunk() {
                         return Err(GameError::Service(message));
                     }
                     for id in self
@@ -1239,6 +1415,7 @@ impl Game {
     /// Passo limitado: inputs, resultados dos workers, chunks e submissão de persistência.
     pub fn tick(&mut self, tick: u64) -> Result<(), GameError> {
         self.tick = tick;
+        self.lua_results(tick);
         if let Some(plugins) = self.plugins.as_mut() {
             plugins.begin_tick(tick);
         }
@@ -1257,8 +1434,10 @@ impl Game {
                     if self.players.len() >= self.config.network.max_sessions {
                         self.kick(id, "overloaded");
                     } else {
-                        self.players
-                            .insert(id, Player::new(tick, self.config.world.view_distance));
+                        let mut player = Player::new(tick, self.config.world.view_distance);
+                        let [x, y, z] = self.config.world.spawn;
+                        player.position = Position { x, y, z };
+                        self.players.insert(id, player);
                     }
                 }
                 Ok(NetworkEvent::Disconnected(id)) => self.cleanup(id),
@@ -1289,7 +1468,7 @@ impl Game {
         self.metrics.players_online.set(self.online() as i64);
         self.metrics.loaded_chunks.set(self.world.loaded() as i64);
         self.metrics
-            .set_ready(self.world.contains(ChunkPos { x: 0, z: 0 }));
+            .set_ready(self.world.contains(self.spawn_chunk()));
         Ok(())
     }
     /// Finaliza jogadores e drena gravações dentro de prazo, sem afirmar durabilidade se falhar.
@@ -1314,6 +1493,9 @@ impl Game {
             std::thread::sleep(Duration::from_millis(2));
         }
         let incomplete = !self.world.dirty().is_empty() || !self.saving.is_empty();
+        if let Some(lua) = &mut self.lua {
+            lua.shutdown();
+        }
         self.workers.shutdown().map_err(GameError::Service)?;
         self.metrics.players_online.set(0);
         self.metrics.loaded_chunks.set(0);

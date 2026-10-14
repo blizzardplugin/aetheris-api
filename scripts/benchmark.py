@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Mede idle da fundação release; não simula jogadores nem prova escala comercial."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -31,6 +32,8 @@ def bucket_bound(text, quantile):
 
 
 def run(duration):
+    binary = ROOT / "target/release/aetheris-server"
+    binary_sha256 = hashlib.sha256(binary.read_bytes()).hexdigest()
     port = free_port(socket.SOCK_STREAM)
     udp = free_port(socket.SOCK_DGRAM)
     config = (ROOT / "config/server.toml").read_text()
@@ -71,6 +74,7 @@ def run(duration):
             process.send_signal(signal.SIGTERM)
             assert process.wait(timeout=10) == 0
             result = {
+                "binary_sha256": binary_sha256,
                 "scenario": "idle, zero jogadores, mundo plano inicial, plugin hello-world assinando ticks, sem tráfego UDP",
                 "platform": platform.platform(), "logical_cpus_visible": os.cpu_count(),
                 "toolchain": "Rust 1.99.0", "profile": "release (thin LTO)",

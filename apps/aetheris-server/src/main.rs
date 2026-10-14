@@ -215,7 +215,7 @@ struct SimulationInputs {
     log_errors: tracing_appender::non_blocking::ErrorCounter,
 }
 fn simulation(
-    mut plugins: PluginManager,
+    plugins: PluginManager,
     metrics: Metrics,
     inputs: SimulationInputs,
 ) -> Result<(), ServerError> {
@@ -228,6 +228,7 @@ fn simulation(
         log_errors,
     } = inputs;
     let locale = Catalog::new(&language);
+    game.install_plugins(plugins)?;
     let mut clock = TickClock::new(Instant::now());
     let mut events = EventManager::<ServerTickEvent>::new(1024, 64);
     let mut scheduler = TaskScheduler::new(1024, 64, 64);
@@ -256,14 +257,21 @@ fn simulation(
             if command == "status" {
                 tracing::info!(
                     ticks = metrics.ticks(),
-                    plugins = plugins.active_count(),
+                    plugins = game
+                        .plugin_manager()
+                        .expect("runtime instalado")
+                        .active_count(),
                     players = game.online(),
                     chunks = game.loaded_chunks(),
                     ready_for_login = metrics.ready_for_login(),
                     "status"
                 );
             } else {
-                match plugins.command(&command) {
+                match game
+                    .plugin_manager()
+                    .expect("runtime instalado")
+                    .command(&command)
+                {
                     Ok(true) => {}
                     Ok(false) => tracing::warn!("{}", locale.get("unknown_command")),
                     Err(error) => {
@@ -274,9 +282,25 @@ fn simulation(
             }
         }
         for command in game.drain_commands() {
-            match plugins.command(&command.name) {
+            // Logs de eventos/console não pertencem à resposta deste comando de jogador.
+            for output in game
+                .plugin_manager()
+                .expect("runtime instalado")
+                .drain_output()
+            {
+                tracing::info!(plugin=%output.plugin,message=%output.message,"plugin_output");
+            }
+            match game
+                .plugin_manager()
+                .expect("runtime instalado")
+                .command(&command.name)
+            {
                 Ok(true) => {
-                    for output in plugins.drain_output() {
+                    for output in game
+                        .plugin_manager()
+                        .expect("runtime instalado")
+                        .drain_output()
+                    {
                         game.reply(command.sender, &output.message);
                         tracing::info!(plugin=%output.plugin,message=%output.message,"plugin_output");
                     }
@@ -296,14 +320,26 @@ fn simulation(
         for (owner, error) in report.failures {
             tracing::error!(owner=owner.0,%error,"event_error");
         }
-        for (plugin, error) in plugins.tick(clock.tick()) {
+        for (plugin, error) in game
+            .plugin_manager()
+            .expect("runtime instalado")
+            .tick(clock.tick())
+        {
             metrics.plugin_errors.inc();
             tracing::error!(%plugin,%error,"{}",locale.get("plugin_error"));
         }
-        for output in plugins.drain_output() {
+        for output in game
+            .plugin_manager()
+            .expect("runtime instalado")
+            .drain_output()
+        {
             tracing::info!(plugin=%output.plugin,message=%output.message,"plugin_output");
         }
-        metrics.plugins_loaded.set(plugins.active_count() as i64);
+        metrics.plugins_loaded.set(
+            game.plugin_manager()
+                .expect("runtime instalado")
+                .active_count() as i64,
+        );
         let dropped = log_errors.dropped_lines();
         metrics
             .log_dropped
@@ -344,7 +380,7 @@ fn simulation(
     if let Err(error) = game.shutdown() {
         failure.get_or_insert(ServerError::Game(error));
     }
-    for error in plugins.shutdown() {
+    for error in game.plugin_manager().expect("runtime instalado").shutdown() {
         metrics.plugin_errors.inc();
         tracing::error!(%error,"{}",locale.get("plugin_error"));
     }

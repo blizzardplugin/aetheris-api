@@ -1,0 +1,14 @@
+name = "AetherisExampleEvents"
+version = "1.0.0"
+author = "Aetheris Brasil"
+description = "Protege a área inicial e filtra chat com cancelamento síncrono em sandbox WASM"
+api_version = 1
+runtime = "wasm"
+[permissions]
+commands = false
+events = true
+filesystem = false
+network = false
+[limits]
+memory_mb = 2
+execution_fuel = 100000

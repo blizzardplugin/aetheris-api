@@ -1,5 +1,5 @@
 //! Sandbox sem WASI: combustível, memória, chamadas host limitadas e ciclo supervisionado.
-use aetheris_plugin_api::{Capabilities, Manifest};
+use aetheris_plugin_api::{Capabilities, GameplayEvent, GameplayEventKind, Manifest, PlayerHandle};
 use std::{collections::BTreeMap, io::Read, path::Path};
 use wasmtime::{
     Caller, Config, Engine, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder,
@@ -20,6 +20,9 @@ pub enum PluginError {
     /// Falha de compilação, instanciação ou trap.
     #[error("WASM: {0}")]
     Runtime(String),
+    /// Orçamento agregado esgotado; a instância saudável permanece habilitada.
+    #[error("cota de execução: {0}")]
+    Quota(String),
 }
 fn runtime(e: impl std::fmt::Display) -> PluginError {
     PluginError::Runtime(e.to_string().chars().take(2048).collect())
@@ -33,12 +36,30 @@ pub struct PluginOutput {
     /// Mensagem UTF-8 validada (máximo 1024 bytes).
     pub message: String,
 }
+/// Resultado síncrono; cancelamento é monotônico mesmo se um callback falhar.
+#[derive(Debug, Default)]
+pub struct EventDispatch {
+    /// Impede a decisão de gameplay após o retorno ao proprietário de simulação.
+    pub cancelled: bool,
+    /// Quantidade de callbacks efetivamente invocados.
+    pub executed: usize,
+    /// Erros limitados ao número de módulos ou a uma violação de cota global.
+    pub errors: Vec<(String, PluginError)>,
+}
+/// Teto global de callbacks de gameplay em um tick de simulação.
+pub const MAX_EVENT_CALLBACKS_PER_TICK: usize = 128;
+struct EventContext {
+    payload: Vec<u8>,
+    cancelled: bool,
+}
 struct HostState {
     limits: StoreLimits,
     permissions: Capabilities,
     messages: Vec<String>,
     commands: Vec<String>,
     tick: bool,
+    subscriptions: BTreeMap<GameplayEventKind, i16>,
+    event: Option<EventContext>,
     registration_open: bool,
 }
 fn text(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Option<String> {
@@ -60,6 +81,8 @@ pub struct Plugin {
     store: Store<HostState>,
     instance: Instance,
     enabled: bool,
+    callback_fuel_remaining: u64,
+    current_tick: Option<u64>,
 }
 impl Plugin {
     /// Compila módulo limitado e executa load/enable. Não aceita artefatos serializados externos.
@@ -133,6 +156,75 @@ impl Plugin {
                     },
                 )
                 .map_err(runtime)?;
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "subscribe_event",
+                    |mut c: Caller<'_, HostState>, id: i32, priority: i32| -> i32 {
+                        let Some(kind) = GameplayEventKind::from_id(id) else {
+                            return -1;
+                        };
+                        if !c.data().registration_open
+                            || !(-1000..=1000).contains(&priority)
+                            || c.data().subscriptions.contains_key(&kind)
+                        {
+                            return -1;
+                        }
+                        c.data_mut().subscriptions.insert(kind, priority as i16);
+                        0
+                    },
+                )
+                .map_err(runtime)?;
+            linker
+                .func_wrap("aetheris", "event_len", |c: Caller<'_, HostState>| -> i32 {
+                    c.data()
+                        .event
+                        .as_ref()
+                        .map_or(-1, |e| e.payload.len() as i32)
+                })
+                .map_err(runtime)?;
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "event_cancelled",
+                    |c: Caller<'_, HostState>| -> i32 {
+                        c.data()
+                            .event
+                            .as_ref()
+                            .map_or(-1, |e| i32::from(e.cancelled))
+                    },
+                )
+                .map_err(runtime)?;
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "event_read",
+                    |mut c: Caller<'_, HostState>, ptr: i32, capacity: i32| -> i32 {
+                        if ptr < 0 || !(0..=256).contains(&capacity) {
+                            return -1;
+                        }
+                        let Some(memory) = c.get_export("memory").and_then(|e| e.into_memory())
+                        else {
+                            return -1;
+                        };
+                        let (data, host) = memory.data_and_store_mut(&mut c);
+                        let Some(event) = &host.event else {
+                            return -1;
+                        };
+                        if (capacity as usize) < event.payload.len() {
+                            return -1;
+                        }
+                        let Some(end) = (ptr as usize).checked_add(event.payload.len()) else {
+                            return -1;
+                        };
+                        let Some(destination) = data.get_mut(ptr as usize..end) else {
+                            return -1;
+                        };
+                        destination.copy_from_slice(&event.payload);
+                        event.payload.len() as i32
+                    },
+                )
+                .map_err(runtime)?;
         }
         let limits = StoreLimitsBuilder::new()
             .memory_size(manifest.limits.memory_mb as usize * 1024 * 1024)
@@ -150,6 +242,8 @@ impl Plugin {
                 messages: Vec::new(),
                 commands: Vec::new(),
                 tick: false,
+                subscriptions: BTreeMap::new(),
+                event: None,
                 registration_open: true,
             },
         );
@@ -169,11 +263,14 @@ impl Plugin {
                 .get_typed_func::<(), ()>(&mut store, name)
                 .map_err(runtime)?;
         }
+        let callback_fuel_remaining = manifest.limits.execution_fuel.saturating_mul(4);
         let mut plugin = Self {
             manifest,
             store,
             instance,
             enabled: false,
+            callback_fuel_remaining,
+            current_tick: None,
         };
         plugin.hook("on_load")?;
         plugin.hook("on_enable")?;
@@ -187,6 +284,12 @@ impl Plugin {
             plugin
                 .instance
                 .get_typed_func::<i32, ()>(&mut plugin.store, "on_command")
+                .map_err(runtime)?;
+        }
+        if !plugin.store.data().subscriptions.is_empty() {
+            plugin
+                .instance
+                .get_typed_func::<(i32, i64), i32>(&mut plugin.store, "on_event")
                 .map_err(runtime)?;
         }
         plugin.enabled = true;
@@ -209,29 +312,59 @@ impl Plugin {
         // Destruction of the store releases all memory even if cleanup itself traps.
         self.store.data_mut().commands.clear();
         self.store.data_mut().tick = false;
+        self.store.data_mut().subscriptions.clear();
+        self.store.data_mut().event = None;
     }
     /// Snapshot somente de estado operacional, sem ponteiros para memória do host.
     pub fn enabled(&self) -> bool {
         self.enabled
     }
-    /// Executa callback de tick com combustível independente.
+    /// Renova cota agregada uma vez por tick; índice antigo nunca renova combustível.
+    pub fn begin_tick(&mut self, tick: u64) {
+        if self.current_tick.is_none_or(|current| tick > current) {
+            self.current_tick = Some(tick);
+            self.callback_fuel_remaining = self.manifest.limits.execution_fuel.saturating_mul(4);
+        }
+    }
+    fn prepare_callback(&mut self) -> Result<u64, PluginError> {
+        let allowance = self.manifest.limits.execution_fuel;
+        // Admission reserves a full call, so aggregate exhaustion never masquerades as a trap.
+        if self.callback_fuel_remaining < allowance {
+            return Err(PluginError::Quota(
+                "orçamento agregado por tick não cobre outra chamada".into(),
+            ));
+        }
+        self.store.set_fuel(allowance).map_err(runtime)?;
+        Ok(allowance)
+    }
+    fn finish_callback<T>(
+        &mut self,
+        allowance: u64,
+        result: Result<T, PluginError>,
+    ) -> Result<T, PluginError> {
+        let remaining = self.store.get_fuel().map_err(runtime)?;
+        self.callback_fuel_remaining = self
+            .callback_fuel_remaining
+            .saturating_sub(allowance.saturating_sub(remaining));
+        if result.is_err() {
+            self.fail();
+        }
+        result
+    }
+    /// Executa callback de tick com teto por chamada e orçamento agregado compartilhado.
     pub fn tick(&mut self, tick: u64) -> Result<(), PluginError> {
         if !self.enabled || !self.store.data().tick {
             return Ok(());
         }
-        self.store
-            .set_fuel(self.manifest.limits.execution_fuel)
-            .map_err(runtime)?;
+        self.begin_tick(tick);
+        let allowance = self.prepare_callback()?;
         let result = self
             .instance
             .get_typed_func::<i64, ()>(&mut self.store, "on_tick")
             .map_err(runtime)?
             .call(&mut self.store, tick as i64)
             .map_err(runtime);
-        if result.is_err() {
-            self.fail();
-        }
-        result
+        self.finish_callback(allowance, result)
     }
     /// Executa comando sem argumentos nesta versão do ABI.
     pub fn command(&mut self, name: &str) -> Result<bool, PluginError> {
@@ -241,19 +374,45 @@ impl Plugin {
         let Some(id) = self.store.data().commands.iter().position(|s| s == name) else {
             return Ok(false);
         };
-        self.store
-            .set_fuel(self.manifest.limits.execution_fuel)
-            .map_err(runtime)?;
+        let allowance = self.prepare_callback()?;
         let result = self
             .instance
             .get_typed_func::<i32, ()>(&mut self.store, "on_command")
             .map_err(runtime)?
             .call(&mut self.store, id as i32)
             .map_err(runtime);
-        if result.is_err() {
-            self.fail();
-        }
-        result.map(|()| true)
+        self.finish_callback(allowance, result).map(|()| true)
+    }
+    fn gameplay(
+        &mut self,
+        kind: GameplayEventKind,
+        player: PlayerHandle,
+        payload: &[u8],
+        cancelled: bool,
+    ) -> Result<bool, PluginError> {
+        let allowance = self.prepare_callback()?;
+        self.store.data_mut().event = Some(EventContext {
+            payload: payload.to_vec(),
+            cancelled,
+        });
+        let result = self
+            .instance
+            .get_typed_func::<(i32, i64), i32>(&mut self.store, "on_event")
+            .map_err(runtime)
+            .and_then(|callback| {
+                callback
+                    .call(&mut self.store, (kind as i32, player.get() as i64))
+                    .map_err(runtime)
+            })
+            .and_then(|decision| match decision {
+                0 => Ok(false),
+                1 => Ok(true),
+                _ => Err(PluginError::Contract(
+                    "on_event retornou decisão diferente de 0 ou 1".into(),
+                )),
+            });
+        self.store.data_mut().event = None;
+        self.finish_callback(allowance, result)
     }
     /// Libera registros e executa ambos hooks, mesmo após falha no primeiro.
     pub fn shutdown(&mut self) -> Result<(), PluginError> {
@@ -265,6 +424,8 @@ impl Plugin {
         self.enabled = false;
         self.store.data_mut().commands.clear();
         self.store.data_mut().tick = false;
+        self.store.data_mut().subscriptions.clear();
+        self.store.data_mut().event = None;
         let unload = self.hook("on_unload");
         disable.and(unload)
     }
@@ -284,6 +445,8 @@ impl Plugin {
 pub struct PluginManager {
     engine: Engine,
     plugins: BTreeMap<String, Plugin>,
+    current_tick: Option<u64>,
+    event_callbacks_remaining: usize,
 }
 impl PluginManager {
     /// Compilação sem threads Wasm, sem WASI e com stack limitada.
@@ -293,6 +456,8 @@ impl PluginManager {
         Ok(Self {
             engine: Engine::new(&config).map_err(runtime)?,
             plugins: BTreeMap::new(),
+            current_tick: None,
+            event_callbacks_remaining: MAX_EVENT_CALLBACKS_PER_TICK,
         })
     }
     /// Lê módulo/manifesto e carrega; erros são propagados ao operador.
@@ -353,10 +518,87 @@ impl PluginManager {
     }
     /// Executa ticks em ordem lexical de nome e informa falhas contidas.
     pub fn tick(&mut self, tick: u64) -> Vec<(String, PluginError)> {
+        self.begin_tick(tick);
         self.plugins
             .iter_mut()
             .filter_map(|(name, p)| p.tick(tick).err().map(|e| (name.clone(), e)))
             .collect()
+    }
+    /// Renova cotas antes de drenar inputs, no mesmo proprietário de simulação do dispatch.
+    pub fn begin_tick(&mut self, tick: u64) {
+        if self.current_tick.is_none_or(|current| tick > current) {
+            self.current_tick = Some(tick);
+            self.event_callbacks_remaining = MAX_EVENT_CALLBACKS_PER_TICK;
+            for plugin in self.plugins.values_mut() {
+                plugin.begin_tick(tick);
+            }
+        }
+    }
+    /// Despacha por prioridade crescente/nome lexical, sem async ou ponteiros do motor.
+    /// Trap, retorno inválido ou cota cancelam a ação; somente traps desativam o módulo.
+    pub fn dispatch_gameplay(
+        &mut self,
+        event: &GameplayEvent<'_>,
+        already_cancelled: bool,
+    ) -> EventDispatch {
+        let mut report = EventDispatch {
+            cancelled: already_cancelled,
+            ..EventDispatch::default()
+        };
+        let payload = match event.payload() {
+            Ok(payload) => payload,
+            Err(error) => {
+                report.cancelled = true;
+                report
+                    .errors
+                    .push(("host".into(), PluginError::Contract(error.to_string())));
+                return report;
+            }
+        };
+        let kind = event.kind();
+        let mut listeners: Vec<_> = self
+            .plugins
+            .iter()
+            .filter_map(|(name, plugin)| {
+                if !plugin.enabled {
+                    return None;
+                }
+                plugin
+                    .store
+                    .data()
+                    .subscriptions
+                    .get(&kind)
+                    .map(|priority| (*priority, name.clone()))
+            })
+            .collect();
+        listeners.sort();
+        for (_, name) in listeners {
+            if self.event_callbacks_remaining == 0 {
+                report.cancelled = true;
+                report.errors.push((
+                    name,
+                    PluginError::Quota("máximo 128 callbacks de gameplay por tick".into()),
+                ));
+                break;
+            }
+            self.event_callbacks_remaining -= 1;
+            let result = self
+                .plugins
+                .get_mut(&name)
+                .expect("assinatura pertence a módulo presente")
+                .gameplay(kind, event.player(), &payload, report.cancelled);
+            if !matches!(&result, Err(PluginError::Quota(_))) {
+                report.executed += 1;
+            }
+            match result {
+                Ok(cancelled) => report.cancelled |= cancelled,
+                Err(error) => {
+                    report.cancelled = true;
+                    report.errors.push((name, error));
+                }
+            }
+        }
+        report
     }
     /// Roteia comando globalmente único.
     pub fn command(&mut self, name: &str) -> Result<bool, PluginError> {
@@ -397,6 +639,287 @@ mod tests {
         toml::from_str(include_str!("../../../plugins/hello-world/plugin.toml")).unwrap()
     }
     const HELLO: &[u8] = include_bytes!("../../../plugins/hello-world/plugin.wat");
+    fn event_module(kind: i32, priority: i32, body: &str) -> String {
+        format!(
+            r#"(module
+            (import "aetheris" "subscribe_event" (func $subscribe (param i32 i32) (result i32)))
+            (import "aetheris" "event_len" (func $len (result i32)))
+            (import "aetheris" "event_read" (func $read (param i32 i32) (result i32)))
+            (import "aetheris" "event_cancelled" (func $cancelled (result i32)))
+            (import "aetheris" "log" (func $log (param i32 i32) (result i32)))
+            (memory (export "memory") 1)
+            (data (i32.const 0) "listener")
+            (func (export "on_load"))
+            (func (export "on_enable")
+                call $len i32.const -1 i32.ne if unreachable end
+                i32.const {kind} i32.const {priority} call $subscribe i32.const 0 i32.ne if unreachable end)
+            (func (export "on_event") (param i32 i64) (result i32) {body})
+            (func (export "on_disable") call $len i32.const -1 i32.ne if unreachable end) (func (export "on_unload"))
+            (func (export "on_error") call $len i32.const -1 i32.ne if unreachable end))"#
+        )
+    }
+    fn chat() -> GameplayEvent<'static> {
+        GameplayEvent::Chat {
+            player: PlayerHandle::new(1).unwrap(),
+            message: "Olá",
+        }
+    }
+    #[test]
+    fn real_gameplay_plugin_reads_payload_and_cancels_only_its_policy() {
+        let mut manager = PluginManager::new().unwrap();
+        let metadata =
+            toml::from_str(include_str!("../../../plugins/example-events/plugin.toml")).unwrap();
+        manager
+            .install(
+                metadata,
+                include_bytes!("../../../plugins/example-events/plugin.wat"),
+            )
+            .unwrap();
+        let player = PlayerHandle::new(7).unwrap();
+        assert!(!manager.dispatch_gameplay(&chat(), false).cancelled);
+        assert!(
+            manager
+                .dispatch_gameplay(
+                    &GameplayEvent::Chat {
+                        player,
+                        message: "bloquear: teste"
+                    },
+                    false
+                )
+                .cancelled
+        );
+        assert!(
+            manager
+                .dispatch_gameplay(
+                    &GameplayEvent::BlockBreak {
+                        player,
+                        position: [0, 3, 0]
+                    },
+                    false
+                )
+                .cancelled
+        );
+        assert!(
+            manager
+                .dispatch_gameplay(
+                    &GameplayEvent::BlockPlace {
+                        player,
+                        position: [2, 4, 2],
+                        block: 1
+                    },
+                    false
+                )
+                .cancelled
+        );
+        assert!(
+            !manager
+                .dispatch_gameplay(
+                    &GameplayEvent::BlockPlace {
+                        player,
+                        position: [3, 4, 2],
+                        block: 1
+                    },
+                    false
+                )
+                .cancelled
+        );
+        assert!(manager.dispatch_gameplay(&chat(), true).cancelled);
+    }
+    #[test]
+    fn event_trap_fuel_and_invalid_decision_cancel_and_unsubscribe() {
+        for body in ["unreachable", "(loop br 0) i32.const 0", "i32.const 2"] {
+            let mut manager = PluginManager::new().unwrap();
+            manager
+                .install(manifest(), event_module(1, 0, body).as_bytes())
+                .unwrap();
+            let result = manager.dispatch_gameplay(&chat(), false);
+            assert!(result.cancelled);
+            assert_eq!(result.errors.len(), 1);
+            assert_eq!(manager.active_count(), 0);
+            assert_eq!(manager.dispatch_gameplay(&chat(), false).executed, 0);
+            manager.install(manifest(), HELLO).unwrap();
+            assert!(manager.command("ola").unwrap());
+        }
+    }
+    #[test]
+    fn event_capability_pointer_registration_and_context_are_bounded() {
+        let mut manager = PluginManager::new().unwrap();
+        let wasm = event_module(1, 0, "i32.const -1 i32.const 256 call $read i32.const -1 i32.ne if unreachable end
+            i32.const 100 i32.const 1 call $read i32.const -1 i32.ne if unreachable end
+            i32.const 100 i32.const 256 call $read call $len i32.ne if unreachable end
+            i32.const 2 i32.const 0 call $subscribe i32.const -1 i32.ne if unreachable end i32.const 0");
+        let mut metadata = manifest();
+        metadata.permissions.events = false;
+        assert!(manager.install(metadata, wasm.as_bytes()).is_err());
+        manager.install(manifest(), wasm.as_bytes()).unwrap();
+        assert!(manager.dispatch_gameplay(&chat(), false).errors.is_empty());
+        let invalid = event_module(6, 0, "i32.const 0");
+        assert!(manager.install(manifest(), invalid.as_bytes()).is_err());
+        let priority = event_module(1, 1001, "i32.const 0");
+        assert!(manager.install(manifest(), priority.as_bytes()).is_err());
+        assert!(manager.shutdown().is_empty());
+    }
+    #[test]
+    fn movement_and_command_snapshots_use_the_declared_wire_layout() {
+        let player = PlayerHandle::new(u64::MAX).unwrap();
+        let mut manager = PluginManager::new().unwrap();
+        let movement = event_module(
+            4,
+            0,
+            "i32.const 64 i32.const 256 call $read i32.const 12 i32.ne if unreachable end
+            i32.const 68 f32.load f32.const 4.0 f32.ne if unreachable end i32.const 1",
+        );
+        manager.install(manifest(), movement.as_bytes()).unwrap();
+        let result = manager.dispatch_gameplay(
+            &GameplayEvent::Move {
+                player,
+                position: [0.5, 4.0, -2.0],
+            },
+            false,
+        );
+        assert!(result.cancelled);
+        assert!(result.errors.is_empty());
+        let command = event_module(
+            5,
+            0,
+            "i32.const 64 i32.const 256 call $read i32.const 3 i32.ne if unreachable end
+            i32.const 64 i32.load8_u i32.const 111 i32.ne if unreachable end i32.const 1",
+        );
+        manager.install(manifest(), command.as_bytes()).unwrap();
+        let result = manager.dispatch_gameplay(
+            &GameplayEvent::Command {
+                player,
+                command: "ola",
+            },
+            false,
+        );
+        assert!(result.cancelled);
+        assert!(result.errors.is_empty());
+    }
+    #[test]
+    fn priority_order_and_cancellation_are_deterministic_and_monotonic() {
+        let mut manager = PluginManager::new().unwrap();
+        let mut first = manifest();
+        first.name = "Zulu".into();
+        let mut second = manifest();
+        second.name = "Alpha".into();
+        let cancel = event_module(
+            1,
+            -1,
+            "call $cancelled i32.const 0 i32.ne if unreachable end i32.const 0 i32.const 8 call $log drop i32.const 1",
+        );
+        let observe = event_module(
+            1,
+            1,
+            "call $cancelled i32.const 1 i32.ne if unreachable end i32.const 0 i32.const 8 call $log drop i32.const 0",
+        );
+        manager.install(second, observe.as_bytes()).unwrap();
+        manager.install(first, cancel.as_bytes()).unwrap();
+        let report = manager.dispatch_gameplay(&chat(), false);
+        assert!(report.cancelled);
+        assert!(report.errors.is_empty());
+        assert_eq!(report.executed, 2);
+        assert_eq!(manager.active_count(), 2);
+    }
+    #[test]
+    fn global_event_budget_renews_only_on_a_new_monotonic_tick() {
+        let mut manager = PluginManager::new().unwrap();
+        manager
+            .install(manifest(), event_module(1, 0, "i32.const 0").as_bytes())
+            .unwrap();
+        manager.begin_tick(10);
+        for _ in 0..MAX_EVENT_CALLBACKS_PER_TICK {
+            assert!(!manager.dispatch_gameplay(&chat(), false).cancelled);
+        }
+        assert!(manager.dispatch_gameplay(&chat(), false).cancelled);
+        assert_eq!(manager.active_count(), 1);
+        manager.begin_tick(10);
+        manager.begin_tick(9);
+        assert!(manager.dispatch_gameplay(&chat(), false).cancelled);
+        manager.begin_tick(11);
+        assert!(!manager.dispatch_gameplay(&chat(), false).cancelled);
+    }
+    #[test]
+    fn callback_fuel_is_shared_by_event_command_and_tick() {
+        let mut manager = PluginManager::new().unwrap();
+        let wasm = String::from_utf8(HELLO.to_vec()).unwrap()
+            .replace("(memory (export \"memory\") 1)",
+                "(import \"aetheris\" \"subscribe_event\" (func $event (param i32 i32) (result i32))) (memory (export \"memory\") 1)")
+            .replace("(func (export \"on_enable\")", "(func (export \"on_enable\") i32.const 1 i32.const 0 call $event drop")
+            .replace("(func (export \"on_disable\"))", "(func (export \"on_event\") (param i32 i64) (result i32) i32.const 0) (func (export \"on_disable\"))");
+        manager.install(manifest(), wasm.as_bytes()).unwrap();
+        manager.begin_tick(5);
+        let initial = manager
+            .plugins
+            .values()
+            .next()
+            .unwrap()
+            .callback_fuel_remaining;
+        assert!(!manager.dispatch_gameplay(&chat(), false).cancelled);
+        let after_event = manager
+            .plugins
+            .values()
+            .next()
+            .unwrap()
+            .callback_fuel_remaining;
+        assert!(manager.command("ola").unwrap());
+        let after_command = manager
+            .plugins
+            .values()
+            .next()
+            .unwrap()
+            .callback_fuel_remaining;
+        assert!(manager.tick(5).is_empty());
+        let after_tick = manager
+            .plugins
+            .values()
+            .next()
+            .unwrap()
+            .callback_fuel_remaining;
+        assert!(initial > after_event && after_event > after_command && after_command > after_tick);
+        manager.begin_tick(5);
+        assert_eq!(
+            manager
+                .plugins
+                .values()
+                .next()
+                .unwrap()
+                .callback_fuel_remaining,
+            after_tick
+        );
+        manager.begin_tick(6);
+        assert_eq!(
+            manager
+                .plugins
+                .values()
+                .next()
+                .unwrap()
+                .callback_fuel_remaining,
+            initial
+        );
+    }
+    #[test]
+    fn aggregate_fuel_exhaustion_rejects_new_calls_without_disabling_a_healthy_plugin() {
+        let mut manager = PluginManager::new().unwrap();
+        let mut metadata = manifest();
+        metadata.limits.execution_fuel = 100;
+        manager.install(metadata, HELLO).unwrap();
+        let mut quota_observed = false;
+        for _ in 0..512 {
+            match manager.command("ola") {
+                Ok(true) => {}
+                Err(PluginError::Quota(_)) => {
+                    quota_observed = true;
+                    break;
+                }
+                other => panic!("resultado inesperado: {other:?}"),
+            }
+        }
+        assert!(quota_observed);
+        assert_eq!(manager.active_count(), 1);
+        manager.begin_tick(1);
+        assert!(manager.command("ola").unwrap());
+    }
     #[test]
     fn start_function_is_metered_and_traps_are_contained() {
         let mut manager = PluginManager::new().unwrap();

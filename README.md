@@ -6,6 +6,8 @@ Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, aplicaçã
 
 Disponível: tick 20 TPS alvo, ES384, skin, mundo persistente com cache limitado, spawn/movimento validado, chat, seleção de inventário, nove blocos criativos, quebra/colocação, eventos canceláveis, WASM com cotas e métricas. Consulte o [estado de implementação](docs/IMPLEMENTATION_STATUS.md).
 
+A ABI WASM v1 agora oferece Chat, BlockBreak, BlockPlace, Move e Command síncronos/canceláveis, com PlayerHandle opaco e snapshots limitados. O plugin [example-events](plugins/example-events/plugin.wat) protege a área inicial e filtra chat; é opcional e não está habilitado na configuração padrão. Callbacks não recebem referências de memória ou acesso arbitrário ao mundo.
+
 ## Compilar e executar
 
 Rust 1.99.0, linker C e Python para testes. No ambiente cloud: `source scripts/dev-env.sh` ativa ferramentas retidas.
@@ -30,6 +32,14 @@ bash scripts/check.sh
 
 O cliente sintético usa cryptography somente nos testes; o motor não depende de Python. Verifica assinatura inválida, spawn de 25 chunks, chat/comando WASM, autoridade de movimento, blocos, disconnect e recuperação após novo processo. Testes do cliente original são um marco separado.
 
+O [procedimento do cliente original](docs/compatibility/ORIGINAL_CLIENT.md) inclui relay UDP sanitizado. A captura registra fases/IDs, sem JWT, skin ou conteúdo de chat, e exige confirmação visual/manual para aceitar compatibilidade.
+
+## Ferramentas do operador
+
+`aetheris-cli license init/import/status` cria identificação de instância e verifica respostas ES384, expiração, revogação e grace offline. As raízes públicas pertencem ao emissor do operador: não há chave fictícia nem ativação HTTP/política comercial aplicada ao servidor. [Contrato e comandos](docs/licensing/SIGNED_LICENSE.md).
+
+A CLI também oferece `world inspect` para leitura Anvil histórica limitada, sem alterar arquivos nem carregar o mundo no servidor. [Comandos](docs/cli/COMMANDS.md) e [restrições do formato](docs/storage/ANVIL.md).
+
 ## Hospedagem
 
 ```bash
@@ -43,7 +53,7 @@ O build usa uma base Debian bookworm para não depender da glibc da máquina clo
 - [Pesquisa histórica](docs/protocol/MCPE_0_15_10.md)
 - [ABI WASM](docs/plugin-api/ABI_V1.md)
 - [Compatibilidade PocketMine](docs/POCKETMINE_COMPATIBILITY.md)
-- [Medições do núcleo com mundo](docs/benchmarks/PLAYABLE_FOUNDATION.md)
+- [Medições após eventos WASM](docs/benchmarks/API_EVENTS.md)
 - [Roteiro](docs/ROADMAP.md)
 
 Não há SLA, certificações, benchmark PocketMine ou licença comercial final publicados.

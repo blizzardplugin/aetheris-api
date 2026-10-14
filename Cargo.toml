@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/*", "apps/aetheris-server"]
+members = ["crates/*", "apps/*"]
 resolver = "2"
 
 [workspace.package]

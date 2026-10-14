@@ -1,0 +1,11 @@
+# Exemplo de configuração da CLI; não habilita licenciamento no servidor.
+# Copie para um arquivo do operador e preencha SOMENTE a chave pública real.
+# Nenhuma chave privada, credencial ou token deve estar neste arquivo.
+issuer = "identificador-do-seu-emissor"
+# SPKI DER P-384 em base64 padrão, uma a quatro raízes. Vazio falha explicitamente.
+trusted_spki = []
+# Caminho relativo a este TOML; --data na CLI sobrescreve esse valor.
+data_path = "../data/licensing"
+max_offline_grace_seconds = 86400
+clock_skew_seconds = 60
+language = "pt-BR"

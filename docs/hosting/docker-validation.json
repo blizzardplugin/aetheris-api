@@ -1,11 +1,14 @@
 {
   "image": "aetheris-enterprise:local",
+  "image_id": "sha256:32c18f453eed27f8ac3b8f4563217da1a5f22e747092429c704f4dcffab6c8d7",
   "checks": [
     {
       "container": "Docker default",
       "result": "PASS",
       "login_and_world": "PASS",
       "graceful_shutdown": "PASS",
+      "cli_license_init": "PASS",
+      "cli_anvil_inspect": "PASS",
       "operator_config_preserved": "N/A"
     },
     {
@@ -13,13 +16,13 @@
       "result": "PASS",
       "login_and_world": "PASS",
       "graceful_shutdown": "PASS",
+      "cli_license_init": "PASS",
+      "cli_anvil_inspect": "PASS",
       "operator_config_preserved": "PASS"
     }
   ],
-  "panel_wings": "NOT VERIFIED",
-  "real_mcpe_client": "NOT VERIFIED",
-  "image_id": "sha256:ff0c39a7bdcee5b5df11bd4bec751d067846ffed04f63df31ac4d6775f0d0935",
   "memory_limit_bytes": 536870912,
   "cpu_limit_cores": 2,
-  "native_checks_binary_sha256": "1f219acc541aec9e1e6f810fadb0ecea95945807c61d09b5fc1c974cb5ec20de"
+  "panel_wings": "NOT VERIFIED",
+  "real_mcpe_client": "NOT VERIFIED"
 }

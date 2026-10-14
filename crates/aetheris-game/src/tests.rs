@@ -155,3 +155,113 @@ fn invalid_batch_consumes_budget_and_cleans_up_only_its_sender() {
     assert!(!game.players.contains_key(&id));
     game.shutdown().unwrap();
 }
+
+#[test]
+fn wasm_gameplay_cancellation_preserves_blocks_and_stops_chat() {
+    let (_dir, mut game, _side) = setup();
+    let mut plugins = PluginManager::new().unwrap();
+    let root = std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../plugins/example-events"
+    ));
+    plugins
+        .load_files(&root.join("plugin.toml"), &root.join("plugin.wat"))
+        .unwrap();
+    game.install_plugins(plugins).unwrap();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    game.tick = 50;
+    game.plugin_manager().unwrap().begin_tick(50);
+    game.break_block(id, 0, 3, 0);
+    assert_eq!(game.block(0, 3, 0).unwrap().id, 2);
+    assert!(game.world.dirty().is_empty());
+    let messages = game.output.len();
+    game.chat(id, "bloquear: não publicar".into());
+    assert_eq!(game.output.len(), messages);
+    game.tick += 20;
+    game.plugin_manager().unwrap().begin_tick(70);
+    game.chat(id, "mensagem permitida".into());
+    assert!(game.output.len() > messages);
+    game.break_block(id, 3, 3, 0);
+    assert_eq!(game.block(3, 3, 0).unwrap().id, 0);
+    assert_eq!(game.plugin_manager().unwrap().active_count(), 1);
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn legacy_actions_validate_sender_and_never_grant_position() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    let action = game::PlayerAction {
+        entity: 0,
+        action: game::PlayerActionKind::StartSprint,
+        x: i32::MAX,
+        y: i32::MAX,
+        z: i32::MAX,
+        face: -1,
+    };
+    let before = game.player_position(id).unwrap();
+    game.input(id, ClientPacket::PlayerAction(action));
+    assert_eq!(game.players[&id].flags, game::ENTITY_FLAG_SPRINTING);
+    assert_eq!(game.player_position(id).unwrap(), before);
+    game.input(
+        id,
+        ClientPacket::PlayerAction(game::PlayerAction {
+            action: game::PlayerActionKind::Jump,
+            ..action
+        }),
+    );
+    assert_eq!(game.player_position(id).unwrap(), before);
+    game.input(
+        id,
+        ClientPacket::Animate(game::Animation {
+            action: game::Animation::ARM_SWING,
+            entity: 999,
+        }),
+    );
+    assert!(!game.players.contains_key(&id));
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn native_move_listener_spends_the_final_authoritative_distance() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    game.tick = 50;
+    game.events
+        .movement
+        .register(PluginId(1), 0, false, |event| {
+            event.to.x += 0.3;
+            Ok(())
+        })
+        .unwrap();
+    let movement = Movement {
+        entity: 0,
+        position: Position {
+            x: 0.9,
+            y: 5.62,
+            z: 0.5,
+        },
+        yaw: 0.0,
+        body_yaw: 0.0,
+        pitch: 0.0,
+        mode: 0,
+        on_ground: false,
+    };
+    game.move_player(id, movement);
+    assert!((game.player_position(id).unwrap().x - 1.2).abs() < 0.001);
+    game.move_player(
+        id,
+        Movement {
+            position: Position {
+                x: 1.2,
+                ..movement.position
+            },
+            ..movement
+        },
+    );
+    assert!((game.player_position(id).unwrap().x - 1.2).abs() < 0.001);
+    game.shutdown().unwrap();
+}

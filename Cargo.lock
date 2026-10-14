@@ -18,6 +18,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "aetheris-anvil"
+version = "0.1.0"
+dependencies = [
+ "aetheris-world",
+ "flate2",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "aetheris-auth"
 version = "0.1.0"
 dependencies = [
@@ -28,6 +38,24 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+ "uuid",
+]
+
+[[package]]
+name = "aetheris-cli"
+version = "0.1.0"
+dependencies = [
+ "aetheris-anvil",
+ "aetheris-licensing",
+ "aetheris-world",
+ "base64",
+ "flate2",
+ "p384",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "toml",
  "uuid",
 ]
 
@@ -59,6 +87,7 @@ dependencies = [
  "aetheris-network",
  "aetheris-observability",
  "aetheris-plugin-api",
+ "aetheris-plugin-wasm",
  "aetheris-protocol",
  "aetheris-storage",
  "aetheris-world",
@@ -69,6 +98,19 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "aetheris-licensing"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "p384",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
  "uuid",
 ]
 

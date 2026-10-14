@@ -1,0 +1,54 @@
+{
+  "date_utc": "2026-10-14",
+  "rust": {
+    "passed": 113,
+    "failed": 0,
+    "ignored": 0
+  },
+  "formatter": "PASS",
+  "clippy_workspace_all_targets": "PASS",
+  "release_build": "PASS",
+  "server_sha256": "6240f1fbd079160ae883c5028cbf0e8ae80bfc68f5b1ab777456dcc07d6d2a2c",
+  "cli_sha256": "55705cbba30be3c948a7ac4b8ec861a137be17d442b67f21eef319c42007b1b5",
+  "capture_python_tests": {
+    "passed": 11,
+    "failed": 0
+  },
+  "functional_smokes": {
+    "http_raknet": "PASS",
+    "signed_login_world_gameplay": "PASS",
+    "wasm_events_trap_persistence_no_diagnostic_leak": "PASS",
+    "relay_sanitized": "PASS",
+    "start_wrapper": "PASS"
+  },
+  "docker": {
+    "image": "aetheris-enterprise:local",
+    "image_id": "sha256:32c18f453eed27f8ac3b8f4563217da1a5f22e747092429c704f4dcffab6c8d7",
+    "checks": [
+      {
+        "container": "Docker default",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "operator_config_preserved": "PASS"
+      }
+    ],
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "panel_wings": "NOT VERIFIED",
+    "real_mcpe_client": "NOT VERIFIED"
+  },
+  "original_client": "BLOCKED / NOT VERIFIED",
+  "ci_remote": "NOT VERIFIED"
+}

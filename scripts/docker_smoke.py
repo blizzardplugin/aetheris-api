@@ -63,6 +63,12 @@ def scenario(image, panel):
             assert http(port, "/api/v1/status")[0] == 401
             status = json.loads(http(port, "/api/v1/status", token)[1])
             assert status["ready_for_login"] and not status["client_compatibility_verified"]
+            initialized = json.loads(docker("exec", name, "/usr/local/bin/aetheris-cli", "license", "init", "--data", "/tmp/aetheris-license-test", "--json"))
+            assert initialized["license_state"] is None and not initialized["server_policy_applied"]
+            region = path / "region.mca"; region.write_bytes(bytes(8192)); region.chmod(0o444)
+            docker("cp", str(region), name + ":/tmp/aetheris-region-test.mca")
+            inspected = json.loads(docker("exec", name, "/usr/local/bin/aetheris-cli", "world", "inspect", "--region", "/tmp/aetheris-region-test.mca", "--region-x", "0", "--region-z", "0", "--chunk-x", "0", "--chunk-z", "0", "--json"))
+            assert inspected["read_only"] and not inspected["chunk_present"] and not inspected["server_world_loading_implemented"]
             client = Client(udp); client.handshake(); client.application(login(root, name="DockerBR"))
             client.until(lambda: any(p == b"\x02\x00\x00\x00\x03" for p in client.records), seconds=10)
             assert len(chunks(client)) == 25
@@ -73,7 +79,7 @@ def scenario(image, panel):
                 copy = path / "preserved.toml"
                 docker("cp", name + ":/home/container/config/server.toml", str(copy))
                 assert copy.read_text() == config, "launcher sobrescreveu configuração do operador"
-            return {"container": "Pterodactyl launcher" if panel else "Docker default", "result": "PASS", "login_and_world": "PASS", "graceful_shutdown": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
+            return {"container": "Pterodactyl launcher" if panel else "Docker default", "result": "PASS", "login_and_world": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
         except Exception:
             if created:
                 # Não imprime inspect/env; logs do motor não incluem JWT ou token.
@@ -91,4 +97,4 @@ if __name__ == "__main__":
     parser.add_argument("--image", default="aetheris-enterprise:local")
     args = parser.parse_args()
     results = [scenario(args.image, False), scenario(args.image, True)]
-    print(json.dumps({"image": args.image, "checks": results, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))
+    print(json.dumps({"image": args.image, "image_id": docker("image", "inspect", "--format", "{{.Id}}", args.image), "checks": results, "memory_limit_bytes": 512 * 1024 * 1024, "cpu_limit_cores": 2, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))

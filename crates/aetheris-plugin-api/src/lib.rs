@@ -8,13 +8,165 @@ pub const API_VERSION: u32 = 1;
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct PluginId(pub u64);
 
+/// Identidade opaca de jogador, atribuída pelo servidor e não reutilizada nesta instância.
+/// Não é endereço de memória e não concede acesso a estado fora do callback corrente.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct PlayerHandle(std::num::NonZeroU64);
+impl PlayerHandle {
+    /// Constrói um handle a partir do ConnectionId autoritativo; zero não representa jogador.
+    pub fn new(connection_id: u64) -> Option<Self> {
+        std::num::NonZeroU64::new(connection_id).map(Self)
+    }
+    /// Valor opaco transportado por i64 Wasm; seus bits nunca representam um ponteiro.
+    pub fn get(self) -> u64 {
+        self.0.get()
+    }
+}
+
+/// Discriminantes estáveis da extensão síncrona de gameplay do ABI v1.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[repr(i32)]
+pub enum GameplayEventKind {
+    /// Chat UTF-8 validado, antes do broadcast.
+    Chat = 1,
+    /// Coordenadas do bloco antes da quebra.
+    BlockBreak = 2,
+    /// Coordenadas e ID legado antes da colocação.
+    BlockPlace = 3,
+    /// Posição candidata dos pés, antes de publicar o movimento.
+    Move = 4,
+    /// Nome de comando antes de executar seu callback.
+    Command = 5,
+}
+impl GameplayEventKind {
+    /// Rejeita discriminantes desconhecidos, sem reinterpretar valores arbitrários.
+    pub fn from_id(id: i32) -> Option<Self> {
+        match id {
+            1 => Some(Self::Chat),
+            2 => Some(Self::BlockBreak),
+            3 => Some(Self::BlockPlace),
+            4 => Some(Self::Move),
+            5 => Some(Self::Command),
+            _ => None,
+        }
+    }
+}
+
+/// Snapshot somente leitura de uma decisão autoritativa; nenhum estado mutável é exportado.
+#[derive(Clone, Copy, Debug)]
+pub enum GameplayEvent<'a> {
+    /// Texto original do chat, no máximo 256 bytes UTF-8 e sem controles.
+    Chat {
+        /// Jogador associado ao snapshot corrente.
+        player: PlayerHandle,
+        /// Texto validado antes de broadcast.
+        message: &'a str,
+    },
+    /// Bloco alcançável a ser quebrado; payload de três i32 little-endian.
+    BlockBreak {
+        /// Jogador associado ao snapshot corrente.
+        player: PlayerHandle,
+        /// Coordenadas globais xyz.
+        position: [i32; 3],
+    },
+    /// Bloco a colocar; payload xyz little-endian seguido de ID u8 legado.
+    BlockPlace {
+        /// Jogador associado ao snapshot corrente.
+        player: PlayerHandle,
+        /// Coordenadas globais xyz.
+        position: [i32; 3],
+        /// ID legado sem ar.
+        block: u8,
+    },
+    /// Posição candidata finita dos pés; três f32 little-endian.
+    Move {
+        /// Jogador associado ao snapshot corrente.
+        player: PlayerHandle,
+        /// Coordenadas xyz finitas dos pés.
+        position: [f32; 3],
+    },
+    /// Nome de comando, no máximo 32 bytes ASCII, sem barra ou argumentos.
+    Command {
+        /// Jogador associado ao snapshot corrente; console não usa esta variante.
+        player: PlayerHandle,
+        /// Nome ASCII limitado, sem argumentos.
+        command: &'a str,
+    },
+}
+
+/// Snapshot inválido deve cancelar a operação em vez de entregar bytes ambíguos ao módulo.
+#[derive(Debug, thiserror::Error)]
+#[error("snapshot de gameplay inválido ou fora da cota")]
+pub struct GameplayEventError;
+
+impl GameplayEvent<'_> {
+    /// Discriminante estável recebido por on_event.
+    pub fn kind(&self) -> GameplayEventKind {
+        match self {
+            Self::Chat { .. } => GameplayEventKind::Chat,
+            Self::BlockBreak { .. } => GameplayEventKind::BlockBreak,
+            Self::BlockPlace { .. } => GameplayEventKind::BlockPlace,
+            Self::Move { .. } => GameplayEventKind::Move,
+            Self::Command { .. } => GameplayEventKind::Command,
+        }
+    }
+    /// Handle da conexão corrente, sem referência ao Player do servidor.
+    pub fn player(&self) -> PlayerHandle {
+        match self {
+            Self::Chat { player, .. }
+            | Self::BlockBreak { player, .. }
+            | Self::BlockPlace { player, .. }
+            | Self::Move { player, .. }
+            | Self::Command { player, .. } => *player,
+        }
+    }
+    /// Valida na fronteira e serializa somente o snapshot, limitado a 256 bytes.
+    pub fn payload(&self) -> Result<Vec<u8>, GameplayEventError> {
+        match self {
+            Self::Chat { message, .. }
+                if !message.is_empty()
+                    && message.len() <= 256
+                    && !message.chars().any(char::is_control) =>
+            {
+                Ok(message.as_bytes().to_vec())
+            }
+            Self::BlockBreak { position, .. } | Self::BlockPlace { position, .. }
+                if (1..128).contains(&position[1]) =>
+            {
+                let mut data = Vec::with_capacity(13);
+                for coordinate in position {
+                    data.extend_from_slice(&coordinate.to_le_bytes());
+                }
+                if let Self::BlockPlace { block, .. } = self {
+                    if *block == 0 {
+                        return Err(GameplayEventError);
+                    }
+                    data.push(*block);
+                }
+                Ok(data)
+            }
+            Self::Move { position, .. } if position.iter().all(|p| p.is_finite()) => {
+                Ok(position.iter().flat_map(|p| p.to_le_bytes()).collect())
+            }
+            Self::Command { command, .. }
+                if !command.is_empty()
+                    && command.len() <= 32
+                    && command.bytes().all(|c| c.is_ascii_lowercase() || c == b'_') =>
+            {
+                Ok(command.as_bytes().to_vec())
+            }
+            _ => Err(GameplayEventError),
+        }
+    }
+}
+
 /// Capacidades inicialmente implementadas; filesystem e rede não são concedidas.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Capabilities {
     /// Autoriza registro e execução de comandos.
     pub commands: bool,
-    /// Autoriza assinatura de ServerTickEvent.
+    /// Autoriza assinatura de ServerTickEvent e snapshots síncronos de gameplay.
     pub events: bool,
     /// Solicitação não suportada nesta versão.
     pub filesystem: bool,
@@ -78,5 +230,59 @@ impl Manifest {
             && (1..=64).contains(&self.limits.memory_mb)
             && (1..=1_000_000).contains(&self.limits.execution_fuel);
         if valid { Ok(()) } else { Err(ManifestError) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn handles_and_snapshots_reject_ambiguous_data() {
+        assert!(PlayerHandle::new(0).is_none());
+        let player = PlayerHandle::new(u64::MAX).unwrap();
+        assert_eq!(player.get(), u64::MAX);
+        assert!(GameplayEventKind::from_id(6).is_none());
+        assert!(
+            GameplayEvent::Chat {
+                player,
+                message: "linha\nnova"
+            }
+            .payload()
+            .is_err()
+        );
+        assert!(
+            GameplayEvent::Command {
+                player,
+                command: "stop argument"
+            }
+            .payload()
+            .is_err()
+        );
+        assert!(
+            GameplayEvent::Move {
+                player,
+                position: [f32::NAN, 4.0, 0.0]
+            }
+            .payload()
+            .is_err()
+        );
+        assert!(
+            GameplayEvent::BlockPlace {
+                player,
+                position: [0, 128, 0],
+                block: 1
+            }
+            .payload()
+            .is_err()
+        );
+        let payload = GameplayEvent::BlockPlace {
+            player,
+            position: [-1, 3, 2],
+            block: 7,
+        }
+        .payload()
+        .unwrap();
+        assert_eq!(payload, [255, 255, 255, 255, 3, 0, 0, 0, 2, 0, 0, 0, 7]);
     }
 }

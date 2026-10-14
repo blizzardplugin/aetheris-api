@@ -2,7 +2,7 @@
 
 ## Docker
 
-Build: `docker build -f deploy/docker/Dockerfile -t aetheris-enterprise:local .`. Compila Rust 1.99.0 em Debian bookworm com Cargo.lock; executa como UID/GID 1000, suporta SIGTERM e healthcheck. Dados em /srv/aetheris/data. O binário nativo da máquina cloud pode exigir glibc mais nova; preferir artifact do build bookworm para outros hosts.
+Build: `docker build -f deploy/docker/Dockerfile -t aetheris-enterprise:local .`. Compila Rust 1.99.0 em Debian bookworm com Cargo.lock; inclui aetheris-server e aetheris-cli; executa como UID/GID 1000, suporta SIGTERM e healthcheck. Dados em /srv/aetheris/data. O binário nativo da máquina cloud pode exigir glibc mais nova; preferir artifact do build bookworm para outros hosts.
 
 Em proxy com CA própria foi usado `docker build --secret id=build_ca,src="$CODEX_PROXY_CERT" -f deploy/docker/Dockerfile -t aetheris-enterprise:local .`. A CA é pública e já confiável do ambiente, não credencial. É instalada apenas no estágio de build; TLS/checksums continuam verificados. Em rede com CA padrão, omitir secret.
 
@@ -16,7 +16,7 @@ docker stop --time 20 aetheris-dev
 
 /ready=200 significa auth/mundo inicial/tick operacionais, não compatibilidade comprovada com MCPE original. HTTP padrão é loopback do contêiner. Exposição administrativa requer bind, token real e TLS/rede privada. Não gravar token em argumentos/arquivos do projeto. Em tradução NAT, AETHERIS_UDP_BIND deve coincidir com a porta externa do handshake histórico.
 
-`python3 scripts/docker_smoke.py` testa imagem/UDP/login/spawn, HTTP/auth e shutdown com recursos limitados. Cria/remove somente contêineres próprios. Resultado em docker-validation.json.
+`python3 scripts/docker_smoke.py` testa imagem/UDP/login/spawn, HTTP/auth, CLI license init/world inspect e shutdown com recursos limitados. Cria/remove somente contêineres próprios. Resultado em docker-validation.json.
 
 ## Pterodactyl prioritário
 

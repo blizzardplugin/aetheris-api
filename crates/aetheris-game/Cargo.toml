@@ -12,6 +12,8 @@ aetheris-world = { path = "../aetheris-world" }
 aetheris-storage = { path = "../aetheris-storage" }
 aetheris-events = { path = "../aetheris-events" }
 aetheris-observability = { path = "../aetheris-observability" }
+aetheris-plugin-api = { path = "../aetheris-plugin-api" }
+aetheris-plugin-wasm = { path = "../aetheris-plugin-wasm" }
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
@@ -21,6 +23,5 @@ serde_json.workspace = true
 base64.workspace = true
 p384.workspace = true
 uuid.workspace = true
-aetheris-plugin-api = { path = "../aetheris-plugin-api" }
 [lints]
 workspace = true

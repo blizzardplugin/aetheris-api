@@ -1,0 +1,192 @@
+//! Parser NBT big-endian limitado, com arrays e strings emprestados do payload.
+use crate::AnvilError;
+
+const MAX_DEPTH: usize = 16;
+const MAX_TAGS: usize = 8192;
+const MAX_LIST: usize = 1024;
+const MAX_ARRAY: usize = 65536;
+const MAX_STRING: usize = 1024;
+
+pub(crate) enum Tag<'a> {
+    Byte(i8),
+    Int(i32),
+    Long(i64),
+    Bytes(&'a [u8]),
+    Ints(&'a [u8]),
+    List(u8, Vec<Tag<'a>>),
+    Compound(Vec<(&'a str, Tag<'a>)>),
+    Other,
+}
+
+struct Parser<'a> {
+    input: &'a [u8],
+    at: usize,
+    tags: usize,
+}
+
+impl<'a> Parser<'a> {
+    fn take(&mut self, length: usize) -> Result<&'a [u8], AnvilError> {
+        let end = self
+            .at
+            .checked_add(length)
+            .ok_or(AnvilError::Nbt("overflow no comprimento NBT"))?;
+        let value = self
+            .input
+            .get(self.at..end)
+            .ok_or(AnvilError::Nbt("payload NBT truncado"))?;
+        self.at = end;
+        Ok(value)
+    }
+
+    fn byte(&mut self) -> Result<u8, AnvilError> {
+        Ok(self.take(1)?[0])
+    }
+
+    fn int(&mut self) -> Result<i32, AnvilError> {
+        Ok(i32::from_be_bytes(
+            self.take(4)?.try_into().expect("four bytes"),
+        ))
+    }
+
+    fn string(&mut self) -> Result<&'a str, AnvilError> {
+        let length = u16::from_be_bytes(self.take(2)?.try_into().expect("two bytes")) as usize;
+        if length > MAX_STRING {
+            return Err(AnvilError::Limit("comprimento de string ou nome NBT"));
+        }
+        std::str::from_utf8(self.take(length)?)
+            .map_err(|_| AnvilError::Nbt("string ou nome NBT deve ser UTF-8"))
+    }
+
+    fn length(&mut self, limit: usize, message: &'static str) -> Result<usize, AnvilError> {
+        let signed = self.int()?;
+        if signed < 0 {
+            return Err(AnvilError::Nbt(
+                "comprimento negativo de array ou lista NBT",
+            ));
+        }
+        let length = signed as usize;
+        if length > limit {
+            return Err(AnvilError::Limit(message));
+        }
+        Ok(length)
+    }
+
+    fn payload(&mut self, kind: u8, depth: usize) -> Result<Tag<'a>, AnvilError> {
+        if depth > MAX_DEPTH {
+            return Err(AnvilError::Limit("profundidade NBT"));
+        }
+        self.tags += 1;
+        if self.tags > MAX_TAGS {
+            return Err(AnvilError::Limit("contagem de tags NBT"));
+        }
+        Ok(match kind {
+            1 => Tag::Byte(self.byte()? as i8),
+            2 => {
+                self.take(2)?;
+                Tag::Other
+            }
+            3 => Tag::Int(self.int()?),
+            4 => Tag::Long(i64::from_be_bytes(
+                self.take(8)?.try_into().expect("eight bytes"),
+            )),
+            5 => {
+                self.take(4)?;
+                Tag::Other
+            }
+            6 => {
+                self.take(8)?;
+                Tag::Other
+            }
+            7 => {
+                let length = self.length(MAX_ARRAY, "comprimento de array de bytes NBT")?;
+                Tag::Bytes(self.take(length)?)
+            }
+            8 => {
+                self.string()?;
+                Tag::Other
+            }
+            9 => {
+                let element = self.byte()?;
+                let length = self.length(MAX_LIST, "comprimento de lista NBT")?;
+                let minimum = match element {
+                    0 if length == 0 => 0,
+                    1 | 10 => 1,
+                    2 | 8 => 2,
+                    3 | 5 | 7 | 11 => 4,
+                    9 => 5,
+                    4 | 6 => 8,
+                    12 => return Err(AnvilError::Unsupported("TAG_Long_Array moderno")),
+                    _ => return Err(AnvilError::Nbt("tipo de elemento de lista NBT inválido")),
+                };
+                if length > MAX_TAGS - self.tags {
+                    return Err(AnvilError::Limit("contagem de tags NBT"));
+                }
+                if length > 0 && depth == MAX_DEPTH {
+                    return Err(AnvilError::Limit("profundidade NBT"));
+                }
+                if length * minimum > self.input.len() - self.at {
+                    return Err(AnvilError::Nbt("lista NBT truncada"));
+                }
+                let mut values = Vec::with_capacity(length);
+                for _ in 0..length {
+                    values.push(self.payload(element, depth + 1)?);
+                }
+                Tag::List(element, values)
+            }
+            10 => {
+                let mut fields = Vec::new();
+                loop {
+                    let kind = self.byte()?;
+                    if kind == 0 {
+                        break;
+                    }
+                    let name = self.string()?;
+                    if matches!(
+                        name,
+                        "Palette"
+                            | "palette"
+                            | "BlockStates"
+                            | "block_states"
+                            | "ModernPalette"
+                            | "sections"
+                            | "Heightmaps"
+                            | "DataVersion"
+                            | "biomes"
+                    ) {
+                        return Err(AnvilError::Unsupported(
+                            "terreno moderno com paleta ou heightmap",
+                        ));
+                    }
+                    if fields.iter().any(|(existing, _)| *existing == name) {
+                        return Err(AnvilError::Nbt("tag com nome duplicado no compound"));
+                    }
+                    fields.push((name, self.payload(kind, depth + 1)?));
+                }
+                Tag::Compound(fields)
+            }
+            11 => {
+                let length = self.length(MAX_ARRAY, "comprimento de array de inteiros NBT")?;
+                Tag::Ints(self.take(length * 4)?)
+            }
+            12 => return Err(AnvilError::Unsupported("TAG_Long_Array moderno")),
+            _ => return Err(AnvilError::Nbt("tipo de tag NBT inválido")),
+        })
+    }
+}
+
+pub(crate) fn parse(input: &[u8]) -> Result<Tag<'_>, AnvilError> {
+    let mut parser = Parser {
+        input,
+        at: 0,
+        tags: 0,
+    };
+    if parser.byte()? != 10 {
+        return Err(AnvilError::Nbt("raiz NBT deve ser TAG_Compound"));
+    }
+    parser.string()?;
+    let root = parser.payload(10, 0)?;
+    if parser.at != input.len() {
+        return Err(AnvilError::Nbt("bytes extras após a raiz NBT"));
+    }
+    Ok(root)
+}

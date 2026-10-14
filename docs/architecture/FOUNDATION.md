@@ -12,9 +12,11 @@ AETHERIS ENTERPRISE é um motor brasileiro independente em Rust para MCPE 0.15.1
 | auth | ES384, cadeia ancorada em raízes, claims/time bounds e skin |
 | world | Columns 16×16×128, blocos, revisões e cache LRU |
 | storage | Arquivo .aech próprio, checksum, replace atômico, fsync e lock de instância |
+| anvil | Leitor read-only de regiões históricas/NBT com conversão de columns e rejeições explícitas |
 | game | Jogadores, estado autoritativo, inventário criativo, decisões e eventos |
 | events / scheduler | Listeners tipados/canceláveis e tarefas em ticks com ownership |
 | plugin-api / plugin-wasm | ABI v1, capacidades, sandbox e lifecycle supervisionado |
+| licensing / cli | Respostas ES384, identificação/cache offline e comandos do operador fora do tick |
 | observability | Métricas reais, watchdog, health/readiness/status |
 | server | Supervisão, console, sinais e logging JSON não bloqueante |
 
@@ -42,7 +44,7 @@ Deadlines de Instant, alvo 50 ms, catch-up de até dois intervalos atrasados e d
 
 O gerador flat-v1 produz bedrock/dirt/grass e luz vertical simplificada. Sem iluminação lateral, biomas gerados dinamicamente, mobs, redstone ou tile entities. Cache reserva payload de colunas e representação encoded; chunks dirty não são eliminados. ACK de revisão antiga não limpa uma mutação nova.
 
-Somente formato .aech v1 é suportado em disco. Anvil/LevelDB não são intercambiáveis com ele. CRC verifica corrupção acidental, não autenticação contra administrador malicioso. Metadados de seed/generator são preservados; incompatibilidade/corrupção falha explicitamente, sem regenerar os dados existentes.
+O servidor carrega somente .aech v1. A CLI possui leitor Anvil histórico read-only para inspeção de uma chunk; não substitui o loader, não importa nem escreve mundos. Recursos fora do contrato (paletas modernas, entidades/tile entities e outros descritos em docs/storage/ANVIL.md) são rejeitados. LevelDB não é implementado e não é intercambiável com esses formatos. CRC verifica corrupção acidental, não autenticação contra administrador malicioso. Metadados de seed/generator são preservados; incompatibilidade/corrupção falha explicitamente, sem regenerar os dados existentes.
 
 Gravação: temporário exclusivo → write completo → fsync do arquivo → rename → fsync do diretório (Unix). World lock possui um dono; não remover o arquivo de lock para contornar uma instância viva. Temporários incompletos não substituem chunks committed. A gravação é assíncrona: um crash pode perder mutações ainda não persistidas, mas não deve transformar write parcial em chunk aceito. Shutdown tenta drenar dirty revisions por até 10 s e retorna erro se não concluir. Windows/fsync e crash de máquina real ainda precisam de validação própria.
 
@@ -54,7 +56,11 @@ O protocolo UDP legado implementado não possui criptografia de sessão. Valida�
 
 WASM não recebe WASI, filesystem, sockets ou referências do engine. Stores separados, memória/tabela/stack/fuel limitados. Trap desativa a instância; recompilação JIT/OOM/abort e falhas do SO não são universalmente contidos. Callbacks nativos recuperáveis são removidos em erro/panic; extensões nativas e Lua não possuem isolamento WASM e não são implementadas.
 
-Os eventos de gameplay são nativos e realmente controlam decisões. O ABI WASM v1 permanece com comando/ServerTickEvent; ainda não expõe Player/World ou eventos de gameplay a módulos externos. PHP não é compatível. Handles de conexão não são reutilizados na instância, e respostas stale de workers não recriam jogadores.
+Eventos nativos e WASM realmente controlam decisões. O Game possui o PluginManager no mesmo proprietário de simulação; não há mutex, disco ou ponteiro do engine atravessando o ABI. Callbacks de Chat/Break/Place/Move/Command recebem snapshots de até 256 bytes e PlayerHandle não reutilizado na instância. Contexto existe só durante callback, cancelamento é monotônico e quota é compartilhada com comandos/ticks. Native listeners rodam primeiro; módulos WASM seguem prioridade/nome determinísticos. Falha do módulo cancela a ação atual e remove suas assinaturas; proteções obrigatórias pertencem ao engine, porque um módulo desativado não protege ações futuras.
+
+Logs de eventos/console são drenados antes de responder comandos de jogador. Somente a saída gerada pelo callback do comando é encaminhada ao sender correspondente. Não há getters/mutação arbitrária de Player/World nem compatibilidade PHP. Respostas stale de workers não recriam jogadores.
+
+Licenciamento é um módulo separado: envelope ES384, UUID aleatório persistente, cache privado atômico, revogação/generation e grace limitado. CLI realiza I/O fora do tick; não há ativação HTTP nem política de desconexão implementadas. Watermarks locais não contêm administrador privilegiado ou restore de snapshot.
 
 ## Prontidão e operação
 

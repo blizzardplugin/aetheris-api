@@ -7,6 +7,8 @@ use aetheris_core::{config::Config, locale::Catalog};
 use aetheris_events::*;
 use aetheris_network::bridge::{ConnectionId, GameSide, NetworkCommand, NetworkEvent};
 use aetheris_observability::Metrics;
+use aetheris_plugin_api::{GameplayEvent, PlayerHandle};
+use aetheris_plugin_wasm::PluginManager;
 use aetheris_protocol::{
     decode_batch,
     game::{self, ClientPacket, ItemStack, Movement, Position},
@@ -88,6 +90,7 @@ struct Player {
     sent: BTreeSet<ChunkPos>,
     inventory: [ItemStack; 36],
     selected: usize,
+    flags: u8,
     input_tick: u64,
     input_count: u8,
     last_chat: u64,
@@ -121,6 +124,7 @@ impl Player {
             sent: BTreeSet::new(),
             inventory,
             selected: 0,
+            flags: 0,
             input_tick: tick,
             input_count: 0,
             last_chat: 0,
@@ -168,6 +172,7 @@ pub struct Game {
     pending_kicks: BTreeSet<ConnectionId>,
     decoded_bytes: usize,
     commands: VecDeque<PlayerCommand>,
+    plugins: Option<PluginManager>,
     metrics: Metrics,
     locale: Catalog,
     config: Config,
@@ -210,6 +215,7 @@ impl Game {
             pending_kicks: BTreeSet::new(),
             decoded_bytes: 0,
             commands: VecDeque::new(),
+            plugins: None,
             metrics,
             locale,
             config,
@@ -218,6 +224,31 @@ impl Game {
         };
         game.request_load(ChunkPos { x: 0, z: 0 });
         Ok(game)
+    }
+    /// Instala o runtime uma vez, antes de aceitar jogadores; não é hot reload.
+    pub fn install_plugins(&mut self, plugins: PluginManager) -> Result<(), GameError> {
+        if self.plugins.is_some() || !self.players.is_empty() {
+            return Err(GameError::Service(
+                "runtime já instalado ou jogadores ativos".into(),
+            ));
+        }
+        self.plugins = Some(plugins);
+        Ok(())
+    }
+    /// Runtime do mesmo proprietário de simulação; código WASM recebe somente snapshots.
+    pub fn plugin_manager(&mut self) -> Option<&mut PluginManager> {
+        self.plugins.as_mut()
+    }
+    fn wasm_cancelled(&mut self, event: &GameplayEvent<'_>, cancelled: bool) -> bool {
+        let Some(plugins) = self.plugins.as_mut() else {
+            return cancelled;
+        };
+        let report = plugins.dispatch_gameplay(event, cancelled);
+        for (plugin, error) in report.errors {
+            self.metrics.plugin_errors.inc();
+            tracing::error!(%plugin, %error, "{}", self.locale.get("plugin_error"));
+        }
+        report.cancelled
     }
     /// Jogadores com identidade aceita; transporte sozinho não aumenta este valor.
     pub fn online(&self) -> usize {
@@ -628,6 +659,83 @@ impl Game {
                     p.selected = selected as usize;
                 }
             }
+            ClientPacket::PlayerAction(action)
+                if matches!(phase, Phase::Streaming | Phase::Spawned) =>
+            {
+                if action.entity != 0 {
+                    self.kick(id, "invalid_packet");
+                    return;
+                }
+                use game::PlayerActionKind::*;
+                match action.action {
+                    StartSprint if phase == Phase::Spawned => {
+                        self.flag(id, game::ENTITY_FLAG_SPRINTING, true)
+                    }
+                    StopSprint if phase == Phase::Spawned => {
+                        self.flag(id, game::ENTITY_FLAG_SPRINTING, false)
+                    }
+                    StartSneak if phase == Phase::Spawned => {
+                        self.flag(id, game::ENTITY_FLAG_SNEAKING, true)
+                    }
+                    StopSneak if phase == Phase::Spawned => {
+                        self.flag(id, game::ENTITY_FLAG_SNEAKING, false)
+                    }
+                    SpawnSameDimension | Jump => {
+                        // Avisos não concedem respawn, posição ou velocidade; o owner controla o spawn.
+                        tracing::trace!(action = action.action.code(), "player_action_advisory");
+                    }
+                    StartBreak if phase == Phase::Spawned => {
+                        if !(0..128).contains(&action.y)
+                            || !(0..=5).contains(&action.face)
+                            || !self.action_allowed(id, action.x, action.y as u8, action.z)
+                        {
+                            self.metrics.packets_rejected.inc();
+                        }
+                        // No modo criativo, somente RemoveBlock confirma a mutação validada.
+                    }
+                    AbortBreak | StopBreak | ReleaseItem | StopSleeping
+                        if phase == Phase::Spawned =>
+                    {
+                        tracing::trace!(action = action.action.code(), "player_action_advisory");
+                    }
+                    _ => {
+                        self.metrics.packets_rejected.inc();
+                        self.kick(id, "unsupported_packet");
+                    }
+                }
+            }
+            ClientPacket::PlayerInput(input) if phase == Phase::Spawned => {
+                if input.reserved_flags != 0 {
+                    self.metrics.packets_rejected.inc();
+                    self.kick(id, "unsupported_packet");
+                } else {
+                    // PlayerInput é auxiliar no protocolo 84; MovePlayer continua autoritativo.
+                    tracing::trace!(
+                        jumping = input.jumping,
+                        sneaking = input.sneaking,
+                        "player_input_advisory"
+                    );
+                }
+            }
+            ClientPacket::Animate(animation) if phase == Phase::Spawned => {
+                if animation.entity != 0
+                    || !matches!(
+                        animation.action,
+                        game::Animation::ARM_SWING | game::Animation::WAKE_UP
+                    )
+                {
+                    self.metrics.packets_rejected.inc();
+                    self.kick(id, "unsupported_packet");
+                } else {
+                    self.broadcast_others(
+                        id,
+                        game::animation(game::Animation {
+                            entity: id.0,
+                            ..animation
+                        }),
+                    );
+                }
+            }
             ClientPacket::Unsupported(_) => {
                 self.metrics.packets_rejected.inc();
                 self.kick(id, "unsupported_packet");
@@ -699,6 +807,7 @@ impl Game {
                     *other,
                     p.identity.clone().expect("spawn requer identidade"),
                     p.position,
+                    p.flags,
                 )
             })
             .collect();
@@ -717,10 +826,11 @@ impl Game {
                 .expect("identidade limitada"),
         );
         let mut packets = vec![
+            (id, Arc::<[u8]>::from(game::entity_flags(0, 0))),
             (id, Arc::<[u8]>::from(game::play_status(3))),
             (id, list.clone()),
         ];
-        for (other, who, where_) in existing {
+        for (other, who, where_, flags) in existing {
             packets.push((other, list.clone()));
             packets.push((other, add.clone()));
             packets.push((
@@ -743,6 +853,7 @@ impl Game {
                         .expect("identidade limitada"),
                 ),
             ));
+            packets.push((id, Arc::from(game::entity_flags(other.0, flags))));
         }
         let bytes: usize = packets.iter().map(|(_, packet)| packet.len()).sum();
         if self.output.len() + packets.len() > OUTPUT_MESSAGES
@@ -775,6 +886,35 @@ impl Game {
             };
             if !self.send(id, game::movement(m)) {
                 self.kick(id, "overloaded");
+            }
+        }
+    }
+    fn flag(&mut self, id: ConnectionId, mask: u8, value: bool) {
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        let flags = if value {
+            p.flags | mask
+        } else {
+            p.flags & !mask
+        };
+        if flags == p.flags {
+            return;
+        }
+        p.flags = flags;
+        self.broadcast_others(id, game::entity_flags(id.0, flags));
+        if !self.send(id, game::entity_flags(0, flags)) {
+            self.kick(id, "overloaded");
+        }
+    }
+    fn broadcast_others(&mut self, id: ConnectionId, packet: Vec<u8>) {
+        let observers: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(other, p)| **other != id && p.phase == Phase::Spawned)
+            .map(|(other, _)| *other)
+            .collect();
+        for other in observers {
+            if !self.send(other, packet.clone()) {
+                self.kick(other, "overloaded");
             }
         }
     }
@@ -824,6 +964,13 @@ impl Game {
         };
         let report = self.events.movement.dispatch(&mut event);
         self.report(report);
+        event.cancelled = self.wasm_cancelled(
+            &GameplayEvent::Move {
+                player: PlayerHandle::new(id.0).expect("ConnectionId não zero"),
+                position: [event.to.x, event.to.y, event.to.z],
+            },
+            event.cancelled,
+        );
         if event.cancelled
             || from.distance_squared(event.to).sqrt() + used > budget
             || !self.collision_free(event.to)
@@ -836,7 +983,7 @@ impl Game {
         p.position = event.to;
         p.rotation = [m.yaw, m.body_yaw, m.pitch];
         p.last_move = self.tick;
-        p.move_used = used + distance;
+        p.move_used = used + from.distance_squared(event.to).sqrt();
         if p.center() != old {
             p.refresh_view();
         }
@@ -866,21 +1013,6 @@ impl Game {
         }
         p.last_chat = self.tick;
         if let Some(command) = text.strip_prefix('/') {
-            if command == "stop" {
-                self.reply(id, self.locale.get("permission_denied").to_owned().as_str());
-                return;
-            }
-            if command == "status" {
-                self.reply(
-                    id,
-                    &format!(
-                        "Aetheris | {} jogadores | {} chunks",
-                        self.online(),
-                        self.world.loaded()
-                    ),
-                );
-                return;
-            }
             if command.len() > 32
                 || command.is_empty()
                 || !command.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
@@ -895,11 +1027,32 @@ impl Game {
             };
             let report = self.events.command.dispatch(&mut event);
             self.report(report);
-            if !event.cancelled && self.commands.len() < 32 {
-                self.commands.push_back(PlayerCommand {
-                    sender: id,
-                    name: event.command,
-                });
+            event.cancelled = self.wasm_cancelled(
+                &GameplayEvent::Command {
+                    player: PlayerHandle::new(id.0).expect("ConnectionId não zero"),
+                    command: &event.command,
+                },
+                event.cancelled,
+            );
+            if !event.cancelled {
+                match event.command.as_str() {
+                    "stop" => {
+                        self.reply(id, self.locale.get("permission_denied").to_owned().as_str())
+                    }
+                    "status" => self.reply(
+                        id,
+                        &self
+                            .locale
+                            .get("status_summary")
+                            .replace("{players}", &self.online().to_string())
+                            .replace("{chunks}", &self.world.loaded().to_string()),
+                    ),
+                    _ if self.commands.len() < 32 => self.commands.push_back(PlayerCommand {
+                        sender: id,
+                        name: event.command,
+                    }),
+                    _ => {}
+                }
             }
             return;
         }
@@ -916,6 +1069,13 @@ impl Game {
         };
         let report = self.events.chat.dispatch(&mut event);
         self.report(report);
+        event.cancelled = self.wasm_cancelled(
+            &GameplayEvent::Chat {
+                player: PlayerHandle::new(id.0).expect("ConnectionId não zero"),
+                message: &event.message,
+            },
+            event.cancelled,
+        );
         if !event.cancelled
             && !event.message.is_empty()
             && event.message.len() <= 256
@@ -966,6 +1126,13 @@ impl Game {
         };
         let report = self.events.block_break.dispatch(&mut event);
         self.report(report);
+        event.cancelled = self.wasm_cancelled(
+            &GameplayEvent::BlockBreak {
+                player: PlayerHandle::new(id.0).expect("ConnectionId não zero"),
+                position: [x, y as i32, z],
+            },
+            event.cancelled,
+        );
         if event.cancelled {
             self.restore_block(id, x, y, z);
             return;
@@ -1034,6 +1201,14 @@ impl Game {
         };
         let report = self.events.block_place.dispatch(&mut event);
         self.report(report);
+        event.cancelled = self.wasm_cancelled(
+            &GameplayEvent::BlockPlace {
+                player: PlayerHandle::new(id.0).expect("ConnectionId não zero"),
+                position: [x, y, z],
+                block: expected.id as u8,
+            },
+            event.cancelled,
+        );
         if event.cancelled {
             self.restore_block(id, x, y as u8, z);
             return;
@@ -1064,6 +1239,9 @@ impl Game {
     /// Passo limitado: inputs, resultados dos workers, chunks e submissão de persistência.
     pub fn tick(&mut self, tick: u64) -> Result<(), GameError> {
         self.tick = tick;
+        if let Some(plugins) = self.plugins.as_mut() {
+            plugins.begin_tick(tick);
+        }
         self.decoded_bytes = 0;
         if !self.workers.healthy() {
             return Err(GameError::Service("worker encerrou inesperadamente".into()));

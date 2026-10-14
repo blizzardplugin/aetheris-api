@@ -133,6 +133,12 @@ pub enum ClientPacket {
         /// Hotbar selecionada.
         selected: u8,
     },
+    /// Ação histórica do jogador, inclusive códigos ainda não suportados.
+    PlayerAction(PlayerAction),
+    /// Controles auxiliares; não substituem movimento autoritativo.
+    PlayerInput(PlayerInput),
+    /// Animação solicitada, a validar na simulação antes de retransmitir.
+    Animate(Animation),
     /// Disconnect da aplicação.
     Disconnect,
     /// Aceno/ação que pode ser validado e rejeitado explicitamente.
@@ -171,6 +177,135 @@ pub struct BlockUse {
     pub item: ItemStack,
     /// Slot de inventário.
     pub slot: i32,
+}
+
+/// Códigos de PlayerAction documentados na referência de protocolo 84.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayerActionKind {
+    /// Início da interação de quebra, sem confirmar destruição do bloco.
+    StartBreak,
+    /// Cancelamento da interação de quebra.
+    AbortBreak,
+    /// Término da interação de quebra.
+    StopBreak,
+    /// Soltar item em uso.
+    ReleaseItem,
+    /// Sair da cama.
+    StopSleeping,
+    /// Pedido de respawn na dimensão atual.
+    SpawnSameDimension,
+    /// Aviso de salto; não concede posição ou velocidade ao cliente.
+    Jump,
+    /// Início da corrida.
+    StartSprint,
+    /// Fim da corrida.
+    StopSprint,
+    /// Início do agachamento.
+    StartSneak,
+    /// Fim do agachamento.
+    StopSneak,
+    /// Pedido de respawn no overworld.
+    SpawnOverworld,
+    /// Pedido de respawn no nether.
+    SpawnNether,
+    /// Código ausente da referência, preservado para rejeição explícita.
+    Unknown(i32),
+}
+impl PlayerActionKind {
+    /// Converte o inteiro histórico sem reinterpretar códigos desconhecidos.
+    pub fn from_code(code: i32) -> Self {
+        match code {
+            0 => Self::StartBreak,
+            1 => Self::AbortBreak,
+            2 => Self::StopBreak,
+            5 => Self::ReleaseItem,
+            6 => Self::StopSleeping,
+            7 => Self::SpawnSameDimension,
+            8 => Self::Jump,
+            9 => Self::StartSprint,
+            10 => Self::StopSprint,
+            11 => Self::StartSneak,
+            12 => Self::StopSneak,
+            13 => Self::SpawnOverworld,
+            14 => Self::SpawnNether,
+            unknown => Self::Unknown(unknown),
+        }
+    }
+    /// Inteiro BE32 histórico correspondente.
+    pub fn code(self) -> i32 {
+        match self {
+            Self::StartBreak => 0,
+            Self::AbortBreak => 1,
+            Self::StopBreak => 2,
+            Self::ReleaseItem => 5,
+            Self::StopSleeping => 6,
+            Self::SpawnSameDimension => 7,
+            Self::Jump => 8,
+            Self::StartSprint => 9,
+            Self::StopSprint => 10,
+            Self::StartSneak => 11,
+            Self::StopSneak => 12,
+            Self::SpawnOverworld => 13,
+            Self::SpawnNether => 14,
+            Self::Unknown(code) => code,
+        }
+    }
+}
+/// PlayerAction 0x20 contém cinco inteiros BE32 após o EID BE64.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerAction {
+    /// Entity ID informado pelo cliente, sem conceder controle sobre terceiros.
+    pub entity: u64,
+    /// Ação conhecida ou código desconhecido explícito.
+    pub action: PlayerActionKind,
+    /// Coordenada histórica assinada; pode ser auxiliar em ações sem bloco.
+    pub x: i32,
+    /// Altura BE32, diferentemente de RemoveBlock.
+    pub y: i32,
+    /// Coordenada histórica assinada.
+    pub z: i32,
+    /// Face BE32; validada semanticamente somente em ações com bloco.
+    pub face: i32,
+}
+/// Limite defensivo de controles auxiliares; não é um requisito MCPE comprovado.
+pub const MAX_PLAYER_INPUT_COMPONENT: f32 = 32.0;
+/// PlayerInput 0x33 utiliza dois floats BE32 e um único octeto de flags.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlayerInput {
+    /// Componente auxiliar motX; não concede velocidade ao jogador.
+    pub motion_x: f32,
+    /// Componente auxiliar motY da referência, não uma coordenada de altura.
+    pub motion_y: f32,
+    /// Flag 0x80.
+    pub jumping: bool,
+    /// Flag 0x40.
+    pub sneaking: bool,
+    /// Bits inferiores sem semântica comprovada, retidos para rejeição explícita.
+    pub reserved_flags: u8,
+}
+impl PlayerInput {
+    /// Validação numérica defensiva sem assumir normalização no cliente original.
+    pub fn valid(self) -> bool {
+        self.motion_x.is_finite()
+            && self.motion_y.is_finite()
+            && self.motion_x.abs() <= MAX_PLAYER_INPUT_COMPONENT
+            && self.motion_y.abs() <= MAX_PLAYER_INPUT_COMPONENT
+            && self.reserved_flags & 0xc0 == 0
+    }
+}
+/// Animate 0x27 contém o octeto de ação seguido do EID BE64.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Animation {
+    /// Código bruto; apenas ações autorizadas devem ser retransmitidas.
+    pub action: u8,
+    /// Entity ID do remetente ou ID autoritativo no broadcast.
+    pub entity: u64,
+}
+impl Animation {
+    /// Balançar o braço, documentado em PlayerAnimationEvent histórico.
+    pub const ARM_SWING: u8 = 1;
+    /// Acordar, documentado em PlayerAnimationEvent histórico.
+    pub const WAKE_UP: u8 = 3;
 }
 /// Parsing de inputs MCPE 84 com consumo completo e limites antes de alocação.
 pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
@@ -270,10 +405,87 @@ pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
                 selected,
             }
         }
+        0x20 => ClientPacket::PlayerAction(PlayerAction {
+            entity: r.be64()?,
+            action: PlayerActionKind::from_code(i32(&mut r)?),
+            x: i32(&mut r)?,
+            y: i32(&mut r)?,
+            z: i32(&mut r)?,
+            face: i32(&mut r)?,
+        }),
+        0x33 => {
+            let motion_x = float(&mut r)?;
+            let motion_y = float(&mut r)?;
+            let flags = r.u8()?;
+            let input = PlayerInput {
+                motion_x,
+                motion_y,
+                jumping: flags & 0x80 != 0,
+                sneaking: flags & 0x40 != 0,
+                reserved_flags: flags & 0x3f,
+            };
+            if !input.valid() {
+                return Err(DecodeError::Invalid.into());
+            }
+            ClientPacket::PlayerInput(input)
+        }
+        0x27 => ClientPacket::Animate(Animation {
+            action: r.u8()?,
+            entity: r.be64()?,
+        }),
         id => return Ok(ClientPacket::Unsupported(id)),
     };
     r.finish()?;
     Ok(packet)
+}
+/// Emite PlayerAction fixo sem conceder validade à semântica das coordenadas.
+pub fn player_action(action: PlayerAction) -> Vec<u8> {
+    let mut out = Vec::with_capacity(29);
+    out.push(0x20);
+    out.extend(action.entity.to_be_bytes());
+    for value in [
+        action.action.code(),
+        action.x,
+        action.y,
+        action.z,
+        action.face,
+    ] {
+        out.extend(value.to_be_bytes());
+    }
+    out
+}
+/// Emite PlayerInput com as duas flags históricas e os bits auxiliares explícitos.
+pub fn player_input(input: PlayerInput) -> Result<Vec<u8>, ProtocolError> {
+    if !input.valid() {
+        return Err(DecodeError::Invalid.into());
+    }
+    let mut out = Vec::with_capacity(10);
+    out.push(0x33);
+    out.extend(input.motion_x.to_be_bytes());
+    out.extend(input.motion_y.to_be_bytes());
+    out.push(
+        (u8::from(input.jumping) << 7) | (u8::from(input.sneaking) << 6) | input.reserved_flags,
+    );
+    Ok(out)
+}
+/// Emite animação; o chamador deve fornecer código permitido e EID autoritativo.
+pub fn animation(value: Animation) -> Vec<u8> {
+    let mut out = Vec::with_capacity(10);
+    out.extend([0x27, value.action]);
+    out.extend(value.entity.to_be_bytes());
+    out
+}
+/// Máscara histórica de agachamento em DATA_FLAGS, índice 0 de tipo byte.
+pub const ENTITY_FLAG_SNEAKING: u8 = 1 << 1;
+/// Máscara histórica de corrida em DATA_FLAGS, índice 0 de tipo byte.
+pub const ENTITY_FLAG_SPRINTING: u8 = 1 << 3;
+/// Atualiza somente DATA_FLAGS usando metadata legada, sem varint moderno.
+pub fn entity_flags(entity: u64, flags: u8) -> Vec<u8> {
+    let mut out = Vec::with_capacity(12);
+    out.push(0x22);
+    out.extend(entity.to_be_bytes());
+    out.extend([0x00, flags, 0x7f]);
+    out
 }
 /// PlayStatus 0/1/2/3 em BE32.
 pub fn play_status(status: i32) -> Vec<u8> {
@@ -372,7 +584,8 @@ pub fn initial_state(position: Position) -> Vec<Vec<u8>> {
     let mut difficulty = vec![0x35];
     difficulty.extend(0i32.to_be_bytes());
     let mut settings = vec![0x31];
-    for v in [0xeei32, 0, 0] {
+    // Os campos de permissão são valores de protocolo; não concedem comandos no motor.
+    for v in [0xeei32, 2, 2] {
         settings.extend(v.to_be_bytes());
     }
     vec![time, spawn, health, difficulty, settings]
@@ -524,5 +737,209 @@ mod tests {
         assert!(decode(&[7, 1, 0, 0, 0, 2, b'o', b'i', 0]).is_err());
         assert_eq!(play_status(3), [2, 0, 0, 0, 3]);
         assert_eq!(chunk_radius(2), [0x3e, 0, 0, 0, 2]);
+    }
+    #[test]
+    fn independent_player_action_golden_and_unknown_codes_preserved() {
+        // PlayerActionPacket/Info de MCPE84: EID BE64 e cinco inteiros BE32.
+        let golden = [
+            0x20, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0, 0, 0, 9, 0xff, 0xff, 0xff,
+            0xfe, 0, 0, 0, 4, 0, 0, 0, 3, 0xff, 0xff, 0xff, 0xff,
+        ];
+        let expected = PlayerAction {
+            entity: 0x1122334455667788,
+            action: PlayerActionKind::StartSprint,
+            x: -2,
+            y: 4,
+            z: 3,
+            face: -1,
+        };
+        assert_eq!(
+            decode(&golden).unwrap(),
+            ClientPacket::PlayerAction(expected)
+        );
+        assert_eq!(player_action(expected), golden);
+        for (code, kind) in [
+            (0i32, PlayerActionKind::StartBreak),
+            (1, PlayerActionKind::AbortBreak),
+            (2, PlayerActionKind::StopBreak),
+            (5, PlayerActionKind::ReleaseItem),
+            (6, PlayerActionKind::StopSleeping),
+            (7, PlayerActionKind::SpawnSameDimension),
+            (8, PlayerActionKind::Jump),
+            (9, PlayerActionKind::StartSprint),
+            (10, PlayerActionKind::StopSprint),
+            (11, PlayerActionKind::StartSneak),
+            (12, PlayerActionKind::StopSneak),
+            (13, PlayerActionKind::SpawnOverworld),
+            (14, PlayerActionKind::SpawnNether),
+            (3, PlayerActionKind::Unknown(3)),
+            (4, PlayerActionKind::Unknown(4)),
+            (-1, PlayerActionKind::Unknown(-1)),
+            (i32::MAX, PlayerActionKind::Unknown(i32::MAX)),
+        ] {
+            let mut bytes = golden;
+            bytes[9..13].copy_from_slice(&code.to_be_bytes());
+            assert_eq!(
+                decode(&bytes).unwrap(),
+                ClientPacket::PlayerAction(PlayerAction {
+                    action: kind,
+                    ..expected
+                })
+            );
+            assert_eq!(kind.code(), code);
+        }
+    }
+    #[test]
+    fn independent_player_input_golden_has_one_flag_byte() {
+        let mut golden = [0x33, 0x3f, 0x80, 0, 0, 0xbf, 0, 0, 0, 0xc0];
+        let expected = PlayerInput {
+            motion_x: 1.0,
+            motion_y: -0.5,
+            jumping: true,
+            sneaking: true,
+            reserved_flags: 0,
+        };
+        assert_eq!(
+            decode(&golden).unwrap(),
+            ClientPacket::PlayerInput(expected)
+        );
+        assert_eq!(player_input(expected).unwrap(), golden);
+        for flags in [0u8, 0x40, 0x80, 0xc0, 0x3f, 0xff] {
+            golden[9] = flags;
+            let Ok(ClientPacket::PlayerInput(input)) = decode(&golden) else {
+                panic!("flags estruturais devem ser preservadas");
+            };
+            assert_eq!(input.jumping, flags & 0x80 != 0);
+            assert_eq!(input.sneaking, flags & 0x40 != 0);
+            assert_eq!(input.reserved_flags, flags & 0x3f);
+            assert_eq!(player_input(input).unwrap(), golden);
+        }
+    }
+    #[test]
+    fn player_input_rejects_nonfinite_and_defensive_numeric_limit() {
+        let golden = [0x33, 0x3f, 0x80, 0, 0, 0xbf, 0, 0, 0, 0xc0];
+        for offset in [1, 5] {
+            for value in [
+                f32::NAN,
+                f32::INFINITY,
+                f32::NEG_INFINITY,
+                MAX_PLAYER_INPUT_COMPONENT + 1.0,
+                -MAX_PLAYER_INPUT_COMPONENT - 1.0,
+            ] {
+                let mut bytes = golden;
+                bytes[offset..offset + 4].copy_from_slice(&value.to_be_bytes());
+                assert!(decode(&bytes).is_err());
+            }
+        }
+        for input in [
+            PlayerInput {
+                motion_x: f32::NAN,
+                motion_y: 0.0,
+                jumping: false,
+                sneaking: false,
+                reserved_flags: 0,
+            },
+            PlayerInput {
+                motion_x: 0.0,
+                motion_y: MAX_PLAYER_INPUT_COMPONENT + 1.0,
+                jumping: false,
+                sneaking: false,
+                reserved_flags: 0,
+            },
+            PlayerInput {
+                motion_x: 0.0,
+                motion_y: 0.0,
+                jumping: false,
+                sneaking: false,
+                reserved_flags: 0x80,
+            },
+        ] {
+            assert!(player_input(input).is_err());
+        }
+        let boundary = PlayerInput {
+            motion_x: MAX_PLAYER_INPUT_COMPONENT,
+            motion_y: -MAX_PLAYER_INPUT_COMPONENT,
+            jumping: false,
+            sneaking: false,
+            reserved_flags: 0,
+        };
+        assert_eq!(
+            decode(&player_input(boundary).unwrap()).unwrap(),
+            ClientPacket::PlayerInput(boundary)
+        );
+    }
+    #[test]
+    fn independent_animate_golden_and_unknown_action_is_explicit() {
+        let golden = [0x27, 1, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88];
+        let expected = Animation {
+            action: Animation::ARM_SWING,
+            entity: 0x1122334455667788,
+        };
+        assert_eq!(decode(&golden).unwrap(), ClientPacket::Animate(expected));
+        assert_eq!(animation(expected), golden);
+        let mut wake = golden;
+        wake[1] = 3;
+        assert_eq!(
+            decode(&wake).unwrap(),
+            ClientPacket::Animate(Animation {
+                action: Animation::WAKE_UP,
+                ..expected
+            })
+        );
+        let mut unknown = golden;
+        unknown[1] = 255;
+        assert_eq!(
+            decode(&unknown).unwrap(),
+            ClientPacket::Animate(Animation {
+                action: 255,
+                ..expected
+            })
+        );
+    }
+    #[test]
+    fn action_input_and_animation_require_exact_historical_lengths() {
+        let action = [
+            0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0,
+        ];
+        let input = [0x33, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let animate = [0x27, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+        for golden in [&action[..], &input[..], &animate[..]] {
+            assert!(decode(golden).is_ok());
+            for length in 0..golden.len() {
+                assert!(decode(&golden[..length]).is_err());
+            }
+            let mut extra = golden.to_vec();
+            extra.push(0);
+            assert!(decode(&extra).is_err());
+        }
+    }
+    #[test]
+    fn entity_flags_metadata_golden_uses_byte_index_zero_and_terminator() {
+        assert_eq!(
+            entity_flags(
+                0x1122334455667788,
+                ENTITY_FLAG_SNEAKING | ENTITY_FLAG_SPRINTING,
+            ),
+            [
+                0x22, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x00, 0x0a, 0x7f,
+            ]
+        );
+        assert_eq!(
+            entity_flags(0, 0),
+            [0x22, 0, 0, 0, 0, 0, 0, 0, 0, 0x00, 0, 0x7f]
+        );
+    }
+    #[test]
+    fn adventure_settings_permissions_match_historical_fixed_integer_fields() {
+        let packets = initial_state(Position {
+            x: 0.5,
+            y: 4.0,
+            z: 0.5,
+        });
+        assert_eq!(
+            packets.last().unwrap(),
+            &[0x31, 0, 0, 0, 0xee, 0, 0, 0, 2, 0, 0, 0, 2]
+        );
     }
 }

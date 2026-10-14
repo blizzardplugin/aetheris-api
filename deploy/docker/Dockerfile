@@ -15,8 +15,8 @@ RUN --mount=type=secret,id=build_ca,required=false \
     && \
     # Verifica a toolchain existente sem baixar novamente pelo alias stable.
     test "$(rustc +1.99.0 --version | cut -d' ' -f2)" = "1.99.0" \
-    && cargo +1.99.0 build --locked --release -p aetheris-server \
-    && mkdir -p /out && cp target/release/aetheris-server /out/aetheris-server
+    && cargo +1.99.0 build --locked --release -p aetheris-server -p aetheris-cli \
+    && mkdir -p /out && cp target/release/aetheris-server target/release/aetheris-cli /out/
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
@@ -25,11 +25,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && useradd --uid 1000 --gid aetheris --home-dir /srv/aetheris --create-home aetheris
 WORKDIR /srv/aetheris
 COPY --from=build /out/aetheris-server /usr/local/bin/aetheris-server
+COPY --from=build /out/aetheris-cli /usr/local/bin/aetheris-cli
 COPY --chown=aetheris:aetheris config ./config
 COPY --chown=aetheris:aetheris plugins ./plugins
 COPY --chown=aetheris:aetheris scripts/pterodactyl.sh ./pterodactyl.sh
 RUN mkdir data /home/container && chown aetheris:aetheris data /home/container \
-    && chmod 755 /usr/local/bin/aetheris-server pterodactyl.sh
+    && chmod 755 /usr/local/bin/aetheris-server /usr/local/bin/aetheris-cli pterodactyl.sh
 USER aetheris:aetheris
 ENV RUST_LOG=info
 EXPOSE 19132/udp

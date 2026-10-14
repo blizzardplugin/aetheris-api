@@ -1,0 +1,28 @@
+# Comandos administrativos
+
+`aetheris-cli` é uma ferramenta independente do processo do servidor. Operações de
+licença estão descritas em [contrato de licenciamento](../licensing/SIGNED_LICENSE.md).
+
+## Inspecionar coluna Anvil histórica
+
+```bash
+target/release/aetheris-cli world inspect --region mundo/region/r.-1.-1.mca --region-x -1 --region-z -1 --chunk-x -1 --chunk-z -1 --json
+```
+
+O comando lê uma única chunk pelo leitor `aetheris-anvil`, sem modificar a região
+ou o mundo ativo. Coordenadas são i32, inclusive negativas; o chunk deve pertencer
+à região declarada. Sem `--json`, a saída padrão é PT-BR; `--language en-US` seleciona
+o catálogo secundário. Com JSON, apresenta
+posição, presença, classe de formato histórica, timestamp do header, metadados
+opcionais, contagens de IDs de bloco e resumo dos nibbles de iluminação.
+
+`read_only=true` e `server_world_loading_implemented=false` são sempre explícitos.
+Uma entrada ausente é um resultado válido: `chunk_present=false`, `format=null`,
+`chunk=null`, retorno 0. Região inválida, coordenadas incompatíveis ou formato não
+suportado retornam 1 sem substituir dados nem inventar iluminação/bioma.
+
+Extensão `.mca` não comprova compatibilidade. O reader aceita apenas o contrato
+histórico documentado em `docs/storage`; Sections legadas com arrays de blocos são
+suportadas, enquanto chunks modernos com paletas e
+outros recursos não suportados são rejeitados. O comando não é importação para o
+servidor e não prova compatibilidade com mundos de produção.

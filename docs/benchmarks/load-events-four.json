@@ -1,0 +1,21 @@
+{
+  "result": "PASS",
+  "scenario": "clientes sintéticos locais, mundo plano, chat por jogador 1/s, sem movimento contínuo",
+  "clients": 4,
+  "duration_seconds": 10.001421016000677,
+  "tps_measured_window": 19.99715837179856,
+  "synthetic_spawn_latency_seconds": [
+    1.251947131999259,
+    1.1998826540002483,
+    1.1479008010001053,
+    1.3071761649998734
+  ],
+  "rss_bytes_final": 18022400.0,
+  "tick_overruns_lifetime": 0.0,
+  "intervals_skipped_lifetime": 0.0,
+  "packet_rate_limit_per_ip": 500,
+  "tick_count_lifetime": 228,
+  "real_client": "NOT VERIFIED",
+  "instance_density": "NOT MEASURED",
+  "binary_sha256": "6240f1fbd079160ae883c5028cbf0e8ae80bfc68f5b1ab777456dcc07d6d2a2c"
+}

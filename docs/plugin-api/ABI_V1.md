@@ -1,21 +1,59 @@
 # ABI WASM v1
 
-Este contrato experimental não substitui uma API de gameplay. Imports usam o namespace `aetheris`; não há WASI. Manifestos desconhecidos, capacidades sem implementação e versões diferentes de 1 são rejeitados.
+Contrato experimental versionado, sem WASI, rede ou filesystem. Manifestos desconhecidos, capacidades não implementadas e versões diferentes de 1 são rejeitados. A extensão de gameplay preserva os imports e exports existentes: `plugins/hello-world` continua executável sem alterações.
 
 | Import | Assinatura Wasm | Limite/semântica |
 | --- | --- | --- |
 | log | `(i32 ptr, i32 len) -> i32` | UTF-8, 1..1024 bytes, no máximo 64 mensagens retidas |
 | register_command | `(i32 ptr, i32 len) -> i32` | capacidade commands; no máximo 16 nomes; retorna índice ou -1 |
 | subscribe_tick | `() -> i32` | capacidade events; retorno 0 ou -1 |
+| subscribe_event | `(i32 kind, i32 priority) -> i32` | capacidade events; prioridade -1000..1000; uma assinatura por kind; 0 ou -1 |
+| event_len | `() -> i32` | bytes do snapshot corrente; -1 fora de on_event |
+| event_read | `(i32 ptr, i32 capacity) -> i32` | copia snapshot inteiro para a memória do módulo; capacity 0..256; bytes copiados ou -1 |
+| event_cancelled | `() -> i32` | 0/1 durante on_event; -1 fora dele |
 
-Todos os hooks `on_load`, `on_enable`, `on_disable`, `on_unload`, `on_error` são exports obrigatórios `() -> ()`. Assinar ticks exige `on_tick(i64) -> ()`. Registrar comandos exige `on_command(i32) -> ()`. Atualmente comandos não recebem argumentos nem CommandSender; são comandos de console. Texto retornado por `log` é saída estruturada, não mensagem enviada a jogadores.
+Imports que exigem capacidade não são vinculados quando ela está ausente; tentativa de importá-los impede a instalação. Registros são aceitos apenas durante inicialização, antes de fechar `on_enable`.
 
-Ponteiros referem-se exclusivamente à memória linear exportada como `memory`. Faixas inválidas retornam -1; não são referências Rust. Fuel é renovado por hook, inclusive cleanup/error. Limites do manifesto são tetos, não recursos reservados.
+Os hooks `on_load`, `on_enable`, `on_disable`, `on_unload`, `on_error` são exports obrigatórios `() -> ()`. Assinar ticks exige `on_tick(i64) -> ()`. Registrar comandos exige `on_command(i32) -> ()`. Assinar gameplay exige **`on_event(i32 kind, i64 player) -> i32`**. Retorno 0 preserva a decisão; 1 cancela. Outros retornos invalidam o contrato, desativam a instância e cancelam a operação corrente.
 
-`plugins/hello-world` é um módulo WAT completo, executado diretamente por Wasmtime, que registra `ola` e assina ticks. Para testar: iniciar o servidor e digitar `ola` no console. Pode-se distribuir `.wasm` compilado a partir do WAT; não são aceitos caches JIT serializados externos.
+## Eventos e snapshots
 
-Recarga pela API `PluginManager::install` inicializa um candidato antes da troca. Uma falha na inicialização mantém a instância antiga. Estado de gameplay arbitrário não é preservado. Não existe comando público de reload ainda. Dependências de plugins, handles de Player/World, permissões de jogadores e callbacks de jogo serão versionados antes de existir uma promessa de API estável.
+| Kind | Evento | Payload copiado por event_read |
+| --- | --- | --- |
+| 1 | PlayerChatEvent | Texto UTF-8, 1..256 bytes, sem caracteres de controle |
+| 2 | BlockBreakEvent | x/y/z como três i32 little-endian, 12 bytes |
+| 3 | BlockPlaceEvent | x/y/z como três i32 little-endian, seguido de ID u8 legado, 13 bytes |
+| 4 | PlayerMoveEvent | Posição candidata dos pés x/y/z como três f32 little-endian finitos, 12 bytes |
+| 5 | PlayerCommandEvent | Nome sem barra/argumentos, 1..32 bytes ASCII minúsculos ou `_` |
 
-Registro de comandos e assinatura de tick são permitidos somente durante inicialização; o host fecha o registro antes de habilitar dispatch. Isso evita colisões adicionadas após a validação global. Se o shutdown da instância antiga falhar depois de o candidato ser aprovado, a nova instância é instalada e o erro retornado declara explicitamente esse resultado; não há rollback de efeitos de hooks de shutdown.
+Snapshots de blocos exigem y em 1..127; colocação não recebe ID zero. São decisões já verificadas pelo proprietário de simulação. O ABI não permite editar payload, posicionar jogadores nem consultar/mutar livremente Player/World. Cancelar movimento mantém a posição autoritativa anterior e solicita correção; cancelar blocos preserva o mundo.
 
-LuaJIT não está implementado. Um runtime Lua futuro em processo exigirá identificação explícita como confiável; plugins Lua não confiáveis deverão usar processo separado/IPC limitado.
+`player` contém os bits de um **PlayerHandle**, derivado de ConnectionId não-zero e nunca reutilizado nesta execução. O valor pode usar o bit de sinal de i64: não o interprete como número positivo, índice ou ponteiro. O callback recebe somente o jogador associado à decisão corrente. Guardar esse número não concede acesso posterior ao jogador; nenhum import resolve handles arbitrários. Não há handles de Player/World mutáveis, referências Rust ou raw pointers.
+
+Ponteiros `ptr` referem-se exclusivamente à memória linear exportada como `memory`. Faixas inválidas e capacidade insuficiente retornam -1 sem escrita parcial. `event_read` copia no máximo 256 bytes e só funciona durante o callback; o contexto é removido imediatamente após o retorno/trap, antes de `on_error`. Não há callback assíncrono ou efeito atrasado.
+
+## Ordem, limites e falhas
+
+O proprietário de simulação chama `PluginManager::begin_tick(tick)` antes dos inputs e `dispatch_gameplay(event, cancelled)` antes de publicar a decisão. Dispatch é síncrono, por prioridade crescente e nome de plugin em ordem lexical. Cancelamento é monotônico: retornar 0 nunca desfaz cancelamento anterior. Os módulos observam esse estado por `event_cancelled`.
+
+Cada callback tem o teto `execution_fuel` do manifesto. Comandos, ticks e eventos compartilham um orçamento agregado de **quatro vezes esse teto por plugin/tick**, no máximo 4 milhões de unidades. A admissão exige saldo para o teto inteiro da próxima chamada, mas desconta somente o consumo medido; saldo inferior ao teto rejeita a chamada sem confundir cota agregada com trap de combustível. Lifecycle e cleanup recebem combustível próprio finito. Apenas um índice de tick novo e crescente renova o orçamento; repetir ou retroceder o tick não o renova. Há no máximo **128 callbacks de gameplay por tick**, somando todos os módulos; no máximo cinco assinaturas por módulo e 16 módulos no servidor. Limites de memória são tetos, não reservas.
+
+Esgotamento de cota cancela a decisão corrente e reporta erro, mantendo o módulo saudável habilitado. Trap, fuel esgotado dentro da chamada ou decisão inválida desativam o módulo e removem suas assinaturas/comandos. Isso contém falhas de execução sob o modelo de ameaça documentado; não contém bugs do próprio Wasmtime, abort, OOM do processo ou falhas do sistema operacional. A operação atual falha fechada, mas um plugin desativado não protege futuras operações: proteções obrigatórias devem ser regras do engine, não depender exclusivamente de disponibilidade de um plugin opcional.
+
+## Exemplo executável
+
+`plugins/example-events/plugin.wat` registra Chat/BlockBreak/BlockPlace. Copia snapshots e cancela chat que começa com `bloquear:` e alterações de blocos na área x/z de -2 a 2. O exemplo é opcional; habilite acrescentando ao `config/server.toml`:
+
+```toml
+[[plugins]]
+manifest = "../plugins/example-events/plugin.toml"
+module = "../plugins/example-events/plugin.wat"
+```
+
+O WAT completo é executado diretamente por Wasmtime. Os testes cobrem leitura de payload, proteção, cancelamento monotônico, capacidade ausente, ponteiros inválidos, traps, loops sem término, retorno inválido e cotas. Para distribuir `.wasm`, compile o WAT; caches JIT serializados externos não são aceitos.
+
+`plugins/hello-world` registra `ola` e assina ticks. `on_command` recebe somente índice, sem argumentos/CommandSender; no servidor, a saída do comando é encaminhada ao jogador que o invocou e ao console. `log` em callback de evento continua saída operacional, não uma função de mensagem arbitrária para Player.
+
+Recarga por `PluginManager::install` inicializa o candidato antes da troca. Falha do candidato mantém o anterior. Se shutdown antigo falhar após aprovação, a nova instância permanece instalada e o erro declara esse resultado. Não há rollback de efeitos de shutdown nem promessa de preservação de estado; o comando público de reload ainda não existe. LuaJIT, dependências de plugins, scheduler WASM e gameplay APIs de consulta/mutação permanecem pendentes.
+
+Overhead de eventos WASM sob carga: **NOT MEASURED**. As cotas tornam o trabalho finito, mas não provam 20 TPS; os testes de correção não substituem profiling/benchmarks.

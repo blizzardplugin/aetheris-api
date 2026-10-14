@@ -1,0 +1,2 @@
+# Usado somente pelo cliente sintético independente, nunca pelo motor Rust.
+cryptography==50.0.0

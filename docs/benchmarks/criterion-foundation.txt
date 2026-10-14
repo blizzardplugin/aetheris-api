@@ -1,0 +1,31 @@
+     Running benches/codec.rs (target/release/deps/codec-afc6d8f38eb7c76c)
+Benchmarking raknet6/reliable_ordered_decode
+Benchmarking raknet6/reliable_ordered_decode: Warming up for 1.0000 s
+Benchmarking raknet6/reliable_ordered_decode: Collecting 50 samples in estimated 3.0000 s (106M iterations)
+Benchmarking raknet6/reliable_ordered_decode: Analyzing
+raknet6/reliable_ordered_decode
+                        time:   [27.377 ns 27.548 ns 27.728 ns]
+Found 5 outliers among 50 measurements (10.00%)
+  2 (4.00%) low mild
+  2 (4.00%) high mild
+  1 (2.00%) high severe
+
+Benchmarking raknet6/ack_range_decode
+Benchmarking raknet6/ack_range_decode: Warming up for 1.0000 s
+Benchmarking raknet6/ack_range_decode: Collecting 50 samples in estimated 3.0000 s (83M iterations)
+Benchmarking raknet6/ack_range_decode: Analyzing
+raknet6/ack_range_decode
+                        time:   [35.045 ns 35.301 ns 35.562 ns]
+Found 2 outliers among 50 measurements (4.00%)
+  2 (4.00%) high mild
+
+Benchmarking raknet6/discovery_ping_decode
+Benchmarking raknet6/discovery_ping_decode: Warming up for 1.0000 s
+Benchmarking raknet6/discovery_ping_decode: Collecting 50 samples in estimated 3.0000 s (292M iterations)
+Benchmarking raknet6/discovery_ping_decode: Analyzing
+raknet6/discovery_ping_decode
+                        time:   [9.7907 ns 10.109 ns 10.707 ns]
+Found 2 outliers among 50 measurements (4.00%)
+  1 (2.00%) high mild
+  1 (2.00%) high severe
+

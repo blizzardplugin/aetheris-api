@@ -1,0 +1,266 @@
+//! Eventos tipados síncronos, ordenados e com propriedade explícita.
+use aetheris_plugin_api::PluginId;
+use std::{
+    panic::{AssertUnwindSafe, catch_unwind},
+    time::{Duration, Instant},
+};
+
+/// Evento com cancelamento consultado por cada listener.
+pub trait Event {
+    /// Estado atual de cancelamento.
+    fn cancelled(&self) -> bool {
+        false
+    }
+}
+
+/// Evento emitido uma vez por passo de simulação concluído.
+#[derive(Debug)]
+pub struct ServerTickEvent {
+    /// Índice monotônico do tick.
+    pub tick: u64,
+}
+impl Event for ServerTickEvent {}
+
+/// Jogador entrou após a sequência de chunks/spawn ser enfileirada.
+#[derive(Debug)]
+pub struct PlayerJoinEvent {
+    /// Handle interno escopado à instância, nunca ponteiro.
+    pub player: u64,
+    /// Nome validado pela política de login.
+    pub name: String,
+}
+impl Event for PlayerJoinEvent {}
+/// Cleanup de um jogador que havia entrado.
+#[derive(Debug)]
+pub struct PlayerQuitEvent {
+    /// Handle interno escopado à instância.
+    pub player: u64,
+}
+impl Event for PlayerQuitEvent {}
+/// Chat síncrono; listener pode modificar mensagem ou cancelar envio.
+#[derive(Debug)]
+pub struct PlayerChatEvent {
+    /// Handle interno.
+    pub player: u64,
+    /// Texto UTF-8 limitado.
+    pub message: String,
+    /// Impede broadcast.
+    pub cancelled: bool,
+}
+impl Event for PlayerChatEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
+/// Movimento validado, antes de publicar a nova posição.
+#[derive(Debug)]
+pub struct PlayerMoveEvent {
+    /// Handle interno.
+    pub player: u64,
+    /// Posição anterior de pés.
+    pub from: aetheris_protocol::game::Position,
+    /// Posição candidata, novamente validada após listeners.
+    pub to: aetheris_protocol::game::Position,
+    /// Mantém posição anterior e envia correção.
+    pub cancelled: bool,
+}
+impl Event for PlayerMoveEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
+/// Pedido de quebra após verificação de alcance e estado do jogador.
+#[derive(Debug)]
+pub struct BlockBreakEvent {
+    /// Handle interno.
+    pub player: u64,
+    /// Coordenadas globais.
+    pub position: [i32; 3],
+    /// Preserva bloco.
+    pub cancelled: bool,
+}
+impl Event for BlockBreakEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
+/// Pedido de colocação antes da mutação autoritativa.
+#[derive(Debug)]
+pub struct BlockPlaceEvent {
+    /// Handle interno.
+    pub player: u64,
+    /// Coordenadas globais.
+    pub position: [i32; 3],
+    /// ID legado validado.
+    pub block: u8,
+    /// Preserva estado anterior.
+    pub cancelled: bool,
+}
+impl Event for BlockPlaceEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
+/// Comando de jogador/console antes de executar callback.
+#[derive(Debug)]
+pub struct PlayerCommandEvent {
+    /// Handle de jogador, zero para console de operador.
+    pub player: u64,
+    /// Linha de comando limitada.
+    pub command: String,
+    /// Impede execução.
+    pub cancelled: bool,
+}
+impl Event for PlayerCommandEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
+
+/// Identificador de assinatura.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ListenerId(u64);
+type Callback<E> = Box<dyn FnMut(&mut E) -> Result<(), String> + Send>;
+struct Listener<E> {
+    id: ListenerId,
+    owner: PluginId,
+    priority: i16,
+    ignore_cancelled: bool,
+    callback: Callback<E>,
+}
+
+/// Resultado por despacho, com erros contidos e tempo real medido.
+#[derive(Debug, Default)]
+pub struct DispatchReport {
+    /// Listeners chamados.
+    pub executed: usize,
+    /// Falhas retornadas ou panics recuperáveis.
+    pub failures: Vec<(PluginId, String)>,
+    /// Duração do despacho síncrono.
+    pub duration: Duration,
+}
+
+/// Gerenciador para um tipo de evento; não permite misturar payloads.
+pub struct EventManager<E: Event> {
+    listeners: Vec<Listener<E>>,
+    next_id: u64,
+    capacity: usize,
+    per_owner: usize,
+}
+
+/// Cota de assinaturas atingida.
+#[derive(Debug, thiserror::Error)]
+#[error("limite de listeners atingido")]
+pub struct ListenerLimit;
+
+impl<E: Event> EventManager<E> {
+    /// Define cotas globais e por proprietário.
+    pub fn new(capacity: usize, per_owner: usize) -> Self {
+        Self {
+            listeners: Vec::new(),
+            next_id: 0,
+            capacity,
+            per_owner,
+        }
+    }
+    /// Registra callback. Prioridade menor executa antes; empates preservam registro.
+    pub fn register(
+        &mut self,
+        owner: PluginId,
+        priority: i16,
+        ignore_cancelled: bool,
+        callback: impl FnMut(&mut E) -> Result<(), String> + Send + 'static,
+    ) -> Result<ListenerId, ListenerLimit> {
+        if self.listeners.len() >= self.capacity
+            || self.listeners.iter().filter(|l| l.owner == owner).count() >= self.per_owner
+        {
+            return Err(ListenerLimit);
+        }
+        let id = ListenerId(self.next_id);
+        self.next_id = self.next_id.checked_add(1).ok_or(ListenerLimit)?;
+        self.listeners.push(Listener {
+            id,
+            owner,
+            priority,
+            ignore_cancelled,
+            callback: Box::new(callback),
+        });
+        self.listeners.sort_by_key(|l| (l.priority, l.id.0));
+        Ok(id)
+    }
+    /// Remove uma assinatura específica.
+    pub fn remove(&mut self, id: ListenerId) {
+        self.listeners.retain(|l| l.id != id);
+    }
+    /// Remove todas as assinaturas de um plugin.
+    pub fn remove_owner(&mut self, owner: PluginId) {
+        self.listeners.retain(|l| l.owner != owner);
+    }
+    /// Despacha no thread autoritativo e remove listeners que falharem.
+    pub fn dispatch(&mut self, event: &mut E) -> DispatchReport {
+        let start = Instant::now();
+        let mut report = DispatchReport::default();
+        let mut failed = Vec::new();
+        for l in &mut self.listeners {
+            if event.cancelled() && l.ignore_cancelled {
+                continue;
+            }
+            report.executed += 1;
+            let error = match catch_unwind(AssertUnwindSafe(|| (l.callback)(event))) {
+                Ok(Ok(())) => None,
+                Ok(Err(e)) => Some(e.chars().take(512).collect()),
+                Err(_) => Some("panic no listener; assinatura removida".into()),
+            };
+            if let Some(e) = error {
+                report.failures.push((l.owner, e));
+                failed.push(l.id);
+            }
+        }
+        self.listeners.retain(|l| !failed.contains(&l.id));
+        report.duration = start.elapsed();
+        report
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    struct Cancel {
+        cancelled: bool,
+        order: Vec<u8>,
+    }
+    impl Event for Cancel {
+        fn cancelled(&self) -> bool {
+            self.cancelled
+        }
+    }
+    #[test]
+    fn ordering_cancellation_failure_and_cleanup() {
+        let mut bus = EventManager::new(4, 2);
+        bus.register(PluginId(1), 2, false, |e: &mut Cancel| {
+            e.order.push(2);
+            Ok(())
+        })
+        .unwrap();
+        bus.register(PluginId(2), 1, false, |e| {
+            e.cancelled = true;
+            e.order.push(1);
+            Ok(())
+        })
+        .unwrap();
+        bus.register(PluginId(2), 3, true, |_| panic!("must be skipped"))
+            .unwrap();
+        bus.register(PluginId(3), 4, false, |_| panic!("contained"))
+            .unwrap();
+        assert!(bus.register(PluginId(3), 5, false, |_| Ok(())).is_err());
+        let mut event = Cancel {
+            cancelled: false,
+            order: vec![],
+        };
+        let result = bus.dispatch(&mut event);
+        assert_eq!(event.order, vec![1, 2]);
+        assert_eq!(result.failures.len(), 1);
+        bus.remove_owner(PluginId(2));
+        assert_eq!(bus.dispatch(&mut event).executed, 1);
+    }
+}

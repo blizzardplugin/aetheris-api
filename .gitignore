@@ -1,0 +1,6 @@
+/target/
+/data/
+*.log
+*.pid
+__pycache__/
+*.pyc

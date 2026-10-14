@@ -1,0 +1,40 @@
+# Build independente do binário/glibc da máquina de desenvolvimento.
+FROM rust:1.99.0-bookworm AS build
+WORKDIR /src/aetheris
+COPY . .
+ENV CARGO_BUILD_JOBS=3
+# Uma camada de build evita duplicar a toolchain em drivers Docker sem copy-on-write.
+# Autoridade pública opcional do proxy de build. Nunca desabilita validação TLS.
+RUN --mount=type=secret,id=build_ca,required=false \
+    --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/aetheris/target \
+    if [ -f /run/secrets/build_ca ]; then \
+      cp /run/secrets/build_ca /usr/local/share/ca-certificates/aetheris-build-ca.crt; \
+      update-ca-certificates; \
+    fi \
+    && \
+    # Verifica a toolchain existente sem baixar novamente pelo alias stable.
+    test "$(rustc +1.99.0 --version | cut -d' ' -f2)" = "1.99.0" \
+    && cargo +1.99.0 build --locked --release -p aetheris-server \
+    && mkdir -p /out && cp target/release/aetheris-server /out/aetheris-server
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1000 aetheris \
+    && useradd --uid 1000 --gid aetheris --home-dir /srv/aetheris --create-home aetheris
+WORKDIR /srv/aetheris
+COPY --from=build /out/aetheris-server /usr/local/bin/aetheris-server
+COPY --chown=aetheris:aetheris config ./config
+COPY --chown=aetheris:aetheris plugins ./plugins
+COPY --chown=aetheris:aetheris scripts/pterodactyl.sh ./pterodactyl.sh
+RUN mkdir data /home/container && chown aetheris:aetheris data /home/container \
+    && chmod 755 /usr/local/bin/aetheris-server pterodactyl.sh
+USER aetheris:aetheris
+ENV RUST_LOG=info
+EXPOSE 19132/udp
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=10s --timeout=2s --start-period=10s --retries=3 \
+    CMD curl --fail --silent http://127.0.0.1:9090/ready || exit 1
+ENTRYPOINT ["/usr/local/bin/aetheris-server"]
+CMD ["--config", "config/server.toml", "--no-console"]

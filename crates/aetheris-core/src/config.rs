@@ -1,0 +1,281 @@
+//! O limite é validado antes de alocar recursos ou abrir sockets.
+use crate::EngineError;
+use serde::Deserialize;
+use std::{
+    io::Read,
+    net::SocketAddr,
+    path::{Path, PathBuf},
+};
+
+/// Configuração completa do servidor.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    /// Nome de discovery, sem delimitadores RakNet.
+    pub name: String,
+    /// Idioma do catálogo.
+    pub language: String,
+    /// Banner ASCII para terminais sem UTF-8.
+    pub ascii_banner: bool,
+    /// Threads do executor de I/O.
+    pub worker_threads: usize,
+    /// Opções de transporte.
+    pub network: NetworkConfig,
+    /// HTTP administrativo.
+    pub admin: AdminConfig,
+    /// Plugins carregados no startup.
+    pub plugins: Vec<PluginConfig>,
+    /// Verificação de identidades de login.
+    #[serde(default)]
+    pub authentication: AuthenticationConfig,
+    /// Mundo inicial, cache e distribuição de chunks.
+    #[serde(default)]
+    pub world: WorldConfig,
+}
+/// Autoridade exigida para uma identidade. SelfSigned não autentica conta Mojang.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthenticationMode {
+    /// Cadeia assinada por chave confiável configurada.
+    #[default]
+    Trusted,
+    /// Prova de posse de chave local; nomes/UUID são autodeclarados.
+    SelfSigned,
+}
+/// Política local sem chamadas HTTP nem chaves privadas.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AuthenticationConfig {
+    /// Tipo de identidade aceito.
+    pub mode: AuthenticationMode,
+    /// Chaves SPKI DER base64 de autoridades; nunca inferidas de claims.
+    pub trusted_keys: Vec<String>,
+    /// Tolerância limitada para diferença de relógio em segundos.
+    pub clock_skew_seconds: u64,
+}
+impl Default for AuthenticationConfig {
+    fn default() -> Self {
+        Self {
+        mode:AuthenticationMode::Trusted,
+        trusted_keys:vec!["MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE8ELkixyLcwlZryUQcu1TvPOmI2B7vX83ndnWRUaXm74wFfa5f/lwQNTfrLVHa2PmenpGI6JhIMUJaWZrjmMj90NoKNFSNBuKdm8rYiXsfaz3K36x/1U26HpG0ZxK/V1V".into()],
+        clock_skew_seconds:30,
+    }
+    }
+}
+/// Limites de mundo independentes do número de clientes.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WorldConfig {
+    /// Diretório de persistência própria (não Anvil/LevelDB).
+    pub path: PathBuf,
+    /// Memória máxima dos chunks residentes.
+    pub cache_mb: usize,
+    /// Raio máximo do cliente em chunks.
+    pub view_distance: u8,
+    /// Limite de chunks entregues por jogador/tick.
+    pub chunks_per_tick: usize,
+    /// Seed do mundo plano determinístico.
+    pub seed: i32,
+}
+impl Default for WorldConfig {
+    fn default() -> Self {
+        Self {
+            path: "../data/world".into(),
+            cache_mb: 16,
+            view_distance: 2,
+            chunks_per_tick: 2,
+            seed: 0,
+        }
+    }
+}
+/// Transporte IPv4 histórico com cotas por origem e globais.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkConfig {
+    /// Endpoint UDP.
+    pub bind: SocketAddr,
+    /// GUID público do servidor (não é credencial).
+    pub server_id: u64,
+    /// Limite anunciado de jogadores futuros.
+    pub max_players: u16,
+    /// Limite de negociações simultâneas.
+    pub max_sessions: usize,
+    /// MTU mínima aceita (bytes de datagrama nesta implementação).
+    pub min_mtu: u16,
+    /// MTU máxima aceita.
+    pub max_mtu: u16,
+    /// Prazo de negociação e inatividade.
+    pub session_timeout_seconds: u64,
+    /// Datagrams por segundo por IP.
+    pub packets_per_second: u32,
+    /// Cota de IPs no rate limiter.
+    pub max_rate_entries: usize,
+}
+/// Administração sem segredo armazenado no arquivo.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminConfig {
+    /// Loopback por padrão. Bind público requer token na variável indicada.
+    pub bind: SocketAddr,
+    /// Nome da variável com token Bearer real, opcional em loopback.
+    pub token_env: String,
+}
+/// Caminhos relativos ao diretório da configuração.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PluginConfig {
+    /// Manifesto TOML.
+    pub manifest: PathBuf,
+    /// Módulo Wasm ou WAT independente.
+    pub module: PathBuf,
+}
+impl Config {
+    /// Overrides não secretos para painéis, sem reescrever o TOML do operador.
+    pub fn runtime_overrides(
+        &mut self,
+        udp: Option<&str>,
+        admin: Option<&str>,
+        world: Option<&std::ffi::OsStr>,
+    ) -> Result<(), EngineError> {
+        let mut candidate = self.clone();
+        if let Some(value) = udp {
+            candidate.network.bind = value
+                .parse()
+                .map_err(|_| EngineError::Invalid("AETHERIS_UDP_BIND"))?;
+        }
+        if let Some(value) = admin {
+            candidate.admin.bind = value
+                .parse()
+                .map_err(|_| EngineError::Invalid("AETHERIS_ADMIN_BIND"))?;
+        }
+        if let Some(value) = world {
+            let path = PathBuf::from(value);
+            if !path.is_absolute() {
+                return Err(EngineError::Invalid(
+                    "AETHERIS_WORLD_PATH deve ser absoluto",
+                ));
+            }
+            candidate.world.path = path;
+        }
+        candidate.validate()?;
+        *self = candidate;
+        Ok(())
+    }
+    /// Lê TOML, valida e resolve caminhos relativos ao arquivo.
+    pub fn load(path: &Path) -> Result<Self, EngineError> {
+        let mut text = String::new();
+        std::fs::File::open(path)?
+            .take(65537)
+            .read_to_string(&mut text)?;
+        if text.len() > 65536 {
+            return Err(EngineError::Invalid("arquivo excede 64 KiB"));
+        }
+        let mut config: Self = toml::from_str(&text)?;
+        config.validate()?;
+        let base = path.parent().unwrap_or(Path::new("."));
+        for p in &mut config.plugins {
+            p.manifest = base.join(&p.manifest);
+            p.module = base.join(&p.module);
+        }
+        config.world.path = base.join(&config.world.path);
+        Ok(config)
+    }
+    /// Rejeita valores que comprometem cotas e semântica de rede.
+    pub fn validate(&self) -> Result<(), EngineError> {
+        if self.name.is_empty()
+            || self.name.len() > 80
+            || self.name.chars().any(|c| c == ';' || c.is_control())
+        {
+            return Err(EngineError::Invalid("name"));
+        }
+        if !["pt-BR", "en-US"].contains(&self.language.as_str()) {
+            return Err(EngineError::Invalid("language"));
+        }
+        if !(1..=32).contains(&self.worker_threads) {
+            return Err(EngineError::Invalid("worker_threads"));
+        }
+        let n = &self.network;
+        if !n.bind.is_ipv4()
+            || n.server_id == 0
+            || n.max_players == 0
+            || n.max_players > 256
+            || n.max_players as usize > n.max_sessions
+            || !(1..=4096).contains(&n.max_sessions)
+            || n.min_mtu < 400
+            || n.max_mtu > 1492
+            || n.min_mtu > n.max_mtu
+            || !(1..=120).contains(&n.session_timeout_seconds)
+            || !(1..=10000).contains(&n.packets_per_second)
+            || !(1..=65536).contains(&n.max_rate_entries)
+        {
+            return Err(EngineError::Invalid("network"));
+        }
+        if self.admin.token_env.is_empty()
+            || self.admin.token_env.len() > 64
+            || !self
+                .admin
+                .token_env
+                .bytes()
+                .enumerate()
+                .all(|(i, c)| c == b'_' || c.is_ascii_alphabetic() || (i > 0 && c.is_ascii_digit()))
+        {
+            return Err(EngineError::Invalid("admin.token_env"));
+        }
+        if self.plugins.len() > 16 {
+            return Err(EngineError::Invalid("plugins: máximo 16"));
+        }
+        if self.authentication.clock_skew_seconds > 120
+            || self.authentication.trusted_keys.len() > 4
+            || self
+                .authentication
+                .trusted_keys
+                .iter()
+                .any(|k| k.len() > 512 || k.is_empty())
+            || (self.authentication.mode == AuthenticationMode::Trusted
+                && self.authentication.trusted_keys.is_empty())
+        {
+            return Err(EngineError::Invalid("authentication"));
+        }
+        if !(1..=256).contains(&self.world.cache_mb)
+            || !(1..=4).contains(&self.world.view_distance)
+            || !(1..=8).contains(&self.world.chunks_per_tick)
+            || self.world.path.as_os_str().is_empty()
+        {
+            return Err(EngineError::Invalid("world"));
+        }
+        Ok(())
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn checked_in_config_is_valid_and_rejects_unsafe_limits() {
+        let mut c: Config = toml::from_str(include_str!("../../../config/server.toml")).unwrap();
+        c.validate().unwrap();
+        c.network.max_sessions = usize::MAX;
+        assert!(c.validate().is_err());
+    }
+    #[test]
+    fn unknown_keys_are_errors() {
+        let text = format!(
+            "unknown = 1\n{}",
+            include_str!("../../../config/server.toml")
+        );
+        assert!(toml::from_str::<Config>(&text).is_err());
+    }
+    #[test]
+    fn runtime_overrides_are_checked_and_transactional() {
+        let mut c: Config = toml::from_str(include_str!("../../../config/server.toml")).unwrap();
+        let original = c.network.bind;
+        assert!(c.runtime_overrides(Some("[::]:20000"), None, None).is_err());
+        assert_eq!(c.network.bind, original);
+        c.runtime_overrides(Some("0.0.0.0:20000"), Some("127.0.0.1:20001"), None)
+            .unwrap();
+        assert_eq!(c.network.bind.port(), 20000);
+        assert!(
+            c.runtime_overrides(None, None, Some(std::ffi::OsStr::new("relative/world")))
+                .is_err()
+        );
+    }
+}

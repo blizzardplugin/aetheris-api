@@ -1,0 +1,22 @@
+[package]
+name = "aetheris-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+aetheris-core = { path = "../../crates/aetheris-core" }
+aetheris-events = { path = "../../crates/aetheris-events" }
+aetheris-scheduler = { path = "../../crates/aetheris-scheduler" }
+aetheris-plugin-api = { path = "../../crates/aetheris-plugin-api" }
+aetheris-plugin-wasm = { path = "../../crates/aetheris-plugin-wasm" }
+aetheris-network = { path = "../../crates/aetheris-network" }
+aetheris-observability = { path = "../../crates/aetheris-observability" }
+aetheris-game = { path = "../../crates/aetheris-game" }
+axum.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-appender = "0.2"
+thiserror.workspace = true
+[lints]
+workspace = true

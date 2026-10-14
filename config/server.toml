@@ -1,0 +1,39 @@
+# AETHERIS ENTERPRISE — Engenharia brasileira. Desempenho sem fronteiras.
+name = "Aetheris Enterprise"
+language = "pt-BR"
+ascii_banner = false
+worker_threads = 2
+
+[network]
+bind = "0.0.0.0:19132"
+server_id = 1095062600
+max_players = 20
+max_sessions = 128
+min_mtu = 400
+max_mtu = 1492
+session_timeout_seconds = 10
+packets_per_second = 100
+max_rate_entries = 4096
+
+[admin]
+# Acesso remoto exige token com pelo menos 32 caracteres na variável indicada.
+bind = "127.0.0.1:9090"
+token_env = "AETHERIS_ADMIN_TOKEN"
+
+[authentication]
+# trusted exige cadeia ES384 ancorada em autoridade. A chave histórica é o padrão.
+# self_signed aceita posse de chave local; NÃO autentica nome/UUID de conta Mojang.
+mode = "trusted"
+clock_skew_seconds = 30
+
+[world]
+# Formato próprio crash-safe. Anvil/LevelDB ainda não são leitores suportados.
+path = "../data/world"
+cache_mb = 16
+view_distance = 2
+chunks_per_tick = 2
+seed = 0
+
+[[plugins]]
+manifest = "../plugins/hello-world/plugin.toml"
+module = "../plugins/hello-world/plugin.wat"

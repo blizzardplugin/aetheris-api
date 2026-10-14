@@ -1,0 +1,1150 @@
+//! Proprietário autoritativo de jogadores, mundo, inputs e decisões síncronas de gameplay.
+#[cfg(test)]
+mod tests;
+mod workers;
+use aetheris_auth::{Authenticator, Identity};
+use aetheris_core::{config::Config, locale::Catalog};
+use aetheris_events::*;
+use aetheris_network::bridge::{ConnectionId, GameSide, NetworkCommand, NetworkEvent};
+use aetheris_observability::Metrics;
+use aetheris_protocol::{
+    decode_batch,
+    game::{self, ClientPacket, ItemStack, Movement, Position},
+};
+use aetheris_storage::ChunkStore;
+use aetheris_world::{Block, ChunkPos, World, view_chunks};
+use std::{
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use workers::{AuthRequest, Workers, WorldRequest, WorldResult};
+/// Eye height da representação humana histórica, convertido na fronteira de rede.
+pub const EYE_HEIGHT: f32 = 1.62;
+const OUTPUT_BYTES: usize = 4 * 1024 * 1024;
+const OUTPUT_MESSAGES: usize = 1024;
+const CREATIVE_IDS: [u8; 9] = [1, 3, 4, 5, 7, 12, 20, 45, 2];
+/// Falha operacional fatal (erros de cliente são contidos em sua conexão).
+#[derive(Debug, thiserror::Error)]
+pub enum GameError {
+    /// Falha na política de identidade antes de abrir socket.
+    #[error(transparent)]
+    Auth(#[from] aetheris_auth::AuthError),
+    /// Estado do diretório de mundo inválido.
+    #[error(transparent)]
+    Storage(#[from] aetheris_storage::StorageError),
+    /// Limite/modelo do mundo.
+    #[error(transparent)]
+    World(#[from] aetheris_world::WorldError),
+    /// Worker ou serviço indisponível.
+    #[error("serviço de gameplay: {0}")]
+    Service(String),
+}
+/// Buses nativos tipados; não há referência mutável a memória do engine no ABI WASM.
+pub struct GameEvents {
+    /// Login/spawn emitido uma vez por jogador.
+    pub join: EventManager<PlayerJoinEvent>,
+    /// Quit após cleanup de jogador que entrou.
+    pub quit: EventManager<PlayerQuitEvent>,
+    /// Chat síncrono cancelável.
+    pub chat: EventManager<PlayerChatEvent>,
+    /// Movimento síncrono cancelável.
+    pub movement: EventManager<PlayerMoveEvent>,
+    /// Quebra síncrona cancelável.
+    pub block_break: EventManager<BlockBreakEvent>,
+    /// Colocação síncrona cancelável.
+    pub block_place: EventManager<BlockPlaceEvent>,
+    /// Comandos antes de roteamento para plugin.
+    pub command: EventManager<PlayerCommandEvent>,
+}
+impl Default for GameEvents {
+    fn default() -> Self {
+        Self {
+            join: EventManager::new(1024, 64),
+            quit: EventManager::new(1024, 64),
+            chat: EventManager::new(1024, 64),
+            movement: EventManager::new(1024, 64),
+            block_break: EventManager::new(1024, 64),
+            block_place: EventManager::new(1024, 64),
+            command: EventManager::new(1024, 64),
+        }
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    AwaitingLogin,
+    Authenticating,
+    Streaming,
+    Spawned,
+}
+struct Player {
+    phase: Phase,
+    identity: Option<Identity>,
+    since: u64,
+    position: Position,
+    rotation: [f32; 3],
+    radius: u8,
+    pending: VecDeque<ChunkPos>,
+    sent: BTreeSet<ChunkPos>,
+    inventory: [ItemStack; 36],
+    selected: usize,
+    input_tick: u64,
+    input_count: u8,
+    last_chat: u64,
+    last_move: u64,
+    move_used: f32,
+    action_tick: u64,
+    actions: u8,
+}
+impl Player {
+    fn new(tick: u64, radius: u8) -> Self {
+        let mut inventory = [ItemStack::default(); 36];
+        for (slot, id) in CREATIVE_IDS.into_iter().enumerate() {
+            inventory[slot] = ItemStack {
+                id: id as u16,
+                count: 64,
+                data: 0,
+            };
+        }
+        Self {
+            phase: Phase::AwaitingLogin,
+            identity: None,
+            since: tick,
+            position: Position {
+                x: 0.5,
+                y: 4.0,
+                z: 0.5,
+            },
+            rotation: [0.0; 3],
+            radius,
+            pending: VecDeque::new(),
+            sent: BTreeSet::new(),
+            inventory,
+            selected: 0,
+            input_tick: tick,
+            input_count: 0,
+            last_chat: 0,
+            last_move: tick,
+            move_used: 0.0,
+            action_tick: tick,
+            actions: 0,
+        }
+    }
+    fn center(&self) -> ChunkPos {
+        ChunkPos::from_block(
+            self.position.x.floor() as i32,
+            self.position.z.floor() as i32,
+        )
+    }
+    fn refresh_view(&mut self) {
+        let wanted = view_chunks(self.center(), self.radius).expect("raio de jogador validado");
+        self.sent.retain(|p| wanted.contains(p));
+        self.pending = wanted
+            .into_iter()
+            .filter(|p| !self.sent.contains(p))
+            .collect();
+    }
+}
+/// Comando validado de jogador; o app encaminha para callbacks WASM existentes.
+pub struct PlayerCommand {
+    /// Sender geracional para responder somente à conexão correta.
+    pub sender: ConnectionId,
+    /// Nome sem slash, com no máximo 32 caracteres.
+    pub name: String,
+}
+/// Estado exclusivo de simulação. Métodos tick nunca fazem leitura/escrita de disco ou ES384.
+pub struct Game {
+    side: GameSide,
+    players: BTreeMap<ConnectionId, Player>,
+    world: World,
+    workers: Workers,
+    loading: BTreeSet<ChunkPos>,
+    preparing: BTreeSet<ChunkPos>,
+    saving: BTreeMap<ChunkPos, u64>,
+    blocked: BTreeSet<ChunkPos>,
+    wire: BTreeMap<ChunkPos, (u64, Arc<[u8]>)>,
+    output: VecDeque<NetworkCommand>,
+    output_bytes: usize,
+    pending_kicks: BTreeSet<ConnectionId>,
+    decoded_bytes: usize,
+    commands: VecDeque<PlayerCommand>,
+    metrics: Metrics,
+    locale: Catalog,
+    config: Config,
+    tick: u64,
+    /// Eventos efetivamente associados a decisões implementadas.
+    pub events: GameEvents,
+}
+fn command_id(command: &NetworkCommand) -> ConnectionId {
+    match command {
+        NetworkCommand::Send { id, .. } | NetworkCommand::Disconnect { id, .. } => *id,
+    }
+}
+fn command_bytes(command: &NetworkCommand) -> usize {
+    match command {
+        NetworkCommand::Send { packet, .. } | NetworkCommand::Disconnect { packet, .. } => {
+            packet.len()
+        }
+    }
+}
+impl Game {
+    /// Abre store exclusivo e workers. I/O inicial ocorre antes do início da simulação.
+    pub fn new(config: Config, side: GameSide, metrics: Metrics) -> Result<Self, GameError> {
+        let auth = Authenticator::new(&config.authentication)?;
+        let store = ChunkStore::open(&config.world.path, config.world.seed)?;
+        let workers = Workers::start(auth, store);
+        let world = World::new(config.world.cache_mb * 1024 * 1024)?;
+        let locale = Catalog::new(&config.language);
+        let mut game = Self {
+            side,
+            players: BTreeMap::new(),
+            world,
+            workers,
+            loading: BTreeSet::new(),
+            preparing: BTreeSet::new(),
+            saving: BTreeMap::new(),
+            blocked: BTreeSet::new(),
+            wire: BTreeMap::new(),
+            output: VecDeque::new(),
+            output_bytes: 0,
+            pending_kicks: BTreeSet::new(),
+            decoded_bytes: 0,
+            commands: VecDeque::new(),
+            metrics,
+            locale,
+            config,
+            tick: 0,
+            events: GameEvents::default(),
+        };
+        game.request_load(ChunkPos { x: 0, z: 0 });
+        Ok(game)
+    }
+    /// Jogadores com identidade aceita; transporte sozinho não aumenta este valor.
+    pub fn online(&self) -> usize {
+        self.players
+            .values()
+            .filter(|p| p.identity.is_some())
+            .count()
+    }
+    /// Quantidade de chunks efetivamente residentes.
+    pub fn loaded_chunks(&self) -> usize {
+        self.world.loaded()
+    }
+    /// Posição autoritativa de jogador aceito, sem conceder mutação por referência.
+    pub fn player_position(&self, id: ConnectionId) -> Option<Position> {
+        self.players
+            .get(&id)
+            .filter(|p| p.identity.is_some())
+            .map(|p| p.position)
+    }
+    /// Leitura de bloco residente para ferramentas e tests de integração.
+    pub fn block(&mut self, x: i32, y: u8, z: i32) -> Result<Block, GameError> {
+        Ok(self.world.block(x, y, z)?)
+    }
+    fn report(&self, report: DispatchReport) {
+        for (owner, error) in report.failures {
+            self.metrics.plugin_errors.inc();
+            tracing::error!(owner=owner.0,%error,"event_error");
+        }
+    }
+    fn queue(&mut self, id: ConnectionId, packet: Arc<[u8]>) -> bool {
+        if self.output.len() >= OUTPUT_MESSAGES || self.output_bytes + packet.len() > OUTPUT_BYTES {
+            return false;
+        }
+        self.output_bytes += packet.len();
+        self.output.push_back(NetworkCommand::Send { id, packet });
+        true
+    }
+    fn send(&mut self, id: ConnectionId, packet: Vec<u8>) -> bool {
+        self.queue(id, Arc::from(packet))
+    }
+    fn send_many(&mut self, id: ConnectionId, packets: Vec<Vec<u8>>) -> bool {
+        let count = packets.len();
+        let size: usize = packets.iter().map(Vec::len).sum();
+        if self.output.len() + count > OUTPUT_MESSAGES || self.output_bytes + size > OUTPUT_BYTES {
+            return false;
+        }
+        for packet in packets {
+            self.send(id, packet);
+        }
+        true
+    }
+    fn flush_output(&mut self) -> Result<(), GameError> {
+        while let Some(command) = self.output.pop_front() {
+            let bytes = command_bytes(&command);
+            match self.side.commands.try_send(command) {
+                Ok(()) => self.output_bytes -= bytes,
+                Err(tokio::sync::mpsc::error::TrySendError::Full(command)) => {
+                    self.output.push_front(command);
+                    break;
+                }
+                Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
+                    return Err(GameError::Service("transporte encerrado".into()));
+                }
+            }
+        }
+        Ok(())
+    }
+    fn cleanup(&mut self, id: ConnectionId) {
+        self.commands.retain(|c| c.sender != id);
+        self.output.retain(|c| command_id(c) != id);
+        self.output_bytes = self.output.iter().map(command_bytes).sum();
+        if let Some(player) = self.players.remove(&id)
+            && player.phase == Phase::Spawned
+        {
+            let report = self
+                .events
+                .quit
+                .dispatch(&mut PlayerQuitEvent { player: id.0 });
+            self.report(report);
+            if let Some(identity) = player.identity {
+                self.broadcast(game::remove_entity(id.0));
+                self.broadcast(game::remove_player(identity.uuid.as_bytes()));
+            }
+        }
+    }
+    fn kick(&mut self, id: ConnectionId, key: &str) {
+        self.cleanup(id);
+        let packet = Arc::from(game::disconnect(self.locale.get(key)).expect("catálogo limitado"));
+        let command = NetworkCommand::Disconnect { id, packet };
+        self.output_bytes += command_bytes(&command);
+        self.output.push_front(command);
+    }
+    fn broadcast(&mut self, packet: Vec<u8>) {
+        let recipients: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| p.phase == Phase::Spawned)
+            .map(|(id, _)| *id)
+            .collect();
+        let packet = Arc::<[u8]>::from(packet);
+        for id in recipients {
+            if !self.queue(id, packet.clone()) {
+                self.pending_kicks.insert(id);
+            }
+        }
+    }
+    /// Responde ao sender de um comando, se ainda conectado.
+    pub fn reply(&mut self, id: ConnectionId, message: &str) {
+        if self
+            .players
+            .get(&id)
+            .is_some_and(|p| p.phase == Phase::Spawned)
+        {
+            let bounded: String = message.chars().take(256).collect();
+            if let Ok(packet) = game::text(&bounded)
+                && !self.send(id, packet)
+            {
+                self.kick(id, "overloaded");
+            }
+        }
+    }
+    /// Drena comandos aceitos para o runtime de plugins, em ordem de recebimento.
+    pub fn drain_commands(&mut self) -> Vec<PlayerCommand> {
+        self.commands.drain(..).collect()
+    }
+    fn request_load(&mut self, pos: ChunkPos) {
+        if !self.world.contains(pos)
+            && !self.loading.contains(&pos)
+            && !self.blocked.contains(&pos)
+            && self.workers.world.try_send(WorldRequest::Load(pos)).is_ok()
+        {
+            self.loading.insert(pos);
+        }
+    }
+    fn request_wire(&mut self, pos: ChunkPos) {
+        if self.preparing.contains(&pos) || self.blocked.contains(&pos) {
+            return;
+        }
+        if let Ok((revision, chunk)) = self.world.snapshot(pos)
+            && self
+                .workers
+                .world
+                .try_send(WorldRequest::Prepare { chunk, revision })
+                .is_ok()
+        {
+            self.preparing.insert(pos);
+        }
+    }
+    fn save_dirty(&mut self) {
+        for pos in self.world.dirty() {
+            if self.saving.contains_key(&pos) || self.blocked.contains(&pos) {
+                continue;
+            }
+            if let Ok((revision, chunk)) = self.world.snapshot(pos) {
+                if self
+                    .workers
+                    .world
+                    .try_send(WorldRequest::Save { chunk, revision })
+                    .is_ok()
+                {
+                    self.saving.insert(pos, revision);
+                } else {
+                    break;
+                }
+            }
+        }
+    }
+    fn results(&mut self) -> Result<(), GameError> {
+        while let Ok(result) = self.workers.identities.try_recv() {
+            if !self
+                .players
+                .get(&result.id)
+                .is_some_and(|p| p.phase == Phase::Authenticating)
+            {
+                continue;
+            }
+            match result.identity {
+                Ok(identity) => {
+                    if self.online() >= self.config.network.max_players as usize
+                        || self
+                            .players
+                            .values()
+                            .filter_map(|p| p.identity.as_ref())
+                            .any(|p| {
+                                p.uuid == identity.uuid
+                                    || p.name.eq_ignore_ascii_case(&identity.name)
+                            })
+                    {
+                        self.kick(result.id, "duplicate_or_full");
+                        continue;
+                    }
+                    let p = self
+                        .players
+                        .get_mut(&result.id)
+                        .expect("jogador selecionado");
+                    p.identity = Some(identity);
+                    p.phase = Phase::Streaming;
+                    p.since = self.tick;
+                    p.refresh_view();
+                    let position = p.position;
+                    let inventory = p.inventory;
+                    let mut packets = vec![
+                        game::play_status(0),
+                        game::start_game(self.config.world.seed, position, 1)
+                            .expect("spawn validado"),
+                    ];
+                    packets.extend(game::initial_state(position));
+                    packets.push(game::inventory(&inventory));
+                    packets
+                        .push(game::creative_items(&inventory[..9]).expect("inventário limitado"));
+                    if !self.send_many(result.id, packets) {
+                        self.kick(result.id, "overloaded");
+                    }
+                }
+                Err(error) => {
+                    self.metrics.auth_errors.inc();
+                    tracing::warn!(connection=result.id.0,%error,"{}",self.locale.get("auth_failed"));
+                    self.kick(result.id, "auth_failed");
+                }
+            }
+        }
+        while let Ok(result) = self.workers.chunks.try_recv() {
+            match result {
+                WorldResult::Loaded { chunk, packet } => {
+                    let pos = chunk.position();
+                    self.loading.remove(&pos);
+                    if !self.world.contains(pos) {
+                        let pinned: Vec<_> = self
+                            .players
+                            .values()
+                            .filter(|p| p.identity.is_some())
+                            .map(Player::center)
+                            .chain([ChunkPos { x: 0, z: 0 }])
+                            .collect();
+                        if self.world.insert(chunk, &pinned).is_err() {
+                            for id in self
+                                .players
+                                .iter()
+                                .filter(|(_, p)| p.pending.contains(&pos))
+                                .map(|(id, _)| *id)
+                                .collect::<Vec<_>>()
+                            {
+                                self.kick(id, "world_busy");
+                            }
+                            continue;
+                        }
+                    }
+                    if self.world.revision(pos)? == 0 {
+                        self.wire.insert(pos, (0, packet));
+                    }
+                    self.wire.retain(|pos, _| self.world.contains(*pos));
+                }
+                WorldResult::Prepared {
+                    pos,
+                    revision,
+                    packet,
+                } => {
+                    self.preparing.remove(&pos);
+                    if self.world.revision(pos).ok() == Some(revision) {
+                        self.wire.insert(pos, (revision, packet));
+                    }
+                }
+                WorldResult::Saved { pos, revision } => {
+                    self.saving.remove(&pos);
+                    self.world.mark_saved(pos, revision);
+                }
+                WorldResult::Error { pos, message } => {
+                    self.loading.remove(&pos);
+                    self.preparing.remove(&pos);
+                    self.saving.remove(&pos);
+                    self.blocked.insert(pos);
+                    self.metrics.storage_errors.inc();
+                    tracing::error!(x=pos.x,z=pos.z,%message,"{}",self.locale.get("storage_failed"));
+                    if pos == (ChunkPos { x: 0, z: 0 }) {
+                        return Err(GameError::Service(message));
+                    }
+                    for id in self
+                        .players
+                        .iter()
+                        .filter(|(_, p)| p.pending.contains(&pos) || p.sent.contains(&pos))
+                        .map(|(id, _)| *id)
+                        .collect::<Vec<_>>()
+                    {
+                        self.kick(id, "storage_failed");
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    fn packets(&mut self, id: ConnectionId, bytes: Vec<u8>) {
+        if !self.players.contains_key(&id) {
+            return;
+        }
+        if bytes.first() != Some(&0xfe) || bytes.len() < 2 {
+            self.metrics.packets_rejected.inc();
+            self.kick(id, "invalid_packet");
+            return;
+        }
+        let packets = if bytes[1] == 6 {
+            match decode_batch(&bytes[1..]) {
+                Ok(p) => p,
+                Err(_) => {
+                    // Malformed compressed input also spends the per-tick decode budget.
+                    self.decoded_bytes = self
+                        .decoded_bytes
+                        .saturating_add(aetheris_protocol::MAX_DECOMPRESSED);
+                    self.metrics.packets_rejected.inc();
+                    self.kick(id, "invalid_packet");
+                    return;
+                }
+            }
+        } else {
+            vec![bytes[1..].to_vec()]
+        };
+        // Decompression remains bounded at 1 MiB; login ES384/terrain compression are workers.
+        self.decoded_bytes = self
+            .decoded_bytes
+            .saturating_add(packets.iter().map(Vec::len).sum::<usize>());
+        for bytes in packets {
+            let Some(p) = self.players.get_mut(&id) else {
+                break;
+            };
+            if p.input_tick != self.tick {
+                p.input_tick = self.tick;
+                p.input_count = 0;
+            }
+            p.input_count = p.input_count.saturating_add(1);
+            if p.input_count > 32 {
+                self.kick(id, "overloaded");
+                break;
+            }
+            match game::decode(&bytes) {
+                Ok(packet) => self.input(id, packet),
+                Err(_) => {
+                    self.metrics.packets_rejected.inc();
+                    self.kick(id, "invalid_packet");
+                    break;
+                }
+            }
+        }
+    }
+    fn input(&mut self, id: ConnectionId, packet: ClientPacket) {
+        let Some(p) = self.players.get(&id) else {
+            return;
+        };
+        let phase = p.phase;
+        match packet {
+            ClientPacket::Disconnect => self.kick(id, "disconnected"),
+            ClientPacket::Login(bytes) if phase == Phase::AwaitingLogin => {
+                if bytes.len() > 256 * 1024
+                    || self
+                        .workers
+                        .auth
+                        .try_send(AuthRequest { id, bytes })
+                        .is_err()
+                {
+                    self.kick(id, "overloaded");
+                } else {
+                    let p = self.players.get_mut(&id).expect("jogador existe");
+                    p.phase = Phase::Authenticating;
+                    p.since = self.tick;
+                }
+            }
+            ClientPacket::ChunkRadius(radius) if phase != Phase::AwaitingLogin => {
+                if !(1..=64).contains(&radius) {
+                    self.kick(id, "invalid_packet");
+                    return;
+                }
+                let radius = (radius as u8).min(self.config.world.view_distance);
+                let p = self.players.get_mut(&id).expect("jogador existe");
+                p.radius = radius;
+                if p.identity.is_some() {
+                    p.refresh_view();
+                }
+                if !self.send(id, game::chunk_radius(radius as i32)) {
+                    self.kick(id, "overloaded");
+                }
+            }
+            ClientPacket::Move(movement) if phase == Phase::Spawned => {
+                self.move_player(id, movement)
+            }
+            ClientPacket::Chat(text) if phase == Phase::Spawned => self.chat(id, text),
+            ClientPacket::Break { entity, x, y, z } if phase == Phase::Spawned => {
+                if entity != 0 {
+                    self.kick(id, "invalid_packet");
+                } else {
+                    self.break_block(id, x, y, z);
+                }
+            }
+            ClientPacket::UseItem(use_item) if phase == Phase::Spawned => {
+                self.place_block(id, use_item)
+            }
+            ClientPacket::Equipment {
+                entity,
+                item,
+                slot: _,
+                selected,
+            } if phase == Phase::Spawned => {
+                let p = self.players.get_mut(&id).expect("jogador existe");
+                if entity != 0
+                    || selected > 8
+                    || p.inventory[selected as usize].id != item.id
+                    || p.inventory[selected as usize].data != item.data
+                {
+                    self.kick(id, "invalid_packet");
+                } else {
+                    p.selected = selected as usize;
+                }
+            }
+            ClientPacket::Unsupported(_) => {
+                self.metrics.packets_rejected.inc();
+                self.kick(id, "unsupported_packet");
+            }
+            _ => self.kick(id, "invalid_state"),
+        }
+    }
+    fn stream(&mut self) {
+        let ids: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| matches!(p.phase, Phase::Streaming | Phase::Spawned))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            for _ in 0..self.config.world.chunks_per_tick {
+                let Some(pos) = self
+                    .players
+                    .get(&id)
+                    .and_then(|p| p.pending.front())
+                    .copied()
+                else {
+                    break;
+                };
+                if self.blocked.contains(&pos) {
+                    self.kick(id, "storage_failed");
+                    break;
+                }
+                if !self.world.contains(pos) {
+                    self.request_load(pos);
+                    break;
+                }
+                let revision = self.world.revision(pos).expect("residente");
+                let Some(packet) = self
+                    .wire
+                    .get(&pos)
+                    .filter(|(r, _)| *r == revision)
+                    .map(|(_, p)| p.clone())
+                else {
+                    self.request_wire(pos);
+                    break;
+                };
+                if !self.queue(id, packet) {
+                    break;
+                }
+                let p = self.players.get_mut(&id).expect("jogador existe");
+                p.pending.pop_front();
+                p.sent.insert(pos);
+            }
+            if self
+                .players
+                .get(&id)
+                .is_some_and(|p| p.phase == Phase::Streaming && p.pending.is_empty())
+            {
+                self.spawn(id);
+            }
+        }
+    }
+    fn spawn(&mut self, id: ConnectionId) {
+        let p = self.players.get(&id).expect("jogador existe");
+        let identity = p.identity.clone().expect("spawn requer identidade");
+        let position = p.position;
+        let existing: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(other, p)| **other != id && p.phase == Phase::Spawned)
+            .map(|(other, p)| {
+                (
+                    *other,
+                    p.identity.clone().expect("spawn requer identidade"),
+                    p.position,
+                )
+            })
+            .collect();
+        let list = Arc::<[u8]>::from(
+            game::player_list(
+                identity.uuid.as_bytes(),
+                id.0,
+                &identity.name,
+                &identity.skin_id,
+                &identity.skin,
+            )
+            .expect("identidade limitada"),
+        );
+        let add = Arc::<[u8]>::from(
+            game::add_player(identity.uuid.as_bytes(), id.0, &identity.name, position)
+                .expect("identidade limitada"),
+        );
+        let mut packets = vec![
+            (id, Arc::<[u8]>::from(game::play_status(3))),
+            (id, list.clone()),
+        ];
+        for (other, who, where_) in existing {
+            packets.push((other, list.clone()));
+            packets.push((other, add.clone()));
+            packets.push((
+                id,
+                Arc::from(
+                    game::player_list(
+                        who.uuid.as_bytes(),
+                        other.0,
+                        &who.name,
+                        &who.skin_id,
+                        &who.skin,
+                    )
+                    .expect("identidade limitada"),
+                ),
+            ));
+            packets.push((
+                id,
+                Arc::from(
+                    game::add_player(who.uuid.as_bytes(), other.0, &who.name, where_)
+                        .expect("identidade limitada"),
+                ),
+            ));
+        }
+        let bytes: usize = packets.iter().map(|(_, packet)| packet.len()).sum();
+        if self.output.len() + packets.len() > OUTPUT_MESSAGES
+            || self.output_bytes + bytes > OUTPUT_BYTES
+        {
+            return;
+        }
+        for (recipient, packet) in packets {
+            self.queue(recipient, packet);
+        }
+        self.players.get_mut(&id).expect("jogador existe").phase = Phase::Spawned;
+        let report = self.events.join.dispatch(&mut PlayerJoinEvent {
+            player: id.0,
+            name: identity.name,
+        });
+        self.report(report);
+    }
+    fn correction(&mut self, id: ConnectionId) {
+        if let Some(p) = self.players.get(&id) {
+            let mut position = p.position;
+            position.y += EYE_HEIGHT;
+            let m = Movement {
+                entity: 0,
+                position,
+                yaw: p.rotation[0],
+                body_yaw: p.rotation[1],
+                pitch: p.rotation[2],
+                mode: 1,
+                on_ground: false,
+            };
+            if !self.send(id, game::movement(m)) {
+                self.kick(id, "overloaded");
+            }
+        }
+    }
+    fn collision_free(&mut self, position: Position) -> bool {
+        if !position.valid() || !(1.0..=125.0).contains(&position.y) {
+            return false;
+        }
+        for x in [
+            (position.x - 0.3).floor() as i32,
+            (position.x + 0.3).floor() as i32,
+        ] {
+            for z in [
+                (position.z - 0.3).floor() as i32,
+                (position.z + 0.3).floor() as i32,
+            ] {
+                for y in position.y.floor() as u8..=(position.y + 1.79).floor() as u8 {
+                    if !self.world.block(x, y, z).is_ok_and(|b| b.id == 0) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+    fn move_player(&mut self, id: ConnectionId, m: Movement) {
+        let mut to = m.position;
+        to.y -= EYE_HEIGHT;
+        let p = self.players.get(&id).expect("jogador existe");
+        let from = p.position;
+        let distance = from.distance_squared(to).sqrt();
+        let elapsed = self.tick.saturating_sub(p.last_move).clamp(1, 20) as f32;
+        let budget = elapsed * 0.6 + 0.3;
+        let used = if p.last_move == self.tick {
+            p.move_used
+        } else {
+            0.0
+        };
+        if m.entity != 0 || m.mode != 0 || distance + used > budget || !self.collision_free(to) {
+            self.correction(id);
+            return;
+        }
+        let mut event = PlayerMoveEvent {
+            player: id.0,
+            from,
+            to,
+            cancelled: false,
+        };
+        let report = self.events.movement.dispatch(&mut event);
+        self.report(report);
+        if event.cancelled
+            || from.distance_squared(event.to).sqrt() + used > budget
+            || !self.collision_free(event.to)
+        {
+            self.correction(id);
+            return;
+        }
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        let old = p.center();
+        p.position = event.to;
+        p.rotation = [m.yaw, m.body_yaw, m.pitch];
+        p.last_move = self.tick;
+        p.move_used = used + distance;
+        if p.center() != old {
+            p.refresh_view();
+        }
+        let observers: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(other, p)| **other != id && p.phase == Phase::Spawned)
+            .map(|(id, _)| *id)
+            .collect();
+        let mut position = event.to;
+        position.y += EYE_HEIGHT;
+        let update = game::movement(Movement {
+            entity: id.0,
+            position,
+            ..m
+        });
+        for other in observers {
+            if !self.send(other, update.clone()) {
+                self.kick(other, "overloaded");
+            }
+        }
+    }
+    fn chat(&mut self, id: ConnectionId, text: String) {
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        if p.last_chat != 0 && self.tick.saturating_sub(p.last_chat) < 10 {
+            return;
+        }
+        p.last_chat = self.tick;
+        if let Some(command) = text.strip_prefix('/') {
+            if command == "stop" {
+                self.reply(id, self.locale.get("permission_denied").to_owned().as_str());
+                return;
+            }
+            if command == "status" {
+                self.reply(
+                    id,
+                    &format!(
+                        "Aetheris | {} jogadores | {} chunks",
+                        self.online(),
+                        self.world.loaded()
+                    ),
+                );
+                return;
+            }
+            if command.len() > 32
+                || command.is_empty()
+                || !command.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+            {
+                self.reply(id, self.locale.get("unknown_command").to_owned().as_str());
+                return;
+            }
+            let mut event = PlayerCommandEvent {
+                player: id.0,
+                command: command.to_owned(),
+                cancelled: false,
+            };
+            let report = self.events.command.dispatch(&mut event);
+            self.report(report);
+            if !event.cancelled && self.commands.len() < 32 {
+                self.commands.push_back(PlayerCommand {
+                    sender: id,
+                    name: event.command,
+                });
+            }
+            return;
+        }
+        let name = p
+            .identity
+            .as_ref()
+            .expect("spawn requer identidade")
+            .name
+            .clone();
+        let mut event = PlayerChatEvent {
+            player: id.0,
+            message: text,
+            cancelled: false,
+        };
+        let report = self.events.chat.dispatch(&mut event);
+        self.report(report);
+        if !event.cancelled
+            && !event.message.is_empty()
+            && event.message.len() <= 256
+            && !event.message.chars().any(char::is_control)
+        {
+            self.broadcast(
+                game::text(&format!("<{name}> {}", event.message)).expect("chat limitado"),
+            );
+        }
+    }
+    fn action_allowed(&mut self, id: ConnectionId, x: i32, y: u8, z: i32) -> bool {
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        if p.action_tick != self.tick {
+            p.actions = 0;
+            p.action_tick = self.tick;
+        }
+        p.actions = p.actions.saturating_add(1);
+        let center = Position {
+            x: x as f32 + 0.5,
+            y: y as f32 + 0.5,
+            z: z as f32 + 0.5,
+        };
+        p.actions <= 4
+            && y < 128
+            && p.position.distance_squared(center) <= 36.0
+            && p.sent.contains(&ChunkPos::from_block(x, z))
+    }
+    fn restore_block(&mut self, id: ConnectionId, x: i32, y: u8, z: i32) {
+        if let Ok(block) = self.world.block(x, y, z) {
+            self.send(id, game::update_block(x, y, z, block.id, block.data));
+        }
+    }
+    fn break_block(&mut self, id: ConnectionId, x: i32, y: u8, z: i32) {
+        if y == 0 || !self.action_allowed(id, x, y, z) {
+            self.restore_block(id, x, y, z);
+            return;
+        }
+        let Ok(block) = self.world.block(x, y, z) else {
+            return;
+        };
+        if block.id == 0 {
+            return;
+        }
+        let mut event = BlockBreakEvent {
+            player: id.0,
+            position: [x, y as i32, z],
+            cancelled: false,
+        };
+        let report = self.events.block_break.dispatch(&mut event);
+        self.report(report);
+        if event.cancelled {
+            self.restore_block(id, x, y, z);
+            return;
+        }
+        if self.world.set_block(x, y, z, Block::default()).is_ok() {
+            self.wire.remove(&ChunkPos::from_block(x, z));
+            self.broadcast(game::update_block(x, y, z, 0, 0));
+        }
+    }
+    fn place_block(&mut self, id: ConnectionId, use_item: game::BlockUse) {
+        if use_item.face == 255 {
+            return;
+        }
+        if !(0..128).contains(&use_item.y)
+            || !self.action_allowed(id, use_item.x, use_item.y as u8, use_item.z)
+        {
+            return;
+        }
+        let p = self.players.get(&id).expect("jogador existe");
+        let expected = p.inventory[p.selected];
+        if use_item.item.id != expected.id
+            || use_item.item.data != expected.data
+            || use_item.slot != p.selected as i32
+            || !CREATIVE_IDS.contains(&(use_item.item.id as u8))
+        {
+            self.kick(id, "invalid_packet");
+            return;
+        }
+        let (dx, dy, dz) = match use_item.face {
+            0 => (0, -1, 0),
+            1 => (0, 1, 0),
+            2 => (0, 0, -1),
+            3 => (0, 0, 1),
+            4 => (-1, 0, 0),
+            5 => (1, 0, 0),
+            _ => return,
+        };
+        let Some(x) = use_item.x.checked_add(dx) else {
+            return;
+        };
+        let Some(z) = use_item.z.checked_add(dz) else {
+            return;
+        };
+        let y = use_item.y + dy;
+        if !(1..128).contains(&y) {
+            return;
+        }
+        if !self.world.block(x, y as u8, z).is_ok_and(|b| b.id == 0) {
+            self.restore_block(id, x, y as u8, z);
+            return;
+        }
+        if self.players.values().any(|p| {
+            p.phase == Phase::Spawned
+                && (x as f32 - p.position.x).abs() < 0.9
+                && (z as f32 - p.position.z).abs() < 0.9
+                && y as f32 + 1.0 > p.position.y
+                && (y as f32) < p.position.y + 1.8
+        }) {
+            return;
+        }
+        let mut event = BlockPlaceEvent {
+            player: id.0,
+            position: [x, y, z],
+            block: expected.id as u8,
+            cancelled: false,
+        };
+        let report = self.events.block_place.dispatch(&mut event);
+        self.report(report);
+        if event.cancelled {
+            self.restore_block(id, x, y as u8, z);
+            return;
+        }
+        if self
+            .world
+            .set_block(
+                x,
+                y as u8,
+                z,
+                Block {
+                    id: expected.id as u8,
+                    data: expected.data as u8,
+                },
+            )
+            .is_ok()
+        {
+            self.wire.remove(&ChunkPos::from_block(x, z));
+            self.broadcast(game::update_block(
+                x,
+                y as u8,
+                z,
+                expected.id as u8,
+                expected.data as u8,
+            ));
+        }
+    }
+    /// Passo limitado: inputs, resultados dos workers, chunks e submissão de persistência.
+    pub fn tick(&mut self, tick: u64) -> Result<(), GameError> {
+        self.tick = tick;
+        self.decoded_bytes = 0;
+        if !self.workers.healthy() {
+            return Err(GameError::Service("worker encerrou inesperadamente".into()));
+        }
+        self.flush_output()?;
+        self.results()?;
+        for _ in 0..128 {
+            if self.decoded_bytes >= 2 * 1024 * 1024 {
+                break;
+            }
+            match self.side.events.try_recv() {
+                Ok(NetworkEvent::Connected(id)) => {
+                    if self.players.len() >= self.config.network.max_sessions {
+                        self.kick(id, "overloaded");
+                    } else {
+                        self.players
+                            .insert(id, Player::new(tick, self.config.world.view_distance));
+                    }
+                }
+                Ok(NetworkEvent::Disconnected(id)) => self.cleanup(id),
+                Ok(NetworkEvent::Packet { id, bytes }) => self.packets(id, bytes),
+                Err(tokio::sync::mpsc::error::TryRecvError::Empty) => break,
+                Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => {
+                    return Err(GameError::Service("canal de rede encerrado".into()));
+                }
+            }
+        }
+        let timed_out: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| p.phase != Phase::Spawned && tick.saturating_sub(p.since) > 400)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in timed_out {
+            self.kick(id, "login_timeout");
+        }
+        self.stream();
+        for id in std::mem::take(&mut self.pending_kicks) {
+            if self.players.contains_key(&id) {
+                self.kick(id, "overloaded");
+            }
+        }
+        self.save_dirty();
+        self.flush_output()?;
+        self.metrics.players_online.set(self.online() as i64);
+        self.metrics.loaded_chunks.set(self.world.loaded() as i64);
+        self.metrics
+            .set_ready(self.world.contains(ChunkPos { x: 0, z: 0 }));
+        Ok(())
+    }
+    /// Finaliza jogadores e drena gravações dentro de prazo, sem afirmar durabilidade se falhar.
+    pub fn shutdown(&mut self) -> Result<(), GameError> {
+        self.metrics.set_ready(false);
+        let ids = self.players.keys().copied().collect::<Vec<_>>();
+        for id in ids {
+            self.kick(id, "server_shutdown");
+        }
+        let _ = self.flush_output();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while (!self.world.dirty().is_empty() || !self.saving.is_empty())
+            && Instant::now() < deadline
+        {
+            self.results()?;
+            self.save_dirty();
+            if !self.blocked.is_empty()
+                && self.world.dirty().iter().any(|p| self.blocked.contains(p))
+            {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let incomplete = !self.world.dirty().is_empty() || !self.saving.is_empty();
+        self.workers.shutdown().map_err(GameError::Service)?;
+        self.metrics.players_online.set(0);
+        self.metrics.loaded_chunks.set(0);
+        if incomplete {
+            Err(GameError::Service(
+                "gravações pendentes não concluídas no shutdown".into(),
+            ))
+        } else {
+            Ok(())
+        }
+    }
+}

@@ -1,0 +1,26 @@
+[package]
+name = "aetheris-game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+aetheris-core = { path = "../aetheris-core" }
+aetheris-auth = { path = "../aetheris-auth" }
+aetheris-network = { path = "../aetheris-network" }
+aetheris-protocol = { path = "../aetheris-protocol" }
+aetheris-world = { path = "../aetheris-world" }
+aetheris-storage = { path = "../aetheris-storage" }
+aetheris-events = { path = "../aetheris-events" }
+aetheris-observability = { path = "../aetheris-observability" }
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+[dev-dependencies]
+tempfile.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+p384.workspace = true
+uuid.workspace = true
+aetheris-plugin-api = { path = "../aetheris-plugin-api" }
+[lints]
+workspace = true

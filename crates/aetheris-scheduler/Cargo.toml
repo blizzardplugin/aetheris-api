@@ -1,0 +1,10 @@
+[package]
+name = "aetheris-scheduler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+aetheris-plugin-api = { path = "../aetheris-plugin-api" }
+thiserror.workspace = true
+[lints]
+workspace = true

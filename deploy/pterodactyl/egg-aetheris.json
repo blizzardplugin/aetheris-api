@@ -1,0 +1,31 @@
+{
+  "_comment": "Imagem local validada no Docker; o operador publica/carrega a mesma imagem no host Wings. Não existe registry de distribuição publicado pelo projeto.",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "exported_at": "2026-10-14T00:00:00-03:00",
+  "name": "Aetheris Enterprise MCPE 0.15.10",
+  "author": "mantenedores@example.invalid",
+  "description": "Motor brasileiro Rust. Compatibilidade com cliente MCPE original ainda não verificada.",
+  "features": [],
+  "docker_images": {
+    "Aetheris Enterprise - build local": "aetheris-enterprise:local"
+  },
+  "file_denylist": [],
+  "startup": "/srv/aetheris/pterodactyl.sh",
+  "config": {
+    "files": "{}",
+    "startup": "{\"done\": \"\\\"ready_for_login\\\":true\"}",
+    "logs": "{}",
+    "stop": "stop"
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -euo pipefail\ncd /mnt/server\nmkdir -p config plugins/hello-world data/world\nif [[ ! -e config/server.toml ]]; then cp /srv/aetheris/config/server.toml config/server.toml; fi\nfor item in plugin.toml plugin.wat; do\n  if [[ ! -e \"plugins/hello-world/$item\" ]]; then cp \"/srv/aetheris/plugins/hello-world/$item\" \"plugins/hello-world/$item\"; fi\ndone\n",
+      "container": "aetheris-enterprise:local",
+      "entrypoint": "bash"
+    }
+  },
+  "variables": []
+}

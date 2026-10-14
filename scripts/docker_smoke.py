@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Valida a imagem Linux e o launcher Pterodactyl sem exigir um painel externo."""
+import argparse
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+import tempfile
+import time
+from cryptography.hazmat.primitives.asymmetric import ec
+from mcpe_smoke import Client, chunks, login, public
+from smoke import ROOT, free_port, http
+
+
+def docker(*args, environment=None):
+    return subprocess.run(["docker", *args], env=environment, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def scenario(image, panel):
+    root = ec.generate_private_key(ec.SECP384R1())
+    token = secrets.token_urlsafe(32)
+    udp, port = free_port(socket.SOCK_DGRAM), free_port(socket.SOCK_STREAM)
+    name = "aetheris-test-" + secrets.token_hex(6)
+    environment = os.environ.copy()
+    environment["AETHERIS_ADMIN_TOKEN"] = token
+    created = False
+    client = None
+    with tempfile.TemporaryDirectory(prefix="aetheris-docker-") as directory:
+        path = Path(directory)
+        try:
+            args = ["create", "--name", name, "--memory", "512m", "--cpus", "2",
+                    "-p", f"127.0.0.1:{udp}:{udp}/udp", "-p", f"127.0.0.1:{port}:9090",
+                    "-e", "AETHERIS_ADMIN_TOKEN", "-e", "AETHERIS_ADMIN_BIND=0.0.0.0:9090",
+                    "-e", f"AETHERIS_UDP_BIND=0.0.0.0:{udp}"]
+            if panel:
+                args += ["-e", f"SERVER_PORT={udp}", "--entrypoint", "/bin/bash", image, "/srv/aetheris/pterodactyl.sh"]
+            else:
+                args += [image]
+            docker(*args, environment=environment)
+            created = True
+            config = (ROOT / "config/server.toml").read_text().replace('mode = "trusted"', 'mode = "trusted"\ntrusted_keys = ["' + public(root) + '"]')
+            config = "# SENTINELA: configuração existente do operador\n" + config
+            file = path / "server.toml"
+            file.write_text(config); file.chmod(0o644)
+            if panel:
+                cfg = path / "config"; cfg.mkdir(); (cfg / "server.toml").write_text(config); (cfg / "server.toml").chmod(0o644)
+                docker("cp", str(cfg), name + ":/home/container/config")
+            else:
+                docker("cp", str(file), name + ":/srv/aetheris/config/server.toml")
+            docker("start", name)
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline:
+                try:
+                    if http(port, "/ready")[0] == 200:
+                        break
+                except OSError:
+                    pass
+                time.sleep(0.1)
+            else:
+                raise AssertionError("container não alcançou readiness")
+            assert http(port, "/api/v1/status")[0] == 401
+            status = json.loads(http(port, "/api/v1/status", token)[1])
+            assert status["ready_for_login"] and not status["client_compatibility_verified"]
+            client = Client(udp); client.handshake(); client.application(login(root, name="DockerBR"))
+            client.until(lambda: any(p == b"\x02\x00\x00\x00\x03" for p in client.records), seconds=10)
+            assert len(chunks(client)) == 25
+            client.close(); client = None
+            docker("stop", "--time", "20", name)
+            assert docker("inspect", "--format", "{{.State.ExitCode}}", name) == "0"
+            if panel:
+                copy = path / "preserved.toml"
+                docker("cp", name + ":/home/container/config/server.toml", str(copy))
+                assert copy.read_text() == config, "launcher sobrescreveu configuração do operador"
+            return {"container": "Pterodactyl launcher" if panel else "Docker default", "result": "PASS", "login_and_world": "PASS", "graceful_shutdown": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
+        except Exception:
+            if created:
+                # Não imprime inspect/env; logs do motor não incluem JWT ou token.
+                print(docker("logs", name))
+            raise
+        finally:
+            if client:
+                client.socket.close()
+            if created:
+                docker("rm", "--force", name)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--image", default="aetheris-enterprise:local")
+    args = parser.parse_args()
+    results = [scenario(args.image, False), scenario(args.image, True)]
+    print(json.dumps({"image": args.image, "checks": results, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))

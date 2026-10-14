@@ -1,0 +1,205 @@
+//! Persistência própria com replace atômico, fsync e checksum. Não é Anvil nem LevelDB.
+use aetheris_world::{COLUMNS_BYTES, Chunk, ChunkPos};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs::{File, OpenOptions},
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
+static TEMP_ID: AtomicU64 = AtomicU64::new(0);
+const MAGIC: &[u8; 8] = b"AECH0001";
+/// Erros distinguem arquivos ausentes, I/O e corrupção. Ausência pode gerar terreno; corrupção não.
+#[derive(Debug, thiserror::Error)]
+pub enum StorageError {
+    /// Uma instância já detém o diretório de mundo.
+    #[error("diretório de mundo já utilizado por outra instância")]
+    Locked,
+    /// I/O de arquivo/diretório.
+    #[error("persistência: {0}")]
+    Io(#[from] std::io::Error),
+    /// Header/checksum/tamanho/chunk incompatível.
+    #[error("arquivo de chunk corrompido ou incompatível")]
+    Corrupt,
+    /// Configuração de mundo existente incompatível com a solicitada.
+    #[error("metadados de mundo incompatíveis; arquivo existente preservado")]
+    Metadata,
+}
+#[derive(Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Metadata {
+    format_version: u32,
+    seed: i32,
+    generator: String,
+}
+fn atomic_write(root: &Path, path: &Path, bytes: &[u8]) -> Result<(), StorageError> {
+    let sequence = TEMP_ID.fetch_add(1, Ordering::Relaxed);
+    let temporary = root.join(format!(".aetheris-{}-{sequence}.tmp", std::process::id()));
+    let mut created = false;
+    let result = (|| {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        created = true;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&temporary, path)?;
+        #[cfg(unix)]
+        File::open(root)?.sync_all()?;
+        Ok::<(), StorageError>(())
+    })();
+    if result.is_err() && created {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result
+}
+/// Um store tem um único worker escritor; diretório deve ser exclusivo por instância.
+pub struct ChunkStore {
+    root: PathBuf,
+    _lock: File,
+}
+impl ChunkStore {
+    /// Cria/carrega mundo plano v1. Não sobrescreve seed/generator de mundo existente.
+    pub fn open(root: &Path, seed: i32) -> Result<Self, StorageError> {
+        std::fs::create_dir_all(root)?;
+        let root = std::fs::canonicalize(root)?;
+        let lock = OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(root.join("world.lock"))?;
+        lock.try_lock().map_err(|_| StorageError::Locked)?;
+        let metadata = Metadata {
+            format_version: 1,
+            seed,
+            generator: "flat-v1".into(),
+        };
+        let path = root.join("world.toml");
+        match File::open(&path) {
+            Ok(file) => {
+                let mut bytes = String::new();
+                file.take(4097).read_to_string(&mut bytes)?;
+                if bytes.len() > 4096
+                    || toml::from_str::<Metadata>(&bytes).map_err(|_| StorageError::Metadata)?
+                        != metadata
+                {
+                    return Err(StorageError::Metadata);
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                atomic_write(
+                    &root,
+                    &path,
+                    toml::to_string(&metadata)
+                        .map_err(|_| StorageError::Metadata)?
+                        .as_bytes(),
+                )?;
+            }
+            Err(e) => return Err(e.into()),
+        }
+        Ok(Self { root, _lock: lock })
+    }
+    fn path(&self, pos: ChunkPos) -> PathBuf {
+        self.root.join(format!("chunk_{}_{}.aech", pos.x, pos.z))
+    }
+    /// Lê arquivo limitado, valida coordenadas e checksum antes de interpretar o payload.
+    pub fn load(&self, pos: ChunkPos) -> Result<Option<Chunk>, StorageError> {
+        let file = match File::open(self.path(pos)) {
+            Ok(f) => f,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
+        let mut bytes = Vec::new();
+        file.take((COLUMNS_BYTES + 25) as u64)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() != COLUMNS_BYTES + 24 || &bytes[..8] != MAGIC {
+            return Err(StorageError::Corrupt);
+        }
+        let field = |start| {
+            u32::from_le_bytes(bytes[start..start + 4].try_into().expect("header validado"))
+        };
+        if field(8) as i32 != pos.x
+            || field(12) as i32 != pos.z
+            || field(16) as usize != COLUMNS_BYTES
+            || field(20) != crc32fast::hash(&bytes[24..])
+        {
+            return Err(StorageError::Corrupt);
+        }
+        Ok(Some(
+            Chunk::from_columns(pos, bytes[24..].to_vec()).map_err(|_| StorageError::Corrupt)?,
+        ))
+    }
+    /// Snapshot é gravado integralmente no temporário, sincronizado e substituído.
+    pub fn save(&self, chunk: &Chunk) -> Result<(), StorageError> {
+        let pos = chunk.position();
+        let mut bytes = Vec::with_capacity(COLUMNS_BYTES + 24);
+        bytes.extend(MAGIC);
+        bytes.extend(pos.x.to_le_bytes());
+        bytes.extend(pos.z.to_le_bytes());
+        bytes.extend((COLUMNS_BYTES as u32).to_le_bytes());
+        bytes.extend(crc32fast::hash(chunk.columns()).to_le_bytes());
+        bytes.extend(chunk.columns());
+        atomic_write(&self.root, &self.path(pos), &bytes)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aetheris_world::Block;
+    #[test]
+    fn persistence_roundtrip_and_repeated_atomic_replace() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 42).unwrap();
+        let pos = ChunkPos { x: -2, z: 3 };
+        assert!(store.load(pos).unwrap().is_none());
+        let mut chunk = Chunk::flat(pos);
+        store.save(&chunk).unwrap();
+        chunk.set_block(1, 5, 3, Block { id: 4, data: 7 }).unwrap();
+        store.save(&chunk).unwrap();
+        drop(store);
+        let store = ChunkStore::open(dir.path(), 42).unwrap();
+        assert_eq!(
+            store.load(pos).unwrap().unwrap().block(1, 5, 3).unwrap(),
+            Block { id: 4, data: 7 }
+        );
+        drop(store);
+        assert!(ChunkStore::open(dir.path(), 43).is_err());
+    }
+    #[test]
+    fn incomplete_temp_does_not_replace_committed_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        let pos = ChunkPos { x: 0, z: 0 };
+        store.save(&Chunk::flat(pos)).unwrap();
+        std::fs::write(dir.path().join(".aetheris-interrupted.tmp"), b"incomplete").unwrap();
+        assert!(store.load(pos).unwrap().is_some());
+    }
+    #[test]
+    fn truncated_and_checksum_corrupt_files_are_never_regenerated() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        let pos = ChunkPos { x: 0, z: 0 };
+        store.save(&Chunk::flat(pos)).unwrap();
+        let path = store.path(pos);
+        let mut bytes = std::fs::read(&path).unwrap();
+        bytes[100] ^= 1;
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(matches!(store.load(pos), Err(StorageError::Corrupt)));
+        std::fs::write(path, b"bad").unwrap();
+        assert!(matches!(store.load(pos), Err(StorageError::Corrupt)));
+    }
+    #[test]
+    fn directory_lock_has_one_owner_and_releases_on_drop() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = ChunkStore::open(dir.path(), 0).unwrap();
+        assert!(matches!(
+            ChunkStore::open(dir.path(), 0),
+            Err(StorageError::Locked)
+        ));
+        drop(first);
+        ChunkStore::open(dir.path(), 0).unwrap();
+    }
+}

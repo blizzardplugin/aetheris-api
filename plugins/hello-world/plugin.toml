@@ -1,0 +1,14 @@
+name = "AetherisHelloWorld"
+version = "1.0.0"
+author = "Aetheris Brasil"
+description = "Registra o comando ola e recebe ticks em sandbox WASM"
+api_version = 1
+runtime = "wasm"
+[permissions]
+commands = true
+events = true
+filesystem = false
+network = false
+[limits]
+memory_mb = 2
+execution_fuel = 100000

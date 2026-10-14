@@ -1,0 +1,143 @@
+{
+  "raknet6_discovery_ping_decode": {
+    "mean": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 9.807488466896597,
+        "upper_bound": 10.25135026557348
+      },
+      "point_estimate": 9.97063443642086,
+      "standard_error": 0.12805323272737865
+    },
+    "median": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 9.801003262571395,
+        "upper_bound": 9.894562684790333
+      },
+      "point_estimate": 9.83871714543552,
+      "standard_error": 0.024810028897259254
+    },
+    "median_abs_dev": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 0.10372968822508001,
+        "upper_bound": 0.23235741786693268
+      },
+      "point_estimate": 0.17332966122578553,
+      "standard_error": 0.032837653379959156
+    },
+    "slope": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 9.79068177864846,
+        "upper_bound": 10.707197680979334
+      },
+      "point_estimate": 10.10887061863986,
+      "standard_error": 0.2585808310193956
+    },
+    "std_dev": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 0.14098649556817067,
+        "upper_bound": 1.538468341227269
+      },
+      "point_estimate": 0.913904676708031,
+      "standard_error": 0.48813138142121854
+    }
+  },
+  "raknet6_reliable_ordered_decode": {
+    "mean": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 27.40020034529207,
+        "upper_bound": 27.854434388990256
+      },
+      "point_estimate": 27.6204908973185,
+      "standard_error": 0.11583171027662331
+    },
+    "median": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 27.356788818134486,
+        "upper_bound": 27.73428130882294
+      },
+      "point_estimate": 27.59621898545501,
+      "standard_error": 0.103865303270212
+    },
+    "median_abs_dev": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 0.34857193780759615,
+        "upper_bound": 0.7112911530799705
+      },
+      "point_estimate": 0.4881707378296964,
+      "standard_error": 0.09196285654622623
+    },
+    "slope": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 27.376578583851643,
+        "upper_bound": 27.72765180828153
+      },
+      "point_estimate": 27.547891893344367,
+      "standard_error": 0.0897022582009132
+    },
+    "std_dev": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 0.5623692090892429,
+        "upper_bound": 1.0560324261528675
+      },
+      "point_estimate": 0.8316304410367492,
+      "standard_error": 0.1264188888740613
+    }
+  },
+  "raknet6_ack_range_decode": {
+    "mean": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 34.76806352481175,
+        "upper_bound": 35.32130968679287
+      },
+      "point_estimate": 35.03961765413665,
+      "standard_error": 0.14110523639708655
+    },
+    "median": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 34.62194785598977,
+        "upper_bound": 35.29596507945855
+      },
+      "point_estimate": 34.960429007460206,
+      "standard_error": 0.14839857045230911
+    },
+    "median_abs_dev": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 0.6053136726876629,
+        "upper_bound": 1.099990956088537
+      },
+      "point_estimate": 0.8497409097192857,
+      "standard_error": 0.12276505740157402
+    },
+    "slope": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 35.04497569354184,
+        "upper_bound": 35.562320955891344
+      },
+      "point_estimate": 35.300738921264475,
+      "standard_error": 0.13210187454603917
+    },
+    "std_dev": {
+      "confidence_interval": {
+        "confidence_level": 0.95,
+        "lower_bound": 0.7275523311714066,
+        "upper_bound": 1.2494655217620732
+      },
+      "point_estimate": 1.0069569568276018,
+      "standard_error": 0.13387877186003097
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "evidence_source": "transcrição manual da foto do diagnóstico fornecida pelo operador; sem captura binária ou JWT",
+  "diagnostic_script_commit": "840fa4a3ad07e8d57dc6542dc5fe95a854ef9b3e",
+  "diagnostic": "login_metadata_v2",
+  "observed_at_utc": "2026-10-15T04:41:54+00:00",
+  "observed_at_brasilia": "2026-10-15T01:41:54-03:00",
+  "clock_skew_seconds": 30,
+  "protocol_84": true,
+  "chain_tokens": [
+    {
+      "parseable": true,
+      "algorithm_es384": true,
+      "signature_96_bytes": true,
+      "nbf_present": true,
+      "exp_present": true,
+      "identity_key_present": true,
+      "extra_data_present": true,
+      "time_status": "expired",
+      "valid_time_window": false,
+      "trusted_root_signature_valid": false,
+      "declared_key_signature_valid": true
+    }
+  ],
+  "conclusion": "token da cadeia expirado perante o relógio da observação, assinatura pela chave declarada válida",
+  "remaining": [
+    "conferir relógios do aparelho/Windows/Docker frente ao instante real",
+    "determinar se aplicativo reutiliza credencial expirada",
+    "corrigir e validar reconexão sem encerrar aplicativo"
+  ],
+  "runtime_changed": false,
+  "original_reconnect_fix": "NOT VERIFIED",
+  "validation_this_change": "somente documentação/evidência; sem novos builds, testes funcionais ou benchmarks"
+}

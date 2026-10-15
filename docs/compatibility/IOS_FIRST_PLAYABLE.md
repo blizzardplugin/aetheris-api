@@ -13,12 +13,12 @@ Data do registro: 15/10/2026. Evidência: relato manual do operador na conversa 
 | Catálogo | Nove blocos criativos implementados; não é catálogo completo |
 | Geração | Flat deliberado; normal/default com relevo/biomas/cavernas NOT STARTED |
 | Saída/reconexão | PARTIAL: rejeição ocasional; reiniciar a aba do jogo permite entrar segundo o operador |
-| Mensagem apresentada | `Login rejeitado: assinatura ou identidade inválida`; imagem fornecida, log posterior indica rejeição temporal, mas a condição específica (expirado/futuro/intervalo) ainda precisa de diagnóstico |
+| Mensagem apresentada | `Login rejeitado: assinatura ou identidade inválida`; imagem fornecida, foto posterior do diagnóstico v2 confirma token da cadeia expirado perante o relógio do servidor, assinatura local válida e tolerância de 30 s |
 | Chat, comandos, multiplayer, persistência após reinício | NOT VERIFIED neste relato do cliente original; possuem cobertura sintética em separado |
 | Duração, versão do iOS, inspeção independente da versão do app | NOT VERIFIED / não coletadas |
 | Compatibilidade integral / release comercial | NOT VERIFIED |
 
-A imagem de rejeição de login não identifica se houve expiração, início de validade futuro, assinatura, cadeia ou skin inválida. O log posterior (`token expirado ou ainda não válido`) identifica a fronteira temporal, mas a versão anterior não distingue suas condições. O [diagnóstico v2](LOCAL_LOGIN.md#reconexão-validade-do-token) classifica essas condições sem recompilar o servidor. A hipótese de que reabrir o aplicativo renova credenciais é compatível com o relato, mas ainda não foi comprovada. Esta rodada melhora a distinção dos erros de tempo sem aceitar credencial inválida nem alterar a autoridade da identidade.
+A imagem de rejeição de login não identifica se houve expiração, início de validade futuro, assinatura, cadeia ou skin inválida. O log posterior (`token expirado ou ainda não válido`) identifica a fronteira temporal, mas a versão anterior não distingue suas condições. A foto posterior do [diagnóstico v2](LOCAL_LOGIN.md#reconexão-validade-do-token), às 01:41:54 BRT de 15/10/2026, confirma `expired` na cadeia e assinatura pela chave declarada válida; ver [transcrição](../validation/ios-expired-token.json). Falta conferir os relógios antes de atribuir a causa ao cache do aplicativo. A hipótese de que reabrir o aplicativo renova credenciais é compatível com o relato, mas ainda não foi comprovada. Esta rodada melhora a distinção dos erros de tempo sem aceitar credencial inválida nem alterar a autoridade da identidade.
 
 ## Próximo teste no Windows
 

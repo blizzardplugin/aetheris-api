@@ -55,9 +55,20 @@ Esperar `Aguardando uma tentativa de login`; repetir a tentativa que falha **ant
 
 Se `expired`, conferir relógios antes de atribuir o problema ao cache; com relógios corretos, renovar a sessão fechando completamente o jogo e reabrindo. Se `not_yet_valid`, conferir data/hora automáticas no iPhone, Windows e relógio do Docker/WSL; diferença de fuso na apresentação não é diferença do instante UTC. Se `invalid_interval` ou tipo/campos incorretos, investigar o contrato observado. Não aumentar tolerância sem medir o desvio nem desativar verificação de tempo como correção automática.
 
+Foto posterior fornecida pelo operador: observação em 15/10/2026 às 01:41:54 BRT (04:41:54Z), protocolo 84, tolerância 30 s, um token da cadeia com `time_status: expired`, `declared_key_signature_valid: true`, `trusted_root_signature_valid: false`. A skin fornecida separadamente tem assinatura correspondente à chave da cadeia e não possui tempos opcionais. A rejeição temporal está na cadeia. A validade do relógio Docker frente ao instante real não foi comprovada; conferir relógios é o próximo passo. Não aceitar tokens expirados automaticamente como solução. [Evidência transcrita](../validation/ios-expired-token.json).
+
+No iPhone: Ajustes → Geral → Data e Hora → Automaticamente. No Windows: Configurações → Hora e idioma → Data e hora → Definir horário automaticamente → Sincronizar agora. Comparar também o relógio do Docker, pelo PowerShell normal:
+
+```powershell
+[DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+docker exec aetheris-ios date -u +%Y-%m-%dT%H:%M:%SZ
+```
+
+Os dois resultados devem representar aproximadamente o mesmo instante; o iPhone em horário de Brasília mostra três horas a menos que UTC. Uma diferença de poucos segundos entre comandos é esperada. Se estiverem sincronizados, fechar completamente o Minecraft no seletor de aplicativos, abrir e entrar; depois repetir saída/reentrada para separar renovação de credencial e falha persistente. Fechar/reabrir é contorno informado pelo operador, não correção definitiva no servidor.
+
 ## Validação
 
 - Treze testes Python usam assinaturas ES384 reais para cadeias confiáveis/autodeclaradas, skin adulterada, campos de tempo, limites de tolerância/intervalo/tipo, política local sem raízes, envelopes inválidos, fragmentação e não exposição de conteúdo.
 - Teste de processo nativo com configuração `self_signed`, RakNet 8 e cliente sintético assinado separado da raiz histórica: login, StartGame e spawn do mundo. Não equivale ao teste com iPhone.
-- Login local/entrada/colocação/quebra no iPhone: confirmados por relato do operador. Captura ao vivo da nova falha de reconexão e compatibilidade integral: NOT VERIFIED.
+- Login local/entrada/colocação/quebra no iPhone: confirmados por relato do operador. Diagnóstico da falha confirmado por foto (`expired` na cadeia); sincronização dos relógios, correção definitiva e compatibilidade integral: NOT VERIFIED.
 - O verificador distingue intervalo inválido, token expirado e token ainda não válido nos logs; a configuração e a rejeição de credenciais inválidas permanecem ativas. Reutilização de credencial local e renovação assinada têm teste de regressão.

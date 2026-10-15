@@ -146,7 +146,7 @@ def run(binary):
                     assert not any(p[0]==9 for p in client.records)
                     assert files[0].read_bytes()==rejected_snapshot
                     client.socket.close();client=None;stop(process)
-                return {'result':'PASS','recipes_announced':len(recipes),'forged_output_rollback':'PASS','materials_consumed_and_result_inserted':'PASS','replay_without_materials_rejected':'PASS','table_requirement':'PASS','reconnect_uuid_and_authority_scoping':'PASS','restart_slots_armor_hotbar_selected':'PASS','corrupt_inventory_preserved_login_denied':'PASS','catalog_invalid_with_valid_crc_preserved':'PASS','original_ios_crafting':'NOT VERIFIED','survival':'NOT IMPLEMENTED'}
+                return {'result':'PASS','recipes_announced':len(recipes),'forged_output_rollback':'PASS','materials_consumed_and_result_inserted':'PASS','replay_without_materials_rejected':'PASS','table_requirement':'PASS','reconnect_uuid_and_authority_scoping':'PASS','restart_slots_armor_hotbar_selected':'PASS','corrupt_inventory_preserved_login_denied':'PASS','catalog_invalid_with_valid_crc_preserved':'PASS','original_ios_crafting':'NOT VERIFIED','survival':'NOT EXERCISED BY THIS TEST'}
             except Exception:
                 log.seek(0);print(log.read());raise
             finally:

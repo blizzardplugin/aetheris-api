@@ -2,11 +2,13 @@
 
 **Engenharia brasileira. Desempenho sem fronteiras.**
 
-Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, aplicação **84**, RakNet **6/8**. Login assinado, chunks e gameplay criativo básico possuem testes sintéticos. **O operador confirmou entrada, colocação e quebra de blocos no iPhone com o cliente informado como 0.15.10.** Veja o [registro manual](docs/compatibility/IOS_FIRST_PLAYABLE.md): reconexão e compatibilidade completa ainda não estão aprovadas; não há release comercial.
+Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, aplicação **84**, RakNet **6/8**. Login assinado, chunks e gameplay criativo e survival básico possuem testes sintéticos. **O operador confirmou entrada, colocação e quebra de blocos no iPhone com o cliente informado como 0.15.10.** Veja o [registro manual](docs/compatibility/IOS_FIRST_PLAYABLE.md): reconexão e compatibilidade completa ainda não estão aprovadas; não há release comercial.
 
 Disponível: tick 20 TPS alvo, ES384, skin, mundo persistente com cache limitado, spawn/movimento validado, chat, seleção de inventário, catálogo de 573 variantes históricas e blocos simples, quebra/colocação, eventos canceláveis, WASM com cotas e métricas. Consulte o [estado de implementação](docs/IMPLEMENTATION_STATUS.md).
 
 Inventário/armadura/hotbar agora têm snapshots persistentes, e o crafting básico anuncia 101 receitas com validação/commit atômico. Transações implementadas podem ser canceladas por eventos nativos/WASM, com snapshots limitados e decoder no SDK Rust. [Contrato e limites](docs/gameplay/INVENTORY.md). Baldes e água básica possuem simulação limitada por tick; o novo [landscape-v1](docs/world/LANDSCAPE.md) acrescenta lagos e ruínas sem alterar mundos existentes. Crafting iOS, survival completo, lava e loot ainda não estão verificados/implementados conforme a matriz de cada recurso.
+
+[Survival básico e contêineres](docs/gameplay/SURVIVAL_CONTAINERS.md): baús simples/duplos, fornalha, transferências conservativas, journal conjunto, mineração/desgaste, consumo de blocos/alimentos, saúde/fome e respawn com inventário mantido. Criativo continua padrão. As demais interfaces e o survival completo permanecem pendentes.
 
 A ABI WASM v1 agora oferece Chat, BlockBreak, BlockPlace, Move, Command e InventoryTransaction síncronos/canceláveis, com PlayerHandle opaco e snapshots limitados. O plugin [example-events](plugins/example-events/plugin.wat) protege a área inicial e filtra chat; é opcional e não está habilitado na configuração padrão. Callbacks não recebem referências de memória ou acesso arbitrário ao mundo. Getters Player/World possuem capacidades/contexto limitado e [SDK Rust guest](sdk/rust/README.md). [Lua opcional](docs/plugin-api/LUA.md) executa comandos/tick assíncrono em processos Linux x86_64 com sandbox, sem eventos canceláveis Lua.
 
@@ -36,7 +38,7 @@ O cliente sintético usa cryptography somente nos testes; o motor não depende d
 
 Reconexão local e presença das partículas foram confirmadas pelo operador; movimento e atrasos de interação motivaram as correções atuais, ainda pendentes de reteste no iPhone. O [guia de gameplay](docs/gameplay/CREATIVE.md) descreve orçamentos por tempo monotônico e limites. Os geradores opcionais [terrain](docs/world/TERRAIN.md) e [biomes](docs/world/BIOMES.md) criam relevo próprio por seed em outro mundo, preservando o flat existente. `biomes` acrescenta planícies, regiões de floresta sem árvores, desertos e montanhas; não reproduz a geração vanilla completa.
 
-O gerador [underground](docs/world/UNDERGROUND.md) mantém essa superfície e acrescenta cavernas fechadas e seis minérios por altitude, em mundo versionado separado. Não implementa survival, árvores, água ou iluminação lateral. O teste original dos novos geradores pode aguardar a rodada integrada solicitada pelo operador.
+O gerador [underground](docs/world/UNDERGROUND.md) mantém essa superfície e acrescenta cavernas fechadas e seis minérios por altitude, em mundo versionado separado. Esse gerador não acrescenta árvores, água ou iluminação lateral; o modo survival pertence ao módulo de gameplay. O teste original dos novos geradores pode aguardar a rodada integrada solicitada pelo operador.
 
 O gerador separado [nature](docs/world/NATURE.md) acrescenta carvalhos/bétulas, plantas e ravinas próprias abertas/subterrâneas. O [catálogo histórico](docs/gameplay/ITEMS.md) anuncia 573 variantes; seleção, blocos simples e armadura criativa têm suporte, enquanto **todas as mecânicas de itens continuam PARTIAL**, com matriz explícita de pendências.
 

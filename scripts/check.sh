@@ -21,6 +21,7 @@ python3 scripts/nature_smoke.py
 python3 scripts/catalog_smoke.py
 python3 scripts/inventory_crafting_smoke.py
 python3 scripts/inventory_events_smoke.py
+python3 scripts/containers_survival_smoke.py
 python3 scripts/water_smoke.py
 python3 scripts/landscape_smoke.py
 python3 scripts/plugin_gameplay_smoke.py

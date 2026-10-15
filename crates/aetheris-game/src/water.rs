@@ -58,6 +58,7 @@ impl Game {
                 cancelled: false,
             };
             let report = self.events.block_break.dispatch(&mut event);
+            event.cancelled |= !report.failures.is_empty();
             self.report(report);
             self.wasm_cancelled(
                 &GameplayEvent::BlockBreak {
@@ -74,6 +75,7 @@ impl Game {
                 cancelled: false,
             };
             let report = self.events.block_place.dispatch(&mut event);
+            event.cancelled |= !report.failures.is_empty();
             self.report(report);
             self.wasm_cancelled(
                 &GameplayEvent::BlockPlace {
@@ -89,7 +91,7 @@ impl Game {
             self.resync_inventory(id);
             return;
         }
-        if collect {
+        if collect || self.players[&id].survival {
             let player = &self.players[&id];
             let Some(slot) = player.hotbar[player.selected] else {
                 self.resync_inventory(id);
@@ -102,7 +104,7 @@ impl Game {
                 after: transactions::item(ItemStack {
                     id: 325,
                     count: 1,
-                    data: 8,
+                    data: if collect { 8 } else { 0 },
                 }),
             }];
             if !self.authorize_inventory(id, aetheris_plugin_api::InventoryAction::Bucket, &changes)
@@ -120,13 +122,13 @@ impl Game {
         if self.world.set_block(x, y as u8, z, next).is_ok() {
             self.wire.remove(&ChunkPos::from_block(x, z));
             self.publish_block(x, y as u8, z, next, None);
-            if collect {
+            if collect || self.players[&id].survival {
                 let player = self.players.get_mut(&id).expect("jogador existe");
                 if let Some(slot) = player.hotbar[player.selected] {
                     player.inventory[slot as usize] = ItemStack {
                         id: 325,
                         count: 1,
-                        data: 8,
+                        data: if collect { 8 } else { 0 },
                     };
                 }
             }

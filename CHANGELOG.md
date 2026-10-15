@@ -2,6 +2,8 @@
 
 ## 0.1.0 — em desenvolvimento
 
+Survival básico opcional (`gameplay.game_mode`), inventário novo vazio, consumo de blocos/baldes/alimentos, mineração temporizada, tiers/coleta direta/desgaste, queda/fome/afogamento/regen e morte/respawn com inventário mantido. Baús simples/duplos, metadados de pareamento, tampa, janelas e transferências conservativas; fornalhas com combustível, fundição básica, progresso e persistência. Journal conjunto com replay/falhas de escrita/corrupção preservada; schema AEIN0002 para necessidades, mantendo leitura v1. ABI/SDK ampliam origens/área de transação. Original iOS e todos os contêineres/survival completo continuam pendentes.
+
 InventoryTransactionEvent nativo e kind 6 do ABI WASM v1: lotes readonly de até 16 diferenças, origem/área/slots reais e itens antes/depois. Slots criativos, armadura, crafting e coleta com baldes consultam o hook antes do commit; erros/traps/cancelamento não concedem itens. SDK Rust sem heap e exemplo opcional de política de inventário; testes de backpressure e falha de listener. Transações survival/containers e journal conjunto continuam pendentes.
 
 Inventário persistente versionado por UUID/domínio, slots/armadura/hotbar/seleção, checkpoints assíncronos e login bloqueado perante corrupção sem sobrescrever o arquivo. Reconexão espera revisão confirmada. CraftingData/Event/ContainerClose históricos, 101 receitas próprias, bancada e rollback por materiais/espaço/resultado inválido. Modo criativo e ausência de transações survival/containers completos permanecem explícitos.

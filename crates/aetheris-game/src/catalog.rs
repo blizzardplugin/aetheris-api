@@ -36,9 +36,39 @@ pub(crate) fn max_stack(id: u16) -> u8 {
         _ => 64,
     }
 }
+/// Durabilidade nominal dos equipamentos legados implementados, exclusiva do limite de quebra.
+pub(crate) fn durability(id: u16) -> Option<u16> {
+    Some(match id {
+        268..=271 | 290 => 60,
+        272..=275 | 291 => 132,
+        256..=258 | 267 | 292 => 251,
+        276..=279 | 293 => 1562,
+        283..=286 | 294 => 33,
+        298 => 56,
+        299 => 81,
+        300 => 76,
+        301 => 66,
+        302 | 306 => 166,
+        303 | 307 => 241,
+        304 | 308 => 226,
+        305 | 309 => 196,
+        310 => 364,
+        311 => 529,
+        312 => 496,
+        313 => 430,
+        314 => 78,
+        315 => 113,
+        316 => 106,
+        317 => 92,
+        _ => return None,
+    })
+}
 pub(crate) fn allowed(item: ItemStack) -> bool {
     if item.id == 0 {
         return item == ItemStack::default();
+    }
+    if let Some(limit) = durability(item.id) {
+        return item.count == 1 && item.data < limit;
     }
     item.count > 0
         && item.count <= max_stack(item.id)

@@ -1,0 +1,734 @@
+//! Survival inicial: recursos conservados, mineração, necessidades e respawn com inventário mantido.
+use super::*;
+use aetheris_plugin_api::InventoryAction;
+
+const EAT_TIME: Duration = Duration::from_millis(1600);
+const MINING_TOLERANCE: Duration = Duration::from_millis(100);
+pub(super) struct Mining {
+    position: [i32; 3],
+    block: Block,
+    held: ItemStack,
+    since: Instant,
+    duration: Duration,
+}
+fn pick_tier(id: u16) -> u8 {
+    match id {
+        270 | 285 => 1,
+        274 => 2,
+        257 => 3,
+        278 => 4,
+        _ => 0,
+    }
+}
+fn required_pick_tier(id: u8) -> u8 {
+    match id {
+        49 => 4,
+        14 | 56 | 73 | 74 | 129 => 3,
+        15 | 21 => 2,
+        1 | 4 | 16 | 24 | 43..=45 | 48 | 61 | 62 | 67 | 87 | 98 | 112 | 121 | 153 | 155 => 1,
+        _ => 0,
+    }
+}
+fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
+    let hardness = match block.id {
+        0 | 7 | 8..=11 => return None,
+        31 | 32 | 37..=40 => 0.0,
+        2 => 0.6,
+        3 | 12 => 0.5,
+        13 => 0.6,
+        82 => 0.6,
+        1 | 24 | 43 | 44 | 67 | 98 => 1.5,
+        4 | 5 | 17 | 85 | 162 => 2.0,
+        14..=16 | 21 | 56 | 73 | 74 | 129 | 153 => 3.0,
+        54 | 58 => 2.5,
+        61 | 62 => 3.5,
+        49 => 50.0,
+        87 => 0.4,
+        18 | 161 => 0.2,
+        _ => 1.0,
+    };
+    let suitable = if matches!(block.id, 5 | 17 | 54 | 58 | 85 | 162) {
+        matches!(item.id, 271 | 275 | 258 | 279 | 286)
+    } else if matches!(block.id, 2 | 3 | 12 | 13 | 82) {
+        matches!(item.id, 269 | 273 | 256 | 277 | 284)
+    } else {
+        required_pick_tier(block.id) > 0 && pick_tier(item.id) > 0
+    };
+    let speed = if suitable {
+        match item.id {
+            269..=271 => 2.0,
+            273..=275 => 4.0,
+            256..=258 => 6.0,
+            277..=279 => 8.0,
+            284..=286 => 12.0,
+            _ => 1.0,
+        }
+    } else {
+        1.0
+    };
+    let harvest = pick_tier(item.id) >= required_pick_tier(block.id);
+    Some(hardness * if harvest { 1.5 } else { 5.0 } / speed)
+}
+fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
+    let tier = pick_tier(held.id);
+    if tier < required_pick_tier(block.id) {
+        return None;
+    }
+    let (id, data) = match block.id {
+        1 if tier > 0 && block.data != 0 => (1, u16::from(block.data)),
+        1 if tier > 0 => (4, 0),
+        1 => return None,
+        2 => (3, 0),
+        21 => (351, 4),
+        153 => (406, 0),
+        16 if tier > 0 => (263, 0),
+        16 => return None,
+        14 if tier >= 3 => (14, 0),
+        15 if tier >= 2 => (15, 0),
+        14 | 15 => return None,
+        56 if tier >= 3 => (264, 0),
+        56 => return None,
+        129 if tier >= 3 => (388, 0),
+        129 => return None,
+        73 | 74 if tier >= 3 => (331, 0),
+        73 | 74 => return None,
+        61 | 62 if tier > 0 => (61, 0),
+        61 | 62 => return None,
+        20 | 31 | 32 | 18 | 161 => return None,
+        17 | 162 => (u16::from(block.id), u16::from(block.data & 3)),
+        54 | 58 => (u16::from(block.id), 0),
+        _ => (u16::from(block.id), u16::from(block.data)),
+    };
+    let item = ItemStack {
+        id,
+        count: if matches!(block.id, 21 | 73 | 74) {
+            4
+        } else {
+            1
+        },
+        data,
+    };
+    catalog::allowed(item).then_some(item)
+}
+fn food_value(id: u16) -> Option<(u8, u16)> {
+    Some(match id {
+        260 => (4, 240),
+        297 => (5, 600),
+        319 | 363 => (3, 180),
+        320 | 364 => (8, 1280),
+        365 => (2, 120),
+        366 => (6, 720),
+        349 => (2, 40),
+        350 => (5, 600),
+        391 => (3, 360),
+        392 => (1, 60),
+        393 => (5, 600),
+        400 => (8, 480),
+        411 => (3, 180),
+        412 => (5, 600),
+        423 => (2, 120),
+        424 => (6, 960),
+        357 => (2, 40),
+        360 => (2, 120),
+        _ => return None,
+    })
+}
+impl Game {
+    pub(super) fn start_mining(&mut self, id: ConnectionId, position: [i32; 3]) {
+        if !self.players[&id].survival
+            || !(1..128).contains(&position[1])
+            || !self.action_in_range(id, position[0], position[1] as u8, position[2])
+        {
+            return;
+        }
+        let Ok(block) = self
+            .world
+            .block(position[0], position[1] as u8, position[2])
+        else {
+            return;
+        };
+        let held = self.players[&id].held_item();
+        let Some(seconds) = mining_seconds(block, held) else {
+            return;
+        };
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        if p.mining
+            .as_ref()
+            .is_some_and(|m| m.position == position && m.block == block && m.held == held)
+        {
+            return;
+        }
+        p.mining = Some(Mining {
+            position,
+            block,
+            held,
+            since: self.now,
+            duration: Duration::from_secs_f32(seconds),
+        });
+    }
+    pub(super) fn prepare_break(
+        &mut self,
+        id: ConnectionId,
+        position: [i32; 3],
+        block: Block,
+    ) -> Option<[ItemStack; 36]> {
+        let p = &self.players[&id];
+        let mut next = p.inventory;
+        if p.survival {
+            let held = p.held_item();
+            let valid = p.mining.as_ref().is_some_and(|m| {
+                m.position == position
+                    && m.block == block
+                    && m.held == held
+                    && self.now.saturating_duration_since(m.since) + MINING_TOLERANCE >= m.duration
+            });
+            if !valid && mining_seconds(block, held) != Some(0.0) {
+                return None;
+            }
+            if let Some(drop) = drop_for(block, held)
+                && !containers::insert(&mut next, drop)
+            {
+                return None;
+            }
+            if let Some(limit) = catalog::durability(held.id)
+                && let Some(slot) = p.hotbar[p.selected]
+            {
+                let tool = &mut next[slot as usize];
+                tool.data += 1;
+                if tool.data >= limit {
+                    *tool = ItemStack::default();
+                }
+            }
+        }
+        for item in self.container_break_items(position) {
+            if !containers::insert(&mut next, item) {
+                return None;
+            }
+        }
+        let changes = transactions::differences(&p.inventory, &next);
+        self.authorize_inventory(id, InventoryAction::Block, &changes)
+            .then_some(next)
+    }
+    pub(super) fn prepare_place(&mut self, id: ConnectionId) -> Option<[ItemStack; 36]> {
+        let p = &self.players[&id];
+        let mut next = p.inventory;
+        if p.survival {
+            let slot = p.hotbar[p.selected]? as usize;
+            let item = &mut next[slot];
+            if item.count == 0 {
+                return None;
+            }
+            item.count -= 1;
+            if item.count == 0 {
+                *item = ItemStack::default();
+            }
+        }
+        let changes = transactions::differences(&p.inventory, &next);
+        self.authorize_inventory(id, InventoryAction::Block, &changes)
+            .then_some(next)
+    }
+    fn grounded(&mut self, position: Position) -> bool {
+        let y = (position.y - 0.02).floor();
+        if !(0.0..128.0).contains(&y) {
+            return false;
+        }
+        for x in [
+            (position.x - 0.29).floor() as i32,
+            (position.x + 0.29).floor() as i32,
+        ] {
+            for z in [
+                (position.z - 0.29).floor() as i32,
+                (position.z + 0.29).floor() as i32,
+            ] {
+                if self.world.block(x, y as u8, z).is_ok_and(|b| {
+                    aetheris_world::blocks::collides(
+                        b,
+                        [
+                            position.x - 0.29 - x as f32,
+                            position.y - 0.03 - y,
+                            position.z - 0.29 - z as f32,
+                        ],
+                        [
+                            position.x + 0.29 - x as f32,
+                            position.y + 0.01 - y,
+                            position.z + 0.29 - z as f32,
+                        ],
+                    )
+                }) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+    pub(super) fn survival_movement_allowed(&mut self, id: ConnectionId, to: Position) -> bool {
+        let p = &self.players[&id];
+        if !p.survival {
+            return true;
+        }
+        let from = p.position;
+        let grounded = self.grounded(from);
+        let water = self
+            .world
+            .block(
+                from.x.floor() as i32,
+                from.y.floor() as u8,
+                from.z.floor() as i32,
+            )
+            .is_ok_and(aetheris_world::water::is_water);
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        if grounded || water {
+            p.jump_base = from.y;
+        }
+        water || to.y <= p.jump_base + 1.35
+    }
+    pub(super) fn survival_moved(&mut self, id: ConnectionId, from: Position, to: Position) {
+        if !self.players[&id].survival {
+            return;
+        }
+        let ground = self.grounded(to);
+        let water = self
+            .world
+            .block(to.x.floor() as i32, to.y.floor() as u8, to.z.floor() as i32)
+            .is_ok_and(aetheris_world::water::is_water);
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        let fall = (p.fall_peak - to.y - 3.0).floor().max(0.0) as u8;
+        if ground || water {
+            p.fall_peak = to.y;
+        } else {
+            p.fall_peak = p.fall_peak.max(to.y);
+        }
+        let landed = ground && !p.last_ground;
+        p.last_ground = ground;
+        let distance = ((to.x - from.x).powi(2) + (to.z - from.z).powi(2)).sqrt();
+        let exhaustion = (distance
+            * if p.flags & game::ENTITY_FLAG_SPRINTING != 0 {
+                10.0
+            } else {
+                1.0
+            })
+        .round() as u16;
+        self.exhaust_player(id, exhaustion);
+        if landed && !water && fall > 0 {
+            self.hurt(id, fall, DamageCause::Fall);
+        }
+    }
+    fn exhaust_player(&mut self, id: ConnectionId, amount: u16) {
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        let mut exhaustion = u32::from(p.vitals.exhaustion) + u32::from(amount);
+        while exhaustion >= 400 {
+            exhaustion -= 400;
+            if p.vitals.saturation >= 100 {
+                p.vitals.saturation -= 100;
+            } else {
+                p.vitals.saturation = 0;
+                p.vitals.food = p.vitals.food.saturating_sub(1);
+            }
+        }
+        p.vitals.exhaustion = exhaustion as u16;
+    }
+    fn hurt(&mut self, id: ConnectionId, amount: u8, cause: DamageCause) {
+        let p = &self.players[&id];
+        if p.vitals.health == 0 || self.tick.saturating_sub(p.last_hurt) < 10 {
+            return;
+        }
+        let mut event = EntityDamageEvent {
+            entity: id.0,
+            amount,
+            cause,
+            cancelled: false,
+        };
+        let report = self.events.damage.dispatch(&mut event);
+        event.cancelled |= !report.failures.is_empty();
+        self.report(report);
+        if event.cancelled || event.amount == 0 {
+            return;
+        }
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        p.last_hurt = self.tick;
+        p.vitals.health = p.vitals.health.saturating_sub(event.amount.min(20));
+        let health = p.vitals.health;
+        let died = health == 0;
+        if !self.send_many(
+            id,
+            vec![
+                game::health(health),
+                game::entity_event(0, if died { 3 } else { 2 }),
+            ],
+        ) {
+            self.pending_kicks.insert(id);
+        }
+        self.broadcast_others(id, game::entity_event(id.0, if died { 3 } else { 2 }));
+        if died {
+            self.close_container(id, true);
+            let p = self.players.get_mut(&id).expect("jogador existe");
+            p.mining = None;
+            p.eating = None;
+            let [x, y, z] = self.config.world.spawn;
+            let position = Position { x, y, z };
+            if !self.send(id, game::respawn(position)) {
+                self.pending_kicks.insert(id);
+            }
+            let report = self
+                .events
+                .death
+                .dispatch(&mut PlayerDeathEvent { player: id.0 });
+            self.report(report);
+        }
+        self.checkpoint_inventory(id);
+    }
+    pub(super) fn respawn_player(&mut self, id: ConnectionId) {
+        if !self.players[&id].survival || self.players[&id].vitals.health != 0 {
+            return;
+        }
+        let [x, y, z] = self.config.world.spawn;
+        let position = Position { x, y, z };
+        if !self.collision_free(position) {
+            self.kick(id, "world_busy");
+            return;
+        }
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        p.vitals = Default::default();
+        p.position = position;
+        p.fall_peak = y;
+        p.jump_base = y;
+        p.last_ground = true;
+        p.flags = 0;
+        p.air = 300;
+        p.last_hurt = self.tick;
+        p.refresh_view();
+        let packets = vec![
+            game::health(20),
+            game::food(20),
+            game::respawn(position),
+            game::movement(Movement {
+                entity: 0,
+                position: Position {
+                    y: y + EYE_HEIGHT,
+                    ..position
+                },
+                yaw: 0.0,
+                body_yaw: 0.0,
+                pitch: 0.0,
+                mode: 1,
+                on_ground: true,
+            }),
+        ];
+        if !self.send_many(id, packets) {
+            self.pending_kicks.insert(id);
+        }
+        self.resync_inventory(id);
+        self.checkpoint_inventory(id);
+    }
+    pub(super) fn start_eating(&mut self, id: ConnectionId) -> bool {
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        let held = p.held_item();
+        if !p.survival || food_value(held.id).is_none() {
+            return false;
+        }
+        if p.vitals.food < 20 && p.eating.is_none() {
+            p.eating = Some((held, self.now));
+        }
+        true
+    }
+    pub(super) fn finish_eating(&mut self, id: ConnectionId) {
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        let Some((held, since)) = p.eating.take() else {
+            return;
+        };
+        if self.now.saturating_duration_since(since) < EAT_TIME
+            || p.held_item() != held
+            || p.vitals.food >= 20
+        {
+            self.resync_inventory(id);
+            return;
+        }
+        let Some((food, saturation)) = food_value(held.id) else {
+            return;
+        };
+        let Some(slot) = p.hotbar[p.selected] else {
+            return;
+        };
+        let mut next = p.inventory;
+        next[slot as usize].count -= 1;
+        if next[slot as usize].count == 0 {
+            next[slot as usize] = ItemStack::default();
+        }
+        if !self.authorize_inventory(
+            id,
+            InventoryAction::Consume,
+            &transactions::differences(&self.players[&id].inventory, &next),
+        ) {
+            self.resync_inventory(id);
+            return;
+        }
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        p.inventory = next;
+        p.vitals.food = (p.vitals.food + food).min(20);
+        p.vitals.saturation =
+            (p.vitals.saturation + saturation).min(u16::from(p.vitals.food) * 100);
+        let food = p.vitals.food;
+        if !self.send_many(id, vec![game::food(food), game::entity_event(0, 9)]) {
+            self.pending_kicks.insert(id);
+        }
+        self.broadcast_others(id, game::entity_event(id.0, 9));
+        self.resync_inventory(id);
+        self.checkpoint_inventory(id);
+    }
+    pub(super) fn tick_survival(&mut self) {
+        let ids: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| p.survival && p.phase == Phase::Spawned && p.vitals.health > 0)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            let p = &self.players[&id];
+            let position = p.position;
+            let submerged = self
+                .world
+                .block(
+                    position.x.floor() as i32,
+                    (position.y + EYE_HEIGHT).floor() as u8,
+                    position.z.floor() as i32,
+                )
+                .is_ok_and(aetheris_world::water::is_water);
+            let p = self.players.get_mut(&id).expect("jogador existe");
+            if submerged {
+                p.air = p.air.saturating_sub(1);
+            } else {
+                p.air = 300;
+            }
+            let drowning = p.air == 0 && self.tick.is_multiple_of(20);
+            let starvation =
+                p.vitals.food == 0 && p.vitals.health > 1 && self.tick.is_multiple_of(80);
+            let regenerate =
+                p.vitals.food >= 18 && p.vitals.health < 20 && self.tick.is_multiple_of(80);
+            if drowning {
+                self.hurt(id, 2, DamageCause::Drowning);
+            } else if starvation {
+                self.hurt(id, 1, DamageCause::Starvation);
+            } else if regenerate {
+                let p = self.players.get_mut(&id).expect("jogador existe");
+                p.vitals.health += 1;
+                let health = p.vitals.health;
+                self.exhaust_player(id, 600);
+                if !self.send(id, game::health(health)) {
+                    self.pending_kicks.insert(id);
+                }
+            }
+            if self.tick.is_multiple_of(20) {
+                let food = self.players[&id].vitals.food;
+                if !self.send(id, game::food(food)) {
+                    self.pending_kicks.insert(id);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::{joined, setup};
+    #[test]
+    fn fall_damage_death_respawn_and_persisted_vitals_do_not_reset_on_reconnect() {
+        let (dir, mut game, _side) = setup();
+        let id = ConnectionId(801);
+        joined(&mut game, id);
+        game.tick = 100;
+        let p = game.players.get_mut(&id).unwrap();
+        p.survival = true;
+        p.fall_peak = 12.0;
+        p.last_ground = false;
+        let ground = Position {
+            x: 0.5,
+            y: 4.0,
+            z: 0.5,
+        };
+        game.survival_moved(id, Position { y: 12.0, ..ground }, ground);
+        assert_eq!(game.players[&id].vitals.health, 15);
+        game.tick = 120;
+        game.players.get_mut(&id).unwrap().vitals.health = 2;
+        game.hurt(id, 2, DamageCause::Fall);
+        assert_eq!(game.players[&id].vitals.health, 0);
+        let inventory = game.players[&id].inventory;
+        game.input(
+            id,
+            ClientPacket::Move(Movement {
+                entity: 0,
+                position: Position { y: 9.0, ..ground },
+                yaw: 0.0,
+                body_yaw: 0.0,
+                pitch: 0.0,
+                mode: 0,
+                on_ground: false,
+            }),
+        );
+        assert_eq!(game.players[&id].position, ground);
+        game.shutdown().unwrap();
+        drop(game);
+        let store = ChunkStore::open(&dir.path().join("world"), 0).unwrap();
+        let mut key = [0; 17];
+        key[1..].copy_from_slice(
+            uuid::Uuid::parse_str("00112233-4455-4677-8899-aabbccddeeff")
+                .unwrap()
+                .as_bytes(),
+        );
+        let state = store.load_inventory(key).unwrap().unwrap();
+        assert_eq!(state.vitals.unwrap().health, 0);
+        assert_eq!(state.slots.map(inventory::item), inventory);
+    }
+    #[test]
+    fn eating_requires_elapsed_time_consumes_once_and_starvation_keeps_one_health() {
+        let (_dir, mut game, _side) = setup();
+        let id = ConnectionId(811);
+        joined(&mut game, id);
+        let p = game.players.get_mut(&id).unwrap();
+        p.survival = true;
+        p.vitals.food = 10;
+        p.inventory[0] = ItemStack {
+            id: 297,
+            count: 2,
+            data: 0,
+        };
+        assert!(game.start_eating(id));
+        game.finish_eating(id);
+        assert_eq!(game.players[&id].inventory[0].count, 2);
+        game.start_eating(id);
+        game.now += EAT_TIME;
+        game.finish_eating(id);
+        assert_eq!(game.players[&id].inventory[0].count, 1);
+        assert_eq!(game.players[&id].vitals.food, 15);
+        game.finish_eating(id);
+        assert_eq!(game.players[&id].inventory[0].count, 1);
+        game.players.get_mut(&id).unwrap().vitals.food = 0;
+        game.players.get_mut(&id).unwrap().vitals.health = 2;
+        game.tick = 160;
+        game.tick_survival();
+        assert_eq!(game.players[&id].vitals.health, 1);
+        game.tick = 240;
+        game.tick_survival();
+        assert_eq!(game.players[&id].vitals.health, 1);
+        game.players.get_mut(&id).unwrap().vitals.health = 0;
+        game.respawn_player(id);
+        assert_eq!(game.players[&id].vitals.health, 20);
+        assert_eq!(game.players[&id].vitals.food, 20);
+        assert_eq!(game.players[&id].inventory[0].count, 1);
+        game.shutdown().unwrap();
+    }
+    #[test]
+    fn common_harvest_times_do_not_apply_a_pickaxe_penalty_to_hand_collectible_blocks() {
+        let air = ItemStack::default();
+        assert!((mining_seconds(Block { id: 2, data: 0 }, air).unwrap() - 0.9).abs() < 0.001);
+        assert_eq!(mining_seconds(Block { id: 3, data: 0 }, air), Some(0.75));
+        assert_eq!(mining_seconds(Block { id: 17, data: 0 }, air), Some(3.0));
+        assert_eq!(mining_seconds(Block { id: 1, data: 0 }, air), Some(7.5));
+        assert!(drop_for(Block { id: 4, data: 0 }, air).is_none());
+        assert!(
+            drop_for(
+                Block { id: 49, data: 0 },
+                ItemStack {
+                    id: 270,
+                    count: 1,
+                    data: 0
+                }
+            )
+            .is_none()
+        );
+        assert_eq!(
+            drop_for(
+                Block { id: 1, data: 3 },
+                ItemStack {
+                    id: 270,
+                    count: 1,
+                    data: 0
+                }
+            ),
+            Some(ItemStack {
+                id: 1,
+                count: 1,
+                data: 3
+            })
+        );
+    }
+    #[test]
+    fn server_breath_budget_causes_damage_only_after_air_runs_out() {
+        let (_dir, mut game, _side) = setup();
+        let id = ConnectionId(841);
+        joined(&mut game, id);
+        game.tick = 100;
+        let p = game.players.get_mut(&id).unwrap();
+        p.survival = true;
+        p.air = 2;
+        game.world
+            .set_block(0, 5, 0, Block { id: 8, data: 0 })
+            .unwrap();
+        game.tick_survival();
+        assert_eq!(game.players[&id].vitals.health, 20);
+        game.tick_survival();
+        assert_eq!(game.players[&id].vitals.health, 18);
+        game.world.set_block(0, 5, 0, Block::default()).unwrap();
+        game.tick_survival();
+        assert_eq!(game.players[&id].air, 300);
+        game.shutdown().unwrap();
+    }
+    #[test]
+    fn survival_jump_allows_one_arc_but_rejects_sustained_ascent() {
+        let (_dir, mut game, _side) = setup();
+        let id = ConnectionId(831);
+        joined(&mut game, id);
+        game.players.get_mut(&id).unwrap().survival = true;
+        let from = game.players[&id].position;
+        assert!(game.survival_movement_allowed(id, Position { y: 5.2, ..from }));
+        game.players.get_mut(&id).unwrap().position = Position { y: 5.2, ..from };
+        assert!(!game.survival_movement_allowed(id, Position { y: 6.0, ..from }));
+        game.players.get_mut(&id).unwrap().position = from;
+        game.shutdown().unwrap();
+    }
+    #[test]
+    fn cancelled_damage_and_survival_bucket_preserve_their_authoritative_boundaries() {
+        let (_dir, mut game, _side) = setup();
+        let id = ConnectionId(821);
+        joined(&mut game, id);
+        game.tick = 100;
+        game.players.get_mut(&id).unwrap().survival = true;
+        game.events
+            .damage
+            .register(aetheris_plugin_api::PluginId(90), 0, false, |event| {
+                event.cancelled = true;
+                Ok(())
+            })
+            .unwrap();
+        game.hurt(id, 20, DamageCause::Fall);
+        assert_eq!(game.players[&id].vitals.health, 20);
+        let full = ItemStack {
+            id: 325,
+            count: 1,
+            data: 8,
+        };
+        game.players.get_mut(&id).unwrap().inventory[0] = full;
+        game.water_bucket(
+            id,
+            game::BlockUse {
+                x: 2,
+                y: 3,
+                z: 2,
+                face: 1,
+                item: full,
+                slot: 0,
+            },
+            full,
+        );
+        assert_eq!(
+            game.players[&id].inventory[0],
+            ItemStack {
+                id: 325,
+                count: 1,
+                data: 0
+            }
+        );
+        assert_eq!(game.world.block(2, 4, 2).unwrap().id, 8);
+        game.shutdown().unwrap();
+    }
+}

@@ -88,7 +88,7 @@ execution_fuel=10000
                 assert http(port,'/ready')[0]==200
                 confirmed(client,(35,64,14))  # Trap desativou somente o módulo; não há proteção implícita permanente.
                 client.close();client=None;stop(process)
-                return {'result':'PASS','compiled_sdk_transaction_decoder':'PASS','creative_item_policy_and_allowed_variant':'PASS','armor_policy_and_allowed_boots':'PASS','whole_craft_cancelled_without_consumption':'PASS','bucket_cancel_preserves_source_and_item':'PASS','persist_only_confirmed_inventory':'PASS','wasm_trap_no_commit_and_server_alive':'PASS','failed_plugin_removed_future_actions_continue':'PASS','original_ios':'NOT VERIFIED','survival_containers':'NOT IMPLEMENTED'}
+                return {'result':'PASS','compiled_sdk_transaction_decoder':'PASS','creative_item_policy_and_allowed_variant':'PASS','armor_policy_and_allowed_boots':'PASS','whole_craft_cancelled_without_consumption':'PASS','bucket_cancel_preserves_source_and_item':'PASS','persist_only_confirmed_inventory':'PASS','wasm_trap_no_commit_and_server_alive':'PASS','failed_plugin_removed_future_actions_continue':'PASS','original_ios':'NOT VERIFIED','survival_containers':'NOT EXERCISED BY THIS TEST'}
             except Exception:
                 log.seek(0);print(log.read());raise
             finally:

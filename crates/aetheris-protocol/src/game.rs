@@ -1,7 +1,12 @@
 //! Formatos fixos MCPE 84. Nenhum varint, subchunk ou resource-pack moderno.
 use crate::ProtocolError;
 use aetheris_raknet::{DecodeError, Reader};
+mod containers;
 mod crafting;
+pub use containers::{
+    block_entity, chest_lid, container_content, container_data, container_open, entity_event, food,
+    health, respawn,
+};
 pub use crafting::{CraftingEvent, CraftingRecipe, crafting_data};
 
 /// Posição em coordenadas de mundo; finite validação obrigatória na fronteira.
@@ -141,6 +146,15 @@ pub enum ClientPacket {
     Craft(CraftingEvent),
     /// Fecha a interface de crafting, sem descartar itens autoritativos.
     ContainerClose(u8),
+    /// Aviso de conclusão de consumo; autoridade e tempo são verificados no servidor.
+    EntityEvent {
+        /// EID local, deve ser zero.
+        entity: u64,
+        /// Código de animação, somente 9 é pedido de consumo suportado.
+        event: u8,
+    },
+    /// Pedido de respawn; coordenadas informadas não concedem teleporte.
+    Respawn(Position),
     /// Sincronização visual de armadura; não concede equipamento na simulação.
     ArmorEquipment {
         /// ID local do remetente.
@@ -448,6 +462,15 @@ pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
             item: read_item(&mut r)?,
         }),
         0x2b => ClientPacket::ContainerClose(r.u8()?),
+        0x18 => ClientPacket::EntityEvent {
+            entity: r.be64()?,
+            event: r.u8()?,
+        },
+        0x28 => ClientPacket::Respawn(Position {
+            x: float(&mut r)?,
+            y: float(&mut r)?,
+            z: float(&mut r)?,
+        }),
         0x30 => ClientPacket::Craft(crafting::read_event(&mut r)?),
         0x20 => ClientPacket::PlayerAction(PlayerAction {
             entity: r.be64()?,
@@ -630,6 +653,10 @@ pub fn block_break_effect(x: i32, y: u8, z: i32, id: u8, data: u8) -> Vec<u8> {
 }
 /// Estado auxiliar inicial: tempo, spawn, saúde, dificuldade e modo criativo.
 pub fn initial_state(position: Position) -> Vec<Vec<u8>> {
+    initial_state_mode(position, true)
+}
+/// Estado auxiliar de criativo ou survival, sem conceder voo no survival.
+pub fn initial_state_mode(position: Position, creative: bool) -> Vec<Vec<u8>> {
     let mut time = vec![8];
     time.extend(6000i32.to_be_bytes());
     time.push(0);
@@ -644,10 +671,11 @@ pub fn initial_state(position: Position) -> Vec<Vec<u8>> {
     let mut health = vec![0x25];
     health.extend(20i32.to_be_bytes());
     let mut difficulty = vec![0x35];
-    difficulty.extend(0i32.to_be_bytes());
+    difficulty.extend(if creative { 0i32 } else { 2 }.to_be_bytes());
     let mut settings = vec![0x31];
     // Os campos de permissão são valores de protocolo; não concedem comandos no motor.
-    for v in [0xeei32, 2, 2] {
+    // Protocolo 84: 0x80 é allow_fly; 0x40 é auto_jump (bits modernos são diferentes).
+    for v in [if creative { 0xeei32 } else { 0x6e }, 2, 2] {
         settings.extend(v.to_be_bytes());
     }
     vec![time, spawn, health, difficulty, settings]

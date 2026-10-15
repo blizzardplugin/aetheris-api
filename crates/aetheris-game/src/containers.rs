@@ -1,0 +1,652 @@
+//! Janelas de bloco e propostas legadas: só lotes conservativos alteram slots reais.
+use super::*;
+use aetheris_plugin_api::{InventoryAction, InventoryArea, InventoryChange};
+use aetheris_storage::{BlockContainer, ContainerKind, MAX_CONTAINERS};
+mod furnace;
+
+const TRANSFER_TIMEOUT: Duration = Duration::from_secs(1);
+const MAX_TRANSFERS: usize = 16;
+pub(super) struct OpenContainer {
+    pub window: u8,
+    pub positions: Vec<[i32; 3]>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Address {
+    Backpack(u8),
+    Armor(u8),
+    Container(u8),
+}
+pub(super) struct PendingTransfer {
+    since: Instant,
+    changes: BTreeMap<Address, (ItemStack, ItemStack)>,
+}
+pub(super) fn validate_chunk(world: &mut World, pos: ChunkPos, entries: &[BlockContainer]) -> bool {
+    world.chunk(pos).is_ok_and(|chunk| {
+        chunk.columns()[..aetheris_world::BLOCKS]
+            .iter()
+            .filter(|id| matches!(id, 54 | 61 | 62))
+            .count()
+            == entries.len()
+    }) && entries.len() <= MAX_CONTAINERS
+        && entries.iter().all(|entry| {
+            let [x, y, z] = entry.position;
+            ChunkPos::from_block(x, z) == pos
+                && (1..128).contains(&y)
+                && world.block(x, y as u8, z).is_ok_and(|b| match entry.kind {
+                    ContainerKind::Chest => b.id == 54,
+                    ContainerKind::Furnace => matches!(b.id, 61 | 62),
+                })
+                && entry
+                    .items
+                    .iter()
+                    .copied()
+                    .map(inventory::item)
+                    .all(catalog::allowed)
+        })
+}
+/// Insere integralmente uma pilha; o chamador trabalha sobre cópia e só confirma após sucesso.
+pub(super) fn insert(slots: &mut [ItemStack], item: ItemStack) -> bool {
+    if item.id == 0 {
+        return true;
+    }
+    let mut remaining = item.count;
+    for slot in slots.iter_mut() {
+        if slot.id == item.id && slot.data == item.data {
+            let take = remaining.min(catalog::max_stack(item.id).saturating_sub(slot.count));
+            slot.count += take;
+            remaining -= take;
+        }
+        if remaining == 0 {
+            return true;
+        }
+    }
+    for slot in slots {
+        if slot.id == 0 {
+            let take = remaining.min(catalog::max_stack(item.id));
+            *slot = ItemStack {
+                count: take,
+                ..item
+            };
+            remaining -= take;
+        }
+        if remaining == 0 {
+            return true;
+        }
+    }
+    false
+}
+impl Game {
+    fn container_at(&self, position: [i32; 3]) -> Option<&BlockContainer> {
+        self.containers
+            .get(&ChunkPos::from_block(position[0], position[2]))?
+            .iter()
+            .find(|c| c.position == position)
+    }
+    fn container_at_mut(&mut self, position: [i32; 3]) -> Option<&mut BlockContainer> {
+        self.containers
+            .get_mut(&ChunkPos::from_block(position[0], position[2]))?
+            .iter_mut()
+            .find(|c| c.position == position)
+    }
+    pub(super) fn container_capacity(&self, position: [i32; 3]) -> bool {
+        self.containers
+            .get(&ChunkPos::from_block(position[0], position[2]))
+            .is_none_or(|c| c.len() < MAX_CONTAINERS)
+    }
+    fn chest_neighbors(&self, position: [i32; 3]) -> Vec<[i32; 3]> {
+        let [x, y, z] = position;
+        [(-1, 0), (1, 0), (0, -1), (0, 1)]
+            .into_iter()
+            .filter_map(|(dx, dz)| {
+                let p = [x.checked_add(dx)?, y, z.checked_add(dz)?];
+                self.container_at(p)
+                    .filter(|c| c.kind == ContainerKind::Chest)
+                    .map(|_| p)
+            })
+            .collect()
+    }
+    pub(super) fn chest_placement_valid(&self, position: [i32; 3]) -> bool {
+        if [(-1, 0), (1, 0), (0, -1), (0, 1)]
+            .into_iter()
+            .any(|(dx, dz)| {
+                !self
+                    .world
+                    .contains(ChunkPos::from_block(position[0] + dx, position[2] + dz))
+            })
+        {
+            return false;
+        }
+        let neighbors = self.chest_neighbors(position);
+        neighbors.is_empty()
+            || (neighbors.len() == 1 && self.chest_neighbors(neighbors[0]).is_empty())
+    }
+    fn chest_pair(&self, position: [i32; 3]) -> Option<[i32; 3]> {
+        let neighbors = self.chest_neighbors(position);
+        if neighbors.len() == 1 && self.chest_neighbors(neighbors[0]) == [position] {
+            Some(neighbors[0])
+        } else {
+            None
+        }
+    }
+    pub(super) fn add_container(&mut self, position: [i32; 3], kind: ContainerKind) {
+        let pos = ChunkPos::from_block(position[0], position[2]);
+        self.containers
+            .entry(pos)
+            .or_default()
+            .push(BlockContainer::empty(position, kind));
+        if kind == ContainerKind::Furnace {
+            self.furnace_positions.insert(position);
+        }
+        self.refresh_container_topology(position);
+    }
+    pub(super) fn refresh_container_topology(&mut self, position: [i32; 3]) {
+        if let Some(pair) = self.chest_pair(position) {
+            let ids: Vec<_> = self
+                .players
+                .iter()
+                .filter(|(_, p)| {
+                    p.container.as_ref().is_some_and(|open| {
+                        open.positions.len() == 1
+                            && (open.positions.contains(&position)
+                                || open.positions.contains(&pair))
+                    })
+                })
+                .map(|(id, _)| *id)
+                .collect();
+            for id in ids {
+                self.close_container(id, true);
+            }
+            self.publish_container_tile(pair);
+        }
+        self.publish_container_tile(position);
+    }
+    fn tile_packet(&self, position: [i32; 3]) -> Option<Vec<u8>> {
+        let c = self.container_at(position)?;
+        let pair = (c.kind == ContainerKind::Chest)
+            .then(|| self.chest_pair(position))
+            .flatten()
+            .map(|p| [p[0], p[2]]);
+        Some(game::block_entity(
+            position,
+            c.kind == ContainerKind::Furnace,
+            pair,
+        ))
+    }
+    fn publish_container_tile(&mut self, position: [i32; 3]) {
+        let Some(packet) = self.tile_packet(position) else {
+            return;
+        };
+        let pos = ChunkPos::from_block(position[0], position[2]);
+        let ids: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| p.sent.contains(&pos))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            if !self.send(id, packet.clone()) {
+                self.pending_kicks.insert(id);
+            }
+        }
+    }
+    pub(super) fn stream_containers(&mut self, id: ConnectionId, pos: ChunkPos) {
+        let packets: Vec<_> = self
+            .containers
+            .get(&pos)
+            .into_iter()
+            .flatten()
+            .filter_map(|c| self.tile_packet(c.position))
+            .collect();
+        for packet in packets {
+            if !self.send(id, packet) {
+                self.pending_kicks.insert(id);
+                break;
+            }
+        }
+    }
+    fn container_valid(&mut self, id: ConnectionId) -> bool {
+        let Some(open) = self.players.get(&id).and_then(|p| p.container.as_ref()) else {
+            return false;
+        };
+        let positions = open.positions.clone();
+        positions.into_iter().all(|p| {
+            let kind = self.container_at(p).map(|c| c.kind);
+            self.action_in_range(id, p[0], p[1] as u8, p[2])
+                && self
+                    .world
+                    .block(p[0], p[1] as u8, p[2])
+                    .is_ok_and(|b| match kind {
+                        Some(ContainerKind::Chest) => b.id == 54,
+                        Some(ContainerKind::Furnace) => matches!(b.id, 61 | 62),
+                        None => false,
+                    })
+        })
+    }
+    fn publish_lid(&mut self, position: [i32; 3]) {
+        if !self
+            .container_at(position)
+            .is_some_and(|c| c.kind == ContainerKind::Chest)
+        {
+            return;
+        }
+        let open = self.players.values().any(|p| {
+            p.container
+                .as_ref()
+                .is_some_and(|o| o.positions.contains(&position))
+        });
+        let pos = ChunkPos::from_block(position[0], position[2]);
+        let ids: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| p.sent.contains(&pos))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            if !self.send(id, game::chest_lid(position, open)) {
+                self.pending_kicks.insert(id);
+            }
+        }
+    }
+    pub(super) fn open_container(&mut self, id: ConnectionId, position: [i32; 3]) -> bool {
+        let Some(kind) = self.container_at(position).map(|c| c.kind) else {
+            return false;
+        };
+        if !self.action_allowed(id, position[0], position[1] as u8, position[2]) {
+            return true;
+        }
+        let mut positions = vec![position];
+        if kind == ContainerKind::Chest {
+            if let Some(pair) = self.chest_pair(position) {
+                positions.push(pair);
+                positions.sort();
+            }
+            if positions.iter().any(|p| {
+                p[1] >= 127
+                    || !self
+                        .world
+                        .block(p[0], (p[1] + 1) as u8, p[2])
+                        .is_ok_and(|b| !aetheris_world::blocks::collides(b, [0.0; 3], [1.0; 3]))
+            }) {
+                return true;
+            }
+        }
+        if positions
+            .iter()
+            .any(|p| !self.action_in_range(id, p[0], p[1] as u8, p[2]))
+        {
+            return true;
+        }
+        self.close_container(id, true);
+        let player = self.players.get_mut(&id).expect("jogador existe");
+        let window = player.next_window;
+        player.next_window = if window == 99 { 2 } else { window + 1 };
+        player.workbench = None;
+        player.container = Some(OpenContainer {
+            window,
+            positions: positions.clone(),
+        });
+        let slots = if kind == ContainerKind::Chest {
+            27 * positions.len()
+        } else {
+            3
+        };
+        let mut packets: Vec<_> = positions
+            .iter()
+            .filter_map(|p| self.tile_packet(*p))
+            .collect();
+        packets.push(
+            game::container_open(
+                window,
+                if kind == ContainerKind::Furnace { 2 } else { 0 },
+                slots as u16,
+                positions[0],
+            )
+            .expect("interface validada"),
+        );
+        if !self.send_many(id, packets) {
+            self.kick(id, "overloaded");
+            return true;
+        }
+        self.sync_container(id);
+        for position in positions {
+            self.publish_lid(position);
+        }
+        true
+    }
+    pub(super) fn close_container(&mut self, id: ConnectionId, notify: bool) {
+        let Some(player) = self.players.get_mut(&id) else {
+            return;
+        };
+        player.transfer = None;
+        if let Some(open) = player.container.take() {
+            if notify && !self.send(id, vec![0x2b, open.window]) {
+                self.pending_kicks.insert(id);
+            }
+            for position in open.positions {
+                self.publish_lid(position);
+            }
+        }
+    }
+    fn session_items(&self, id: ConnectionId) -> Option<(u8, Vec<ItemStack>)> {
+        let open = self.players.get(&id)?.container.as_ref()?;
+        let mut items = Vec::new();
+        for position in &open.positions {
+            items.extend(
+                self.container_at(*position)?
+                    .items
+                    .iter()
+                    .copied()
+                    .map(inventory::item),
+            );
+        }
+        Some((open.window, items))
+    }
+    fn sync_container(&mut self, id: ConnectionId) {
+        let Some((window, items)) = self.session_items(id) else {
+            return;
+        };
+        let mut packets = vec![game::container_content(window, &items).expect("conteúdo limitado")];
+        if let Some(position) = self.players[&id]
+            .container
+            .as_ref()
+            .and_then(|o| o.positions.first())
+            && let Some(c) = self.container_at(*position)
+            && c.kind == ContainerKind::Furnace
+        {
+            packets.push(game::container_data(window, 0, c.cook));
+            packets.push(game::container_data(
+                window,
+                1,
+                if c.burn_total == 0 {
+                    0
+                } else {
+                    (u32::from(c.burn) * 200 / u32::from(c.burn_total)) as u16
+                },
+            ));
+        }
+        if !self.send_many(id, packets) {
+            self.pending_kicks.insert(id);
+        }
+    }
+    fn notify_container(&mut self, position: [i32; 3]) {
+        let viewers: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| {
+                p.container
+                    .as_ref()
+                    .is_some_and(|o| o.positions.contains(&position))
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        for id in viewers {
+            self.sync_container(id);
+        }
+    }
+    fn read_address(&self, id: ConnectionId, address: Address) -> Option<ItemStack> {
+        let p = self.players.get(&id)?;
+        match address {
+            Address::Backpack(i) => p.inventory.get(i as usize).copied(),
+            Address::Armor(i) => p.armor.get(i as usize).copied(),
+            Address::Container(i) => self.session_items(id)?.1.get(i as usize).copied(),
+        }
+    }
+    fn reject_transfer(&mut self, id: ConnectionId) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.transfer = None;
+        } else {
+            return;
+        }
+        self.metrics.packets_rejected.inc();
+        self.resync_inventory(id);
+        if self.players.contains_key(&id) {
+            self.sync_container(id);
+            let armor = self.players[&id].armor;
+            if !self.send(id, game::armor_equipment(0, &armor)) {
+                self.pending_kicks.insert(id);
+            }
+        }
+    }
+    pub(super) fn conservative_slot(
+        &mut self,
+        id: ConnectionId,
+        slot: game::ContainerSlot,
+    ) -> bool {
+        let p = &self.players[&id];
+        if slot.window == 0x7a || (!p.survival && p.container.is_none()) {
+            return false;
+        }
+        if p.container.is_some() && !self.container_valid(id) {
+            self.close_container(id, true);
+            self.reject_transfer(id);
+            return true;
+        }
+        let p = &self.players[&id];
+        let address = match (slot.window, slot.slot) {
+            (0, 0..=35) => Address::Backpack(slot.slot as u8),
+            (0x78, 0..=3) => Address::Armor(slot.slot as u8),
+            (window, index)
+                if p.container.as_ref().is_some_and(|o| o.window == window)
+                    && self
+                        .session_items(id)
+                        .is_some_and(|(_, v)| (index as usize) < v.len()) =>
+            {
+                Address::Container(index as u8)
+            }
+            _ => {
+                self.reject_transfer(id);
+                return true;
+            }
+        };
+        if !catalog::allowed(slot.item)
+            || matches!(address,Address::Armor(i) if slot.item.id!=0 && catalog::armor_slot(slot.item.id)!=Some(i as usize))
+        {
+            self.reject_transfer(id);
+            return true;
+        }
+        let before = self.read_address(id, address).expect("endereço validado");
+        if let Address::Container(index) = address {
+            let open = self.players[&id]
+                .container
+                .as_ref()
+                .expect("janela validada");
+            let c = self
+                .container_at(open.positions[0])
+                .expect("recipiente residente");
+            if c.kind == ContainerKind::Furnace
+                && slot.item.id != 0
+                && match index {
+                    0 => furnace::smelt(slot.item).is_none(),
+                    1 => furnace::fuel(slot.item).is_none(),
+                    2 => {
+                        slot.item.id != before.id
+                            || slot.item.data != before.data
+                            || slot.item.count > before.count
+                    }
+                    _ => true,
+                }
+            {
+                self.reject_transfer(id);
+                return true;
+            }
+        }
+        let player = self.players.get_mut(&id).expect("jogador existe");
+        let transfer = player.transfer.get_or_insert_with(|| PendingTransfer {
+            since: self.now,
+            changes: BTreeMap::new(),
+        });
+        if transfer.changes.len() >= MAX_TRANSFERS && !transfer.changes.contains_key(&address) {
+            self.reject_transfer(id);
+            return true;
+        }
+        transfer
+            .changes
+            .entry(address)
+            .and_modify(|v| v.1 = slot.item)
+            .or_insert((before, slot.item));
+        transfer.changes.retain(|_, (a, b)| a != b);
+        let mut balance: BTreeMap<(u16, u16), i32> = BTreeMap::new();
+        for (before, after) in transfer.changes.values() {
+            for (item, sign) in [(*before, -1), (*after, 1)] {
+                if item.id != 0 {
+                    *balance.entry((item.id, item.data)).or_default() +=
+                        sign * i32::from(item.count);
+                }
+            }
+        }
+        if balance.values().any(|value| *value != 0) {
+            return true;
+        }
+        let transfer = player.transfer.take().expect("lote completo");
+        if transfer
+            .changes
+            .iter()
+            .any(|(address, (before, _))| self.read_address(id, *address) != Some(*before))
+        {
+            self.reject_transfer(id);
+            return true;
+        }
+        let changes: Vec<_> = transfer
+            .changes
+            .iter()
+            .map(|(address, (before, after))| InventoryChange {
+                area: match address {
+                    Address::Backpack(_) => InventoryArea::Backpack,
+                    Address::Armor(_) => InventoryArea::Armor,
+                    Address::Container(_) => InventoryArea::Container,
+                },
+                slot: match address {
+                    Address::Backpack(i) | Address::Armor(i) | Address::Container(i) => *i,
+                },
+                before: transactions::item(*before),
+                after: transactions::item(*after),
+            })
+            .collect();
+        if !self.authorize_inventory(id, InventoryAction::Transfer, &changes) {
+            self.reject_transfer(id);
+            return true;
+        }
+        let positions = self.players[&id]
+            .container
+            .as_ref()
+            .map(|o| o.positions.clone())
+            .unwrap_or_default();
+        for (address, (_, after)) in transfer.changes {
+            match address {
+                Address::Backpack(i) => {
+                    self.players.get_mut(&id).expect("jogador existe").inventory[i as usize] = after
+                }
+                Address::Armor(i) => {
+                    self.players.get_mut(&id).expect("jogador existe").armor[i as usize] = after
+                }
+                Address::Container(i) => {
+                    let index = i as usize;
+                    let (part, slot) = if positions.len() == 2 {
+                        (index / 27, index % 27)
+                    } else {
+                        (0, index)
+                    };
+                    let position = positions[part];
+                    let c = self
+                        .container_at_mut(position)
+                        .expect("recipiente residente");
+                    if c.kind == ContainerKind::Furnace
+                        && slot == 0
+                        && (c.items[0].id != after.id || c.items[0].data != after.data)
+                    {
+                        c.cook = 0;
+                    }
+                    c.items[slot] = inventory::stored(after);
+                    self.touch_container(position);
+                }
+            }
+        }
+        self.checkpoint_inventory(id);
+        for position in positions {
+            self.notify_container(position);
+        }
+        if self.players.contains_key(&id) {
+            self.resync_inventory(id);
+        }
+        if let Some(p) = self.players.get(&id) {
+            let armor = p.armor;
+            let held = game::equipment(id.0, p.held_item(), p.hotbar[p.selected], p.selected as u8);
+            self.broadcast_others(id, held);
+            self.broadcast_others(id, game::armor_equipment(id.0, &armor));
+            if !self.send(id, game::armor_equipment(0, &armor)) {
+                self.pending_kicks.insert(id);
+            }
+        }
+        true
+    }
+    fn touch_container(&mut self, position: [i32; 3]) {
+        let pos = ChunkPos::from_block(position[0], position[2]);
+        let revision = self
+            .world
+            .touch(pos)
+            .expect("recipiente só muda em chunk residente");
+        // Somente a tile mudou; o buffer comprimido de terreno permanece válido.
+        if let Some((rev, _)) = self.wire.get_mut(&pos)
+            && *rev == revision - 1
+        {
+            *rev = revision;
+        }
+    }
+    pub(super) fn remove_container(&mut self, position: [i32; 3]) {
+        self.furnace_positions.remove(&position);
+        self.furnace_clock.remove(&position);
+        let pair = self.chest_pair(position);
+        let viewers: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| {
+                p.container
+                    .as_ref()
+                    .is_some_and(|o| o.positions.contains(&position))
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        for id in viewers {
+            self.close_container(id, true);
+            if self.players.contains_key(&id) {
+                self.resync_inventory(id);
+            }
+        }
+        if let Some(entries) = self
+            .containers
+            .get_mut(&ChunkPos::from_block(position[0], position[2]))
+        {
+            entries.retain(|c| c.position != position);
+        }
+        if let Some(pair) = pair {
+            self.publish_container_tile(pair);
+        }
+    }
+    pub(super) fn container_break_items(&self, position: [i32; 3]) -> Vec<ItemStack> {
+        self.container_at(position).map_or_else(Vec::new, |c| {
+            c.items
+                .iter()
+                .copied()
+                .map(inventory::item)
+                .filter(|i| i.id != 0)
+                .collect()
+        })
+    }
+    pub(super) fn tick_containers(&mut self) {
+        let ids: Vec<_> = self.players.keys().copied().collect();
+        for id in ids {
+            if self.players[&id].container.is_some() && !self.container_valid(id) {
+                self.close_container(id, true);
+                self.reject_transfer(id);
+            }
+            if self.players.get(&id).is_some_and(|p| {
+                p.transfer.as_ref().is_some_and(|t| {
+                    self.now.saturating_duration_since(t.since) >= TRANSFER_TIMEOUT
+                })
+            }) {
+                self.reject_transfer(id);
+            }
+        }
+        self.tick_furnaces();
+    }
+}

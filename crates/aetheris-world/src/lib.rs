@@ -259,6 +259,12 @@ impl World {
         c.revision = revision;
         Ok(revision)
     }
+    /// Marca alterações de block entities sem recalcular o terreno imutado.
+    pub fn touch(&mut self, pos: ChunkPos) -> Result<u64, WorldError> {
+        let c = self.chunks.get_mut(&pos).ok_or(WorldError::Missing)?;
+        c.revision = c.revision.checked_add(1).ok_or(WorldError::Capacity)?;
+        Ok(c.revision)
+    }
     /// Snapshot limitado a uma cópia para worker de disco.
     pub fn snapshot(&self, pos: ChunkPos) -> Result<(u64, Chunk), WorldError> {
         let c = self.chunks.get(&pos).ok_or(WorldError::Missing)?;

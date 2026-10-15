@@ -38,10 +38,22 @@ pub struct Config {
     #[serde(default)]
     pub gameplay: GameplayConfig,
 }
+/// Modo global de gameplay; alterar configuração não concede comandos de operador.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum GameMode {
+    /// Mantém o comportamento e os mundos existentes.
+    #[default]
+    Creative,
+    /// Recursos conservados, mineração e necessidades básicas.
+    Survival,
+}
 /// Orçamentos de movimento criativo e ações; não substituem física/anti-cheat completos.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct GameplayConfig {
+    /// Modo global, criativo por padrão para preservar instalações existentes.
+    pub game_mode: GameMode,
     /// Velocidade horizontal máxima sustentada em blocos/s, incluindo voo criativo.
     pub horizontal_speed: f64,
     /// Velocidade vertical máxima sustentada, incluindo queda.
@@ -56,6 +68,7 @@ pub struct GameplayConfig {
 impl Default for GameplayConfig {
     fn default() -> Self {
         Self {
+            game_mode: GameMode::Creative,
             horizontal_speed: 24.0,
             vertical_speed: 80.0,
             movement_burst_ms: 250,

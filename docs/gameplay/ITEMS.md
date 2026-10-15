@@ -10,9 +10,9 @@ A lista JSON contém 566 pares. Há sete IDs adicionais definidos fora dela (336
 
 ## Contratos implementados
 
-Catálogo criativo completo desse contrato numérico, pilhas limitadas por tipo, validação de variantes, seleção/espelhamento de hotbar, correção de propostas inválidas e armadura por slot. O inventário inicial de nove pilhas é preservado; a janela criativa anuncia o catálogo inteiro. Janela 0x78 equipa/remove armadura, e MobArmorEquipment é confirmação do estado autoritativo, sem autoridade para conceder itens.
+Catálogo criativo completo desse contrato numérico, pilhas limitadas por tipo, validação de variantes, seleção/espelhamento de hotbar, correção de propostas inválidas e armadura por slot. No criativo, o inventário inicial de nove pilhas é preservado e a janela criativa anuncia o catálogo inteiro. No survival, jogador novo inicia vazio e alterações de slots precisam conservar os itens. Janela 0x78 equipa/remove armadura, e MobArmorEquipment é confirmação do estado autoritativo, sem autoridade para conceder itens.
 
-Baldes, inclusive vazios, têm limite de uma unidade, conferido em `item/Bucket.php` da referência histórica. Não aplicar automaticamente limites de pilha de versões modernas. Ter o balde no inventário não implementa coleta/colocação de líquidos.
+Baldes, inclusive vazios, têm limite de uma unidade, conferido em `item/Bucket.php` da referência histórica. Não aplicar automaticamente limites de pilha de versões modernas. Coleta e colocação de água estão implementadas; lava como líquido continua pendente (balde de lava serve como combustível de fornalha).
 
 Somente itens de bloco com ID <=255 e colocação implementada podem alterar o mundo. Ferramentas, comida, poções e veículos nunca passam por conversão truncada de ID. Uso ainda sem mecânica recebe mensagem localizada e ressincronização, sem conceder efeito fictício. Blocos interativos que exigem block entities/estados compostos não devem ser apresentados como funcionais só por existirem no catálogo.
 
@@ -26,18 +26,21 @@ Somente itens de bloco com ID <=255 e colocação implementada podem alterar o m
 | Colisores básicos de lajes/escadas/carpete/neve | IMPLEMENTED, sem todas as conexões/orientações |
 | Vegetação atravessável e folhas com atenuação vertical | IMPLEMENTED |
 | Equipar/remover/espelhar armadura criativa | IMPLEMENTED; defesa/durabilidade pendentes |
-| Ferramentas: dureza, desgaste, encantamentos e drops | NOT IMPLEMENTED |
-| Survival: saúde, fome, consumo e efeitos de comida | NOT IMPLEMENTED |
+| Ferramentas: tempo, desgaste e coleta | PARTIAL; mineração temporizada, tiers/drops básicos e desgaste; sem encantamentos ou tabela vanilla integral |
+| Survival: saúde, fome e consumo | PARTIAL; queda, afogamento, fome, alimentação/regen e respawn com inventário mantido; efeitos especiais/combate/mobs pendentes |
 | Crafting | PARTIAL; 101 receitas básicas, bancada e commit atômico; UI iOS NOT VERIFIED |
-| Fundição, bigorna e encantamento | NOT IMPLEMENTED |
+| Fundição | PARTIAL; entrada/combustível/saída, receitas básicas, 200 ticks, progresso e restart; sem XP/todas as receitas |
+| Bigorna e encantamento | NOT IMPLEMENTED |
 | Poções, efeitos e projéteis | NOT IMPLEMENTED |
 | Redstone, pistões e automação | NOT IMPLEMENTED |
 | Veículos, montarias, pesca e entidades de ovos | NOT IMPLEMENTED |
 | Eventos de transação nativos/WASM para slots, crafting e coleta | IMPLEMENTED; snapshots limitados, cancelamento antes do commit |
-| Baús, funis, block entities e transações completas survival | NOT IMPLEMENTED |
+| Baús simples/duplos e fornalhas | IMPLEMENTED para o contrato documentado; UI original NOT VERIFIED |
+| Funis, dispensers/droppers, alquimia, bigorna e encantamento | NOT IMPLEMENTED |
+| Transferências conservativas / journal conjunto | IMPLEMENTED; lote de até 16 diferenças e recuperação antes do login |
 | Baldes/água | PARTIAL; fonte, queda, níveis e retração; sem lava/natação/fontes infinitas |
 | Iluminação lateral/tochas e agricultura | NOT IMPLEMENTED |
 | NBT de livros/mapas/encantamentos/personalização | NOT IMPLEMENTED; payload NBT não suportado é rejeitado |
 | Persistência de inventário/armadura/hotbar | IMPLEMENTED; snapshots/revisões, reconexão, restart e corrupção preservada |
 
-A matriz registra os itens que ainda impedem concluir a solicitação de **todas as mecânicas**. Implementá-las exige fases de gameplay e protocolo além da geração de mundo. Não desativar validações para simular suporte. Inventário, receitas básicas e água foram ampliados em [INVENTORY.md](INVENTORY.md) e [LANDSCAPE.md](../world/LANDSCAPE.md). Prioridade restante: conservação de transações survival/containers e journal entre jogador/mundo, demais receitas/GUI, saúde/fome, luz/lava, efeitos, entidades e automação, com aceitação por recurso.
+A matriz registra os itens que ainda impedem concluir a solicitação de **todas as mecânicas**. Implementá-las exige fases de gameplay e protocolo além da geração de mundo. Não desativar validações para simular suporte. Inventário, receitas básicas e água foram ampliados em [INVENTORY.md](INVENTORY.md) e [LANDSCAPE.md](../world/LANDSCAPE.md). Baús/fornalhas e survival básico são detalhados em [SURVIVAL_CONTAINERS.md](SURVIVAL_CONTAINERS.md). Prioridade restante: demais interfaces/receitas, drops como entidades, combate/mobs, física, luz/lava, efeitos, agricultura e automação, com aceitação por recurso.

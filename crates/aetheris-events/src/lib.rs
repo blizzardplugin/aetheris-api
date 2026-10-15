@@ -49,6 +49,41 @@ pub trait Event {
     }
 }
 
+/// Causas ambientais já simuladas pelo servidor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DamageCause {
+    /// Queda confirmada contra colisores residentes.
+    Fall,
+    /// Fome no nível normal, preservando ao menos um ponto de saúde.
+    Starvation,
+    /// Cabeça submersa após esgotar o oxigênio.
+    Drowning,
+}
+/// Dano antes de alterar saúde; falha de listener impede o dano.
+#[derive(Debug)]
+pub struct EntityDamageEvent {
+    /// Handle da entidade, atualmente jogador.
+    pub entity: u64,
+    /// Dano solicitado, limitado a 20 na confirmação.
+    pub amount: u8,
+    /// Causa implementada.
+    pub cause: DamageCause,
+    /// Cancela o dano inteiro.
+    pub cancelled: bool,
+}
+impl Event for EntityDamageEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
+/// Notificação síncrona de morte já confirmada; inventário é mantido nesta política.
+#[derive(Debug)]
+pub struct PlayerDeathEvent {
+    /// Handle do jogador.
+    pub player: u64,
+}
+impl Event for PlayerDeathEvent {}
+
 /// Evento emitido uma vez por passo de simulação concluído.
 #[derive(Debug)]
 pub struct ServerTickEvent {

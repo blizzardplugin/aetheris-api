@@ -20,13 +20,14 @@ from inventory_crafting_smoke import book,craft
 from catalog_smoke import confirmed,propose,item_bytes
 from inventory_events_smoke import barrier,snapshot
 from gameplay_latency import place,update
+from containers_survival_smoke import use as container_use, open_window, close_window, deposit, last_inventory, last_contents, slot as conservative_slot, mine as survival_mine
 
 
 def docker(*args, environment=None):
     return subprocess.run(["docker", *args], env=environment, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, inventory_guard=False):
+def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, inventory_guard=False, container_gameplay=False):
     root = ec.generate_private_key(ec.SECP384R1())
     token = secrets.token_urlsafe(32)
     udp, port = free_port(socket.SOCK_DGRAM), free_port(socket.SOCK_STREAM)
@@ -56,7 +57,7 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
                 kind,x,z,level=fixture
                 config=config.replace('spawn = [0.5, 4.0, 0.5]',f'spawn = [{x+0.5},4.0,{z+0.5}]')
             config += '\n[[lua_plugins]]\nmanifest = "../plugins/lua-hello-world/plugin.toml"\nmodule = "../plugins/lua-hello-world/plugin.lua"\n'
-            if inventory_guard:
+            if inventory_guard or container_gameplay:
                 guest=ROOT/'plugins/sdk-example/target/wasm32-unknown-unknown/release/aetheris_sdk_example.wasm'
                 assert guest.is_file()
                 docker("cp",str(guest),name+":/srv/aetheris/plugins/sdk-example/guard.wasm")
@@ -97,6 +98,49 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
             standing_y=struct.unpack_from(">f",next(p for p in client.records if p[0]==9),38)[0]
             working_y=standing_y+8 if generator!="flat" else standing_y
             generated=chunks(client)
+            if container_gameplay:
+                # O SDK compilado também decodifica as novas origens/área; sua política permite esmeraldas.
+                chest=(54,1,0);confirmed(client,chest);propose(client,(388,10,0),slot=10)
+                for x in [2,3]:
+                    marker=len(client.records);container_use(client,x,3,2,chest)
+                    client.until(lambda:any(update(p,x,4,2,54) for p in client.records[marker:]))
+                window=open_window(client,2,4,2,chest,0,54)
+                deposit(client,window,10,(388,4,0),53,(388,6,0));close_window(client,window)
+                furnace=(61,1,0);confirmed(client,furnace);marker=len(client.records);container_use(client,4,3,2,furnace)
+                client.until(lambda:any(update(p,4,4,2,61) for p in client.records[marker:]))
+                propose(client,(15,1,0),slot=11);propose(client,(263,1,0),slot=12)
+                window=open_window(client,4,4,2,furnace,2,3)
+                deposit(client,window,11,(0,0,0),0,(15,1,0));deposit(client,window,12,(0,0,0),1,(263,1,0))
+                client.until(lambda:last_contents(client,window)[2]==(265,1,0),seconds=16);close_window(client,window)
+                confirmed(client,(5,2,0));close_window(client,0);client.close();client=None
+                docker("stop","--time","20",name);assert docker("inspect","--format","{{.State.ExitCode}}",name)=="0"
+                survival_config=config.replace('[gameplay]','[gameplay]\ngame_mode = "survival"')
+                file.write_text(survival_config);file.chmod(0o644);docker("cp",str(file),name+":/srv/aetheris/config/server.toml");docker("start",name)
+                deadline=time.monotonic()+20
+                while time.monotonic()<deadline:
+                    try:
+                        if http(port,"/ready")[0]==200:break
+                    except OSError:pass
+                    time.sleep(.1)
+                else:raise AssertionError("survival não alcançou readiness")
+                client=Client(udp,raknet_protocol=8);client.handshake();client.application(login(root,name="DockerBR"))
+                client.until(lambda:b"\x02\x00\x00\x00\x03" in client.records)
+                assert struct.unpack_from('>i',next(p for p in client.records if p[0]==9),10)[0]==0
+                assert not any(p[:2]==b"\x2e\x79" for p in client.records)
+                assert struct.unpack_from('>I',next(p for p in client.records if p[0]==0x31),1)[0]==0x6e
+                assert last_inventory(client)[0]==(5,2,0)
+                marker=len(client.records);container_use(client,1,3,2,(5,2,0))
+                client.until(lambda:any(update(p,1,4,2,5) for p in client.records[marker:]) and last_inventory(client)[0]==(5,1,0))
+                marker=len(client.records);conservative_slot(client,0,0,(388,64,0))
+                client.until(lambda:any(p[:2]==b"\x2e\x00" for p in client.records[marker:]),seconds=4)
+                assert last_inventory(client)[0]==(5,1,0)
+                survival_mine(client,2,3,0,.95)
+                assert sum(n for i,n,d in last_inventory(client) if (i,d)==(3,0))==65
+                window=open_window(client,2,4,2,(5,1,0),0,54);assert last_contents(client,window)[53]==(388,6,0);close_window(client,window)
+                window=open_window(client,4,4,2,(5,1,0),2,3);assert last_contents(client,window)[2]==(265,1,0);close_window(client,window)
+                client.close();client=None;docker("stop","--time","20",name)
+                assert docker("inspect","--format","{{.State.ExitCode}}",name)=="0"
+                return {"result":"PASS","container":"Docker default","generator":"flat","double_chest_conservative_transfer":"PASS","furnace_fuel_progress_smelt":"PASS","survival_restart_and_consumption":"PASS","survival_forged_creation_denied":"PASS","survival_hand_mining_timing":"PASS","compiled_sdk_new_actions_and_container_area":"PASS","graceful_shutdown":"PASS"}
             creative=next(p for p in client.records if p[:2]==b"\x2e\x79")
             assert struct.unpack_from('>H',creative,2)[0]==573
             recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==101
@@ -187,4 +231,5 @@ if __name__ == "__main__":
     results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True), scenario(args.image, False, legacy_local=True, generator="terrain"), scenario(args.image, False, legacy_local=True, generator="biomes"), scenario(args.image, False, legacy_local=True, generator="underground"), scenario(args.image, False, legacy_local=True, generator="nature"), scenario(args.image, False, legacy_local=True, generator="landscape")]
     results += [scenario(args.image, False, generator="landscape", fixture=fixture) for fixture in LANDSCAPE_FIXTURES if fixture[0]!="spawn"]
     results.append(scenario(args.image, False, inventory_guard=True))
+    results.append(scenario(args.image, False, container_gameplay=True))
     print(json.dumps({"image": args.image, "image_id": docker("image", "inspect", "--format", "{{.Id}}", args.image), "checks": results, "memory_limit_bytes": 512 * 1024 * 1024, "cpu_limit_cores": 2, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))

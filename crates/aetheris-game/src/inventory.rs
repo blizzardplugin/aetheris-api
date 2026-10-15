@@ -5,24 +5,24 @@ use aetheris_storage::{InventoryKey, InventorySnapshot, StoredItem};
 
 #[derive(Default)]
 pub(super) struct InventoryIo {
-    pending: BTreeMap<InventoryKey, (u64, InventorySnapshot)>,
-    saving: BTreeMap<InventoryKey, u64>,
+    pub(super) pending: BTreeMap<InventoryKey, (u64, InventorySnapshot)>,
+    pub(super) saving: BTreeMap<InventoryKey, u64>,
     sequence: u64,
 }
-fn key(identity: &Identity) -> InventoryKey {
+pub(super) fn key(identity: &Identity) -> InventoryKey {
     let mut result = [0; 17];
     result[0] = u8::from(identity.authority == IdentityAuthority::Trusted);
     result[1..].copy_from_slice(identity.uuid.as_bytes());
     result
 }
-fn stored(item: ItemStack) -> StoredItem {
+pub(super) fn stored(item: ItemStack) -> StoredItem {
     StoredItem {
         id: item.id,
         count: item.count,
         data: item.data,
     }
 }
-fn item(stored: StoredItem) -> ItemStack {
+pub(super) fn item(stored: StoredItem) -> ItemStack {
     ItemStack {
         id: stored.id,
         count: stored.count,
@@ -36,6 +36,7 @@ impl Player {
             armor: self.armor.map(stored),
             hotbar: self.hotbar,
             selected: self.selected as u8,
+            vitals: self.survival.then_some(self.vitals),
         }
     }
 }
@@ -71,23 +72,7 @@ impl Game {
         !self.inventory_io.pending.is_empty() || !self.inventory_io.saving.is_empty()
     }
     pub(super) fn inventory_requests(&mut self) {
-        for (key, (revision, snapshot)) in &self.inventory_io.pending {
-            if !self.inventory_io.saving.contains_key(key) {
-                if self
-                    .workers
-                    .world
-                    .try_send(WorldRequest::InventorySave {
-                        key: *key,
-                        revision: *revision,
-                        snapshot: Box::new(snapshot.clone()),
-                    })
-                    .is_err()
-                {
-                    break;
-                }
-                self.inventory_io.saving.insert(*key, *revision);
-            }
-        }
+        self.save_dirty();
         for (id, player) in &mut self.players {
             if player.phase != Phase::LoadingInventory || player.inventory_requested {
                 continue;
@@ -186,6 +171,11 @@ impl Game {
             player.armor = snapshot.armor.map(item);
             player.hotbar = snapshot.hotbar;
             player.selected = snapshot.selected as usize;
+            player.vitals = if player.survival {
+                snapshot.vitals.unwrap_or_default()
+            } else {
+                Default::default()
+            };
             player.checkpoint = Some(*snapshot);
         }
         player.phase = Phase::Streaming;
@@ -194,9 +184,18 @@ impl Game {
         let position = player.position;
         let mut packets = vec![
             game::play_status(0),
-            game::start_game(self.config.world.seed, position, 1).expect("spawn validado"),
+            game::start_game(
+                self.config.world.seed,
+                position,
+                i32::from(!player.survival),
+            )
+            .expect("spawn validado"),
         ];
-        packets.extend(game::initial_state(position));
+        packets.extend(game::initial_state_mode(position, !player.survival));
+        packets.push(game::health(player.vitals.health));
+        if player.survival {
+            packets.push(game::food(player.vitals.food));
+        }
         packets.push(game::inventory_with_hotbar(
             &player.inventory,
             &player.hotbar,
@@ -208,7 +207,9 @@ impl Game {
             player.selected as u8,
         ));
         packets.push(game::armor_equipment(0, &player.armor));
-        packets.push(game::creative_items(&catalog::creative()).expect("catálogo limitado"));
+        if !player.survival {
+            packets.push(game::creative_items(&catalog::creative()).expect("catálogo limitado"));
+        }
         packets.push(game::crafting_data(&self.recipes).expect("receitas limitadas"));
         if !self.send_many(id, packets) {
             self.kick(id, "overloaded");

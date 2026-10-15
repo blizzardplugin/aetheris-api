@@ -9,6 +9,12 @@ pub enum InventoryAction {
     Crafting,
     /// Coleta de água com balde.
     Bucket,
+    /// Transferência entre áreas.
+    Transfer,
+    /// Mineração/colocação survival.
+    Block,
+    /// Consumo de alimento.
+    Consume,
 }
 /// Área lógica que não depende das janelas do protocolo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,6 +23,8 @@ pub enum InventoryArea {
     Backpack,
     /// Slots 0..3.
     Armor,
+    /// Recipiente aberto, até 54 slots.
+    Container,
 }
 /// Item do snapshot, sem NBT.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -49,10 +57,10 @@ fn item(bytes: &[u8]) -> InventoryItem {
 }
 fn change(bytes: &[u8]) -> InventoryChange {
     InventoryChange {
-        area: if bytes[0] == 0 {
-            InventoryArea::Backpack
-        } else {
-            InventoryArea::Armor
+        area: match bytes[0] {
+            0 => InventoryArea::Backpack,
+            1 => InventoryArea::Armor,
+            _ => InventoryArea::Container,
         },
         slot: bytes[1],
         before: item(&bytes[2..7]),
@@ -84,11 +92,21 @@ impl<'a> InventoryTransaction<'a> {
             1 => InventoryAction::Creative,
             2 => InventoryAction::Crafting,
             3 => InventoryAction::Bucket,
+            4 => InventoryAction::Transfer,
+            5 => InventoryAction::Block,
+            6 => InventoryAction::Consume,
             _ => return Err(HostError),
         };
-        let mut seen = [[false; 36]; 2];
+        let mut seen = [[false; 54]; 3];
         for record in bytes[2..].as_chunks::<12>().0 {
-            if record[0] > 1 || record[1] >= if record[0] == 0 { 36 } else { 4 } {
+            if record[0] > 2
+                || record[1]
+                    >= match record[0] {
+                        0 => 36,
+                        1 => 4,
+                        _ => 54,
+                    }
+            {
                 return Err(HostError);
             }
             let change = change(record);

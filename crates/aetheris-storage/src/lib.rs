@@ -1,7 +1,11 @@
 //! Persistência própria com replace atômico, fsync e checksum. Não é Anvil nem LevelDB.
 use aetheris_world::{COLUMNS_BYTES, Chunk, ChunkPos};
+mod containers;
 mod inventory;
-pub use inventory::{InventoryKey, InventorySnapshot, StoredItem};
+mod journal;
+pub use containers::{BlockContainer, ContainerKind, MAX_CONTAINERS};
+pub use inventory::{InventoryKey, InventorySnapshot, StoredItem, Vitals};
+pub use journal::DurableBatch;
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{File, OpenOptions},
@@ -29,6 +33,12 @@ pub enum StorageError {
     /// Snapshot de inventário inválido, incompatível ou com checksum incorreto.
     #[error("inventário persistente inválido; arquivo existente preservado")]
     Inventory,
+    /// Block entity fora do contrato ou corrompida.
+    #[error("contêiner persistente inválido; arquivo preservado")]
+    Container,
+    /// Journal incompleto/corrompido; não aplicar parcialmente nem regenerar dados.
+    #[error("journal transacional inválido; recuperação manual necessária")]
+    Journal,
 }
 #[derive(Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -117,7 +127,9 @@ impl ChunkStore {
             }
             Err(e) => return Err(e.into()),
         }
-        Ok(Self { root, _lock: lock })
+        let store = Self { root, _lock: lock };
+        store.recover()?;
+        Ok(store)
     }
     fn path(&self, pos: ChunkPos) -> PathBuf {
         self.root.join(format!("chunk_{}_{}.aech", pos.x, pos.z))

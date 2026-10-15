@@ -3,7 +3,7 @@ use super::*;
 use aetheris_auth::IdentityAuthority;
 use aetheris_plugin_api::PluginId;
 
-fn setup() -> (
+pub(super) fn setup() -> (
     tempfile::TempDir,
     Game,
     aetheris_network::bridge::NetworkSide,
@@ -27,7 +27,7 @@ fn setup() -> (
     assert!(game.world.contains(ChunkPos { x: 0, z: 0 }));
     (dir, game, side)
 }
-fn joined(game: &mut Game, id: ConnectionId) {
+pub(super) fn joined(game: &mut Game, id: ConnectionId) {
     let mut player = Player::new(game.tick, 1, game.now, &game.config.gameplay);
     player.phase = Phase::Spawned;
     player.sent.insert(ChunkPos { x: 0, z: 0 });
@@ -1211,3 +1211,5 @@ fn cancelled_bucket_inventory_keeps_both_source_and_empty_bucket() {
     assert!(!game.players.contains_key(&id));
     game.shutdown().unwrap();
 }
+
+mod containers;

@@ -2,6 +2,16 @@
 
 Continuação de 15/10/2026 sobre `198297b1ccc75d83f0ce55b1459328886674ebdc`, com publicação no GitHub autorizada pelo operador. Engenharia brasileira. Desempenho sem fronteiras. Implementação Rust independente, sem executar/copiar PHP. O workspace agora contém 20 crates/apps reais; SDK guest e seu plugin Rust são dois pacotes separados, compilados para wasm32-unknown-unknown.
 
+## Continuação: survival e contêineres — 15/10/2026
+
+**BASE:** `3874a2c`, usuário autorizou próxima etapa, survival e containers completos. O pedido integral permanece **PARTIAL** até implementar as demais interfaces e mecânicas; não trocar esse objetivo por dois recipientes apresentados como totalidade.
+
+**IMPLEMENTADO:** journal conjunto com recuperação antes do login e um commit em andamento; baús simples/duplos, pareamento/tampa/janelas, conservação de transferências/mochila/armadura, fechamento/distância/concorrência; fornalhas com combustível/progresso/fundição básica e restart. Survival opcional com inventário inicial vazio, consumo de blocos/baldes/alimentos, mineração temporizada, tiers/desgaste/coleta direta, queda/fome/afogamento/regen e morte/respawn com inventário mantido. AEIN0002 para necessidades, leitura v1 preservada, criativo padrão. API/SDK de transação acrescentam ações 4..6 e área 2; eventos nativos de dano/morte.
+
+**VALIDAÇÃO NATIVA PASS:** `scripts/check.sh` completo, **226 testes Rust / 34 Python**, SDK WASM/fmt/Clippy estrito/release e todos os smokes. UDP valida baú duplo/transferências/fundição/restart, survival/v1→v2/desgaste e jogador vazio obtendo recurso no landscape-v1. **Docker PASS em doze cenários, 512 MiB/2 CPUs**, incluindo o SDK WASM compilado nas novas origens/área, baú duplo, fundição, restart survival, recusa de criação indevida e mineração à mão em 0,95 s. Resultado consolidado em [survival-containers.json](validation/survival-containers.json). Cliente original da UI/protocolo novo **NOT VERIFIED**; benchmarks novos **NOT MEASURED**. Registro técnico e condições em [SURVIVAL_CONTAINERS.md](gameplay/SURVIVAL_CONTAINERS.md).
+
+**LIMITES/RETOMADA EXATA:** colisor de baú ainda aproximado como cubo (altura histórica 0,9475 não aceita como prova do cliente), UI original pendente; survival completo, gravidade/hover autoritativos, mobs/PvP, drops como entidades, XP/todas as receitas, efeitos/poções/redstone/agricultura e demais interfaces (funis/dispenser/dropper/alquimia/bigorna/encantamento/veículos) continuam pendentes. Quebra de recipiente exige recuperação integral em até 16 diferenças e espaço; recusa preserva tudo. Próximo marco: validar gestos/UI e geometria de baús no iPhone, ampliar fontes de alimento/entidades de item/combate e interfaces por contrato, medir fsync/fundição sob carga e manter regras de conservação.
+
 ## Continuação: transações para plugins — 15/10/2026
 
 **PUBLICADO ANTES DESTA CONTINUAÇÃO:** `198297b` contém inventário persistente, crafting básico, água/baldes e landscape-v1, com dez cenários Docker aprovados. O operador solicitou continuar.
@@ -150,7 +160,7 @@ Ferramenta `scripts/packet_diagnostics.py` entregue para inspeção no namespace
 | 1 — Fundação | COMPLETE / VERIFIED | Workspace/configuração/localização/logging/testes |
 | 2 — Rede/protocolo | PARTIAL / VERIFIED sintético | RakNet 6/8, protocolo 84/ES384; entrada original confirmada pelo operador, demais variantes pendentes |
 | 3 — Simulação/mundo | PARTIAL / VERIFIED sintético | Flat/terrain/biomes/underground/nature/landscape e Anvil/LevelDB, chunks/spawn/cache/persistência; entrada no flat confirmada pelo operador no iPhone, terrain sintético |
-| 4 — Gameplay | PARTIAL / VERIFIED sintético | Movimento, chat/comandos, catálogo criativo, inventário persistente, 101 receitas básicas e água limitada; survival/PvP/containers completos pendentes |
+| 4 — Gameplay | PARTIAL / VERIFIED sintético | Movimento, chat/comandos, catálogo, inventário/journal, 101 receitas, água, survival básico e baús/fornalhas; PvP/mobs/drops físicos/todos os containers pendentes |
 | 5 — Plugin API | PARTIAL / VERIFIED implementado | WASM cancelável, getters/SDK Rust, Lua isolado assíncrono; API completa/reload público/dependências pendentes |
 | 6 — Confiabilidade/licenciamento | PARTIAL / VERIFIED fronteiras testadas | Traps/cotas/atomicidade, Lua process containment, cliente HTTPS/cache; política B2B/emissor/compilação isolada pendentes |
 | 7 — Hospedagem | PARTIAL / VERIFIED Docker/launcher | 512 MiB/2 cores, auth/UDP/CLI/Lua/shutdown/config preservada; Wings/systemd/Windows reais NOT VERIFIED |

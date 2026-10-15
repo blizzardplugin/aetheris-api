@@ -12,6 +12,12 @@ pub enum InventoryAction {
     Crafting = 2,
     /// Coleta de fonte que muda o balde selecionado.
     Bucket = 3,
+    /// Transferência conservativa entre mochila, armadura e recipiente.
+    Transfer = 4,
+    /// Consumo/coleta durante colocação ou mineração survival.
+    Block = 5,
+    /// Consumo de alimento.
+    Consume = 6,
 }
 /// Área lógica, sem acoplar plugins às janelas 0x78/0x7a da rede.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +27,8 @@ pub enum InventoryArea {
     Backpack = 0,
     /// Capacete/peitoral/calças/botas, slots 0..3.
     Armor = 1,
+    /// Recipiente aberto, até 54 slots.
+    Container = 2,
 }
 /// Item somente leitura, sem NBT nesta revisão do contrato.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -65,13 +73,14 @@ pub(super) fn payload(
     if changes.is_empty() || changes.len() > MAX_INVENTORY_CHANGES {
         return Err(GameplayEventError);
     }
-    let mut seen = [[false; 36]; 2];
+    let mut seen = [[false; 54]; 3];
     let mut bytes = Vec::with_capacity(2 + changes.len() * 12);
     bytes.extend([action as u8, changes.len() as u8]);
     for change in changes {
         let limit = match change.area {
             InventoryArea::Backpack => 36,
             InventoryArea::Armor => 4,
+            InventoryArea::Container => 54,
         };
         if change.slot >= limit
             || !change.before.valid()
@@ -90,6 +99,31 @@ pub(super) fn payload(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn container_slots_and_new_actions_keep_the_existing_bounded_encoding() {
+        let change = InventoryChange {
+            area: InventoryArea::Container,
+            slot: 53,
+            before: ItemSnapshot::default(),
+            after: ItemSnapshot {
+                id: 264,
+                count: 1,
+                data: 0,
+            },
+        };
+        let bytes = payload(InventoryAction::Transfer, &[change]).unwrap();
+        assert_eq!(&bytes[..4], &[4, 1, 2, 53]);
+        assert_eq!(bytes.len(), 14);
+        assert!(
+            payload(
+                InventoryAction::Transfer,
+                &[InventoryChange { slot: 54, ..change }]
+            )
+            .is_err()
+        );
+        assert!(payload(InventoryAction::Block, &[change]).is_ok());
+        assert!(payload(InventoryAction::Consume, &[change]).is_ok());
+    }
     #[test]
     fn wire_fixture_and_duplicate_slots_limits_canonical_air_are_strict() {
         let change = InventoryChange {

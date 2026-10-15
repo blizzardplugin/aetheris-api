@@ -3,7 +3,7 @@ use crate::source::Source;
 use aetheris_auth::{Authenticator, Identity};
 use aetheris_network::bridge::ConnectionId;
 use aetheris_protocol::{decode_login, encode_batch, game};
-use aetheris_storage::{ChunkStore, InventoryKey, InventorySnapshot};
+use aetheris_storage::{BlockContainer, ChunkStore, DurableBatch, InventoryKey, InventorySnapshot};
 use aetheris_world::{Chunk, ChunkPos};
 use std::{
     sync::{
@@ -27,17 +27,13 @@ pub(crate) enum WorldRequest {
         id: ConnectionId,
         key: InventoryKey,
     },
-    InventorySave {
-        key: InventoryKey,
-        revision: u64,
-        snapshot: Box<InventorySnapshot>,
+    Commit {
+        batch: Box<DurableBatch>,
+        chunks: Vec<(ChunkPos, u64)>,
+        inventories: Vec<(InventoryKey, u64)>,
     },
     Load(ChunkPos),
     Prepare {
-        chunk: Chunk,
-        revision: u64,
-    },
-    Save {
         chunk: Chunk,
         revision: u64,
     },
@@ -48,24 +44,21 @@ pub(crate) enum WorldResult {
         key: InventoryKey,
         result: Result<Option<Box<InventorySnapshot>>, String>,
     },
-    InventorySaved {
-        key: InventoryKey,
-        revision: u64,
+    Committed {
+        chunks: Vec<(ChunkPos, u64)>,
+        inventories: Vec<(InventoryKey, u64)>,
         result: Result<(), String>,
     },
     Loaded {
         chunk: Chunk,
         packet: Arc<[u8]>,
         has_water: bool,
+        containers: Vec<BlockContainer>,
     },
     Prepared {
         pos: ChunkPos,
         revision: u64,
         packet: Arc<[u8]>,
-    },
-    Saved {
-        pos: ChunkPos,
-        revision: u64,
     },
     Error {
         pos: ChunkPos,
@@ -159,18 +152,16 @@ impl Workers {
                                 .map_err(|e| e.to_string()),
                         }),
                     ),
-                    WorldRequest::InventorySave {
-                        key,
-                        revision,
-                        snapshot,
+                    WorldRequest::Commit {
+                        batch,
+                        chunks,
+                        inventories,
                     } => (
                         ChunkPos { x: 0, z: 0 },
-                        Ok(WorldResult::InventorySaved {
-                            key,
-                            revision,
-                            result: store
-                                .save_inventory(key, &snapshot)
-                                .map_err(|e| e.to_string()),
+                        Ok(WorldResult::Committed {
+                            chunks,
+                            inventories,
+                            result: store.commit(&batch).map_err(|e| e.to_string()),
                         }),
                     ),
                     WorldRequest::Load(pos) => {
@@ -183,6 +174,8 @@ impl Workers {
                                     c
                                 }
                             };
+                            let containers =
+                                store.load_containers(pos).map_err(|e| e.to_string())?;
                             let packet = packet(&chunk)?;
                             let has_water = chunk.columns()[..aetheris_world::BLOCKS]
                                 .iter()
@@ -191,6 +184,7 @@ impl Workers {
                                 chunk,
                                 packet,
                                 has_water,
+                                containers,
                             })
                         })();
                         (pos, result)
@@ -204,16 +198,6 @@ impl Workers {
                                 revision,
                                 packet,
                             }),
-                        )
-                    }
-                    WorldRequest::Save { chunk, revision } => {
-                        let pos = chunk.position();
-                        (
-                            pos,
-                            store
-                                .save(&chunk)
-                                .map(|()| WorldResult::Saved { pos, revision })
-                                .map_err(|e| e.to_string()),
                         )
                     }
                 };

@@ -17,6 +17,57 @@ pub struct StoredItem {
     /// Metadata/damage.
     pub data: u16,
 }
+impl StoredItem {
+    /// Forma canônica independente do catálogo, para limites de persistência.
+    pub fn valid(self) -> bool {
+        if self.id == 0 {
+            self == Self::default()
+        } else {
+            self.id <= 511 && (1..=64).contains(&self.count)
+        }
+    }
+}
+/// Necessidades básicas do survival; valores fracionários usam centésimos.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Vitals {
+    /// Saúde de 0 a 20; zero conserva a morte entre reconexões.
+    pub health: u8,
+    /// Fome de 0 a 20.
+    pub food: u8,
+    /// Saturação, em centésimos, limitada a 20 pontos.
+    pub saturation: u16,
+    /// Exaustão acumulada, em centésimos, menor que quatro pontos.
+    pub exhaustion: u16,
+}
+impl Default for Vitals {
+    fn default() -> Self {
+        Self {
+            health: 20,
+            food: 20,
+            saturation: 500,
+            exhaustion: 0,
+        }
+    }
+}
+impl Vitals {
+    /// Contrato binário independente da simulação.
+    pub fn valid(self) -> bool {
+        self.health <= 20 && self.food <= 20 && self.saturation <= 2000 && self.exhaustion < 400
+    }
+    pub(super) fn bytes(self) -> [u8; 6] {
+        let s = self.saturation.to_be_bytes();
+        let e = self.exhaustion.to_be_bytes();
+        [self.health, self.food, s[0], s[1], e[0], e[1]]
+    }
+    pub(super) fn read(b: &[u8]) -> Self {
+        Self {
+            health: b[0],
+            food: b[1],
+            saturation: u16::from_be_bytes([b[2], b[3]]),
+            exhaustion: u16::from_be_bytes([b[4], b[5]]),
+        }
+    }
+}
 /// Estado inteiro confirmado em uma única substituição atômica de arquivo.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InventorySnapshot {
@@ -28,12 +79,15 @@ pub struct InventorySnapshot {
     pub hotbar: [Option<u8>; 9],
     /// Seleção atual.
     pub selected: u8,
+    /// Ausente no formato v1/criativo; v2 preserva saúde e fome.
+    pub vitals: Option<Vitals>,
 }
 impl InventorySnapshot {
     /// Valida limites estruturais independentemente do catálogo do jogo.
     pub fn valid(&self) -> bool {
         let mut seen = [false; 36];
-        self.selected < 9
+        self.vitals.is_none_or(Vitals::valid)
+            && self.selected < 9
             && self.slots.iter().chain(&self.armor).all(|item| {
                 if item.id == 0 {
                     *item == StoredItem::default()
@@ -77,13 +131,13 @@ impl ChunkStore {
             Err(error) => return Err(error.into()),
         };
         let mut bytes = Vec::with_capacity(SIZE + 1);
-        file.take((SIZE + 1) as u64).read_to_end(&mut bytes)?;
-        if bytes.len() != SIZE
-            || &bytes[..8] != MAGIC
+        file.take((SIZE + 7) as u64).read_to_end(&mut bytes)?;
+        if !((bytes.len() == SIZE && &bytes[..8] == MAGIC)
+            || (bytes.len() == SIZE + 6 && &bytes[..8] == b"AEIN0002"))
             || bytes[8..25] != key
             || key[0] > 1
-            || crc32fast::hash(&bytes[..SIZE - 4])
-                != u32::from_be_bytes(bytes[SIZE - 4..].try_into().expect("CRC32"))
+            || crc32fast::hash(&bytes[..bytes.len() - 4])
+                != u32::from_be_bytes(bytes[bytes.len() - 4..].try_into().expect("CRC32"))
         {
             return Err(StorageError::Inventory);
         }
@@ -105,6 +159,7 @@ impl ChunkStore {
                 value => Some(value),
             }),
             selected: bytes[234],
+            vitals: (bytes.len() == SIZE + 6).then(|| Vitals::read(&bytes[235..241])),
         };
         if !snapshot.valid() {
             return Err(StorageError::Inventory);
@@ -126,7 +181,11 @@ impl ChunkStore {
         #[cfg(unix)]
         File::open(&self.root)?.sync_all()?;
         let mut bytes = Vec::with_capacity(SIZE);
-        bytes.extend(MAGIC);
+        bytes.extend(if snapshot.vitals.is_some() {
+            b"AEIN0002"
+        } else {
+            MAGIC
+        });
         bytes.extend(key);
         for item in snapshot.slots.iter().chain(&snapshot.armor) {
             bytes.extend(item.id.to_be_bytes());
@@ -135,6 +194,9 @@ impl ChunkStore {
         }
         bytes.extend(snapshot.hotbar.map(|entry| entry.unwrap_or(255)));
         bytes.push(snapshot.selected);
+        if let Some(vitals) = snapshot.vitals {
+            bytes.extend(vitals.bytes());
+        }
         bytes.extend(crc32fast::hash(&bytes).to_be_bytes());
         atomic_write(&root, &root.join(filename(key)), &bytes)
     }
@@ -153,6 +215,7 @@ mod tests {
             armor: [StoredItem::default(); 4],
             hotbar: std::array::from_fn(|i| Some(i as u8)),
             selected: 3,
+            vitals: None,
         }
     }
     #[test]

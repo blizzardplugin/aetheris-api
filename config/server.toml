@@ -30,6 +30,7 @@ mode = "trusted"
 clock_skew_seconds = 30
 
 [gameplay]
+# Padrão creative preservado. Para survival básico, adicione game_mode = "survival".
 # Crédito por tempo real monotônico; tolera agrupamento de pacotes sem orçamento ilimitado.
 horizontal_speed = 24.0 # Blocos/s, incluindo voo criativo.
 vertical_speed = 80.0 # Blocos/s, incluindo queda.

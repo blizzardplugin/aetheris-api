@@ -1,0 +1,26 @@
+{
+  "result": "PASS",
+  "cause": "OpenConnectionRequest1 do iOS informado como 0.15.10 envia RakNet 8; servidor recusava com 0x19 0x06",
+  "accepted_transport_versions": [
+    6,
+    8
+  ],
+  "minecraft_protocol": 84,
+  "capture_evidence": "foto do tcpdump fornecida pelo operador; request UDP de 1464 bytes; não é captura original binária",
+  "validation": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_tests_passed": 131,
+    "capture_python_tests_passed": 11,
+    "fmt": "PASS",
+    "clippy_workspace_all_targets_deny_warnings": "PASS",
+    "release_build": "PASS",
+    "sdk_build": "PASS",
+    "synthetic_raknet8_gameplay": "PASS",
+    "other_functional_smokes": "PASS"
+  },
+  "server_binary_sha256": "f8cf6f1ab4c8938405fa8b7ebb294218f045879e33d0dcd463772ed97c7fe426",
+  "physical_ios_world_entry": "NOT VERIFIED",
+  "new_windows_docker_image": "NOT VERIFIED",
+  "benchmarks": "NOT MEASURED"
+}

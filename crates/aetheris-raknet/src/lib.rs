@@ -1,4 +1,4 @@
-//! RakNet 6 histórico: codecs limitados e estado offline independente do socket.
+//! RakNet histórico: codecs limitados e estado offline independente do socket.
 pub mod frame;
 pub mod offline;
 pub mod session;
@@ -7,8 +7,10 @@ use std::net::{Ipv4Addr, SocketAddrV4};
 pub const MAGIC: [u8; 16] = [
     0, 255, 255, 0, 254, 254, 254, 254, 253, 253, 253, 253, 18, 52, 86, 120,
 ];
-/// Versão observada na referência 0.15.10.
-pub const RAKNET_PROTOCOL: u8 = 6;
+/// Versão enviada pelo cliente iOS observado durante a negociação inicial.
+pub const RAKNET_PROTOCOL: u8 = 8;
+/// Versões aceitas: 6 da referência histórica e 8 da captura do cliente iOS.
+pub const SUPPORTED_RAKNET_PROTOCOLS: [u8; 2] = [6, RAKNET_PROTOCOL];
 /// Falhas de fronteira sem alocação proporcional a entradas não validadas.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DecodeError {

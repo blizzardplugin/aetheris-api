@@ -1,5 +1,7 @@
 //! Discovery e negociação offline com expiração e cotas antes de criar estado.
-use crate::{DecodeError, MAGIC, RAKNET_PROTOCOL, Reader, write_address};
+use crate::{
+    DecodeError, MAGIC, RAKNET_PROTOCOL, Reader, SUPPORTED_RAKNET_PROTOCOLS, write_address,
+};
 use aetheris_core::config::NetworkConfig;
 use std::{
     collections::HashMap,
@@ -203,7 +205,7 @@ impl OfflineServer {
                 out.extend(&self.advertisement);
             }
             OfflinePacket::Request1 { protocol, mtu } => {
-                if protocol != RAKNET_PROTOCOL {
+                if !SUPPORTED_RAKNET_PROTOCOLS.contains(&protocol) {
                     out.extend([0x19, RAKNET_PROTOCOL]);
                     out.extend(MAGIC);
                     out.extend(self.config.server_id.to_be_bytes());
@@ -311,6 +313,34 @@ mod tests {
             s.handle(peer, &second, now + Duration::from_secs(11)),
             Err(DecodeError::State)
         );
+    }
+    #[test]
+    fn ios_raknet8_request_is_accepted_without_relaxing_unknown_versions() {
+        let now = Instant::now();
+        let peer = "127.0.0.1:12345".parse().unwrap();
+        for version in [6, 8, 7, 9, 0, 255] {
+            let mut server = OfflineServer::new(config(), "Brasil", now);
+            // A captura iOS contém request 0x05, magic, versão 0x08 e padding.
+            let mut request = vec![5];
+            request.extend(MAGIC);
+            request.push(version);
+            request.resize(1464, 0);
+            let reply = server.handle(peer, &request, now).unwrap();
+            if matches!(version, 6 | 8) {
+                assert_eq!(reply[0], 6);
+                assert_eq!(&reply[26..], &1464u16.to_be_bytes());
+                assert_eq!(server.pending_count(), 1);
+                let mut second = vec![7];
+                second.extend(MAGIC);
+                write_address(&mut second, "127.0.0.1:19132".parse().unwrap());
+                second.extend(1464u16.to_be_bytes());
+                second.extend(456u64.to_be_bytes());
+                assert_eq!(server.handle(peer, &second, now).unwrap()[0], 8);
+            } else {
+                assert_eq!(&reply[..2], &[0x19, 8]);
+                assert_eq!(server.pending_count(), 0);
+            }
+        }
     }
     #[test]
     fn malformed_truncated_and_out_of_order_packets() {

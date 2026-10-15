@@ -52,7 +52,7 @@ Referência: PHAR do commit `65274c89ccbe3708e364b063b8c178c6a2ae452d`, extraíd
 
 | Ponto | Evidência histórica e verificação necessária |
 | --- | --- |
-| Transporte | RakNet 6, uint24 LE, IPv4; conferir MTU observado, endereços embutidos, ACK/fragmentação e ordem em rede real |
+| Transporte | RakNet 6/8 (8 observado no iOS), uint24 LE, IPv4; conferir MTU observado, endereços embutidos, ACK/fragmentação e ordem em rede real |
 | Login | Protocolo 84, chain/skin ES384; tempo/chaves/skin da instalação original ainda precisam de teste |
 | Estado inicial | StartGame BE fixo de 51 bytes; comparar metadata local/atributos e comportamento visual |
 | Permissões de cliente | AdventureSettings tem três BE32; referência usa user/global 2/2, baseline usava 0/0; Aetheris foi corrigido para 2/2 em teste de bytes independente. Não implica permissão de comando do servidor; exige conferência do cliente |

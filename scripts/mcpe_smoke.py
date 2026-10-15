@@ -53,7 +53,8 @@ def login(root, name="ClienteBR", identity="00112233-4455-4677-8899-aabbccddeeff
 
 
 class Client:
-    def __init__(self, port):
+    def __init__(self, port, raknet_protocol=6):
+        self.raknet_protocol = raknet_protocol
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.socket.bind(("127.0.0.1", 0))
         self.socket.settimeout(0.05)
@@ -155,7 +156,7 @@ class Client:
         self.socket.settimeout(2)
         data, _ = self.socket.recvfrom(2048)
         assert data[0] == 0x1C and b";84;0.15.10;" in data
-        self.raw((b"\x05" + MAGIC + b"\x06").ljust(1200, b"\x00"))
+        self.raw((b"\x05" + MAGIC + bytes([self.raknet_protocol])).ljust(1200, b"\x00"))
         assert self.socket.recvfrom(2048)[0][0] == 6
         self.raw(b"\x07" + MAGIC + address("127.0.0.1", self.endpoint[1]) + struct.pack(">HQ", 1200, 456))
         assert self.socket.recvfrom(2048)[0][0] == 8
@@ -245,7 +246,7 @@ def run(binary):
                 bad.until(lambda: any(p[0] == 5 for p in bad.records))
                 assert not any(p[0] == 9 for p in bad.records), "login inválido recebeu StartGame"
                 bad.close()
-                client = Client(udp); clients.append(client); client.handshake(); client.application(login(root)); client.application(b"\x3d" + struct.pack(">i", 2))
+                client = Client(udp, raknet_protocol=8); clients.append(client); client.handshake(); client.application(login(root)); client.application(b"\x3d" + struct.pack(">i", 2))
                 client.until(lambda: any(p == b"\x02\x00\x00\x00\x03" for p in client.records))
                 assert any(p[0] == 9 and len(p) == 51 for p in client.records)
                 terrain = chunks(client)

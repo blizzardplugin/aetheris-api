@@ -97,6 +97,7 @@ pub async fn serve(
                 if id<0x80 {
                     match server.handle(peer,bytes,now) {
                         Ok(reply)=>{
+                            if reply.first()==Some(&0x19) {metrics.packets_rejected.inc();}
                             if id==5
                                 && let Some(old)=sessions.remove(&peer) && old.opened {let _=side.events.send(NetworkEvent::Disconnected(old.id)).await;}
                             if id==7 && !sessions.contains_key(&peer) {

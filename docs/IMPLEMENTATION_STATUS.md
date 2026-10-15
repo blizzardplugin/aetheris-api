@@ -2,11 +2,15 @@
 
 Continuação de 14/10/2026 sobre `d51bcbf877715b8af9e18f61749b3272762c37be`, com publicação no GitHub autorizada pelo operador. Engenharia brasileira. Desempenho sem fronteiras. Implementação Rust independente, sem executar/copiar PHP. O workspace agora contém 20 crates/apps reais; SDK guest e seu plugin Rust são dois pacotes separados, compilados para wasm32-unknown-unknown.
 
+## Diagnóstico Windows/iOS — 14/10/2026
+
+Captura fornecida pelo operador: request RakNet 8 recebia IncompatibleProtocolVersion (0x19) anunciando 6. Corrigida a allowlist para 6/8; versões desconhecidas continuam recusadas e agora contam como rejeição nas métricas. Protocolo Minecraft permanece 84. Referência PHP não validava sua constante 6 na sessão. Teste de regressão offline e smoke de gameplay com transporte 8 adicionados. Validação: scripts/check.sh PASS (fmt, Clippy estrito, 131 testes Rust, release, SDK e todos os smokes; 11 testes Python de captura). Login/chunks/spawn/gameplay sintéticos passam com RakNet 8, preservando sessões 6. Entrada visual pelo iOS continua NOT VERIFIED. Evidência: docs/validation/raknet8-ios-fix.json.
+
 ## Pendências solicitadas nesta continuação
 
 | Item | Estado real | Verificação / limite |
 | --- | --- | --- |
-| Cliente original MCPE 0.15.10 | BLOCKED para aceitação / NOT VERIFIED | Operador possui iOS; sem controle remoto, conexão ou evidência desse dispositivo nesta execução. Guia IOS.md preparado; instalação/versão/renderização ainda precisam de teste |
+| Cliente original MCPE 0.15.10 | BLOCKED para aceitação / NOT VERIFIED | Operador possui iOS e informou 0.15.10; captura mostra rejeição RakNet 8/6, corrigida. Nova imagem e entrada visual ainda precisam de teste |
 | Loader Anvil no servidor | COMPLETE para terreno do contrato / VERIFIED sintético | Fonte read-only por worker, spawn validado, 25 chunks, overlay/reinício e origem intacta; entidades/tiles/formatos modernos rejeitados |
 | LevelDB | PARTIAL / VERIFIED parser e loader sintéticos | CURRENT/MANIFEST/WAL/SST, versões/tombstones, CRC32C, Snappy/zlib e terrain legado; banco histórico real ainda NOT VERIFIED; sem escrita/recovery e limites explícitos |
 | Lua | PARTIAL / VERIFIED Linux x86_64 | LuaJIT em processo separado com JIT desligado, seccomp/rlimits, comandos/ticks assíncronos e supervisão; sem eventos canceláveis, Player/World Lua ou Windows |
@@ -18,7 +22,7 @@ Continuação de 14/10/2026 sobre `d51bcbf877715b8af9e18f61749b3272762c37be`, co
 | Fase | Estado | Evidência |
 | --- | --- | --- |
 | 1 — Fundação | COMPLETE / VERIFIED | Workspace/configuração/localização/logging/testes |
-| 2 — Rede/protocolo | PARTIAL / VERIFIED sintético | RakNet 6/protocolo 84/ES384; original NOT VERIFIED |
+| 2 — Rede/protocolo | PARTIAL / VERIFIED sintético | RakNet 6/8, protocolo 84/ES384; original NOT VERIFIED |
 | 3 — Simulação/mundo | PARTIAL / VERIFIED sintético | Flat/Anvil/LevelDB, chunks/spawn/cache/persistência; original ainda não entrou observado |
 | 4 — Gameplay | PARTIAL / VERIFIED sintético | Movimento, chat/comandos, nove blocos/inventário criativo, break/place; survival/PvP/crafting ausentes |
 | 5 — Plugin API | PARTIAL / VERIFIED implementado | WASM cancelável, getters/SDK Rust, Lua isolado assíncrono; API completa/reload público/dependências pendentes |
@@ -48,7 +52,7 @@ Medições e hashes atuais em `docs/benchmarks/WORLD_RUNTIME.md`/JSONs: idle 19,
 
 ## Limites e bloqueios
 
-O dispositivo iOS está disponível ao operador, mas não acessível ao agente. Não houve instalação, sessão original, captura desse dispositivo ou observação visual. Versão e entrada no mundo continuam NOT VERIFIED. `/ready=200` comprova operação auth/mundo/tick; client_compatibility_verified/gameplay_ready continuam false. Preview HTTP cloud não encaminha UDP do jogo. Use host LAN acessível conforme `docs/compatibility/IOS.md` e registre versão/commit/hash/configuração/observações/captura sanitizada.
+O dispositivo iOS está disponível ao operador, mas não acessível ao agente. Houve captura visual de tentativa de transporte: request 8 rejeitado por servidor 6. Não houve sessão original bem-sucedida nem observação do mundo renderizado. Versão por inspeção independente e entrada no mundo continuam NOT VERIFIED. `/ready=200` comprova operação auth/mundo/tick; client_compatibility_verified/gameplay_ready continuam false. Preview HTTP cloud não encaminha UDP do jogo. Use host LAN acessível conforme `docs/compatibility/IOS.md` e registre versão/commit/hash/configuração/observações/captura sanitizada.
 
 Terreno histórico não significa migração integral: entidades/tiles/ticks/extra-data não preservados são recusados, seed/spawn explícitos, sem level.dat automático, LevelDB moderno/repair/escrita ausentes. A origem deve permanecer consistente/parada/imutável; administrador que altera arquivos não é contido. Limites de tamanho podem recusar mundos maiores. Cliente original e banco de uma instalação histórica real são portas distintas de aceitação.
 

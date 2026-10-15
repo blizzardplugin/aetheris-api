@@ -1,6 +1,6 @@
 # Aceitação com o dispositivo iOS do operador
 
-O operador informou possuir um dispositivo iOS. **Não houve conexão desse dispositivo observada nesta execução.** A versão instalada deve ser confirmada como MCPE 0.15.10, sem alterações de protocolo; possuir o dispositivo não comprova a versão nem compatibilidade.
+O operador informou possuir um dispositivo iOS. **Entrada no mundo ainda NOT VERIFIED.** O operador informou aplicativo 0.15.10 e forneceu captura da tentativa Windows/Docker: request RakNet 8 recebia resposta de incompatibilidade anunciando 6. A correção aceita 6/8; versão/renderização do aplicativo não foram verificadas de forma independente. Veja docs/protocol/MCPE_0_15_10.md.
 
 O servidor precisa estar em um host alcançável por UDP pelo iOS. Preview HTTP do ambiente cloud não encaminha RakNet/UDP; não use URL de preview como endereço do jogo. Para o primeiro teste, use host Linux/Docker e iOS na mesma LAN, anotando a versão do iOS e do cliente. Não é necessário fornecer identificadores do aparelho/conta.
 

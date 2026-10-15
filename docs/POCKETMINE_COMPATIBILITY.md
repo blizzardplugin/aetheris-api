@@ -2,7 +2,7 @@
 
 Relatório regenerado por `python3 scripts/update_compatibility.py`; `--check` impede aceitar mudanças de contrato sem atualização. A tabela de equivalência é conservadora e deve ser revisada pelo implementador ao criar novos conceitos. Inventário e fingerprint são automáticos; extração de símbolos não prova equivalência funcional.
 
-PHP não é carregado. Não existe compatibilidade binária, textual ou total com plugins PocketMine. Protocolo 84/RakNet 6 tem testes sintéticos com login assinado, chunks, spawn e gameplay criativo; cliente original e entrada no mundo por ele: **NOT VERIFIED**.
+PHP não é carregado. Não existe compatibilidade binária, textual ou total com plugins PocketMine. Protocolo 84/RakNet 6 e 8 tem testes sintéticos com login assinado, chunks, spawn e gameplay criativo; cliente original e entrada no mundo por ele: **NOT VERIFIED**.
 
 | Conceito PocketMine 2.x | Equivalente Aetheris | Estado funcional |
 | --- | --- | --- |

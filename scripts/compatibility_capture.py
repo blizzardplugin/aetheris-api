@@ -143,6 +143,11 @@ class Observer:
             row["slot_index"], row["hotbar_hint"] = struct.unpack_from(">HH", packet, 2)
         elif packet_id == 0x1c and len(packet) >= 17:
             row["entity_is_zero"] = packet[1:9] == bytes(8)
+        elif packet_id == 0x1b and len(packet) >= 13:
+            row["entity_is_zero"] = packet[1:9] == bytes(8)
+            row["item_is_air"] = packet[9:11] == bytes(2)
+            row["equipment_slot"] = packet[-2]
+            row["selected_hotbar"] = packet[-1]
         # Não inspeciona login comprimido, strings, coordinates, UUID, skin ou conteúdo de chat.
         return [row]
 

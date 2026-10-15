@@ -79,6 +79,15 @@ class PacketDiagnosticsTests(unittest.TestCase):
         row = diagnostic.observe(ipv4(frame(b"\xfe\x2c\x00\x00\x07\xff\xff\x00\x00", sequence=2)), 19132, 0)[0]
         self.assertEqual((row["name"], row["window_id"], row["slot_index"], row["hotbar_hint"]), ("container_set_slot", 0, 7, 65535))
 
+    def test_equipment_reports_selection_without_exposing_entity_id(self):
+        diagnostic = PacketDiagnostics()
+        payload = b"\xfe\x1b" + bytes.fromhex("1122334455667788") + b"\x00\x00\xff\x08"
+        row = diagnostic.observe(ipv4(frame(payload)), 19132, 0)[0]
+        self.assertEqual((row["equipment_slot"], row["selected_hotbar"]), (255, 8))
+        self.assertTrue(row["item_is_air"])
+        self.assertFalse(row["entity_is_zero"])
+        self.assertNotIn(str(0x1122334455667788), json.dumps(row))
+
 
 if __name__ == "__main__":
     unittest.main()

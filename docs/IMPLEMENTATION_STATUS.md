@@ -20,6 +20,10 @@ Validação nativa: scripts/check.sh PASS, fmt/Clippy estrito/release, **138 tes
 
 ## Pendências solicitadas nesta continuação
 
+### Reteste após correção de inventário
+
+O operador informou que o iPhone chegou a mostrar “Pronto”, seguido de `Pacote inválido ou fora dos limites`. Entrada visual continua NOT VERIFIED. A mensagem não identifica qual fronteira foi rejeitada; próxima evidência necessária é o JSON final de packet_diagnostics, com janela/slot/hint, EID local zero/não-zero e slot/seleção de MobEquipment. O diagnóstico foi ampliado com esses campos categóricos, sem alterar o servidor, permissões ou limites. A imagem compilada pode permanecer em execução; basta atualizar os scripts para a captura.
+
 ### Registro anterior à captura de IDs
 
 O operador apresentou logs de `token expirado ou ainda não válido`; após orientação para conferir relógios/renovar a tentativa, a mensagem visível mudou para `Pacote de gameplay ainda não suportado nesta versão`. Naquele momento o ID/variante não havia sido capturado; a captura posterior identificou 0x2c/0x1c e motivou a correção de inventário descrita acima. Não há comprovação visual de entrada no mundo nem de qual fase foi alcançada nessa tentativa.

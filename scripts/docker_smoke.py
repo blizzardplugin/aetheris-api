@@ -15,13 +15,17 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from mcpe_smoke import Client, chunks, login, public, chat, messages, inventory_sync, movement
 from smoke import ROOT, free_port, http
 from terrain_smoke import GOLDEN_COLUMNS, underground_content, mine_underground
+from landscape_smoke import FIXTURES as LANDSCAPE_FIXTURES, GOLDEN_COLUMNS as LANDSCAPE_GOLDENS
+from inventory_crafting_smoke import book,craft
+from catalog_smoke import confirmed,item_bytes
+from gameplay_latency import place,update
 
 
 def docker(*args, environment=None):
     return subprocess.run(["docker", *args], env=environment, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def scenario(image, panel, legacy_local=False, generator="flat"):
+def scenario(image, panel, legacy_local=False, generator="flat", fixture=None):
     root = ec.generate_private_key(ec.SECP384R1())
     token = secrets.token_urlsafe(32)
     udp, port = free_port(socket.SOCK_DGRAM), free_port(socket.SOCK_STREAM)
@@ -47,6 +51,9 @@ def scenario(image, panel, legacy_local=False, generator="flat"):
             config = (ROOT / template).read_text().replace('mode = "trusted"', 'mode = "trusted"\ntrusted_keys = ["' + public(root) + '"]')
             if legacy_local:
                 config = config.replace('mode = "trusted"', 'mode = "legacy_local"')
+            if fixture is not None:
+                kind,x,z,level=fixture
+                config=config.replace('spawn = [0.5, 4.0, 0.5]',f'spawn = [{x+0.5},4.0,{z+0.5}]')
             config += '\n[[lua_plugins]]\nmanifest = "../plugins/lua-hello-world/plugin.toml"\nmodule = "../plugins/lua-hello-world/plugin.lua"\n'
             config = "# SENTINELA: configuração existente do operador\n" + config
             file = path / "server.toml"
@@ -86,10 +93,24 @@ def scenario(image, panel, legacy_local=False, generator="flat"):
             generated=chunks(client)
             creative=next(p for p in client.records if p[:2]==b"\x2e\x79")
             assert struct.unpack_from('>H',creative,2)[0]==573
+            recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==101
+            if fixture is not None:
+                raw=generated[(x//16,z//16)];at=(x%16<<11)|(z%16<<7)
+                assert raw[at+level]==(9 if kind=="lake" else 98)
+                assert hashlib.sha256(b"".join(generated[pos] for pos in sorted(generated))).hexdigest()==LANDSCAPE_GOLDENS[kind]
+                client.close();client=None;docker("stop","--time","20",name)
+                assert docker("inspect","--format","{{.State.ExitCode}}",name)=="0"
+                return {"result":"PASS","container":"Docker default","generator":"landscape","fixture":kind,"chunks":25,"world_generation_golden":"PASS","recipes_announced":101,"graceful_shutdown":"PASS"}
             if generator!="flat":
                 assert standing_y==generated[(0,0)][81920]+1
-                assert hashlib.sha256(b"".join(generated[pos] for pos in sorted(generated))).hexdigest()==GOLDEN_COLUMNS[generator]
+                assert hashlib.sha256(b"".join(generated[pos] for pos in sorted(generated))).hexdigest()==(LANDSCAPE_GOLDENS["spawn"] if generator=="landscape" else GOLDEN_COLUMNS[generator])
             underground=underground_content(generated) if generator=="underground" else None
+            confirmed(client,(17,1,0));crafted=craft(client,recipes[0]);assert (17,1,0) not in crafted[0]
+            assert sum(n for i,n,d in crafted[0] if (i,d)==(5,0))==68
+            if generator=="flat":
+                confirmed(client,(325,1,8));marker=len(client.records)
+                client.application(place(2,3,0)[:-7]+item_bytes((325,1,8)))
+                client.until(lambda:any(update(p,3,4,0,8) and p[-1]&15==1 for p in client.records[marker:]))
             inventory_sync(client,working_y)
             # Isola a fixture de inventário do burst de movimento; a cota por tick permanece ativa.
             time.sleep(0.1)
@@ -126,7 +147,7 @@ def scenario(image, panel, legacy_local=False, generator="flat"):
                 copy = path / "preserved.toml"
                 docker("cp", name + ":/home/container/config/server.toml", str(copy))
                 assert copy.read_text() == config, "launcher sobrescreveu configuração do operador"
-            return {"container": "Pterodactyl launcher" if panel else "Docker default", "mode": "legacy_local" if legacy_local else "trusted", "generator":generator, "world_generation_golden": "PASS" if generator!="flat" else "N/A", "underground_content":underground, "underground_mining":mined, "result": "PASS", "login_and_world": "PASS", "grouped_movement_without_correction": "PASS", "expired_local_reconnect": "PASS" if legacy_local else "N/A", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
+            return {"container": "Pterodactyl launcher" if panel else "Docker default", "mode": "legacy_local" if legacy_local else "trusted", "generator":generator, "world_generation_golden": "PASS" if generator!="flat" else "N/A", "underground_content":underground, "underground_mining":mined, "result": "PASS", "crafting_atomic": "PASS", "water_bucket_flow": "PASS" if generator=="flat" else "N/A", "login_and_world": "PASS", "grouped_movement_without_correction": "PASS", "expired_local_reconnect": "PASS" if legacy_local else "N/A", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
         except Exception:
             if created:
                 # Não imprime inspect/env; logs do motor não incluem JWT ou token.
@@ -144,5 +165,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", default="aetheris-enterprise:local")
     args = parser.parse_args()
-    results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True), scenario(args.image, False, legacy_local=True, generator="terrain"), scenario(args.image, False, legacy_local=True, generator="biomes"), scenario(args.image, False, legacy_local=True, generator="underground"), scenario(args.image, False, legacy_local=True, generator="nature")]
+    results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True), scenario(args.image, False, legacy_local=True, generator="terrain"), scenario(args.image, False, legacy_local=True, generator="biomes"), scenario(args.image, False, legacy_local=True, generator="underground"), scenario(args.image, False, legacy_local=True, generator="nature"), scenario(args.image, False, legacy_local=True, generator="landscape")]
+    results += [scenario(args.image, False, generator="landscape", fixture=fixture) for fixture in LANDSCAPE_FIXTURES if fixture[0]!="spawn"]
     print(json.dumps({"image": args.image, "image_id": docker("image", "inspect", "--format", "{{.Id}}", args.image), "checks": results, "memory_limit_bytes": 512 * 1024 * 1024, "cpu_limit_cores": 2, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))

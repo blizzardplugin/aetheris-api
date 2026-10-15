@@ -1,0 +1,141 @@
+{
+  "result": "MEASURED",
+  "measured_at_utc": "2026-10-15T08:21:24.724816+00:00",
+  "command": "cargo run --locked --release -p aetheris-world --example generation_bench",
+  "seed": 12345,
+  "conditions": {
+    "samples_per_generator": 256,
+    "warmup": 8,
+    "threads": 1,
+    "coordinates": "x=((i%16)-8)*16,z=((i/16)-8)*16; i=0..255",
+    "timed": "alocação e geração; exclui checksum/desalocação/rede/compressão/persistência",
+    "system": "Linux-6.18.44-x86_64-with-glibc2.41",
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "visible_cpus": 5,
+    "cpu_max": "400000 100000",
+    "memory_max": "34359738368",
+    "toolchain": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "concurrent_local_builds": false,
+    "shared_hardware": true
+  },
+  "source_sha256": {
+    "crates/aetheris-world/examples/generation_bench.rs": "c70ba4c6e4064b05d3d297bbd9e48b0af5995e5e5dd86887077366a299be0b9a",
+    "crates/aetheris-world/src/landscape.rs": "08744dcf514494e75a5245ee2a80cc3e37b1b78b9ebdaebec9772c4799f4c218",
+    "crates/aetheris-world/src/nature.rs": "3a48844c86d2935faa902f4a099ad2313a3593ad98c723ae8682a7be988b8b42",
+    "crates/aetheris-world/src/water.rs": "ff96d297fbdb3b5763d689aca11fe6d0f4e2d68a28346e7443a1b5dff21def4a"
+  },
+  "generators": [
+    {
+      "generator": "flat-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.07195800000000001,
+      "p95_ms": 0.19327100000000003,
+      "p99_ms": 0.263397,
+      "chunks_per_second": 9994.718415987049,
+      "biome_columns": [
+        0,
+        65536,
+        0,
+        0,
+        0
+      ],
+      "checksum": 16732999100978888704
+    },
+    {
+      "generator": "terrain-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.095313,
+      "p95_ms": 0.189645,
+      "p99_ms": 0.275725,
+      "chunks_per_second": 8394.183788096438,
+      "biome_columns": [
+        0,
+        65536,
+        0,
+        0,
+        0
+      ],
+      "checksum": 5511127510704474656
+    },
+    {
+      "generator": "biomes-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.10381599999999999,
+      "p95_ms": 0.193441,
+      "p99_ms": 0.244528,
+      "chunks_per_second": 8363.327514504654,
+      "biome_columns": [
+        0,
+        16845,
+        9751,
+        14644,
+        24296
+      ],
+      "checksum": 8267682424186412219
+    },
+    {
+      "generator": "underground-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.628546,
+      "p95_ms": 1.243491,
+      "p99_ms": 1.4427210000000001,
+      "chunks_per_second": 1460.1248237897407,
+      "biome_columns": [
+        0,
+        16845,
+        9751,
+        14644,
+        24296
+      ],
+      "checksum": 3184297492999001418
+    },
+    {
+      "generator": "nature-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.688557,
+      "p95_ms": 1.108528,
+      "p99_ms": 1.7417209999999999,
+      "chunks_per_second": 1339.9976230745287,
+      "biome_columns": [
+        0,
+        16845,
+        9751,
+        14644,
+        24296
+      ],
+      "checksum": 10039022267071794819
+    },
+    {
+      "generator": "landscape-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.830089,
+      "p95_ms": 1.293927,
+      "p99_ms": 2.430598,
+      "chunks_per_second": 1072.6245912436138,
+      "biome_columns": [
+        0,
+        16845,
+        9751,
+        14644,
+        24296
+      ],
+      "checksum": 2254484458362332562
+    }
+  ],
+  "not_measured": [
+    "TPS sob carga",
+    "capacidade de jogadores",
+    "densidade de instâncias",
+    "cliente iOS original",
+    "Windows nativo",
+    "baseline PocketMine",
+    "carga massiva de fluidos"
+  ],
+  "recorded_at_utc": "2026-10-15T08:23:59.015065+00:00"
+}

@@ -1,6 +1,8 @@
 //! Formatos fixos MCPE 84. Nenhum varint, subchunk ou resource-pack moderno.
 use crate::ProtocolError;
 use aetheris_raknet::{DecodeError, Reader};
+mod crafting;
+pub use crafting::{CraftingEvent, CraftingRecipe, crafting_data};
 
 /// Posição em coordenadas de mundo; finite validação obrigatória na fronteira.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -135,6 +137,10 @@ pub enum ClientPacket {
     },
     /// Proposta criativa de alteração de um slot, validada pelo proprietário.
     ContainerSlot(ContainerSlot),
+    /// Pedido de crafting; receita, materiais e espaço ainda precisam de autorização.
+    Craft(CraftingEvent),
+    /// Fecha a interface de crafting, sem descartar itens autoritativos.
+    ContainerClose(u8),
     /// Sincronização visual de armadura; não concede equipamento na simulação.
     ArmorEquipment {
         /// ID local do remetente.
@@ -441,6 +447,8 @@ pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
             hotbar_hint: r.be16()?,
             item: read_item(&mut r)?,
         }),
+        0x2b => ClientPacket::ContainerClose(r.u8()?),
+        0x30 => ClientPacket::Craft(crafting::read_event(&mut r)?),
         0x20 => ClientPacket::PlayerAction(PlayerAction {
             entity: r.be64()?,
             action: PlayerActionKind::from_code(i32(&mut r)?),

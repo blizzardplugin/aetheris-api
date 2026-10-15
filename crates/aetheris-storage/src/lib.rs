@@ -1,5 +1,7 @@
 //! Persistência própria com replace atômico, fsync e checksum. Não é Anvil nem LevelDB.
 use aetheris_world::{COLUMNS_BYTES, Chunk, ChunkPos};
+mod inventory;
+pub use inventory::{InventoryKey, InventorySnapshot, StoredItem};
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{File, OpenOptions},
@@ -24,6 +26,9 @@ pub enum StorageError {
     /// Configuração de mundo existente incompatível com a solicitada.
     #[error("metadados de mundo incompatíveis; arquivo existente preservado")]
     Metadata,
+    /// Snapshot de inventário inválido, incompatível ou com checksum incorreto.
+    #[error("inventário persistente inválido; arquivo existente preservado")]
+    Inventory,
 }
 #[derive(Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]

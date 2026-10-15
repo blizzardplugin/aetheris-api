@@ -6,6 +6,8 @@ Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, aplicaçã
 
 Disponível: tick 20 TPS alvo, ES384, skin, mundo persistente com cache limitado, spawn/movimento validado, chat, seleção de inventário, catálogo de 573 variantes históricas e blocos simples, quebra/colocação, eventos canceláveis, WASM com cotas e métricas. Consulte o [estado de implementação](docs/IMPLEMENTATION_STATUS.md).
 
+Inventário/armadura/hotbar agora têm snapshots persistentes, e o crafting básico anuncia 101 receitas com validação/commit atômico. [Contrato e limites](docs/gameplay/INVENTORY.md). Baldes e água básica possuem simulação limitada por tick; o novo [landscape-v1](docs/world/LANDSCAPE.md) acrescenta lagos e ruínas sem alterar mundos existentes. Crafting iOS, survival completo, lava e loot ainda não estão verificados/implementados conforme a matriz de cada recurso.
+
 A ABI WASM v1 agora oferece Chat, BlockBreak, BlockPlace, Move e Command síncronos/canceláveis, com PlayerHandle opaco e snapshots limitados. O plugin [example-events](plugins/example-events/plugin.wat) protege a área inicial e filtra chat; é opcional e não está habilitado na configuração padrão. Callbacks não recebem referências de memória ou acesso arbitrário ao mundo. Getters Player/World possuem capacidades/contexto limitado e [SDK Rust guest](sdk/rust/README.md). [Lua opcional](docs/plugin-api/LUA.md) executa comandos/tick assíncrono em processos Linux x86_64 com sandbox, sem eventos canceláveis Lua.
 
 ## Compilar e executar

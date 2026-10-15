@@ -1,0 +1,63 @@
+# AETHERIS ENTERPRISE — Engenharia brasileira. Desempenho sem fronteiras.
+name = "Aetheris Enterprise"
+language = "pt-BR"
+ascii_banner = false
+worker_threads = 2
+
+[network]
+bind = "0.0.0.0:19132"
+server_id = 1095062600
+max_players = 20
+max_sessions = 128
+min_mtu = 400
+max_mtu = 1492
+session_timeout_seconds = 10
+packets_per_second = 100
+max_rate_entries = 4096
+
+[admin]
+# Acesso remoto exige token com pelo menos 32 caracteres na variável indicada.
+bind = "127.0.0.1:9090"
+token_env = "AETHERIS_ADMIN_TOKEN"
+
+[authentication]
+# trusted exige cadeia ES384 ancorada em autoridade. A chave histórica é o padrão.
+# self_signed aceita posse de chave local; NÃO autentica nome/UUID de conta Mojang.
+mode = "trusted"
+# legacy_local: cliente antigo com certificado local expirado; nomes/UUID autodeclarados.
+# Exige assinaturas válidas, mas permite replay de certificado local antigo capturado.
+# self_signed mantém expiração obrigatória; trusted permanece o padrão para autoridades.
+clock_skew_seconds = 30
+
+[gameplay]
+# Crédito por tempo real monotônico; tolera agrupamento de pacotes sem orçamento ilimitado.
+horizontal_speed = 24.0 # Blocos/s, incluindo voo criativo.
+vertical_speed = 80.0 # Blocos/s, incluindo queda.
+movement_burst_ms = 250
+block_actions_per_second = 20.0
+block_action_burst = 8
+
+[world]
+# Overlay próprio crash-safe; fontes históricas opcionais são somente leitura.
+# landscape acrescenta lagos de água e ruínas próprias à natureza; sem equivalência vanilla.
+path = "../data/world-landscape"
+cache_mb = 16
+view_distance = 2
+chunks_per_tick = 2
+seed = 12345 # Altera o relevo somente em outro diretório de mundo.
+generator = "landscape"
+spawn_on_surface = true
+spawn = [0.5, 4.0, 0.5]
+# Para uma fonte histórica, use formato explícito e diretório SEPARADO do overlay:
+# [world.source]
+# format = "anvil" # ou "leveldb"
+# path = "/copia-parada/do-mundo/region" # LevelDB aponta para db/
+
+[[plugins]]
+manifest = "../plugins/hello-world/plugin.toml"
+module = "../plugins/hello-world/plugin.wat"
+
+# Lua opcional: requer aetheris-lua-worker ao lado do executável, Linux x86_64.
+# [[lua_plugins]]
+# manifest = "../plugins/lua-hello-world/plugin.toml"
+# module = "../plugins/lua-hello-world/plugin.lua"

@@ -1,0 +1,124 @@
+//! Interação limitada a baldes de água; lava/leite continuam explicitamente pendentes.
+use super::*;
+impl Game {
+    pub(super) fn water_bucket(
+        &mut self,
+        id: ConnectionId,
+        request: game::BlockUse,
+        held: ItemStack,
+    ) {
+        let (mut x, mut y, mut z) = (request.x, request.y, request.z);
+        let Ok(clicked) = self.world.block(x, y as u8, z) else {
+            return;
+        };
+        let collect = held.data == 0;
+        if !collect
+            && !aetheris_world::blocks::replaceable(clicked.id)
+            && !aetheris_world::water::is_water(clicked)
+        {
+            let (dx, dy, dz) = match request.face {
+                0 => (0, -1, 0),
+                1 => (0, 1, 0),
+                2 => (0, 0, -1),
+                3 => (0, 0, 1),
+                4 => (-1, 0, 0),
+                _ => (1, 0, 0),
+            };
+            let (Some(nx), Some(nz)) = (x.checked_add(dx), z.checked_add(dz)) else {
+                return;
+            };
+            x = nx;
+            y += dy;
+            z = nz;
+        }
+        if !(0..128).contains(&y) || !self.action_allowed(id, x, y as u8, z) {
+            self.resync_inventory(id);
+            return;
+        }
+        let Ok(old) = self.world.block(x, y as u8, z) else {
+            self.resync_inventory(id);
+            return;
+        };
+        let valid = if collect {
+            aetheris_world::water::is_water(old) && old.data == 0
+        } else {
+            aetheris_world::blocks::replaceable(old.id) || aetheris_world::water::is_water(old)
+        };
+        if !valid {
+            self.restore_block(id, x, y as u8, z);
+            self.resync_inventory(id);
+            return;
+        }
+        let position = [x, y, z];
+        let handle = PlayerHandle::new(id.0).expect("ConnectionId válido");
+        let cancelled = if collect {
+            let mut event = BlockBreakEvent {
+                player: id.0,
+                position,
+                cancelled: false,
+            };
+            let report = self.events.block_break.dispatch(&mut event);
+            self.report(report);
+            self.wasm_cancelled(
+                &GameplayEvent::BlockBreak {
+                    player: handle,
+                    position,
+                },
+                event.cancelled,
+            )
+        } else {
+            let mut event = BlockPlaceEvent {
+                player: id.0,
+                position,
+                block: 8,
+                cancelled: false,
+            };
+            let report = self.events.block_place.dispatch(&mut event);
+            self.report(report);
+            self.wasm_cancelled(
+                &GameplayEvent::BlockPlace {
+                    player: handle,
+                    position,
+                    block: 8,
+                },
+                event.cancelled,
+            )
+        };
+        if cancelled {
+            self.restore_block(id, x, y as u8, z);
+            self.resync_inventory(id);
+            return;
+        }
+        let next = if collect {
+            Block::default()
+        } else {
+            Block { id: 8, data: 0 }
+        };
+        if self.world.set_block(x, y as u8, z, next).is_ok() {
+            self.wire.remove(&ChunkPos::from_block(x, z));
+            self.publish_block(x, y as u8, z, next, None);
+            if collect {
+                let player = self.players.get_mut(&id).expect("jogador existe");
+                if let Some(slot) = player.hotbar[player.selected] {
+                    player.inventory[slot as usize] = ItemStack {
+                        id: 325,
+                        count: 1,
+                        data: 8,
+                    };
+                }
+            }
+            let player = &self.players[&id];
+            self.broadcast_others(
+                id,
+                game::equipment(
+                    id.0,
+                    player.held_item(),
+                    player.hotbar[player.selected],
+                    player.selected as u8,
+                ),
+            );
+            self.checkpoint_inventory(id);
+            self.resync_inventory(id);
+        }
+    }
+}

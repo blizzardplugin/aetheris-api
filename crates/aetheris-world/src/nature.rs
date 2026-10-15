@@ -40,6 +40,24 @@ impl NatureGenerator {
             seed: seed as u32 as u64,
         }
     }
+    pub(crate) fn ground_surface(&self, x: i64, z: i64) -> Surface {
+        let mut surface = self.underground.surface(x, z);
+        let original = surface.height;
+        for cx in
+            (x - RAVINE_REACH).div_euclid(RAVINE_CELL)..=(x + RAVINE_REACH).div_euclid(RAVINE_CELL)
+        {
+            for cz in (z - RAVINE_REACH).div_euclid(RAVINE_CELL)
+                ..=(z + RAVINE_REACH).div_euclid(RAVINE_CELL)
+            {
+                if let Some(ravine) = self.ravine(cx, cz).filter(|r| r.open)
+                    && let Some((bottom, _)) = self.range(ravine, x, z, original)
+                {
+                    surface.height = surface.height.min(bottom.saturating_sub(1));
+                }
+            }
+        }
+        surface
+    }
     fn ravine(&self, cx: i64, cz: i64) -> Option<Ravine> {
         let h = hash(self.seed ^ 0x7a71_9e01, cx, 0, cz);
         if h & 3 != 0 {

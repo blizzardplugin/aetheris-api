@@ -2,6 +2,10 @@
 
 ## 0.1.0 — em desenvolvimento
 
+Inventário persistente versionado por UUID/domínio, slots/armadura/hotbar/seleção, checkpoints assíncronos e login bloqueado perante corrupção sem sobrescrever o arquivo. Reconexão espera revisão confirmada. CraftingData/Event/ContainerClose históricos, 101 receitas próprias, bancada e rollback por materiais/espaço/resultado inválido. Modo criativo e ausência de transações survival/containers completos permanecem explícitos.
+
+Água básica com baldes, fonte/níveis/queda/retração, fila/carga por tick limitadas e reativação no carregamento; cancelamento de baldes por eventos. Novo landscape-v1 com lagos revestidos e ruínas abertas, seed/halos globais e metadados separados. Reinício aceita água/vegetação atravessável no spawn, mantendo recusa de colisores sólidos. Métricas reais de fila, gravações e crafting. Sem lava, natação, loot ou geração vanilla.
+
 Nature-v1: carvalhos/bétulas, plantas e ravinas próprias abertas/subterrâneas, halos determinísticos e identidade separada. Catálogo de 573 variantes, pilhas por tipo, armadura criativa autoritativa, variantes/logs e formas básicas de blocos; itens não sofrem truncamento para IDs de bloco. Mecânicas pendentes recebem mensagem e restauração de previsão. Folhas atenuam luz vertical e plantas não bloqueiam movimento. Todas as mecânicas de itens ainda PARTIAL; crafting/survival/veículos/redstone não estão prontos.
 
 Gerador opcional underground-v1: mantém biomes-v1 na superfície, escava cavernas fechadas por ruído 3D inteiro e distribui seis minérios em veios elipsoidais globais, com halo de fronteira e altitude por bloco. Teto vertical de oito blocos e base preservados; cavernas inicialmente sem skylight/block light. Configuração e identidade separadas, testes de invariantes/fronteiras e integração de mineração com persistência. Sem entradas, árvores, líquidos, drops/fundição ou propagação lateral de luz; aceitação original adiada pelo operador.

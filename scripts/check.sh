@@ -19,6 +19,9 @@ python3 scripts/gameplay_latency.py --verify
 python3 scripts/terrain_smoke.py
 python3 scripts/nature_smoke.py
 python3 scripts/catalog_smoke.py
+python3 scripts/inventory_crafting_smoke.py
+python3 scripts/water_smoke.py
+python3 scripts/landscape_smoke.py
 python3 scripts/plugin_gameplay_smoke.py
 python3 scripts/historical_world_smoke.py
 python3 scripts/sdk_lua_smoke.py

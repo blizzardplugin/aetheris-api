@@ -47,9 +47,11 @@ fn main() {
     let biomes = BiomeGenerator::new(12345);
     let underground = UndergroundGenerator::new(12345);
     let nature = NatureGenerator::new(12345);
+    let landscape = aetheris_world::landscape::LandscapeGenerator::new(12345);
     measure("flat-v1", Chunk::flat);
     measure("terrain-v1", |pos| terrain.generate(pos));
     measure("biomes-v1", |pos| biomes.generate(pos));
     measure("underground-v1", |pos| underground.generate(pos));
     measure("nature-v1", |pos| nature.generate(pos));
+    measure("landscape-v1", |pos| landscape.generate(pos));
 }

@@ -1,6 +1,20 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
-Continuação de 14/10/2026 sobre `d51bcbf877715b8af9e18f61749b3272762c37be`, com publicação no GitHub autorizada pelo operador. Engenharia brasileira. Desempenho sem fronteiras. Implementação Rust independente, sem executar/copiar PHP. O workspace agora contém 20 crates/apps reais; SDK guest e seu plugin Rust são dois pacotes separados, compilados para wasm32-unknown-unknown.
+Continuação de 15/10/2026 sobre `a83b59da26522168445c826fe4d43f4791a323e7`, com publicação no GitHub autorizada pelo operador. Engenharia brasileira. Desempenho sem fronteiras. Implementação Rust independente, sem executar/copiar PHP. O workspace agora contém 20 crates/apps reais; SDK guest e seu plugin Rust são dois pacotes separados, compilados para wasm32-unknown-unknown.
+
+## Inventário, crafting, água e estruturas — 15/10/2026
+
+**ORDEM SOLICITADA PELO OPERADOR:** inventário persistente → transações/crafting → água → estruturas. Esta sessão implementa funcionalidades reais dessas quatro frentes; o objetivo de todas as mecânicas permanece **PARTIAL**.
+
+**IMPLEMENTADO:** snapshots `AEIN0001` por UUID/domínio, slots/armadura/hotbar/seleção, checksums e escrita atômica no worker; checkpoint periódico/disconnect/shutdown, revisões e espera na reconexão, corrupção preservada com login negado. Livro CraftingData/Event histórico com 101 receitas, bancada revalidada, materiais/resultado/espaço autoritativos e commit por cópia/rollback. Política permanece criativa; não confundir com conservação em survival/containers.
+
+**ÁGUA/ESTRUTURAS IMPLEMENTADAS:** baldes de água, fonte/níveis/queda/retração com fila e scan finitos, cancelamento de baldes pelos eventos existentes, retomada em chunks carregados e persistência de blocos. Novo `landscape-v1` com lagos revestidos e ruínas abertas de pedra, halos/seed/validação global de base. Geradores antigos continuam disponíveis, sem migração silenciosa. Reinício valida colisores no spawn e permite água atravessável. Métricas reais de pendências/crafting/água.
+
+**VALIDAÇÃO FINAL PASS para o escopo implementado:** `scripts/check.sh` completo, **196 testes Rust / 34 testes Python**, SDK/fmt/Clippy estrito/release e todos os smokes. Inventário/crafting retestado com bancada, saída adulterada, repetição sem materiais, reconexão, armadura/hotbar/seleção e restart; tanto checksum incorreto quanto catálogo inválido com CRC correto preservam o arquivo e negam login. Baldes por UDP confirmam nível horizontal, queda, coleta/retração e restart sobre água; três fixtures de landscape (spawn/lago/ruína), 25 chunks cada, mantêm golden e restart. Os cinco geradores anteriores preservam checksums e goldens aplicáveis. Docker PASS em **dez cenários, 512 MiB/2 CPUs**: três flat (default/launcher e trusted/legacy_local), cinco geradores procedurais e duas fixtures de lago/ruína; oito cenários fazem crafting real, três verificam balde/fluxo. Configuração do operador preservada e shutdown sem erro. Evidência: [inventory-water-structures.json](validation/inventory-water-structures.json). Microbenchmark real dos seis geradores: [LANDSCAPE.md](benchmarks/LANDSCAPE.md); não mede capacidade comercial.
+
+**LIMITES:** UI de crafting e nova paisagem no iPhone original **NOT VERIFIED**, conforme adiamento do operador. Sem survival completo, transações genéricas/GUI de containers ou journal conjunto jogador/mundo; sem fundição/encantamento, lava/natação/oxigênio/fontes infinitas, iluminação lateral, loot/mobs/vilas/estruturas vanilla. API pública de InventoryTransaction/CraftItemEvent e demais mecânicas do catálogo permanecem pendentes. Detalhes em [INVENTORY.md](gameplay/INVENTORY.md), [LANDSCAPE.md](world/LANDSCAPE.md) e [ITEMS.md](gameplay/ITEMS.md).
+
+**RETOMADA EXATA ATUAL:** implementar conservação/transações de inventários survival e block entities, journal para transferências jogador/mundo, expandir receitas/interfaces e avançar saúde/fome, luz/lava, efeitos/entidades/automação. Preservar diretórios/geradores anteriores. A rodada integrada do iPhone não bloqueia desenvolvimento independente, mas continua necessária para aprovar o comportamento original.
 
 ## Natureza, ravinas e catálogo ampliado — 15/10/2026
 
@@ -12,9 +26,9 @@ Continuação de 14/10/2026 sobre `d51bcbf877715b8af9e18f61749b3272762c37be`, co
 
 **VALIDAÇÃO FINAL PASS para o escopo implementado:** scripts/check.sh completo, 180 testes Rust/34 Python, SDK/fmt/Clippy estrito/release e todos os smokes. Auditoria UDP aceita individualmente os 573 pares, coloca lã metadata 14, substitui grama alta na mesma célula, equipa/espelha/remove armadura e rejeita item como bloco com aviso/restauração. Limite de balde vazio corrigido para 1 conforme referência. Quatro casos UDP de nature (spawn, árvore, ravina aberta/subterrânea), 25 chunks cada; goldens de árvores/ravinas rerodados após a suíte. Os três geradores procedurais anteriores mantêm goldens e os quatro antigos mantêm checksums do microbenchmark. Docker final PASS em sete cenários, 512 MiB/2 CPUs: trusted/default e launcher, legacy_local/launcher, e default legacy_local para terrain/biomes/underground/nature, incluindo catálogo 573 e golden entre builds. Evidência: [nature-items.json](validation/nature-items.json). Pedido de todas as mecânicas permanece PARTIAL.
 
-**PENDENTE DO PEDIDO INTEGRAL:** crafting/fundição/encantamento e NBT, survival/saúde/fome/alimentos, desgaste/drops/defesa, efeitos/poções/projéteis, veículos/montarias/pesca/mobs de ovos, redstone/pistões/automação, líquidos/luz lateral/agricultura, block entities/GUI/transações completas e persistência de inventário/armadura. Essas tarefas são gameplay/protocolo, não ajustes de catálogo ou geração. Não foram simuladas como completas.
+**PENDENTE DO PEDIDO INTEGRAL APÓS A CONTINUAÇÃO:** demais receitas/fundição/encantamento e NBT, survival/saúde/fome/alimentos, desgaste/drops/defesa, efeitos/poções/projéteis, veículos/montarias/pesca/mobs de ovos, redstone/pistões/automação, lava/luz lateral/agricultura e block entities/GUI/transações completas. Inventário persistente, crafting e água básicos foram implementados na seção atual. Essas tarefas são gameplay/protocolo, não ajustes de catálogo ou geração. Não foram simuladas como completas.
 
-**RETOMADA EXATA:** priorizar inventário persistente + transações/receitas e modelo de saúde/fome, com codecs históricos e testes independentes, depois efeitos/entidades/automação. Guardar todos os geradores antigos e criar outra identidade para alterações incompatíveis. O teste no iPhone continua adiado pelo operador para a rodada integrada; não é bloqueio para implementar os subsistemas restantes.
+**RETOMADA REGISTRADA NA ENTREGA ANTERIOR:** priorizar inventário persistente + transações/receitas e modelo de saúde/fome, com codecs históricos e testes independentes, depois efeitos/entidades/automação. Guardar todos os geradores antigos e criar outra identidade para alterações incompatíveis. O teste no iPhone continua adiado pelo operador para a rodada integrada; não é bloqueio para implementar os subsistemas restantes.
 
 ## Cavernas e minérios — 15/10/2026
 
@@ -125,8 +139,8 @@ Ferramenta `scripts/packet_diagnostics.py` entregue para inspeção no namespace
 | --- | --- | --- |
 | 1 — Fundação | COMPLETE / VERIFIED | Workspace/configuração/localização/logging/testes |
 | 2 — Rede/protocolo | PARTIAL / VERIFIED sintético | RakNet 6/8, protocolo 84/ES384; entrada original confirmada pelo operador, demais variantes pendentes |
-| 3 — Simulação/mundo | PARTIAL / VERIFIED sintético | Flat/terrain/Anvil/LevelDB, chunks/spawn/cache/persistência; entrada no flat confirmada pelo operador no iPhone, terrain sintético |
-| 4 — Gameplay | PARTIAL / VERIFIED sintético | Movimento, chat/comandos, nove blocos/inventário criativo, break/place; survival/PvP/crafting ausentes |
+| 3 — Simulação/mundo | PARTIAL / VERIFIED sintético | Flat/terrain/biomes/underground/nature/landscape e Anvil/LevelDB, chunks/spawn/cache/persistência; entrada no flat confirmada pelo operador no iPhone, terrain sintético |
+| 4 — Gameplay | PARTIAL / VERIFIED sintético | Movimento, chat/comandos, catálogo criativo, inventário persistente, 101 receitas básicas e água limitada; survival/PvP/containers completos pendentes |
 | 5 — Plugin API | PARTIAL / VERIFIED implementado | WASM cancelável, getters/SDK Rust, Lua isolado assíncrono; API completa/reload público/dependências pendentes |
 | 6 — Confiabilidade/licenciamento | PARTIAL / VERIFIED fronteiras testadas | Traps/cotas/atomicidade, Lua process containment, cliente HTTPS/cache; política B2B/emissor/compilação isolada pendentes |
 | 7 — Hospedagem | PARTIAL / VERIFIED Docker/launcher | 512 MiB/2 cores, auth/UDP/CLI/Lua/shutdown/config preservada; Wings/systemd/Windows reais NOT VERIFIED |

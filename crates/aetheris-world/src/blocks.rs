@@ -101,7 +101,7 @@ pub fn collides(block: Block, min: [f32; 3], max: [f32; 3]) -> bool {
 }
 /// Blocos com colocação simples segura nesta etapa; outros exigem mecânica específica.
 pub fn simple_placement(id: u8) -> bool {
-    matches!(id, 1..=7 | 12..=22 | 24 | 31 | 32 | 35 | 37..=49 | 53 | 56 | 57 | 67
+    matches!(id, 1..=7 | 12..=22 | 24 | 31 | 32 | 35 | 37..=49 | 53 | 56 | 57 | 58 | 67
         | 73 | 78..=82 | 87..=89 | 95 | 97..=100 | 103 | 108 | 109 | 112 | 114
         | 121 | 123 | 124 | 128 | 129 | 133..=136 | 152 | 153 | 155..=159
         | 161..=165 | 170..=174 | 179..=182 | 198 | 243)

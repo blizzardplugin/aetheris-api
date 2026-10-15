@@ -1,10 +1,13 @@
 //! Proprietário autoritativo de jogadores, mundo, inputs e decisões síncronas de gameplay.
 mod catalog;
 mod catalog_data;
+mod crafting;
 mod input;
+mod inventory;
 mod source;
 #[cfg(test)]
 mod tests;
+mod water;
 mod workers;
 use aetheris_auth::{Authenticator, Identity};
 use aetheris_core::{config::Config, locale::Catalog};
@@ -86,12 +89,15 @@ impl Default for GameEvents {
 enum Phase {
     AwaitingLogin,
     Authenticating,
+    LoadingInventory,
     Streaming,
     Spawned,
 }
 struct Player {
     phase: Phase,
     identity: Option<Identity>,
+    inventory_requested: bool,
+    checkpoint: Option<aetheris_storage::InventorySnapshot>,
     since: u64,
     position: Position,
     rotation: [f32; 3],
@@ -102,6 +108,7 @@ struct Player {
     armor: [ItemStack; 4],
     hotbar: [Option<u8>; 9],
     selected: usize,
+    workbench: Option<[i32; 3]>,
     flags: u8,
     input_tick: u64,
     input_count: u8,
@@ -129,6 +136,8 @@ impl Player {
         Self {
             phase: Phase::AwaitingLogin,
             identity: None,
+            inventory_requested: false,
+            checkpoint: None,
             since: tick,
             position: Position {
                 x: 0.5,
@@ -143,6 +152,7 @@ impl Player {
             armor: [ItemStack::default(); 4],
             hotbar: std::array::from_fn(|index| Some(index as u8)),
             selected: 0,
+            workbench: None,
             flags: 0,
             input_tick: tick,
             input_count: 0,
@@ -197,6 +207,9 @@ pub struct Game {
     players: BTreeMap<ConnectionId, Player>,
     world: World,
     workers: Workers,
+    inventory_io: inventory::InventoryIo,
+    recipes: Vec<game::CraftingRecipe>,
+    water: aetheris_world::water::WaterSimulation,
     loading: BTreeSet<ChunkPos>,
     preparing: BTreeSet<ChunkPos>,
     saving: BTreeMap<ChunkPos, u64>,
@@ -289,11 +302,20 @@ impl Game {
                     &adjacent
                 };
                 for y in spawn[1].floor() as u8..=(spawn[1] + 1.79).floor() as u8 {
-                    if terrain
-                        .block(x.rem_euclid(16) as u8, y, z.rem_euclid(16) as u8)?
-                        .id
-                        != 0
-                    {
+                    let block = terrain.block(x.rem_euclid(16) as u8, y, z.rem_euclid(16) as u8)?;
+                    if aetheris_world::blocks::collides(
+                        block,
+                        [
+                            spawn[0] - 0.3 - x as f32,
+                            spawn[1] - f32::from(y),
+                            spawn[2] - 0.3 - z as f32,
+                        ],
+                        [
+                            spawn[0] + 0.3 - x as f32,
+                            spawn[1] + 1.8 - f32::from(y),
+                            spawn[2] + 0.3 - z as f32,
+                        ],
+                    ) {
                         return Err(GameError::Service(
                             "spawn configurado colide com terreno".into(),
                         ));
@@ -309,6 +331,9 @@ impl Game {
             players: BTreeMap::new(),
             world,
             workers,
+            inventory_io: inventory::InventoryIo::default(),
+            recipes: crafting::recipes(),
+            water: aetheris_world::water::WaterSimulation::default(),
             loading: BTreeSet::new(),
             preparing: BTreeSet::new(),
             saving: BTreeMap::new(),
@@ -537,6 +562,7 @@ impl Game {
         Ok(())
     }
     fn cleanup(&mut self, id: ConnectionId) {
+        self.checkpoint_inventory(id);
         self.commands.retain(|c| c.sender != id);
         self.output.retain(|c| command_id(c) != id);
         self.output_bytes = self.output.iter().map(command_bytes).sum();
@@ -665,24 +691,8 @@ impl Game {
                         .get_mut(&result.id)
                         .expect("jogador selecionado");
                     p.identity = Some(identity);
-                    p.phase = Phase::Streaming;
+                    p.phase = Phase::LoadingInventory;
                     p.since = self.tick;
-                    p.refresh_view();
-                    let position = p.position;
-                    let inventory = p.inventory;
-                    let mut packets = vec![
-                        game::play_status(0),
-                        game::start_game(self.config.world.seed, position, 1)
-                            .expect("spawn validado"),
-                    ];
-                    packets.extend(game::initial_state(position));
-                    packets.push(game::inventory(&inventory));
-                    packets.push(
-                        game::creative_items(&catalog::creative()).expect("catálogo limitado"),
-                    );
-                    if !self.send_many(result.id, packets) {
-                        self.kick(result.id, "overloaded");
-                    }
                 }
                 Err(error) => {
                     self.metrics.auth_errors.inc();
@@ -693,7 +703,19 @@ impl Game {
         }
         while let Ok(result) = self.workers.chunks.try_recv() {
             match result {
-                WorldResult::Loaded { chunk, packet } => {
+                WorldResult::InventoryLoaded { id, key, result } => {
+                    self.inventory_loaded(id, key, result)
+                }
+                WorldResult::InventorySaved {
+                    key,
+                    revision,
+                    result,
+                } => self.inventory_saved(key, revision, result)?,
+                WorldResult::Loaded {
+                    chunk,
+                    packet,
+                    has_water,
+                } => {
                     let pos = chunk.position();
                     self.loading.remove(&pos);
                     if !self.world.contains(pos) {
@@ -721,6 +743,7 @@ impl Game {
                         self.wire.insert(pos, (0, packet));
                     }
                     self.wire.retain(|pos, _| self.world.contains(*pos));
+                    self.water.loaded(pos, has_water);
                 }
                 WorldResult::Prepared {
                     pos,
@@ -853,6 +876,16 @@ impl Game {
                 self.move_player(id, movement)
             }
             ClientPacket::Chat(text) if phase == Phase::Spawned => self.chat(id, text),
+            ClientPacket::Craft(request) if phase == Phase::Spawned => self.craft(id, request),
+            ClientPacket::ContainerClose(window)
+                if matches!(phase, Phase::Streaming | Phase::Spawned) =>
+            {
+                self.players.get_mut(&id).expect("jogador existe").workbench = None;
+                self.resync_inventory(id);
+                if !self.send(id, vec![0x2b, window]) {
+                    self.kick(id, "overloaded");
+                }
+            }
             ClientPacket::Break { entity, x, y, z } if phase == Phase::Spawned => {
                 if entity != 0 {
                     self.kick(id, "invalid_packet");
@@ -1541,6 +1574,32 @@ impl Game {
         }
     }
     fn publish_block(&mut self, x: i32, y: u8, z: i32, block: Block, broken: Option<Block>) {
+        let nearby_water = aetheris_world::water::is_water(block)
+            || broken.is_some_and(aetheris_world::water::is_water)
+            || [
+                (0, 0, 0),
+                (-1, 0, 0),
+                (1, 0, 0),
+                (0, 0, -1),
+                (0, 0, 1),
+                (0, -1, 0),
+                (0, 1, 0),
+            ]
+            .into_iter()
+            .any(|(dx, dy, dz)| {
+                let (Some(x), Some(z)) = (x.checked_add(dx), z.checked_add(dz)) else {
+                    return false;
+                };
+                let y = i32::from(y) + dy;
+                (0..128).contains(&y)
+                    && self
+                        .world
+                        .block(x, y as u8, z)
+                        .is_ok_and(aetheris_world::water::is_water)
+            });
+        if nearby_water {
+            self.water.changed((x, y, z), self.tick);
+        }
         let pos = ChunkPos::from_block(x, z);
         let update: Arc<[u8]> = Arc::from(game::update_block(x, y, z, block.id, block.data));
         // Dois pacotes pequenos e limitados compartilham uma confirmação RakNet.
@@ -1624,6 +1683,22 @@ impl Game {
             || use_item.slot != p.selected as i32
         {
             self.kick(id, "invalid_packet");
+            return;
+        }
+        if use_item.face <= 5
+            && p.flags & game::ENTITY_FLAG_SNEAKING == 0
+            && self
+                .world
+                .block(use_item.x, use_item.y as u8, use_item.z)
+                .is_ok_and(|b| b.id == 58)
+            && self.action_allowed(id, use_item.x, use_item.y as u8, use_item.z)
+        {
+            self.players.get_mut(&id).expect("jogador existe").workbench =
+                Some([use_item.x, use_item.y, use_item.z]);
+            return;
+        }
+        if expected.id == 325 && matches!(expected.data, 0 | 8) && use_item.face <= 5 {
+            self.water_bucket(id, use_item, expected);
             return;
         }
         let Some(mut placed) =
@@ -1790,7 +1865,9 @@ impl Game {
             }
             match self.side.events.try_recv() {
                 Ok(NetworkEvent::Connected(id)) => {
-                    if self.players.len() >= self.config.network.max_sessions {
+                    if self.players.len() >= self.config.network.max_sessions
+                        || !self.inventory_capacity_available()
+                    {
                         self.kick(id, "overloaded");
                     } else {
                         let mut player = Player::new(
@@ -1822,13 +1899,31 @@ impl Game {
             self.kick(id, "login_timeout");
         }
         self.stream();
+        for ((x, y, z), block) in self.water.step(&mut self.world, tick) {
+            self.metrics.water_updates.inc();
+            self.wire.remove(&ChunkPos::from_block(x, z));
+            self.publish_block(x, y, z, block, None);
+        }
+        if self.water.take_overflow() && tick.is_multiple_of(20) {
+            tracing::warn!("{}", self.locale.get("water_deferred"));
+        }
         for id in std::mem::take(&mut self.pending_kicks) {
             if self.players.contains_key(&id) {
                 self.kick(id, "overloaded");
             }
         }
+        if tick.is_multiple_of(100) {
+            for id in self.players.keys().copied().collect::<Vec<_>>() {
+                self.checkpoint_inventory(id);
+            }
+        }
+        self.inventory_requests();
         self.save_dirty();
         self.flush_output()?;
+        self.metrics
+            .inventory_pending
+            .set(self.inventory_pending_count() as i64);
+        self.metrics.water_pending.set(self.water.pending() as i64);
         self.metrics.players_online.set(self.online() as i64);
         self.metrics.loaded_chunks.set(self.world.loaded() as i64);
         self.metrics
@@ -1844,10 +1939,13 @@ impl Game {
         }
         let _ = self.flush_output();
         let deadline = Instant::now() + Duration::from_secs(10);
-        while (!self.world.dirty().is_empty() || !self.saving.is_empty())
+        while (!self.world.dirty().is_empty()
+            || !self.saving.is_empty()
+            || self.inventory_pending())
             && Instant::now() < deadline
         {
             self.results()?;
+            self.inventory_requests();
             self.save_dirty();
             if !self.blocked.is_empty()
                 && self.world.dirty().iter().any(|p| self.blocked.contains(p))
@@ -1856,7 +1954,8 @@ impl Game {
             }
             std::thread::sleep(Duration::from_millis(2));
         }
-        let incomplete = !self.world.dirty().is_empty() || !self.saving.is_empty();
+        let incomplete =
+            !self.world.dirty().is_empty() || !self.saving.is_empty() || self.inventory_pending();
         if let Some(lua) = &mut self.lua {
             lua.shutdown();
         }

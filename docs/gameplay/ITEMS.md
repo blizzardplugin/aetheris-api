@@ -28,13 +28,15 @@ Somente itens de bloco com ID <=255 e colocação implementada podem alterar o m
 | Equipar/remover/espelhar armadura criativa | IMPLEMENTED; defesa/durabilidade pendentes |
 | Ferramentas: dureza, desgaste, encantamentos e drops | NOT IMPLEMENTED |
 | Survival: saúde, fome, consumo e efeitos de comida | NOT IMPLEMENTED |
-| Crafting, fundição, bigorna e encantamento | NOT IMPLEMENTED |
+| Crafting | PARTIAL; 101 receitas básicas, bancada e commit atômico; UI iOS NOT VERIFIED |
+| Fundição, bigorna e encantamento | NOT IMPLEMENTED |
 | Poções, efeitos e projéteis | NOT IMPLEMENTED |
 | Redstone, pistões e automação | NOT IMPLEMENTED |
 | Veículos, montarias, pesca e entidades de ovos | NOT IMPLEMENTED |
 | Baús, funis, block entities e transações completas | NOT IMPLEMENTED |
-| Baldes/fluidos, iluminação lateral/tochas, agricultura | NOT IMPLEMENTED |
+| Baldes/água | PARTIAL; fonte, queda, níveis e retração; sem lava/natação/fontes infinitas |
+| Iluminação lateral/tochas e agricultura | NOT IMPLEMENTED |
 | NBT de livros/mapas/encantamentos/personalização | NOT IMPLEMENTED; payload NBT não suportado é rejeitado |
-| Persistência de inventário/armadura de jogador | NOT IMPLEMENTED |
+| Persistência de inventário/armadura/hotbar | IMPLEMENTED; snapshots/revisões, reconexão, restart e corrupção preservada |
 
-A matriz registra os itens que ainda impedem concluir a solicitação de **todas as mecânicas**. Implementá-las exige fases de gameplay e protocolo além da geração de mundo. Não desativar validações para simular suporte. Prioridade seguinte: modelo survival/inventário persistente, receitas/transações e interações de bloco; depois fluidos/luz, efeitos, entidades e automação, com aceitação por recurso.
+A matriz registra os itens que ainda impedem concluir a solicitação de **todas as mecânicas**. Implementá-las exige fases de gameplay e protocolo além da geração de mundo. Não desativar validações para simular suporte. Inventário, receitas básicas e água foram ampliados em [INVENTORY.md](INVENTORY.md) e [LANDSCAPE.md](../world/LANDSCAPE.md). Prioridade restante: conservação de transações survival/containers e journal entre jogador/mundo, demais receitas/GUI, saúde/fome, luz/lava, efeitos, entidades e automação, com aceitação por recurso.

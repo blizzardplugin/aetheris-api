@@ -905,3 +905,171 @@ fn start_break_does_not_spend_mutation_quota_and_updates_stay_in_view() {
     assert_eq!(game.block(3, 3, 1).unwrap().id, 2);
     game.shutdown().unwrap();
 }
+
+#[test]
+fn inventory_reconnect_waits_for_confirmed_snapshot() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(101);
+    joined(&mut game, id);
+    game.players.get_mut(&id).unwrap().inventory[0] = ItemStack {
+        id: 35,
+        count: 12,
+        data: 14,
+    };
+    game.players.get_mut(&id).unwrap().armor[0] = ItemStack {
+        id: 310,
+        count: 1,
+        data: 0,
+    };
+    let identity = game.players[&id].identity.clone().unwrap();
+    game.cleanup(id);
+    assert!(game.inventory_pending());
+    // Identidade nova da mesma UUID aguarda a gravação anterior, mesmo com fila ocupada.
+    let mut reconnect = Player::new(game.tick, 1, game.now, &game.config.gameplay);
+    reconnect.identity = Some(identity);
+    reconnect.phase = Phase::LoadingInventory;
+    game.players.insert(ConnectionId(102), reconnect);
+    game.inventory_requests();
+    assert!(!game.players[&ConnectionId(102)].inventory_requested);
+    for _ in 0..200 {
+        game.results().unwrap();
+        game.inventory_requests();
+        if game.players[&ConnectionId(102)].phase == Phase::Streaming {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert_eq!(
+        game.players[&ConnectionId(102)].inventory[0],
+        ItemStack {
+            id: 35,
+            count: 12,
+            data: 14
+        }
+    );
+    assert_eq!(game.players[&ConnectionId(102)].armor[0].id, 310);
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn stale_inventory_load_does_not_resurrect_disconnected_session() {
+    let (_dir, mut game, _side) = setup();
+    game.inventory_loaded(ConnectionId(200), [0; 17], Ok(None));
+    assert!(!game.players.contains_key(&ConnectionId(200)));
+    assert!(
+        game.inventory_saved([0; 17], 1, Err("disco indisponível".into()))
+            .is_err()
+    );
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn old_inventory_ack_cannot_discard_a_newer_checkpoint() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(301);
+    joined(&mut game, id);
+    let mut key = [0; 17];
+    key[1..].copy_from_slice(game.players[&id].identity.as_ref().unwrap().uuid.as_bytes());
+    game.checkpoint_inventory(id);
+    game.players.get_mut(&id).unwrap().inventory[0].count = 31;
+    game.checkpoint_inventory(id);
+    game.inventory_saved(key, 1, Ok(())).unwrap();
+    assert!(game.inventory_pending());
+    game.inventory_saved(key, 2, Ok(())).unwrap();
+    assert!(!game.inventory_pending());
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn water_bucket_respects_cancellable_block_events_and_creative_inventory() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(401);
+    joined(&mut game, id);
+    let bucket = ItemStack {
+        id: 325,
+        count: 1,
+        data: 8,
+    };
+    game.players.get_mut(&id).unwrap().inventory[0] = bucket;
+    let listener = game
+        .events
+        .block_place
+        .register(PluginId(1), 0, false, |event| {
+            event.cancelled = true;
+            Ok(())
+        })
+        .unwrap();
+    let request = game::BlockUse {
+        x: 2,
+        y: 3,
+        z: 0,
+        face: 1,
+        item: bucket,
+        slot: 0,
+    };
+    game.place_block(id, request);
+    assert_eq!(game.world.block(2, 4, 0).unwrap(), Block::default());
+    game.events.block_place.remove(listener);
+    game.place_block(id, request);
+    assert_eq!(game.world.block(2, 4, 0).unwrap(), Block { id: 8, data: 0 });
+    assert_eq!(game.players[&id].held_item(), bucket);
+    let empty = ItemStack { data: 0, ..bucket };
+    game.players.get_mut(&id).unwrap().inventory[0] = empty;
+    let listener = game
+        .events
+        .block_break
+        .register(PluginId(1), 0, false, |event| {
+            event.cancelled = true;
+            Ok(())
+        })
+        .unwrap();
+    game.place_block(
+        id,
+        game::BlockUse {
+            y: 4,
+            item: empty,
+            ..request
+        },
+    );
+    assert_eq!(game.world.block(2, 4, 0).unwrap().id, 8);
+    assert_eq!(game.players[&id].held_item(), empty);
+    game.events.block_break.remove(listener);
+    game.place_block(
+        id,
+        game::BlockUse {
+            y: 4,
+            item: empty,
+            ..request
+        },
+    );
+    assert_eq!(game.world.block(2, 4, 0).unwrap(), Block::default());
+    assert_eq!(game.players[&id].held_item(), bucket);
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn restart_allows_passable_water_at_spawn_but_rejects_solid_blocks() {
+    let (_dir, mut game, _side) = setup();
+    let config = game.config.clone();
+    game.world
+        .set_block(0, 4, 0, Block { id: 8, data: 0 })
+        .unwrap();
+    game.shutdown().unwrap();
+    drop(game);
+    let (_network, side) = aetheris_network::bridge::bridge();
+    let mut game = Game::new(config.clone(), side, Metrics::new().unwrap())
+        .expect("água não é um bloco sólido");
+    game.shutdown().unwrap();
+    drop(game);
+    {
+        let store = ChunkStore::open(&config.world.path, config.world.seed).unwrap();
+        let mut chunk = store.load(ChunkPos { x: 0, z: 0 }).unwrap().unwrap();
+        chunk.set_block(0, 4, 0, Block { id: 1, data: 0 }).unwrap();
+        store.save(&chunk).unwrap();
+    }
+    let (_network, side) = aetheris_network::bridge::bridge();
+    assert!(matches!(
+        Game::new(config, side, Metrics::new().unwrap()),
+        Err(GameError::Service(_))
+    ));
+}

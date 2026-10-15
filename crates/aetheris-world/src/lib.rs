@@ -2,10 +2,12 @@
 use std::collections::BTreeMap;
 pub mod biomes;
 pub mod blocks;
+pub mod landscape;
 pub mod nature;
 mod noise3;
 pub mod terrain;
 pub mod underground;
+pub mod water;
 /// Altura histórica de MCPE 0.15.10.
 pub const HEIGHT: usize = 128;
 /// Quantidade de blocos numa coluna de chunk 16x16x128.

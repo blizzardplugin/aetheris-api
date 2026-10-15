@@ -62,6 +62,16 @@ pub struct Metrics {
     pub storage_errors: IntCounter,
     /// Mensagens descartadas pela fila finita de logging, observadas do writer.
     pub log_dropped: IntCounter,
+    /// Snapshots de inventário ainda não confirmados em disco.
+    pub inventory_pending: IntGauge,
+    /// Células explicitamente agendadas para água, excluindo cursores de scan.
+    pub water_pending: IntGauge,
+    /// Mutações de água realmente aplicadas pela simulação.
+    pub water_updates: IntCounter,
+    /// Crafts confirmados após validar materiais e espaço.
+    pub crafts: IntCounter,
+    /// Crafts rejeitados, sem commit de inventário.
+    pub crafts_rejected: IntCounter,
     memory: Gauge,
     cpu: Gauge,
     ticks: Arc<AtomicU64>,
@@ -179,6 +189,27 @@ impl Metrics {
                 IntCounter,
                 "aetheris_log_messages_dropped_total",
                 "Mensagens de log descartadas por cota"
+            ),
+            inventory_pending: metric!(
+                IntGauge,
+                "aetheris_inventory_pending_saves",
+                "Inventários aguardando confirmação de escrita"
+            ),
+            water_pending: metric!(
+                IntGauge,
+                "aetheris_water_pending_updates",
+                "Células de água agendadas"
+            ),
+            water_updates: metric!(
+                IntCounter,
+                "aetheris_water_updates_total",
+                "Mutações de água executadas"
+            ),
+            crafts: metric!(IntCounter, "aetheris_crafts_total", "Crafts confirmados"),
+            crafts_rejected: metric!(
+                IntCounter,
+                "aetheris_crafts_rejected_total",
+                "Crafts recusados"
             ),
             cpu: metric!(
                 Gauge,

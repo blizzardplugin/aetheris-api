@@ -8,6 +8,7 @@ pub(crate) enum Source {
     Biomes(aetheris_world::biomes::BiomeGenerator),
     Underground(aetheris_world::underground::UndergroundGenerator),
     Nature(aetheris_world::nature::NatureGenerator),
+    Landscape(aetheris_world::landscape::LandscapeGenerator),
     Anvil(PathBuf),
     Leveldb(aetheris_leveldb::Database),
 }
@@ -56,6 +57,12 @@ impl Source {
                     )),
                     "underground-v1".into(),
                 ),
+                WorldGenerator::Landscape => (
+                    Self::Landscape(aetheris_world::landscape::LandscapeGenerator::new(
+                        config.seed,
+                    )),
+                    "landscape-v1".into(),
+                ),
                 WorldGenerator::Nature => (
                     Self::Nature(aetheris_world::nature::NatureGenerator::new(config.seed)),
                     "nature-v1".into(),
@@ -87,6 +94,7 @@ impl Source {
             Self::Biomes(generator) => Ok(generator.generate(pos)),
             Self::Underground(generator) => Ok(generator.generate(pos)),
             Self::Nature(generator) => Ok(generator.generate(pos)),
+            Self::Landscape(generator) => Ok(generator.generate(pos)),
             Self::Anvil(root) => {
                 let rx = pos.x.div_euclid(32);
                 let rz = pos.z.div_euclid(32);

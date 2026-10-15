@@ -3,7 +3,7 @@ use crate::source::Source;
 use aetheris_auth::{Authenticator, Identity};
 use aetheris_network::bridge::ConnectionId;
 use aetheris_protocol::{decode_login, encode_batch, game};
-use aetheris_storage::ChunkStore;
+use aetheris_storage::{ChunkStore, InventoryKey, InventorySnapshot};
 use aetheris_world::{Chunk, ChunkPos};
 use std::{
     sync::{
@@ -23,14 +23,40 @@ pub(crate) struct AuthResult {
     pub identity: Result<Identity, String>,
 }
 pub(crate) enum WorldRequest {
+    InventoryLoad {
+        id: ConnectionId,
+        key: InventoryKey,
+    },
+    InventorySave {
+        key: InventoryKey,
+        revision: u64,
+        snapshot: Box<InventorySnapshot>,
+    },
     Load(ChunkPos),
-    Prepare { chunk: Chunk, revision: u64 },
-    Save { chunk: Chunk, revision: u64 },
+    Prepare {
+        chunk: Chunk,
+        revision: u64,
+    },
+    Save {
+        chunk: Chunk,
+        revision: u64,
+    },
 }
 pub(crate) enum WorldResult {
+    InventoryLoaded {
+        id: ConnectionId,
+        key: InventoryKey,
+        result: Result<Option<Box<InventorySnapshot>>, String>,
+    },
+    InventorySaved {
+        key: InventoryKey,
+        revision: u64,
+        result: Result<(), String>,
+    },
     Loaded {
         chunk: Chunk,
         packet: Arc<[u8]>,
+        has_water: bool,
     },
     Prepared {
         pos: ChunkPos,
@@ -122,6 +148,31 @@ impl Workers {
                     Err(_) => break,
                 };
                 let (pos, result) = match request {
+                    WorldRequest::InventoryLoad { id, key } => (
+                        ChunkPos { x: 0, z: 0 },
+                        Ok(WorldResult::InventoryLoaded {
+                            id,
+                            key,
+                            result: store
+                                .load_inventory(key)
+                                .map(|state| state.map(Box::new))
+                                .map_err(|e| e.to_string()),
+                        }),
+                    ),
+                    WorldRequest::InventorySave {
+                        key,
+                        revision,
+                        snapshot,
+                    } => (
+                        ChunkPos { x: 0, z: 0 },
+                        Ok(WorldResult::InventorySaved {
+                            key,
+                            revision,
+                            result: store
+                                .save_inventory(key, &snapshot)
+                                .map_err(|e| e.to_string()),
+                        }),
+                    ),
                     WorldRequest::Load(pos) => {
                         let result = (|| {
                             let chunk = match store.load(pos).map_err(|e| e.to_string())? {
@@ -133,7 +184,14 @@ impl Workers {
                                 }
                             };
                             let packet = packet(&chunk)?;
-                            Ok(WorldResult::Loaded { chunk, packet })
+                            let has_water = chunk.columns()[..aetheris_world::BLOCKS]
+                                .iter()
+                                .any(|id| matches!(id, 8 | 9));
+                            Ok(WorldResult::Loaded {
+                                chunk,
+                                packet,
+                                has_water,
+                            })
                         })();
                         (pos, result)
                     }

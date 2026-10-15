@@ -136,6 +136,8 @@ pub enum WorldGenerator {
     Underground,
     /// Subsolo, árvores, plantas e ravinas próprias abertas/subterrâneas.
     Nature,
+    /// Natureza com lagos revestidos e ruínas próprias, sem loot ou equivalência vanilla.
+    Landscape,
 }
 /// Formato de origem; não há detecção pelo nome do diretório.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

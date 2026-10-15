@@ -7,7 +7,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "docs/POCKETMINE_COMPATIBILITY.md"
-CRATES = ["aetheris-plugin-api", "aetheris-plugin-wasm", "aetheris-events", "aetheris-scheduler", "aetheris-auth", "aetheris-world", "aetheris-game", "aetheris-anvil", "aetheris-leveldb", "aetheris-plugin-lua"]
+CRATES = ["aetheris-plugin-api", "aetheris-plugin-wasm", "aetheris-events", "aetheris-scheduler", "aetheris-auth", "aetheris-world", "aetheris-game", "aetheris-protocol", "aetheris-storage", "aetheris-anvil", "aetheris-leveldb", "aetheris-plugin-lua"]
 
 
 def generate():
@@ -15,11 +15,11 @@ def generate():
     inventory = []
     for crate in CRATES:
         symbols = set()
-        for path in sorted((ROOT / "crates" / crate / "src").glob("*.rs")):
+        for path in sorted((ROOT / "crates" / crate / "src").rglob("*.rs")):
             text = path.read_text()
             digest.update(path.relative_to(ROOT).as_posix().encode())
             digest.update(text.encode())
-            symbols.update(re.findall(r"pub (?:struct|enum|trait|fn|const)\s+([A-Za-z_][A-Za-z0-9_]*)", text))
+            symbols.update(re.findall(r"pub (?:struct|enum|trait|fn|const|type)\s+([A-Za-z_][A-Za-z0-9_]*)", text))
         inventory.append(f"| {crate} | " + ", ".join(f"`{symbol}`" for symbol in sorted(symbols)) + " |")
     return """# Compatibilidade com PocketMine-MP 2.x / API 2.0.0
 
@@ -40,13 +40,17 @@ PHP não é carregado. Não existe compatibilidade binária, textual ou total co
 | CommandMap / Command / CommandSender | register_command / on_command | PARTIAL; console sem argumentos/sender; sem CommandMap público |
 | ServerScheduler / Task / PluginTask | TaskScheduler::schedule/run_due/cancel_owner | PARTIAL; ticks nativos limitados, sem import de scheduler WASM |
 | Logger | aetheris.log / tracing JSON | VERIFIED; texto limitado, saída de console |
-| Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/terrain/biomes/underground/nature/Anvil/LevelDB, snapshots Player/World, sem hierarquia PHP nem mobs |
-| Block / Item / Inventory | Block, ItemStack, inventário de 36 slots / hotbar legada | PARTIAL; catálogo de 573 variantes, blocos simples/variantes/armadura criativa, propostas ContainerSetSlot, espelho de hotbar 0x7a, correção autoritativa e slots auxiliares; sem crafting/NBT arbitrário |
+| Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/terrain/biomes/underground/nature/landscape/Anvil/LevelDB, snapshots Player/World, sem hierarquia PHP nem mobs |
+| Block / Item / Inventory | Block, ItemStack, inventário de 36 slots / hotbar legada | PARTIAL; catálogo de 573 variantes, blocos simples/variantes/armadura criativa, propostas ContainerSetSlot, espelho de hotbar 0x7a, correção autoritativa, snapshots persistentes e 101 receitas básicas atômicas; sem survival/NBT arbitrário/containers completos |
 | Permission / PermissionAttachment | capacidades de plugin | Conceito distinto; permissões de jogador NOT STARTED |
-| PlayerJoin/Quit/Chat/Move/CommandEvent | GameEvents nativos; on_event para Chat/Move/Command | PARTIAL; cancelamento síncrono WASM com snapshots/PlayerHandle; Join/Quit somente nativos |\n| PlayerDeathEvent / EntityDamage / InventoryTransaction | ausente | NOT STARTED; PvP/dano/crafting não implementados |
+| PlayerJoin/Quit/Chat/Move/CommandEvent | GameEvents nativos; on_event para Chat/Move/Command | PARTIAL; cancelamento síncrono WASM com snapshots/PlayerHandle; Join/Quit somente nativos |\n| PlayerDeathEvent / EntityDamage / InventoryTransaction | ausente | NOT STARTED para esses eventos; PvP/dano ausentes, crafting básico sem evento público de transação |
 | BlockBreak/Place | BlockBreakEvent / BlockPlaceEvent / on_event kinds 2/3 | PARTIAL; cancelamento nativo/WASM antes da mutação; snapshots limitados sem setters de World |
-| Geração de mundo | Chunk::flat / TerrainGenerator / BiomeGenerator / UndergroundGenerator / NatureGenerator | PARTIAL; relevo, biomas, cavernas/minérios, árvores/plantas e ravinas abertas/subterrâneas em geradores separados; sem reprodução vanilla, água/iluminação lateral |\n| Transmissão de chunks | FullChunkData columns 128 de altura | VERIFIED sintético; mundo acessado no iPhone segundo relato manual, sem certificação de todas as variantes |\n| Anvil / LevelDB | ChunkStore .aech, Region Anvil e Database LevelDB read-only | PARTIAL: fontes Anvil/LevelDB históricas com overlay .aech; snapshot parado, limites e recursos rejeitados explícitos |
+| Geração de mundo | Chunk::flat / TerrainGenerator / BiomeGenerator / UndergroundGenerator / NatureGenerator / LandscapeGenerator / WaterSimulation | PARTIAL; relevo, biomas, cavernas/minérios, árvores/plantas e ravinas abertas/subterrâneas em geradores separados; lagos/ruínas, baldes e fluxo básico limitado; sem reprodução vanilla, lava/natação/iluminação lateral |\n| Transmissão de chunks | FullChunkData columns 128 de altura | VERIFIED sintético; mundo acessado no iPhone segundo relato manual, sem certificação de todas as variantes |\n| Anvil / LevelDB | ChunkStore .aech, Region Anvil e Database LevelDB read-only | PARTIAL: fontes Anvil/LevelDB históricas com overlay .aech; snapshot parado, limites e recursos rejeitados explícitos |
 | Plugins Lua/PHP | LuaManager/worker isolado; PHP ausente | PARTIAL: comandos/tick assíncrono Lua Linux; sem eventos canceláveis Lua, PHP incompatível |
+
+## Persistência e transações: diferença intencional
+
+O Aetheris associa inventário a UUID/domínio de confiança dentro do mundo, sem derivar caminhos de nomes. O modelo legado que identifica dados por nome não é reproduzido: renomear mantendo UUID preserva o registro; UUID/domínio/mundo diferente usa outro registro. Não há migração automática dos dados PHP. Em modo local, UUID continua autodeclarada e não protege inventário contra impersonação. Crafting básico tem commit atômico, mas InventoryTransactionEvent, containers completos e conservação em survival não têm equivalente público nesta revisão. Água automática não emite BlockPlaceEvent de jogador. Contratos e limites em [INVENTORY.md](gameplay/INVENTORY.md) e [LANDSCAPE.md](world/LANDSCAPE.md).
 
 ## Migração concreta para WASM
 

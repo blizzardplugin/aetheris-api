@@ -1,0 +1,209 @@
+//! Registro fixo e versionado, separado de chunks e sem tokens, skins ou nomes em caminhos.
+use super::{ChunkStore, StorageError, atomic_write};
+use std::{fs::File, io::Read};
+
+/// Domínio de confiança (0 local, 1 autenticado) e UUID binário.
+pub type InventoryKey = [u8; 17];
+const MAGIC: &[u8; 8] = b"AEIN0001";
+const SIZE: usize = 8 + 17 + 40 * 5 + 9 + 1 + 4;
+
+/// Item persistente sem NBT; a simulação verifica o catálogo ao carregar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StoredItem {
+    /// ID legado.
+    pub id: u16,
+    /// Quantidade, zero exclusivamente para air.
+    pub count: u8,
+    /// Metadata/damage.
+    pub data: u16,
+}
+/// Estado inteiro confirmado em uma única substituição atômica de arquivo.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InventorySnapshot {
+    /// Slots reais, sem os nove slots auxiliares de rede.
+    pub slots: [StoredItem; 36],
+    /// Capacete, peitoral, calças e botas.
+    pub armor: [StoredItem; 4],
+    /// Ligações exclusivas da hotbar para slots reais.
+    pub hotbar: [Option<u8>; 9],
+    /// Seleção atual.
+    pub selected: u8,
+}
+impl InventorySnapshot {
+    /// Valida limites estruturais independentemente do catálogo do jogo.
+    pub fn valid(&self) -> bool {
+        let mut seen = [false; 36];
+        self.selected < 9
+            && self.slots.iter().chain(&self.armor).all(|item| {
+                if item.id == 0 {
+                    *item == StoredItem::default()
+                } else {
+                    item.id <= 511 && (1..=64).contains(&item.count)
+                }
+            })
+            && self.hotbar.iter().all(|entry| match entry {
+                None => true,
+                Some(index) => {
+                    let index = usize::from(*index);
+                    if index >= seen.len() || seen[index] {
+                        false
+                    } else {
+                        seen[index] = true;
+                        true
+                    }
+                }
+            })
+    }
+}
+fn filename(key: InventoryKey) -> String {
+    use std::fmt::Write;
+    let mut name = String::with_capacity(39);
+    for byte in key {
+        write!(&mut name, "{byte:02x}").expect("String aceita escrita");
+    }
+    name.push_str(".aein");
+    name
+}
+impl ChunkStore {
+    /// Ausência inicia inventário novo; corrupção nunca é tratada como ausência.
+    pub fn load_inventory(
+        &self,
+        key: InventoryKey,
+    ) -> Result<Option<InventorySnapshot>, StorageError> {
+        let path = self.root.join("players").join(filename(key));
+        let file = match File::open(path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        let mut bytes = Vec::with_capacity(SIZE + 1);
+        file.take((SIZE + 1) as u64).read_to_end(&mut bytes)?;
+        if bytes.len() != SIZE
+            || &bytes[..8] != MAGIC
+            || bytes[8..25] != key
+            || key[0] > 1
+            || crc32fast::hash(&bytes[..SIZE - 4])
+                != u32::from_be_bytes(bytes[SIZE - 4..].try_into().expect("CRC32"))
+        {
+            return Err(StorageError::Inventory);
+        }
+        let items: Vec<_> = bytes[25..225]
+            .as_chunks::<5>()
+            .0
+            .iter()
+            .map(|item| StoredItem {
+                id: u16::from_be_bytes([item[0], item[1]]),
+                count: item[2],
+                data: u16::from_be_bytes([item[3], item[4]]),
+            })
+            .collect();
+        let snapshot = InventorySnapshot {
+            slots: items[..36].try_into().expect("36 slots"),
+            armor: items[36..].try_into().expect("4 peças"),
+            hotbar: std::array::from_fn(|i| match bytes[225 + i] {
+                255 => None,
+                value => Some(value),
+            }),
+            selected: bytes[234],
+        };
+        if !snapshot.valid() {
+            return Err(StorageError::Inventory);
+        }
+        Ok(Some(snapshot))
+    }
+    /// Executar no worker escritor que já possui o lock exclusivo do mundo.
+    pub fn save_inventory(
+        &self,
+        key: InventoryKey,
+        snapshot: &InventorySnapshot,
+    ) -> Result<(), StorageError> {
+        if key[0] > 1 || !snapshot.valid() {
+            return Err(StorageError::Inventory);
+        }
+        let root = self.root.join("players");
+        std::fs::create_dir_all(&root)?;
+        // Persiste a entrada do subdiretório antes de confirmar arquivos contidos nele.
+        #[cfg(unix)]
+        File::open(&self.root)?.sync_all()?;
+        let mut bytes = Vec::with_capacity(SIZE);
+        bytes.extend(MAGIC);
+        bytes.extend(key);
+        for item in snapshot.slots.iter().chain(&snapshot.armor) {
+            bytes.extend(item.id.to_be_bytes());
+            bytes.push(item.count);
+            bytes.extend(item.data.to_be_bytes());
+        }
+        bytes.extend(snapshot.hotbar.map(|entry| entry.unwrap_or(255)));
+        bytes.push(snapshot.selected);
+        bytes.extend(crc32fast::hash(&bytes).to_be_bytes());
+        atomic_write(&root, &root.join(filename(key)), &bytes)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn snapshot() -> InventorySnapshot {
+        InventorySnapshot {
+            slots: [StoredItem {
+                id: 1,
+                count: 64,
+                data: 0,
+            }; 36],
+            armor: [StoredItem::default(); 4],
+            hotbar: std::array::from_fn(|i| Some(i as u8)),
+            selected: 3,
+        }
+    }
+    #[test]
+    fn roundtrip_replace_restart_and_authority_separation() {
+        let dir = tempfile::tempdir().unwrap();
+        let key = [0; 17];
+        let mut trusted = key;
+        trusted[0] = 1;
+        let mut state = snapshot();
+        {
+            let store = ChunkStore::open(dir.path(), 1).unwrap();
+            assert_eq!(store.load_inventory(key).unwrap(), None);
+            store.save_inventory(key, &state).unwrap();
+            state.slots[20].data = 3;
+            state.hotbar[0] = None;
+            store.save_inventory(key, &state).unwrap();
+            assert_eq!(store.load_inventory(trusted).unwrap(), None);
+        }
+        let store = ChunkStore::open(dir.path(), 1).unwrap();
+        assert_eq!(store.load_inventory(key).unwrap(), Some(state));
+    }
+    #[test]
+    fn corruption_truncation_oversize_and_invalid_links_fail_closed() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 1).unwrap();
+        let key = [0; 17];
+        let state = snapshot();
+        store.save_inventory(key, &state).unwrap();
+        let path = dir.path().join("players").join(filename(key));
+        let bytes = std::fs::read(&path).unwrap();
+        for corrupted in [bytes[..100].to_vec(), vec![0; SIZE + 1], {
+            let mut b = bytes.clone();
+            b[30] ^= 1;
+            b
+        }] {
+            std::fs::write(&path, corrupted).unwrap();
+            assert!(matches!(
+                store.load_inventory(key),
+                Err(StorageError::Inventory)
+            ));
+        }
+        let mut invalid = state;
+        invalid.hotbar[1] = invalid.hotbar[0];
+        assert!(matches!(
+            store.save_inventory(key, &invalid),
+            Err(StorageError::Inventory)
+        ));
+        invalid.hotbar[1] = Some(36);
+        assert!(!invalid.valid());
+        invalid.hotbar[1] = Some(1);
+        invalid.slots[0].count = 65;
+        assert!(!invalid.valid());
+    }
+}

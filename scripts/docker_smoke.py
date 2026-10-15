@@ -84,6 +84,8 @@ def scenario(image, panel, legacy_local=False, generator="flat"):
             standing_y=struct.unpack_from(">f",next(p for p in client.records if p[0]==9),38)[0]
             working_y=standing_y+8 if generator!="flat" else standing_y
             generated=chunks(client)
+            creative=next(p for p in client.records if p[:2]==b"\x2e\x79")
+            assert struct.unpack_from('>H',creative,2)[0]==573
             if generator!="flat":
                 assert standing_y==generated[(0,0)][81920]+1
                 assert hashlib.sha256(b"".join(generated[pos] for pos in sorted(generated))).hexdigest()==GOLDEN_COLUMNS[generator]
@@ -94,7 +96,7 @@ def scenario(image, panel, legacy_local=False, generator="flat"):
             marker=len(client.records)
             for x in (1.2,1.9,2.6,3.3):client.application(movement(x,working_y+1.62,0.5))
             client.application(movement(0.5,working_y+1.62,0.5))
-            client.application(b"\x2c\x00\x00\x00\xff\xff"+struct.pack(">HBH",264,1,0)+bytes(2))
+            client.application(b"\x2c\x00\x00\x00\xff\xff"+struct.pack(">HBH",510,1,0)+bytes(2))
             client.until(lambda:any(p[0]==0x2c for p in client.records[marker:]))
             assert not any(p[0]==0x10 and p[33]==1 for p in client.records[marker:]), "movimento agrupado recebeu teleporte"
             client.application(movement(0.5,standing_y+1.62,0.5))
@@ -142,5 +144,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", default="aetheris-enterprise:local")
     args = parser.parse_args()
-    results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True), scenario(args.image, False, legacy_local=True, generator="terrain"), scenario(args.image, False, legacy_local=True, generator="biomes"), scenario(args.image, False, legacy_local=True, generator="underground")]
+    results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True), scenario(args.image, False, legacy_local=True, generator="terrain"), scenario(args.image, False, legacy_local=True, generator="biomes"), scenario(args.image, False, legacy_local=True, generator="underground"), scenario(args.image, False, legacy_local=True, generator="nature")]
     print(json.dumps({"image": args.image, "image_id": docker("image", "inspect", "--format", "{{.Id}}", args.image), "checks": results, "memory_limit_bytes": 512 * 1024 * 1024, "cpu_limit_cores": 2, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))

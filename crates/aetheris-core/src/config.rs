@@ -134,6 +134,8 @@ pub enum WorldGenerator {
     Biomes,
     /// Biomas com cavernas fechadas e veios próprios, sem vegetação ou líquidos.
     Underground,
+    /// Subsolo, árvores, plantas e ravinas próprias abertas/subterrâneas.
+    Nature,
 }
 /// Formato de origem; não há detecção pelo nome do diretório.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -405,6 +407,13 @@ mod tests {
             path: "snapshot".into(),
         });
         assert!(config.validate().is_err());
+    }
+    #[test]
+    fn nature_preset_is_explicit_and_preserves_the_flat_default() {
+        let config: Config = toml::from_str(include_str!("../../../config/nature.toml")).unwrap();
+        config.validate().unwrap();
+        assert_eq!(config.world.generator, WorldGenerator::Nature);
+        assert_eq!(WorldConfig::default().generator, WorldGenerator::Flat);
     }
     #[test]
     fn legacy_local_requires_an_explicit_mode_and_never_changes_the_default() {

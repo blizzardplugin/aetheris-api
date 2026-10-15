@@ -1,4 +1,6 @@
 //! Proprietário autoritativo de jogadores, mundo, inputs e decisões síncronas de gameplay.
+mod catalog;
+mod catalog_data;
 mod input;
 mod source;
 #[cfg(test)]
@@ -30,7 +32,7 @@ use workers::{AuthRequest, Workers, WorldRequest, WorldResult};
 pub const EYE_HEIGHT: f32 = 1.62;
 const OUTPUT_BYTES: usize = 4 * 1024 * 1024;
 const OUTPUT_MESSAGES: usize = 1024;
-const CREATIVE_IDS: [u8; 9] = [1, 3, 4, 5, 7, 12, 20, 45, 2];
+const STARTER_IDS: [u8; 9] = [1, 3, 4, 5, 7, 12, 20, 45, 2];
 const COLLISION_EPSILON: f32 = 0.001;
 const CORRECTION_INTERVAL: Duration = Duration::from_millis(100);
 const POSITION_ACK_TOLERANCE: f32 = 0.05;
@@ -97,6 +99,7 @@ struct Player {
     pending: VecDeque<ChunkPos>,
     sent: BTreeSet<ChunkPos>,
     inventory: [ItemStack; 36],
+    armor: [ItemStack; 4],
     hotbar: [Option<u8>; 9],
     selected: usize,
     flags: u8,
@@ -116,7 +119,7 @@ impl Player {
         config: &aetheris_core::config::GameplayConfig,
     ) -> Self {
         let mut inventory = [ItemStack::default(); 36];
-        for (slot, id) in CREATIVE_IDS.into_iter().enumerate() {
+        for (slot, id) in STARTER_IDS.into_iter().enumerate() {
             inventory[slot] = ItemStack {
                 id: id as u16,
                 count: 64,
@@ -137,6 +140,7 @@ impl Player {
             pending: VecDeque::new(),
             sent: BTreeSet::new(),
             inventory,
+            armor: [ItemStack::default(); 4],
             hotbar: std::array::from_fn(|index| Some(index as u8)),
             selected: 0,
             flags: 0,
@@ -673,8 +677,9 @@ impl Game {
                     ];
                     packets.extend(game::initial_state(position));
                     packets.push(game::inventory(&inventory));
-                    packets
-                        .push(game::creative_items(&inventory[..9]).expect("inventário limitado"));
+                    packets.push(
+                        game::creative_items(&catalog::creative()).expect("catálogo limitado"),
+                    );
                     if !self.send_many(result.id, packets) {
                         self.kick(result.id, "overloaded");
                     }
@@ -899,9 +904,9 @@ impl Game {
             {
                 if entity != 0 {
                     self.kick(id, "invalid_packet");
-                } else if slots != [ItemStack::default(); 4] {
+                } else if slots != self.players[&id].armor {
                     self.metrics.packets_rejected.inc();
-                    if !self.send(id, game::armor_equipment(0, &[ItemStack::default(); 4])) {
+                    if !self.send(id, game::armor_equipment(0, &self.players[&id].armor)) {
                         self.kick(id, "overloaded");
                     }
                 }
@@ -1029,11 +1034,7 @@ impl Game {
                 return;
             }
             0 if slot.slot < 36 => {
-                let allowed = slot.item == ItemStack::default()
-                    || (slot.item.id <= u8::MAX as u16
-                        && CREATIVE_IDS.contains(&(slot.item.id as u8))
-                        && slot.item.data == 0
-                        && (1..=64).contains(&slot.item.count));
+                let allowed = catalog::allowed(slot.item);
                 if spawned && allowed {
                     p.inventory[slot.slot as usize] = slot.item;
                     if p.hotbar[p.selected] == Some(slot.slot as u8) {
@@ -1050,10 +1051,19 @@ impl Game {
                 p.inventory[slot.slot as usize]
             }
             0x78 if slot.slot < 4 => {
-                if slot.item == ItemStack::default() {
+                let allowed = slot.item == ItemStack::default()
+                    || (catalog::allowed(slot.item)
+                        && catalog::armor_slot(slot.item.id) == Some(slot.slot as usize));
+                if spawned && allowed {
+                    p.armor[slot.slot as usize] = slot.item;
+                    let armor = p.armor;
+                    self.broadcast_others(id, game::armor_equipment(id.0, &armor));
+                    if !self.send(id, game::armor_equipment(0, &armor)) {
+                        self.kick(id, "overloaded");
+                    }
                     return;
                 }
-                ItemStack::default()
+                p.armor[slot.slot as usize]
             }
             _ => {
                 self.metrics.packets_rejected.inc();
@@ -1137,6 +1147,7 @@ impl Game {
                     p.identity.clone().expect("spawn requer identidade"),
                     p.position,
                     p.flags,
+                    p.armor,
                 )
             })
             .collect();
@@ -1159,7 +1170,7 @@ impl Game {
             (id, Arc::<[u8]>::from(game::play_status(3))),
             (id, list.clone()),
         ];
-        for (other, who, where_, flags) in existing {
+        for (other, who, where_, flags, armor) in existing {
             packets.push((other, list.clone()));
             packets.push((other, add.clone()));
             packets.push((
@@ -1183,6 +1194,7 @@ impl Game {
                 ),
             ));
             packets.push((id, Arc::from(game::entity_flags(other.0, flags))));
+            packets.push((id, Arc::from(game::armor_equipment(other.0, &armor))));
         }
         let bytes: usize = packets.iter().map(|(_, packet)| packet.len()).sum();
         if self.output.len() + packets.len() > OUTPUT_MESSAGES
@@ -1273,7 +1285,21 @@ impl Game {
                 for y in (position.y + COLLISION_EPSILON).floor() as u8
                     ..=(position.y + 1.8 - COLLISION_EPSILON).floor() as u8
                 {
-                    if !self.world.block(x, y, z).is_ok_and(|b| b.id == 0) {
+                    if !self.world.block(x, y, z).is_ok_and(|b| {
+                        !aetheris_world::blocks::collides(
+                            b,
+                            [
+                                position.x - 0.3 + COLLISION_EPSILON - x as f32,
+                                position.y + COLLISION_EPSILON - y as f32,
+                                position.z - 0.3 + COLLISION_EPSILON - z as f32,
+                            ],
+                            [
+                                position.x + 0.3 - COLLISION_EPSILON - x as f32,
+                                position.y + 1.8 - COLLISION_EPSILON - y as f32,
+                                position.z + 0.3 - COLLISION_EPSILON - z as f32,
+                            ],
+                        )
+                    }) {
                         return false;
                     }
                 }
@@ -1587,30 +1613,94 @@ impl Game {
         }
     }
     fn place_block(&mut self, id: ConnectionId, use_item: game::BlockUse) {
-        if use_item.face == 255 {
-            return;
-        }
-        if !(0..128).contains(&use_item.y) {
+        if use_item.face != 255 && !(0..128).contains(&use_item.y) {
             return;
         }
         let p = self.players.get(&id).expect("jogador existe");
         let expected = p.held_item();
+        let placement_yaw = p.rotation[0];
         if use_item.item.id != expected.id
             || use_item.item.data != expected.data
             || use_item.slot != p.selected as i32
-            || !CREATIVE_IDS.contains(&(use_item.item.id as u8))
         {
             self.kick(id, "invalid_packet");
             return;
         }
-        let (dx, dy, dz) = match use_item.face {
-            0 => (0, -1, 0),
-            1 => (0, 1, 0),
-            2 => (0, 0, -1),
-            3 => (0, 0, 1),
-            4 => (-1, 0, 0),
-            5 => (1, 0, 0),
-            _ => return,
+        let Some(mut placed) =
+            catalog::block(expected).filter(|b| aetheris_world::blocks::simple_placement(b.id))
+        else {
+            let p = self.players.get_mut(&id).expect("jogador existe");
+            p.actions.refill(self.now);
+            if p.actions.spend(1.0) {
+                if !self.send(
+                    id,
+                    game::text(self.locale.get("item_use_pending")).expect("mensagem limitada"),
+                ) {
+                    self.kick(id, "overloaded");
+                    return;
+                }
+                self.resync_inventory(id);
+                if (0..128).contains(&use_item.y) && use_item.face <= 5 {
+                    self.restore_block(id, use_item.x, use_item.y as u8, use_item.z);
+                    let (dx, dy, dz) = match use_item.face {
+                        0 => (0, -1, 0),
+                        1 => (0, 1, 0),
+                        2 => (0, 0, -1),
+                        3 => (0, 0, 1),
+                        4 => (-1, 0, 0),
+                        _ => (1, 0, 0),
+                    };
+                    if let (Some(x), Some(z)) =
+                        (use_item.x.checked_add(dx), use_item.z.checked_add(dz))
+                    {
+                        let y = use_item.y + dy;
+                        if (0..128).contains(&y) {
+                            self.restore_block(id, x, y as u8, z);
+                        }
+                    }
+                }
+            }
+            return;
+        };
+        if use_item.face == 255 {
+            return;
+        }
+        if matches!(placed.id, 17 | 162) {
+            placed.data |= match use_item.face {
+                2 | 3 => 8,
+                4 | 5 => 4,
+                _ => 0,
+            };
+        }
+        if matches!(placed.id, 18 | 161) {
+            placed.data |= 4;
+        }
+        if matches!(placed.id, 44 | 158 | 182) && use_item.face == 0 {
+            placed.data |= 8;
+        }
+        if matches!(
+            placed.id,
+            53 | 67 | 108 | 109 | 114 | 128 | 134..=136 | 156 | 163 | 164 | 180
+        ) {
+            let direction = ((placement_yaw.rem_euclid(360.0) / 90.0 + 0.5).floor() as usize) % 4;
+            placed.data = [2, 1, 3, 0][direction] | if use_item.face == 0 { 4 } else { 0 };
+        }
+        let replacing_plant = self
+            .world
+            .block(use_item.x, use_item.y as u8, use_item.z)
+            .is_ok_and(|b| b.id != 0 && aetheris_world::blocks::replaceable(b.id));
+        let (dx, dy, dz) = if replacing_plant {
+            (0, 0, 0)
+        } else {
+            match use_item.face {
+                0 => (0, -1, 0),
+                1 => (0, 1, 0),
+                2 => (0, 0, -1),
+                3 => (0, 0, 1),
+                4 => (-1, 0, 0),
+                5 => (1, 0, 0),
+                _ => return,
+            }
         };
         let Some(x) = use_item.x.checked_add(dx) else {
             return;
@@ -1626,7 +1716,11 @@ impl Game {
             self.restore_block(id, x, y as u8, z);
             return;
         }
-        if !self.world.block(x, y as u8, z).is_ok_and(|b| b.id == 0) {
+        if !self
+            .world
+            .block(x, y as u8, z)
+            .is_ok_and(|b| aetheris_world::blocks::replaceable(b.id))
+        {
             self.restore_block(id, x, y as u8, z);
             return;
         }
@@ -1645,7 +1739,7 @@ impl Game {
         let mut event = BlockPlaceEvent {
             player: id.0,
             position: [x, y, z],
-            block: expected.id as u8,
+            block: placed.id,
             cancelled: false,
         };
         let report = self.events.block_place.dispatch(&mut event);
@@ -1654,7 +1748,7 @@ impl Game {
             &GameplayEvent::BlockPlace {
                 player: PlayerHandle::new(id.0).expect("ConnectionId não zero"),
                 position: [x, y, z],
-                block: expected.id as u8,
+                block: placed.id,
             },
             event.cancelled,
         );
@@ -1662,19 +1756,7 @@ impl Game {
             self.restore_block(id, x, y as u8, z);
             return;
         }
-        if self
-            .world
-            .set_block(
-                x,
-                y as u8,
-                z,
-                Block {
-                    id: expected.id as u8,
-                    data: expected.data as u8,
-                },
-            )
-            .is_ok()
-        {
+        if self.world.set_block(x, y as u8, z, placed).is_ok() {
             self.wire.remove(&ChunkPos::from_block(x, z));
             self.publish_block(
                 x,

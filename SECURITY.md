@@ -10,6 +10,8 @@ Trusted verifica ES384, raízes configuradas, tempos e cadeia de delegação. Se
 
 Movimento, alcance, AABB simplificada, inventário criativo e eventos canceláveis controlam decisões. Não confiar em onGround, EntityID, source do chat ou stack recebido. Survival/PvP/crafting/NBT arbitrário não foram implementados.
 
+O catálogo expandido valida ID/variante e limite de pilha por tipo; armadura só entra no slot apropriado. Itens de ID maior que 255 não podem ser truncados para blocos. Uso ainda sem mecânica recebe aviso limitado por cota e restauração de inventário/blocos previstos, sem executar efeitos fictícios. Catálogo não implica suporte a todas as mecânicas. Ravinas e população têm halos finitos, somente escrevem no chunk próprio e usam identidade de mundo separada; o spawn padrão tem região protegida, outros spawns continuam sujeitos à validação real.
+
 World lock é exclusivo. Checksum e limite de arquivo detectam corrupção; dados inválidos não são regenerados silenciosamente. Replace/fsync protegem contra write parcial; existe janela de perda de mutações ainda não persistidas. Shutdown reporta erro se dirty writes não concluírem. Testes de temporário/truncamento/checksum não substituem fault injection de energia/OS.
 
 HTTP é loopback por padrão. Bind público exige token real; health/readiness são mínimos e públicos. Usar rede privada/TLS e secret manager para acesso remoto. Logging é não bloqueante, limitado e contabiliza perdas por overflow.

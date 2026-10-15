@@ -1,0 +1,138 @@
+//! Catálogo criativo histórico; disponibilidade não implica mecânica implementada.
+use crate::catalog_data::VARIANTS;
+use aetheris_protocol::game::ItemStack;
+
+/// Máximo codificável por tipo; ferramentas/equipamentos não viram pilhas de 64.
+pub(crate) fn max_stack(id: u16) -> u8 {
+    match id {
+        256..=259
+        | 261
+        | 267..=279
+        | 282..=286
+        | 290..=294
+        | 298..=317
+        | 325
+        | 328
+        | 329
+        | 333
+        | 342
+        | 346
+        | 354
+        | 355
+        | 358
+        | 359
+        | 373
+        | 386
+        | 387
+        | 398
+        | 403
+        | 407
+        | 408
+        | 413
+        | 416..=419
+        | 438
+        | 459 => 1,
+        323 | 332 | 344 | 368 => 16,
+        _ => 64,
+    }
+}
+pub(crate) fn allowed(item: ItemStack) -> bool {
+    if item.id == 0 {
+        return item == ItemStack::default();
+    }
+    item.count > 0
+        && item.count <= max_stack(item.id)
+        && item.data < 64
+        && VARIANTS
+            .binary_search_by_key(&item.id, |&(id, _)| id)
+            .is_ok_and(|index| VARIANTS[index].1 & (1u64 << item.data) != 0)
+}
+pub(crate) fn creative() -> Vec<ItemStack> {
+    let mut items = Vec::with_capacity(600);
+    for &(id, mask) in VARIANTS {
+        for data in 0..64 {
+            if mask & (1u64 << data) != 0 {
+                items.push(ItemStack {
+                    id,
+                    data,
+                    count: max_stack(id),
+                });
+            }
+        }
+    }
+    items
+}
+/// Só blocos de oito bits passam ao mundo; itens não podem sofrer truncamento de ID.
+pub(crate) fn block(item: ItemStack) -> Option<aetheris_world::Block> {
+    if !allowed(item) || item.id == 0 || item.id > 255 || item.data > 15 {
+        return None;
+    }
+    Some(aetheris_world::Block {
+        id: item.id as u8,
+        data: item.data as u8,
+    })
+}
+pub(crate) fn armor_slot(id: u16) -> Option<usize> {
+    (298..=317).contains(&id).then(|| ((id - 298) % 4) as usize)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn historical_catalog_variants_are_unique_bounded_and_serializable() {
+        let items = creative();
+        assert_eq!(items.len(), 573);
+        assert!(items.iter().all(|&item| allowed(item)));
+        assert!(
+            items
+                .windows(2)
+                .all(|w| (w[0].id, w[0].data) < (w[1].id, w[1].data))
+        );
+        assert!(
+            aetheris_protocol::game::creative_items(&items)
+                .unwrap()
+                .len()
+                > 256 * 7
+        );
+        assert!(items.iter().any(|i| i.id == 351 && i.data == 15));
+        assert!(items.iter().any(|i| i.id == 373 && i.data == 35));
+        assert!(items.iter().any(|i| i.id == 459));
+    }
+    #[test]
+    fn non_block_ids_invalid_variants_and_oversized_stacks_cannot_become_blocks() {
+        assert_eq!(max_stack(325), 1);
+        assert!(
+            block(ItemStack {
+                id: 264,
+                count: 64,
+                data: 0
+            })
+            .is_none()
+        );
+        assert!(allowed(ItemStack {
+            id: 264,
+            count: 64,
+            data: 0
+        }));
+        assert!(!allowed(ItemStack {
+            id: 276,
+            count: 64,
+            data: 0
+        }));
+        assert!(!allowed(ItemStack {
+            id: 510,
+            count: 1,
+            data: 0
+        }));
+        assert!(!allowed(ItemStack {
+            id: 35,
+            count: 1,
+            data: 16
+        }));
+        assert!(!allowed(ItemStack {
+            id: 1,
+            count: 1,
+            data: u16::MAX
+        }));
+    }
+}

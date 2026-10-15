@@ -1,0 +1,127 @@
+{
+  "observed_at_utc": "2026-10-15T07:28:12.436579+00:00",
+  "base_commit": "3c4680a587eeaf8cd86b469c2b03064630874b9b",
+  "result": "MEASURED",
+  "command": "cargo run --locked --release -p aetheris-world --example generation_bench",
+  "conditions": {
+    "seed": 12345,
+    "samples_per_generator": 256,
+    "warmup_per_generator": 8,
+    "threads": 1,
+    "chunk_coordinates": "x=((i%16)-8)*16; z=((i/16)-8)*16; i=0..255 (divisão inteira)",
+    "timed": "alocação e geração do buffer; exclui checksum, desalocação, compressão, disco e rede",
+    "payload_bytes_per_chunk": 83204,
+    "concurrent_task_compilations": false,
+    "exclusive_hardware": false
+  },
+  "environment": {
+    "platform": "Linux-6.18.44-x86_64-with-glibc2.41",
+    "cpu_count": 5,
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "cpu_max": "400000 100000",
+    "memory_max": "34359738368"
+  },
+  "sha256": {
+    "example_binary": "a81312561e033995d8457c9782da1fb2ee6b583ad4f6aa667993b23ce4992cab",
+    "nature_source": "c0a2bd26cfd2245e78725d622a5499594c51c34cc4023139262308261e51aed6",
+    "blocks_source": "5695fe295ea3f535542b0a497aff6fef5b79e6dcef802b03801e3c77a14f2d3d",
+    "catalog_data": "6b72b2733eae6fde9b0e90449d25b9bf529a78749645678d190ef57317753515",
+    "catalog_source_at_measurement": "ff0e352c38ce5cebbde13d29632ee89769f0993c1a1a0b17fd60cd49e4ddd58f",
+    "native_server_at_measurement": "9f7052d63f54727db12ac992fe238bc9280876310833dff5d8319f3cde76ce8c"
+  },
+  "measurements": [
+    {
+      "generator": "flat-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.07670500000000001,
+      "p95_ms": 0.17696699999999999,
+      "p99_ms": 0.403997,
+      "chunks_per_second": 10393.294863256111,
+      "biome_columns": [
+        0,
+        65536,
+        0,
+        0,
+        0
+      ],
+      "checksum": 16732999100978888704
+    },
+    {
+      "generator": "terrain-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.104347,
+      "p95_ms": 0.240962,
+      "p99_ms": 0.39871999999999996,
+      "chunks_per_second": 7457.795432554758,
+      "biome_columns": [
+        0,
+        65536,
+        0,
+        0,
+        0
+      ],
+      "checksum": 5511127510704474656
+    },
+    {
+      "generator": "biomes-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.110196,
+      "p95_ms": 0.25994100000000003,
+      "p99_ms": 0.405911,
+      "chunks_per_second": 6740.226053490753,
+      "biome_columns": [
+        0,
+        16845,
+        9751,
+        14644,
+        24296
+      ],
+      "checksum": 8267682424186412219
+    },
+    {
+      "generator": "underground-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.623378,
+      "p95_ms": 1.0679859999999999,
+      "p99_ms": 2.532961,
+      "chunks_per_second": 1491.7581933158021,
+      "biome_columns": [
+        0,
+        16845,
+        9751,
+        14644,
+        24296
+      ],
+      "checksum": 3184297492999001418
+    },
+    {
+      "generator": "nature-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.667925,
+      "p95_ms": 0.911201,
+      "p99_ms": 2.064315,
+      "chunks_per_second": 1392.6287074523375,
+      "biome_columns": [
+        0,
+        16845,
+        9751,
+        14644,
+        24296
+      ],
+      "checksum": 10039022267071794819
+    }
+  ],
+  "not_measured": [
+    "pico de RSS",
+    "TPS com exploração concorrente",
+    "Windows/Wi-Fi/iPhone",
+    "densidade comercial",
+    "baseline PocketMine"
+  ],
+  "post_measurement_change": "Ajustes de gameplay: limite de baldes para 1 e colocação substitui plantas na mesma célula; fontes do gerador e exemplo medido permanecem iguais."
+}

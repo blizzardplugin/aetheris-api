@@ -1,6 +1,6 @@
 //! Medição reproduzível de geração; não inclui rede, compressão ou persistência.
 use aetheris_world::{
-    Chunk, ChunkPos, biomes::BiomeGenerator, terrain::TerrainGenerator,
+    Chunk, ChunkPos, biomes::BiomeGenerator, nature::NatureGenerator, terrain::TerrainGenerator,
     underground::UndergroundGenerator,
 };
 use std::{hint::black_box, time::Instant};
@@ -46,8 +46,10 @@ fn main() {
     let terrain = TerrainGenerator::new(12345);
     let biomes = BiomeGenerator::new(12345);
     let underground = UndergroundGenerator::new(12345);
+    let nature = NatureGenerator::new(12345);
     measure("flat-v1", Chunk::flat);
     measure("terrain-v1", |pos| terrain.generate(pos));
     measure("biomes-v1", |pos| biomes.generate(pos));
     measure("underground-v1", |pos| underground.generate(pos));
+    measure("nature-v1", |pos| nature.generate(pos));
 }

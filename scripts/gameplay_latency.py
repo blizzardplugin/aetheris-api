@@ -77,7 +77,7 @@ def run(binary,template,samples,verify):
                     client.until(lambda:b"\x02\x00\x00\x00\x03" in client.records)
                     def barrier():
                         marker=len(client.records)
-                        client.application(b"\x2c\x00\x00\x00\xff\xff"+struct.pack(">HBH",264,1,0)+bytes(2))
+                        client.application(b"\x2c\x00\x00\x00\xff\xff"+struct.pack(">HBH",510,1,0)+bytes(2))
                         client.until(lambda:any(p[0]==0x2c for p in client.records[marker:]))
                     def correction_count(marker):return sum(p[0]==0x10 and p[33]==1 for p in client.records[marker:])
                     marker=len(client.records)

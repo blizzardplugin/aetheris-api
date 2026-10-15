@@ -27,7 +27,7 @@ impl Position {
         (self.x - other.x).powi(2) + (self.y - other.y).powi(2) + (self.z - other.z).powi(2)
     }
 }
-/// Item histórico sem NBT aceito para o conjunto inicial de blocos.
+/// Item histórico sem NBT; validade do catálogo pertence à simulação.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ItemStack {
     /// ID de item legado.
@@ -695,7 +695,7 @@ pub fn equipment(entity: u64, item: ItemStack, slot: Option<u8>, selected: u8) -
 }
 /// Catálogo criativo limitado, separado do inventário.
 pub fn creative_items(items: &[ItemStack]) -> Result<Vec<u8>, ProtocolError> {
-    if items.len() > 256 {
+    if items.len() > 1024 {
         return Err(DecodeError::Limit.into());
     }
     let mut out = vec![0x2e, 0x79];

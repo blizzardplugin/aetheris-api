@@ -1,6 +1,8 @@
 //! Chunks columns MCPE 0.15, cache LRU limitado e estado de bloco autoritativo.
 use std::collections::BTreeMap;
 pub mod biomes;
+pub mod blocks;
+pub mod nature;
 mod noise3;
 pub mod terrain;
 pub mod underground;
@@ -146,12 +148,16 @@ impl Chunk {
             .find(|y| self.bytes[index(x, *y, z).expect("posição interna")] != 0)
             .unwrap_or(0);
         self.bytes[HEIGHTMAP + z as usize * 16 + x as usize] = top;
-        for y in 0..128u8 {
+        let mut sky = 15u8;
+        for y in (0..128u8).rev() {
+            sky = sky.saturating_sub(blocks::sky_opacity(
+                self.bytes[index(x, y, z).expect("posição interna")],
+            ));
             set_nibble(
                 &mut self.bytes,
                 SKY,
                 index(x, y, z).expect("posição interna"),
-                if y > top { 15 } else { 0 },
+                sky,
             );
         }
     }

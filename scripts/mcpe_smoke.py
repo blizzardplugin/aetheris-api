@@ -212,8 +212,8 @@ def inventory_sync(client, standing_y=4.0):
     client.application(b"\x2c\x00" + struct.pack(">HH", 0, 65535) + stone)
     client.application(b"\x1b" + bytes(8) + stone + b"\x09\x00")
     # A correção confirma que o primeiro burst foi processado antes da segunda fixture.
-    diamond = struct.pack(">HBH", 264, 1, 0) + b"\x00\x00"
-    client.application(b"\x2c\x00" + struct.pack(">HH", 0, 65535) + diamond)
+    unknown_item = struct.pack(">HBH", 510, 1, 0) + b"\x00\x00"
+    client.application(b"\x2c\x00" + struct.pack(">HH", 0, 65535) + unknown_item)
     correction = lambda p: p[:6] == b"\x2c\x00\x00\x00\xff\xff" and p[6:] == stone
     client.until(lambda: any(correction(p) for p in client.records))
     marker = len(client.records)
@@ -230,7 +230,7 @@ def inventory_sync(client, standing_y=4.0):
         client.application(b"\x2c\x7a" + struct.pack(">HH", hint + 9, hint) + item)
     client.application(b"\x1c" + bytes(16))
     # Um item fora do catálogo deve ser corrigido, sem conceder o item nem derrubar a sessão.
-    client.application(b"\x2c\x00" + struct.pack(">HH", 0, 65535) + diamond)
+    client.application(b"\x2c\x00" + struct.pack(">HH", 0, 65535) + unknown_item)
     client.until(lambda: any(correction(p) for p in client.records[marker:]))
     assert not any(p[0] == 0x2e for p in client.records[marker:]), "espelho válido de hotbar provocou ressincronização"
 

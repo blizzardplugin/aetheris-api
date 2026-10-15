@@ -82,7 +82,7 @@ fn captured_empty_slots_held_air_and_armor_do_not_disconnect() {
     game.shutdown().unwrap();
 }
 #[test]
-fn inventory_proposals_cannot_add_uncatalogued_items_or_armor() {
+fn inventory_proposals_reject_unknown_variants_stacks_and_wrong_armor_slots() {
     let (_dir, mut game, _side) = setup();
     let id = ConnectionId(1);
     joined(&mut game, id);
@@ -91,7 +91,7 @@ fn inventory_proposals_cannot_add_uncatalogued_items_or_armor() {
         (
             0,
             ItemStack {
-                id: 264,
+                id: 510,
                 count: 64,
                 data: 0,
             },
@@ -109,13 +109,13 @@ fn inventory_proposals_cannot_add_uncatalogued_items_or_armor() {
             ItemStack {
                 id: 1,
                 count: 1,
-                data: 1,
+                data: 15,
             },
         ),
         (
             0x78,
             ItemStack {
-                id: 310,
+                id: 311,
                 count: 1,
                 data: 0,
             },
@@ -134,6 +134,119 @@ fn inventory_proposals_cannot_add_uncatalogued_items_or_armor() {
     }
     assert_eq!(game.metrics.packets_rejected.get(), 4);
     assert_eq!(game.output.len(), 4);
+    game.shutdown().unwrap();
+}
+#[test]
+fn catalog_items_variants_and_armor_work_without_truncating_non_block_ids() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    let diamond = ItemStack {
+        id: 264,
+        count: 64,
+        data: 0,
+    };
+    game.container_slot(
+        id,
+        game::ContainerSlot {
+            window: 0,
+            slot: 0,
+            hotbar_hint: 0,
+            item: diamond,
+        },
+        true,
+    );
+    assert_eq!(game.players[&id].held_item(), diamond);
+    game.place_block(
+        id,
+        game::BlockUse {
+            x: 2,
+            y: 3,
+            z: 0,
+            face: 1,
+            item: diamond,
+            slot: 0,
+        },
+    );
+    assert_eq!(game.world.block(2, 4, 0).unwrap().id, 0);
+    assert!(game.players[&id].phase == Phase::Spawned);
+    let variant = ItemStack {
+        id: 1,
+        count: 64,
+        data: 6,
+    };
+    game.container_slot(
+        id,
+        game::ContainerSlot {
+            window: 0,
+            slot: 0,
+            hotbar_hint: 0,
+            item: variant,
+        },
+        true,
+    );
+    game.place_block(
+        id,
+        game::BlockUse {
+            x: 2,
+            y: 3,
+            z: 0,
+            face: 1,
+            item: variant,
+            slot: 0,
+        },
+    );
+    assert_eq!(game.world.block(2, 4, 0).unwrap(), Block { id: 1, data: 6 });
+    game.world
+        .set_block(3, 4, 0, Block { id: 31, data: 1 })
+        .unwrap();
+    game.place_block(
+        id,
+        game::BlockUse {
+            x: 3,
+            y: 4,
+            z: 0,
+            face: 1,
+            item: variant,
+            slot: 0,
+        },
+    );
+    assert_eq!(game.world.block(3, 4, 0).unwrap(), Block { id: 1, data: 6 });
+    assert_eq!(game.world.block(3, 5, 0).unwrap().id, 0);
+    let helmet = ItemStack {
+        id: 310,
+        count: 1,
+        data: 0,
+    };
+    game.container_slot(
+        id,
+        game::ContainerSlot {
+            window: 0x78,
+            slot: 0,
+            hotbar_hint: 0,
+            item: helmet,
+        },
+        true,
+    );
+    assert_eq!(game.players[&id].armor[0], helmet);
+    game.input(
+        id,
+        ClientPacket::ArmorEquipment {
+            entity: 0,
+            slots: game.players[&id].armor,
+        },
+    );
+    game.container_slot(
+        id,
+        game::ContainerSlot {
+            window: 0x78,
+            slot: 0,
+            hotbar_hint: 0,
+            item: ItemStack::default(),
+        },
+        true,
+    );
+    assert_eq!(game.players[&id].armor, [ItemStack::default(); 4]);
     game.shutdown().unwrap();
 }
 #[test]
@@ -256,7 +369,7 @@ fn hotbar_window_cannot_inject_items_change_links_or_index_out_of_bounds() {
             10,
             1,
             ItemStack {
-                id: 264,
+                id: 510,
                 count: 64,
                 data: 0,
             },

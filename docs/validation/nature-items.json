@@ -1,0 +1,407 @@
+{
+  "observed_at_utc": "2026-10-15T07:47:21.377504+00:00",
+  "base_commit": "3c4680a587eeaf8cd86b469c2b03064630874b9b",
+  "result": "PARTIAL",
+  "implemented_scope_validation": "PASS",
+  "request_scope_completion": "PARTIAL",
+  "all_item_mechanics": "PARTIAL",
+  "scope": "nature-v1, ravinas abertas/subterrâneas, árvores/plantas, catálogo de 573 variantes e interações básicas/armadura; não é todo o gameplay",
+  "native": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_tests_passed": 180,
+    "python_unit_tests_passed": 34,
+    "ignored": 0,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "release": "PASS",
+    "sdk_wasm": "PASS",
+    "functional_smokes": "PASS",
+    "log_sha256": "a43b0668a494f9f1e3e73537fae03aa8864fcd511e5469e3b2a9142fea036627",
+    "server_sha256": "c6e624e1db4ef5cc64c0cb0d14a4c55d8cb6ae6ae44dc8313381efc6da2c2e55",
+    "catalog": {
+      "result": "PASS",
+      "announced_and_accepted_variants": 573,
+      "catalog_sha256": "c32300b7a40b717053158893d68fcc896081663f6d9a87fd0b7b4cc746a67aa6",
+      "wool_metadata_place": "PASS",
+      "plant_replacement_same_cell": "PASS",
+      "non_block_not_truncated_or_placed": "PASS",
+      "pending_mechanic_explicit": "PASS",
+      "armor_equip_mirror_remove": "PASS",
+      "all_item_mechanics": "PARTIAL",
+      "real_ios": "NOT VERIFIED"
+    },
+    "nature": {
+      "result": "PASS",
+      "fixtures": [
+        {
+          "kind": "spawn",
+          "result": "PASS",
+          "world_xz": [
+            0,
+            0
+          ],
+          "chunks": 25,
+          "height": 81,
+          "center_chunk_sha256": "918d60c429a429a9f2c1fb97c0f7b0668c82f0d98ba950bb74d4f4e910d2a6fa",
+          "all_25_columns_sha256": "5ee675e536218d67ba6b723c9eb02eb337130b54b8877c378262991f37a9c14e"
+        },
+        {
+          "kind": "tree",
+          "result": "PASS",
+          "world_xz": [
+            -1019,
+            -1013
+          ],
+          "chunks": 25,
+          "height": 72,
+          "center_chunk_sha256": "c70f5c6196338e9198709355585d468dc58f7d29c8160042d2fa183acb40c5de",
+          "all_25_columns_sha256": "c47b76fa157ef19ef35b34c83197bbb46c8ee0e58af0ddf4885d37e6f63f0f75"
+        },
+        {
+          "kind": "closed_ravine",
+          "result": "PASS",
+          "world_xz": [
+            -1024,
+            898
+          ],
+          "chunks": 25,
+          "height": 63,
+          "center_chunk_sha256": "30bb2dc24a0e8618220c72ee7a523133a70f10b8b6e38f4f48a1a1833dcea5c6",
+          "all_25_columns_sha256": "7e9d283b3ef84913ab58a91d32440335e922c5e70879bb4d896f872d9bf1180f"
+        },
+        {
+          "kind": "open_ravine",
+          "result": "PASS",
+          "world_xz": [
+            -849,
+            -309
+          ],
+          "chunks": 25,
+          "height": 53,
+          "center_chunk_sha256": "cbefb8327d608f71d3c95bafc9c14f18afffd3fe0823f42761a454d51fee83dd",
+          "all_25_columns_sha256": "7b68bbd37678de2c6067510a867f733b355a4c049a761e12debafa6b2690ee76"
+        }
+      ],
+      "real_ios": "NOT VERIFIED"
+    },
+    "previous_generators": [
+      {
+        "result": "PASS",
+        "generator": "terrain",
+        "terrain_25_chunks": "PASS",
+        "initial_25_chunk_columns_sha256": "e19423ac20deb17bcb0228d079e76dfedea01bff3389b3c7ef2aaa0b8f8d10fc",
+        "biome_ids_observed": [
+          1
+        ],
+        "surface_spawn": "PASS",
+        "block_overlay_restart": "PASS",
+        "untouched_seed_regeneration": "PASS",
+        "underground_content": null,
+        "underground_mining_restart": null,
+        "original_iphone_terrain": "NOT VERIFIED"
+      },
+      {
+        "result": "PASS",
+        "generator": "biomes",
+        "terrain_25_chunks": "PASS",
+        "initial_25_chunk_columns_sha256": "7452ac8ee66ac9e30e0051e8ee6b457db44cd1c9bc41b87d432e4c86831569dc",
+        "biome_ids_observed": [
+          3
+        ],
+        "surface_spawn": "PASS",
+        "block_overlay_restart": "PASS",
+        "untouched_seed_regeneration": "PASS",
+        "underground_content": null,
+        "underground_mining_restart": null,
+        "original_iphone_terrain": "NOT VERIFIED"
+      },
+      {
+        "result": "PASS",
+        "generator": "underground",
+        "terrain_25_chunks": "PASS",
+        "initial_25_chunk_columns_sha256": "15b456c590c1ea2ab5c9ac5e0f1f85072e1a138649700f126eefcd83e78e7b15",
+        "biome_ids_observed": [
+          3
+        ],
+        "surface_spawn": "PASS",
+        "block_overlay_restart": "PASS",
+        "untouched_seed_regeneration": "PASS",
+        "underground_content": {
+          "cave_blocks": 25082,
+          "ore_counts": {
+            "56": 151,
+            "21": 332,
+            "14": 564,
+            "73": 448,
+            "15": 3454,
+            "16": 4666
+          }
+        },
+        "underground_mining_restart": {
+          "ore_block_id": 16,
+          "position": [
+            4,
+            70,
+            1
+          ],
+          "shaft_xz": [
+            3,
+            1
+          ],
+          "shaft_min_y": 70,
+          "shaft_max_y": 81,
+          "break_effect": "PASS",
+          "movement_without_correction": "PASS"
+        },
+        "original_iphone_terrain": "NOT VERIFIED"
+      }
+    ],
+    "final_landmark_golden_check": {
+      "result": "PASS",
+      "fixtures": [
+        {
+          "kind": "spawn",
+          "result": "PASS",
+          "world_xz": [
+            0,
+            0
+          ],
+          "chunks": 25,
+          "height": 81,
+          "center_chunk_sha256": "918d60c429a429a9f2c1fb97c0f7b0668c82f0d98ba950bb74d4f4e910d2a6fa",
+          "all_25_columns_sha256": "5ee675e536218d67ba6b723c9eb02eb337130b54b8877c378262991f37a9c14e"
+        },
+        {
+          "kind": "tree",
+          "result": "PASS",
+          "world_xz": [
+            -1019,
+            -1013
+          ],
+          "chunks": 25,
+          "height": 72,
+          "center_chunk_sha256": "c70f5c6196338e9198709355585d468dc58f7d29c8160042d2fa183acb40c5de",
+          "all_25_columns_sha256": "c47b76fa157ef19ef35b34c83197bbb46c8ee0e58af0ddf4885d37e6f63f0f75"
+        },
+        {
+          "kind": "closed_ravine",
+          "result": "PASS",
+          "world_xz": [
+            -1024,
+            898
+          ],
+          "chunks": 25,
+          "height": 63,
+          "center_chunk_sha256": "30bb2dc24a0e8618220c72ee7a523133a70f10b8b6e38f4f48a1a1833dcea5c6",
+          "all_25_columns_sha256": "7e9d283b3ef84913ab58a91d32440335e922c5e70879bb4d896f872d9bf1180f"
+        },
+        {
+          "kind": "open_ravine",
+          "result": "PASS",
+          "world_xz": [
+            -849,
+            -309
+          ],
+          "chunks": 25,
+          "height": 53,
+          "center_chunk_sha256": "cbefb8327d608f71d3c95bafc9c14f18afffd3fe0823f42761a454d51fee83dd",
+          "all_25_columns_sha256": "7b68bbd37678de2c6067510a867f733b355a4c049a761e12debafa6b2690ee76"
+        }
+      ],
+      "real_ios": "NOT VERIFIED"
+    },
+    "final_landmark_golden_exit_code": 0
+  },
+  "docker": {
+    "image": "aetheris-enterprise:nature",
+    "image_id": "sha256:62c22bc9b7b171671cfefe4e3774fee94ea27294867bd8ee7efc62f4e07a9db9",
+    "checks": [
+      {
+        "container": "Docker default",
+        "mode": "trusted",
+        "generator": "flat",
+        "world_generation_golden": "N/A",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "mode": "trusted",
+        "generator": "flat",
+        "world_generation_golden": "N/A",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "mode": "legacy_local",
+        "generator": "flat",
+        "world_generation_golden": "N/A",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "terrain",
+        "world_generation_golden": "PASS",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "biomes",
+        "world_generation_golden": "PASS",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "underground",
+        "world_generation_golden": "PASS",
+        "underground_content": {
+          "cave_blocks": 25082,
+          "ore_counts": {
+            "56": 151,
+            "21": 332,
+            "14": 564,
+            "73": 448,
+            "15": 3454,
+            "16": 4666
+          }
+        },
+        "underground_mining": {
+          "ore_block_id": 16,
+          "position": [
+            4,
+            70,
+            1
+          ],
+          "shaft_xz": [
+            3,
+            1
+          ],
+          "shaft_min_y": 70,
+          "shaft_max_y": 81,
+          "break_effect": "PASS",
+          "movement_without_correction": "PASS"
+        },
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "nature",
+        "world_generation_golden": "PASS",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      }
+    ],
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "panel_wings": "NOT VERIFIED",
+    "real_mcpe_client": "NOT VERIFIED"
+  },
+  "benchmark": "../benchmarks/nature-generation.json",
+  "resolved_validation_changes": [
+    "Fixture negativa agora usa ID 510; diamante 264 e metadata de stone passaram a ser válidos no catálogo. Slot de armadura negativo usa tipo incompatível; equipar correto tem teste positivo.",
+    "Clippy: módulos novos ajustados para is_multiple_of, sem suprimir lints.",
+    "Limite de balde vazio corrigido para 1 após conferir a referência histórica; nova execução completa de checks.",
+    "Colocação sobre grama alta substitui a planta na mesma célula; teste de simulação e UDP adicionados, nova execução completa de checks."
+  ],
+  "limitations": [
+    "Pedido confirmado de todas as mecânicas dos itens: PARTIAL, matriz em docs/gameplay/ITEMS.md",
+    "Crafting/fundição/NBT, survival/saúde/fome/consumo, desgaste/drops/defesa, poções/projéteis, veículos/mobs, redstone/pistões, GUI/transações, líquidos/luz e inventário persistente: NOT IMPLEMENTED",
+    "Árvores: carvalho/bétula estáticos, sem crescimento/decay/drops",
+    "Cliente original iPhone/Windows com estas alterações: NOT VERIFIED; teste adiado pelo operador",
+    "Formas/orientações/conexões de todos os blocos: PARTIAL; colocação de blocos conectados sem regra própria recusada",
+    "Pico de RSS, TPS sob exploração concorrente, densidade e baseline PocketMine: NOT MEASURED",
+    "Wings real, Windows nativo e release comercial: NOT VERIFIED"
+  ]
+}

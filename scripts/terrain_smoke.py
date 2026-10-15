@@ -20,6 +20,7 @@ GOLDEN_COLUMNS = {
     "terrain": "e19423ac20deb17bcb0228d079e76dfedea01bff3389b3c7ef2aaa0b8f8d10fc",
     "biomes": "7452ac8ee66ac9e30e0051e8ee6b457db44cd1c9bc41b87d432e4c86831569dc",
     "underground": "15b456c590c1ea2ab5c9ac5e0f1f85072e1a138649700f126eefcd83e78e7b15",
+    "nature": "5ee675e536218d67ba6b723c9eb02eb337130b54b8877c378262991f37a9c14e",
 }
 
 ORE_HEIGHTS = {56:(5,15),21:(5,31),14:(5,31),73:(5,15),15:(5,63),16:(5,96)}

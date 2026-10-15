@@ -23,7 +23,7 @@ Pacote MovePlayer modo 1/2 coincidente é tratado como confirmação no servidor
 
 ## Blocos e partículas
 
-StartBreak é aviso validado por alcance/chunk, e RemoveBlock confirma a mutação. Só a mutação consome crédito de ação. Colocação compara a AABB real com o volume do bloco; recusas por sobreposição/quota restauram o bloco autoritativo no cliente. Alcance e catálogo continuam validados. O catálogo permanece com nove blocos, sem crafting/inventário survival.
+StartBreak é aviso validado por alcance/chunk, e RemoveBlock confirma a mutação. Só a mutação consome crédito de ação. Colocação compara a AABB real com o volume do bloco; recusas por sobreposição/quota restauram o bloco autoritativo no cliente. Alcance e catálogo continuam validados. O [catálogo](ITEMS.md) agora anuncia 573 variantes históricas, com pilhas e armadura por slot. Blocos simples e variantes têm colocação; itens sem mecânica não viram blocos por truncamento de ID e recebem aviso/restauração. Todas as mecânicas de itens continuam PARTIAL, sem crafting/inventário survival.
 
 Quebra transmite UpdateBlock + LevelEvent 2001 em um único batch pequeno (menos de 64 bytes antes de comprimir), evitando ACKs separados e mantendo a ordem. A compactação desse payload fixo é limitada; chunks continuam no worker. Somente observadores que receberam o chunk recebem mudanças. Streaming recebe atualização sem partículas; spawned recebe ambos. Cancelamento/air/bedrock não emitem efeito de quebra.
 

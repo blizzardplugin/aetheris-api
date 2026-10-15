@@ -32,7 +32,7 @@ bash scripts/check.sh
 
 O cliente sintético usa cryptography somente nos testes; o motor não depende de Python. Verifica assinatura inválida, spawn de 25 chunks, chat/comando WASM, autoridade de movimento, blocos, disconnect e recuperação após novo processo. Testes do cliente original são um marco separado.
 
-Reconexão local e presença das partículas foram confirmadas pelo operador; movimento e atrasos de interação motivaram as correções atuais, ainda pendentes de reteste no iPhone. O [guia de gameplay](docs/gameplay/CREATIVE.md) descreve orçamentos por tempo monotônico e limites. O gerador opcional [terrain](docs/world/TERRAIN.md) cria relevo próprio por seed para outro mundo, preservando o flat existente. Não reproduz a geração vanilla completa.
+Reconexão local e presença das partículas foram confirmadas pelo operador; movimento e atrasos de interação motivaram as correções atuais, ainda pendentes de reteste no iPhone. O [guia de gameplay](docs/gameplay/CREATIVE.md) descreve orçamentos por tempo monotônico e limites. Os geradores opcionais [terrain](docs/world/TERRAIN.md) e [biomes](docs/world/BIOMES.md) criam relevo próprio por seed em outro mundo, preservando o flat existente. `biomes` acrescenta planícies, regiões de floresta sem árvores, desertos e montanhas; não reproduz a geração vanilla completa.
 
 O [procedimento do cliente original](docs/compatibility/ORIGINAL_CLIENT.md) inclui relay UDP sanitizado. A captura registra fases/IDs, sem JWT, skin ou conteúdo de chat, e exige confirmação visual/manual para aceitar compatibilidade.
 

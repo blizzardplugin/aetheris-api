@@ -1,0 +1,175 @@
+{
+  "observed_at_utc": "2026-10-15T06:37:59.600060+00:00",
+  "base_commit": "191f1ccc54e10c6763040d6a8228d635dfac3700",
+  "result": "PASS",
+  "scope": "biomes-v1: terreno, quatro regiões de bioma e superfícies; sem população ou líquidos",
+  "native": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_tests_passed": 165,
+    "python_unit_tests_passed": 34,
+    "ignored": 0,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "release": "PASS",
+    "sdk_wasm": "PASS",
+    "functional_smokes": "PASS",
+    "log_sha256": "ec79c76083e17bacd8ee0c53dc89fe52ea63f39ce7c49688cb688529a27866d5",
+    "server_sha256": "9f7bba094b742b3cc8dbb9c03ad09628bb76dea4d7dfc245234fb34212613c2d",
+    "additional_final_golden_smoke": "PASS",
+    "world_generators": [
+      {
+        "result": "PASS",
+        "generator": "terrain",
+        "terrain_25_chunks": "PASS",
+        "initial_25_chunk_columns_sha256": "e19423ac20deb17bcb0228d079e76dfedea01bff3389b3c7ef2aaa0b8f8d10fc",
+        "biome_ids_observed": [
+          1
+        ],
+        "surface_spawn": "PASS",
+        "block_overlay_restart": "PASS",
+        "untouched_seed_regeneration": "PASS",
+        "original_iphone_terrain": "NOT VERIFIED"
+      },
+      {
+        "result": "PASS",
+        "generator": "biomes",
+        "terrain_25_chunks": "PASS",
+        "initial_25_chunk_columns_sha256": "7452ac8ee66ac9e30e0051e8ee6b457db44cd1c9bc41b87d432e4c86831569dc",
+        "biome_ids_observed": [
+          3
+        ],
+        "surface_spawn": "PASS",
+        "block_overlay_restart": "PASS",
+        "untouched_seed_regeneration": "PASS",
+        "original_iphone_terrain": "NOT VERIFIED"
+      }
+    ]
+  },
+  "existing_terrain_unchanged": {
+    "result": "PASS",
+    "previous_server_sha256": "8e1967cff905d7dc4d06ca58d4cf747c68b2423df562d3cc983970e912581518",
+    "previous_release": [
+      {
+        "result": "PASS",
+        "generator": "terrain",
+        "terrain_25_chunks": "PASS",
+        "initial_25_chunk_columns_sha256": "e19423ac20deb17bcb0228d079e76dfedea01bff3389b3c7ef2aaa0b8f8d10fc",
+        "biome_ids_observed": [
+          1
+        ],
+        "surface_spawn": "PASS",
+        "block_overlay_restart": "PASS",
+        "untouched_seed_regeneration": "PASS",
+        "original_iphone_terrain": "NOT VERIFIED"
+      }
+    ]
+  },
+  "docker": {
+    "image": "aetheris-enterprise:biomes",
+    "image_id": "sha256:0ab57f1ee4548415bda2f82fdc38db82257a455045800db0955240b9bdaf772a",
+    "checks": [
+      {
+        "container": "Docker default",
+        "mode": "trusted",
+        "generator": "flat",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "mode": "trusted",
+        "generator": "flat",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "mode": "legacy_local",
+        "generator": "flat",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "terrain",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "biomes",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      }
+    ],
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "panel_wings": "NOT VERIFIED",
+    "real_mcpe_client": "NOT VERIFIED"
+  },
+  "benchmark": "../benchmarks/biomes-generation.json",
+  "resolved_validation_failures": [
+    "Clippy rejeitou chunks_exact(4) no novo exemplo; substituído por as_chunks::<4>().0 e verificação completa refeita com sucesso."
+  ],
+  "limitations": [
+    "biomes-v1 no cliente original iOS: NOT VERIFIED",
+    "árvores, vegetação, líquidos, cavernas, minérios e estruturas: NOT STARTED neste gerador",
+    "propagação completa de luz e gravidade de areia: NOT IMPLEMENTED",
+    "catálogo criativo e mecânicas dos blocos não ampliados nesta entrega",
+    "Wings real, Windows nativo e release comercial: NOT VERIFIED",
+    "TPS sob exploração concorrente, pico de RSS e comparação PocketMine: NOT MEASURED"
+  ]
+}

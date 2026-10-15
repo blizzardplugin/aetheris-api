@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 pub(crate) enum Source {
     Flat,
     Terrain(aetheris_world::terrain::TerrainGenerator),
+    Biomes(aetheris_world::biomes::BiomeGenerator),
     Anvil(PathBuf),
     Leveldb(aetheris_leveldb::Database),
 }
@@ -43,6 +44,10 @@ impl Source {
                     Self::Terrain(aetheris_world::terrain::TerrainGenerator::new(config.seed)),
                     "terrain-v1".into(),
                 ),
+                WorldGenerator::Biomes => (
+                    Self::Biomes(aetheris_world::biomes::BiomeGenerator::new(config.seed)),
+                    "biomes-v1".into(),
+                ),
             });
         };
         let root =
@@ -67,6 +72,7 @@ impl Source {
         match self {
             Self::Flat => Ok(Chunk::flat(pos)),
             Self::Terrain(generator) => Ok(generator.generate(pos)),
+            Self::Biomes(generator) => Ok(generator.generate(pos)),
             Self::Anvil(root) => {
                 let rx = pos.x.div_euclid(32);
                 let rz = pos.z.div_euclid(32);
@@ -95,6 +101,43 @@ impl Source {
 mod tests {
     use super::*;
     use aetheris_core::config::WorldSourceConfig;
+    #[test]
+    fn generator_identities_never_mix_existing_worlds_or_change_metadata() {
+        for (generator, identity) in [
+            (WorldGenerator::Flat, "flat-v1"),
+            (WorldGenerator::Terrain, "terrain-v1"),
+            (WorldGenerator::Biomes, "biomes-v1"),
+        ] {
+            let temp = tempfile::tempdir().unwrap();
+            drop(
+                aetheris_storage::ChunkStore::open_with_generator(temp.path(), 12345, identity)
+                    .unwrap(),
+            );
+            let before = std::fs::read(temp.path().join("world.toml")).unwrap();
+            for selected in [
+                WorldGenerator::Flat,
+                WorldGenerator::Terrain,
+                WorldGenerator::Biomes,
+            ] {
+                let config = WorldConfig {
+                    generator: selected,
+                    seed: 12345,
+                    ..WorldConfig::default()
+                };
+                let (_, selected_identity) = Source::open(&config).unwrap();
+                let opened = aetheris_storage::ChunkStore::open_with_generator(
+                    temp.path(),
+                    12345,
+                    &selected_identity,
+                );
+                assert_eq!(opened.is_ok(), selected == generator);
+                assert_eq!(
+                    std::fs::read(temp.path().join("world.toml")).unwrap(),
+                    before
+                );
+            }
+        }
+    }
     #[test]
     fn changing_generator_never_reuses_or_rewrites_an_existing_flat_world() {
         let temp = tempfile::tempdir().unwrap();

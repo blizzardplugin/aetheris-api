@@ -1,5 +1,6 @@
 //! Chunks columns MCPE 0.15, cache LRU limitado e estado de bloco autoritativo.
 use std::collections::BTreeMap;
+pub mod biomes;
 pub mod terrain;
 /// Altura histórica de MCPE 0.15.10.
 pub const HEIGHT: usize = 128;

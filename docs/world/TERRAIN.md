@@ -1,5 +1,7 @@
 # Relevo próprio por seed — terrain-v1
 
+Para biomas e superfícies variadas, há a opção separada [biomes-v1](BIOMES.md). `terrain` mantém seu algoritmo e seus mundos existentes.
+
 Geração de colinas independente em Rust, com interpolação inteira e quatro escalas de ruído. Seed e coordenadas globais determinam o resultado, inclusive em chunks negativos. Não reproduz o gerador normal vanilla do Minecraft PE. Alturas de superfície limitadas a 32..96 numa coluna histórica de 128 blocos.
 
 O terreno contém bedrock, stone, três camadas de dirt e grass. Mantém heightmap, skylight vertical e cor de bioma fixa. Não gera água, biomas variados, árvores, cavernas, minérios, mobs ou estruturas; não implementa propagação completa de luz. Não apresentar isso como geração vanilla completa.

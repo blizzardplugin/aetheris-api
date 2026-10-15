@@ -2,6 +2,18 @@
 
 Continuação de 14/10/2026 sobre `d51bcbf877715b8af9e18f61749b3272762c37be`, com publicação no GitHub autorizada pelo operador. Engenharia brasileira. Desempenho sem fronteiras. Implementação Rust independente, sem executar/copiar PHP. O workspace agora contém 20 crates/apps reais; SDK guest e seu plugin Rust são dois pacotes separados, compilados para wasm32-unknown-unknown.
 
+## Biomas e superfícies — 15/10/2026
+
+**COMPLETE / VERIFIED sintético para este escopo:** novo gerador opcional `biomes-v1`, com campos inteiros de temperatura/umidade/relevo, quatro regiões (planície, floresta sem árvores, deserto, montanhas), areia/arenito/pedra/grama/terra, ID/cor de bioma por coluna, heightmap/skylight vertical e spawn na superfície. Código em crates/aetheris-world/src/biomes.rs, seleção de fonte no worker e preset config/biomes.toml. O padrão permanece flat; terrain-v1 e caminhos antigos não mudam. Teste cruza as três identidades e recusa misturas sem reescrever metadados. Os 25 chunks terrain do release 191f1cc e do novo release têm exatamente o mesmo SHA-256 descomprimido.
+
+**VALIDAÇÃO PASS:** scripts/check.sh, fmt, Clippy estrito, **165 testes Rust / 34 Python**, release, SDK e smokes. Testes de quatro biomas/camadas/skylight, seeds/ordem/coordenadas negativas/extremas/fronteiras; UDP com 25 chunks por gerador, spawn, blocos, golden e persistência após restart. Fixture golden final executada novamente após a suíte. Docker PASS em cinco cenários, 512 MiB/2 CPUs: flat trusted/default, flat trusted/launcher, flat legacy_local/launcher, terrain legacy_local/default e biomes legacy_local/default, incluindo inventário, movimento, efeito de quebra, reconexão, Lua/CLI e shutdown. Evidência: [biomes.json](validation/biomes.json).
+
+**MEDIÇÃO REAL:** 256 amostras por algoritmo, seed 12345, uma thread release, oito aquecimentos. biomes-v1: p50 0,099 ms, p95 0,254 ms e p99 0,365 ms por buffer, sem compressão/rede/disco. Hardware compartilhado, sem compilação concorrente na medição final. Isso não mede capacidade de jogadores/TPS. Condições e dados: [BIOMES.md](benchmarks/BIOMES.md).
+
+**PARTIAL / NOT VERIFIED original:** aparência e exploração no iPhone do novo gerador; cores são discretas e iluminação somente vertical. Floresta indica bioma, não árvores. Gravidade de areia, população, água, cavernas, minérios e estruturas não foram implementados. Catálogo criativo continua limitado. Não declarar normal vanilla ou survival completos.
+
+**RETOMADA EXATA:** seguir [BIOMES.md](world/BIOMES.md) no Windows: uma build pelo cache, editar apenas `[world]` do TOML montado para OUTRO diretório com generator="biomes" e spawn_on_surface=true, preservar legacy_local/volume e recriar uma vez. Retestar andar/pular/voar, entrar/sair e colocar/quebrar. Próximo marco de geração: cavernas/minérios por altitude com iluminação/spawn testados; depois árvores/vegetação com fronteiras determinísticas e, com física adequada, líquidos/estruturas. Mudanças incompatíveis exigem nova identidade de algoritmo; não alterar biomes-v1 silenciosamente.
+
 ## Entrega consolidada: movimento, interação e relevo — 15/10/2026
 
 **CONFIRMAÇÃO DO OPERADOR:** após ativar legacy_local e health healthy, relatou “tudo ok” em resposta ao teste de reconexão; partículas agora aparecem. Relatou teleporte/travamento tanto ao andar/pular quanto voar e atrasos intermitentes em quebra/colocação. Não é aprovação de estabilidade prolongada ou compatibilidade integral.

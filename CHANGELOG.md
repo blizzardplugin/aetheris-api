@@ -2,6 +2,8 @@
 
 ## 0.1.0 — em desenvolvimento
 
+Gerador opcional biomes-v1: clima/relevo determinísticos, planícies, regiões de floresta sem árvores, desertos com areia/arenito e montanhas com pedra exposta. IDs/cores históricos, heightmap, skylight vertical e spawn na superfície; configurações e identidades separadas preservam flat-v1/terrain-v1. Testes de camadas, fronteiras, seeds, ordem e metadados; integração UDP/restart e microbenchmark reproduzível de geração. Árvores, água, cavernas, minérios e estruturas ainda pendentes; teste visual original do novo gerador ainda não realizado.
+
 ES384, mundo plano/chunks, jogadores, movimento/chat/comandos, nove blocos criativos, persistência .aech, eventos canceláveis, WASM limitado, logging não bloqueante, Docker e launcher Pterodactyl testáveis. Cliente sintético chega ao mundo e recupera blocos após reinício. Entrada/colocação/quebra no iPhone confirmadas pelo operador em 15/10/2026; compatibilidade integral e release comercial ainda não aprovadas.
 
 Continuação: cinco eventos de gameplay WASM, snapshots/handles/cotas compartilhadas e plugin example-events; PlayerAction/PlayerInput/Animate históricos, metadata de flags e correção de AdventureSettings. Roteamento de diagnósticos de plugins separado das respostas ao jogador, orçamento de movimento calculado sobre a posição final dos listeners. Relay/captura sanitizada e procedimento de aceitação do cliente original. Licenciamento ES384 offline com cache/UUID/grace/revogação e CLI operacional.

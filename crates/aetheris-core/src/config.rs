@@ -110,7 +110,7 @@ pub struct WorldConfig {
     pub view_distance: u8,
     /// Limite de chunks entregues por jogador/tick.
     pub chunks_per_tick: usize,
-    /// Seed do mundo plano determinístico.
+    /// Seed vinculada ao algoritmo versionado nos metadados do mundo.
     pub seed: i32,
     /// Gerador próprio para chunks novos; padrão preserva mundos planos existentes.
     pub generator: WorldGenerator,
@@ -130,6 +130,8 @@ pub enum WorldGenerator {
     Flat,
     /// Colinas por seed, sem equivalência com geração vanilla.
     Terrain,
+    /// Biomas e superfícies próprios, sem vegetação ou equivalência vanilla.
+    Biomes,
 }
 /// Formato de origem; não há detecção pelo nome do diretório.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -374,6 +376,20 @@ mod tests {
             path: "example".into(),
         });
         assert!(config.validate().is_err());
+    }
+    #[test]
+    fn biomes_is_opt_in_and_cannot_replace_a_historical_source() {
+        let mut config: Config =
+            toml::from_str(include_str!("../../../config/biomes.toml")).unwrap();
+        config.validate().unwrap();
+        assert_eq!(config.world.generator, WorldGenerator::Biomes);
+        assert_eq!(WorldConfig::default().generator, WorldGenerator::Flat);
+        config.world.source = Some(WorldSourceConfig {
+            format: WorldSourceFormat::Leveldb,
+            path: "snapshot".into(),
+        });
+        assert!(config.validate().is_err());
+        assert!(toml::from_str::<WorldConfig>("generator = \"normal\"").is_err());
     }
     #[test]
     fn legacy_local_requires_an_explicit_mode_and_never_changes_the_default() {

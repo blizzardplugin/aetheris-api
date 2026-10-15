@@ -19,7 +19,7 @@ impl TerrainGenerator {
         value = (value ^ (value >> 27)).wrapping_mul(0x94d049bb133111eb);
         ((value ^ (value >> 31)) >> 48) as i64 - 32768
     }
-    fn noise(&self, x: i64, z: i64, scale: i64) -> i64 {
+    pub(crate) fn noise(&self, x: i64, z: i64, scale: i64) -> i64 {
         fn smooth(t: i64) -> i64 {
             t * t * (3 * Q - 2 * t) / (Q * Q)
         }

@@ -1,0 +1,91 @@
+{
+  "observed_at_utc": "2026-10-15T06:37:00.972666+00:00",
+  "base_commit": "191f1ccc54e10c6763040d6a8228d635dfac3700",
+  "result": "MEASURED",
+  "command": "cargo run --locked --release -p aetheris-world --example generation_bench",
+  "conditions": {
+    "seed": 12345,
+    "samples_per_generator": 256,
+    "warmup_per_generator": 8,
+    "threads": 1,
+    "chunk_coordinates": "x=((i%16)-8)*16; z=((i/16)-8)*16; i=0..255 (divisão inteira)",
+    "timed": "alocação e geração do buffer; exclui checksum, desalocação, compressão, disco e rede",
+    "payload_bytes_per_chunk": 83204,
+    "concurrent_task_compilations": false,
+    "exclusive_hardware": false
+  },
+  "environment": {
+    "platform": "Linux-6.18.44-x86_64-with-glibc2.41",
+    "cpu_count": 5,
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "cpu_max": "400000 100000",
+    "memory_max": "34359738368"
+  },
+  "sha256": {
+    "example_binary": "6c4b2b9b0b28201e25d729c38045f8e18507e5e864d1f2454ae2667859e370e3",
+    "biomes_source": "91e01fffbfb57574f18b5cfd8804023a6c549aa3ac5c3ea1d40bcc51a4a4a960",
+    "native_server": "9f7bba094b742b3cc8dbb9c03ad09628bb76dea4d7dfc245234fb34212613c2d",
+    "biomes_config": "2370f3aaf7ba5801d05783159cedffa7d418b96f2dd1cb009823b7498075f489"
+  },
+  "measurements": [
+    {
+      "generator": "flat-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.064778,
+      "p95_ms": 0.15297100000000002,
+      "p99_ms": 0.293522,
+      "chunks_per_second": 12248.535414869863,
+      "biome_columns": [
+        0,
+        65536,
+        0,
+        0,
+        0
+      ],
+      "checksum": 16732999100978888704
+    },
+    {
+      "generator": "terrain-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.08676,
+      "p95_ms": 0.19863899999999998,
+      "p99_ms": 0.508786,
+      "chunks_per_second": 8458.868504080498,
+      "biome_columns": [
+        0,
+        65536,
+        0,
+        0,
+        0
+      ],
+      "checksum": 5511127510704474656
+    },
+    {
+      "generator": "biomes-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.099439,
+      "p95_ms": 0.254313,
+      "p99_ms": 0.364588,
+      "chunks_per_second": 7710.517302220109,
+      "biome_columns": [
+        0,
+        16845,
+        9751,
+        14644,
+        24296
+      ],
+      "checksum": 8267682424186412219
+    }
+  ],
+  "not_measured": [
+    "RSS máximo da geração",
+    "p95 de entrada de jogador",
+    "TPS sob exploração concorrente",
+    "Wi-Fi/Windows/iPhone",
+    "densidade multi-instância",
+    "comparação PocketMine"
+  ]
+}

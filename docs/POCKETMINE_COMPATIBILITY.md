@@ -17,13 +17,13 @@ PHP não é carregado. Não existe compatibilidade binária, textual ou total co
 | CommandMap / Command / CommandSender | register_command / on_command | PARTIAL; console sem argumentos/sender; sem CommandMap público |
 | ServerScheduler / Task / PluginTask | TaskScheduler::schedule/run_due/cancel_owner | PARTIAL; ticks nativos limitados, sem import de scheduler WASM |
 | Logger | aetheris.log / tracing JSON | VERIFIED; texto limitado, saída de console |
-| Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/terrain/Anvil/LevelDB, snapshots Player/World, sem hierarquia PHP nem mobs |
+| Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/terrain/biomes/Anvil/LevelDB, snapshots Player/World, sem hierarquia PHP nem mobs |
 | Block / Item / Inventory | Block, ItemStack, inventário de 36 slots / hotbar legada | PARTIAL; nove blocos criativos, propostas ContainerSetSlot, espelho de hotbar 0x7a, correção autoritativa e slots auxiliares; sem crafting/NBT arbitrário |
 | Permission / PermissionAttachment | capacidades de plugin | Conceito distinto; permissões de jogador NOT STARTED |
 | PlayerJoin/Quit/Chat/Move/CommandEvent | GameEvents nativos; on_event para Chat/Move/Command | PARTIAL; cancelamento síncrono WASM com snapshots/PlayerHandle; Join/Quit somente nativos |
 | PlayerDeathEvent / EntityDamage / InventoryTransaction | ausente | NOT STARTED; PvP/dano/crafting não implementados |
 | BlockBreak/Place | BlockBreakEvent / BlockPlaceEvent / on_event kinds 2/3 | PARTIAL; cancelamento nativo/WASM antes da mutação; snapshots limitados sem setters de World |
-| Geração de mundo | Chunk::flat / TerrainGenerator | PARTIAL; relevo próprio por seed, spawn na superfície; sem reprodução vanilla, água/cavernas/árvores/minérios |
+| Geração de mundo | Chunk::flat / TerrainGenerator / BiomeGenerator | PARTIAL; relevo e quatro biomas próprios por seed, superfícies e spawn; sem reprodução vanilla, água/cavernas/árvores/minérios |
 | Transmissão de chunks | FullChunkData columns 128 de altura | VERIFIED sintético; mundo acessado no iPhone segundo relato manual, sem certificação de todas as variantes |
 | Anvil / LevelDB | ChunkStore .aech, Region Anvil e Database LevelDB read-only | PARTIAL: fontes Anvil/LevelDB históricas com overlay .aech; snapshot parado, limites e recursos rejeitados explícitos |
 | Plugins Lua/PHP | LuaManager/worker isolado; PHP ausente | PARTIAL: comandos/tick assíncrono Lua Linux; sem eventos canceláveis Lua, PHP incompatível |
@@ -49,10 +49,10 @@ Os nomes abaixo incluem métodos de diferentes tipos; não implicam que façam p
 | aetheris-events | `BlockBreakEvent`, `BlockPlaceEvent`, `DispatchReport`, `Event`, `EventManager`, `ListenerId`, `ListenerLimit`, `PlayerChatEvent`, `PlayerCommandEvent`, `PlayerJoinEvent`, `PlayerMoveEvent`, `PlayerQuitEvent`, `ServerTickEvent`, `dispatch`, `new`, `register`, `remove`, `remove_owner` |
 | aetheris-scheduler | `ScheduleError`, `TaskId`, `TaskScheduler`, `cancel`, `cancel_owner`, `clear`, `new`, `run_due`, `schedule` |
 | aetheris-auth | `AuthError`, `Authenticator`, `Identity`, `IdentityAuthority`, `new`, `verify` |
-| aetheris-world | `BLOCKS`, `Block`, `CACHE_ENTRY_BYTES`, `COLUMNS_BYTES`, `Chunk`, `ChunkPos`, `HEIGHT`, `TerrainGenerator`, `World`, `WorldError`, `block`, `capacity`, `chunk`, `columns`, `contains`, `dirty`, `flat`, `from_block`, `from_columns`, `generate`, `highest_block`, `insert`, `loaded`, `local`, `mark_saved`, `new`, `position`, `revision`, `set_block`, `snapshot`, `surface_height`, `view_chunks` |
+| aetheris-world | `BLOCKS`, `Biome`, `BiomeGenerator`, `Block`, `CACHE_ENTRY_BYTES`, `COLUMNS_BYTES`, `Chunk`, `ChunkPos`, `HEIGHT`, `Surface`, `TerrainGenerator`, `World`, `WorldError`, `block`, `capacity`, `chunk`, `columns`, `contains`, `dirty`, `flat`, `from_block`, `from_columns`, `generate`, `highest_block`, `id`, `insert`, `loaded`, `local`, `mark_saved`, `new`, `position`, `revision`, `set_block`, `snapshot`, `surface`, `surface_height`, `view_chunks` |
 | aetheris-game | `EYE_HEIGHT`, `Game`, `GameError`, `GameEvents`, `PlayerCommand`, `block`, `drain_commands`, `healthy`, `install_plugins`, `load`, `loaded_chunks`, `lua_active_count`, `lua_command`, `new`, `online`, `open`, `permits`, `player_position`, `plugin_manager`, `refill`, `reply`, `shutdown`, `spend`, `start`, `tick` |
 | aetheris-anvil | `AnvilError`, `ChunkMetadata`, `ImportedChunk`, `MAX_COMPRESSED_BYTES`, `MAX_DECOMPRESSED_BYTES`, `MAX_REGION_BYTES`, `Region`, `open`, `read_chunk` |
 | aetheris-leveldb | `Database`, `LevelDbError`, `MAX_RECORD_BYTES`, `byte`, `bytes`, `empty`, `get`, `level`, `new`, `open`, `read_chunk`, `remaining`, `take`, `u32`, `u64`, `varint` |
 | aetheris-plugin-lua | `LuaError`, `LuaManager`, `MAX_IPC_BYTES`, `Output`, `Request`, `Response`, `active_count`, `command`, `command_names`, `drain`, `load`, `shutdown`, `take_dropped_outputs`, `tick` |
 
-Fingerprint SHA-256 das fontes de contrato: `899043473b44795199440b39439ca1ed422135614b384461fe35f56fce96ad43`.
+Fingerprint SHA-256 das fontes de contrato: `d76eb28989977768d74ba0d30b08f8f5377b08e18fc0be6be3d2ee4a796e6f64`.

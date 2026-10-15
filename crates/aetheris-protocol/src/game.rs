@@ -602,6 +602,24 @@ pub fn update_block(x: i32, y: u8, z: i32, id: u8, data: u8) -> Vec<u8> {
     out.extend([y, id, 0x30 | (data & 15)]);
     out
 }
+/// Evento histórico que reproduz partículas e som da destruição de um bloco.
+/// O material pertence ao bloco anterior à mutação, com metadata em bits 12..15.
+pub fn block_break_effect(x: i32, y: u8, z: i32, id: u8, data: u8) -> Vec<u8> {
+    const PARTICLE_DESTROY: u16 = 2001;
+    let mut out = Vec::with_capacity(19);
+    out.push(0x16);
+    out.extend(PARTICLE_DESTROY.to_be_bytes());
+    put_position(
+        &mut out,
+        Position {
+            x: x as f32 + 0.5,
+            y: y as f32 + 0.5,
+            z: z as f32 + 0.5,
+        },
+    );
+    out.extend((i32::from(id) | (i32::from(data & 15) << 12)).to_be_bytes());
+    out
+}
 /// Estado auxiliar inicial: tempo, spawn, saúde, dificuldade e modo criativo.
 pub fn initial_state(position: Position) -> Vec<Vec<u8>> {
     let mut time = vec![8];
@@ -745,6 +763,21 @@ pub fn remove_entity(entity: u64) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn destroy_block_event_uses_historical_big_endian_layout_and_material() {
+        assert_eq!(
+            block_break_effect(-2, 127, 2, 5, 3),
+            vec![
+                0x16, 0x07, 0xd1, 0xbf, 0xc0, 0, 0, 0x42, 0xff, 0, 0, 0x40, 0x20, 0, 0, 0, 0, 0x30,
+                5,
+            ]
+        );
+        // Metadata usa somente o nibble histórico, sem contaminar o identificador.
+        assert_eq!(
+            block_break_effect(0, 0, 0, 255, 255)[15..],
+            [0, 0, 0xf0, 255]
+        );
+    }
     #[test]
     fn hotbar_window_122_uses_existing_13_byte_container_slot_layout() {
         let packet = [0x2c, 122, 0, 10, 0, 1, 0, 3, 64, 0, 0, 0, 0];

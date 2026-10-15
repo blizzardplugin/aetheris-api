@@ -2,6 +2,16 @@
 
 Continuação de 14/10/2026 sobre `d51bcbf877715b8af9e18f61749b3272762c37be`, com publicação no GitHub autorizada pelo operador. Engenharia brasileira. Desempenho sem fronteiras. Implementação Rust independente, sem executar/copiar PHP. O workspace agora contém 20 crates/apps reais; SDK guest e seu plugin Rust são dois pacotes separados, compilados para wasm32-unknown-unknown.
 
+## Marco original iOS — 15/10/2026
+
+**PARTIAL / VERIFIED por relato manual do operador:** entrada no mundo, colocação e quebra de blocos com o cliente informado como MCPE 0.15.10, no iPhone, servidor Windows/Docker. Registro de escopo em [IOS_FIRST_PLAYABLE.md](compatibility/IOS_FIRST_PLAYABLE.md). O aparelho não é controlado pelo agente; build exato/duração/versão por inspeção independente não foram registrados. Não equivale à certificação integral. Os diagnósticos abaixo preservam o estado histórico anterior a esse relato.
+
+Feedback atual: ausência de partículas de quebra, catálogo restrito a nove blocos, terreno plano e rejeição de login ocasional ao sair/reconectar. A imagem recebida diz `Login rejeitado: assinatura ou identidade inválida`; erro específico da nova tentativa no log ainda pendente. Não presumir que sessão/assinatura/relógio foi a causa sem esse log. Reiniciar a aba do jogo permite entrar segundo o operador.
+
+Mudança desta rodada: evento histórico LevelEvent 0x16/2001 com material original/metadata e centro do bloco somente após quebra efetiva, pelos mesmos limites de saída. Cancelamento, air e bedrock não emitem efeito. Esse evento solicita partículas e som; efeito visual no iPhone ainda precisa de reteste. Diagnóstico distingue token expirado, ainda não válido e intervalo inválido sem alterar a política de autenticação. Flat continua o único gerador; seed não gera relevo. Anvil/LevelDB são fontes de terreno histórico read-only, não geração normal.
+
+Validação desta rodada PASS: `bash scripts/check.sh`, fmt/Clippy estrito/release/SDK, **143 testes Rust e 27 Python**, todos os smokes, incluindo efeito de quebra recebido por UDP. Docker default e launcher Pterodactyl PASS com 512 MiB/2 CPUs, incluindo o novo evento, shutdown e configuração preservada. Evidência/hashes em [break-effects.json](validation/break-effects.json). Aparência das partículas e reconexão original continuam NOT VERIFIED; benchmarks desta alteração NOT MEASURED. Próximo passo exato: coletar o erro de login da nova tentativa e retestar o efeito no iPhone após atualizar a imagem, mantendo configuração e volume.
+
 ## Diagnóstico Windows/iOS — 14/10/2026
 
 Captura fornecida pelo operador: request RakNet 8 recebia IncompatibleProtocolVersion (0x19) anunciando 6. Corrigida a allowlist para 6/8; versões desconhecidas continuam recusadas e agora contam como rejeição nas métricas. Protocolo Minecraft permanece 84. Referência PHP não validava sua constante 6 na sessão. Teste de regressão offline e smoke de gameplay com transporte 8 adicionados. Validação: scripts/check.sh PASS (fmt, Clippy estrito, 131 testes Rust, release, SDK e todos os smokes; 11 testes Python de captura). Login/chunks/spawn/gameplay sintéticos passam com RakNet 8, preservando sessões 6. Entrada visual pelo iOS continua NOT VERIFIED. Evidência: docs/validation/raknet8-ios-fix.json.
@@ -38,7 +48,7 @@ Ferramenta `scripts/packet_diagnostics.py` entregue para inspeção no namespace
 
 | Item | Estado real | Verificação / limite |
 | --- | --- | --- |
-| Cliente original MCPE 0.15.10 | BLOCKED para aceitação / NOT VERIFIED | Operador possui iOS e informou 0.15.10; captura mostra rejeição RakNet 8/6, corrigida. Nova imagem e entrada visual ainda precisam de teste |
+| Cliente original MCPE 0.15.10 | PARTIAL / VERIFIED por relato manual | Entrada/colocação/quebra confirmadas; versão declarada, reconexão intermitente e suíte integral pendentes. Ver IOS_FIRST_PLAYABLE.md |
 | Loader Anvil no servidor | COMPLETE para terreno do contrato / VERIFIED sintético | Fonte read-only por worker, spawn validado, 25 chunks, overlay/reinício e origem intacta; entidades/tiles/formatos modernos rejeitados |
 | LevelDB | PARTIAL / VERIFIED parser e loader sintéticos | CURRENT/MANIFEST/WAL/SST, versões/tombstones, CRC32C, Snappy/zlib e terrain legado; banco histórico real ainda NOT VERIFIED; sem escrita/recovery e limites explícitos |
 | Lua | PARTIAL / VERIFIED Linux x86_64 | LuaJIT em processo separado com JIT desligado, seccomp/rlimits, comandos/ticks assíncronos e supervisão; sem eventos canceláveis, Player/World Lua ou Windows |
@@ -50,8 +60,8 @@ Ferramenta `scripts/packet_diagnostics.py` entregue para inspeção no namespace
 | Fase | Estado | Evidência |
 | --- | --- | --- |
 | 1 — Fundação | COMPLETE / VERIFIED | Workspace/configuração/localização/logging/testes |
-| 2 — Rede/protocolo | PARTIAL / VERIFIED sintético | RakNet 6/8, protocolo 84/ES384; original NOT VERIFIED |
-| 3 — Simulação/mundo | PARTIAL / VERIFIED sintético | Flat/Anvil/LevelDB, chunks/spawn/cache/persistência; original ainda não entrou observado |
+| 2 — Rede/protocolo | PARTIAL / VERIFIED sintético | RakNet 6/8, protocolo 84/ES384; entrada original confirmada pelo operador, demais variantes pendentes |
+| 3 — Simulação/mundo | PARTIAL / VERIFIED sintético | Flat/Anvil/LevelDB, chunks/spawn/cache/persistência; entrada no flat confirmada pelo operador no iPhone |
 | 4 — Gameplay | PARTIAL / VERIFIED sintético | Movimento, chat/comandos, nove blocos/inventário criativo, break/place; survival/PvP/crafting ausentes |
 | 5 — Plugin API | PARTIAL / VERIFIED implementado | WASM cancelável, getters/SDK Rust, Lua isolado assíncrono; API completa/reload público/dependências pendentes |
 | 6 — Confiabilidade/licenciamento | PARTIAL / VERIFIED fronteiras testadas | Traps/cotas/atomicidade, Lua process containment, cliente HTTPS/cache; política B2B/emissor/compilação isolada pendentes |
@@ -80,7 +90,7 @@ Medições e hashes atuais em `docs/benchmarks/WORLD_RUNTIME.md`/JSONs: idle 19,
 
 ## Limites e bloqueios
 
-O dispositivo iOS está disponível ao operador, mas não acessível ao agente. Houve captura visual de tentativa de transporte: request 8 rejeitado por servidor 6. Não houve sessão original bem-sucedida nem observação do mundo renderizado. Versão por inspeção independente e entrada no mundo continuam NOT VERIFIED. `/ready=200` comprova operação auth/mundo/tick; client_compatibility_verified/gameplay_ready continuam false. Preview HTTP cloud não encaminha UDP do jogo. Use host LAN acessível conforme `docs/compatibility/IOS.md` e registre versão/commit/hash/configuração/observações/captura sanitizada.
+O dispositivo iOS está disponível ao operador, mas não acessível ao agente. Houve captura visual de tentativa de transporte: request 8 rejeitado por servidor 6. O relato de 15/10 confirma entrada/colocação/quebra; versão por inspeção independente, saída/reconexão estável e aceitação integral continuam NOT VERIFIED. `/ready=200` comprova operação auth/mundo/tick; client_compatibility_verified/gameplay_ready continuam false. Preview HTTP cloud não encaminha UDP do jogo. Use host LAN acessível conforme `docs/compatibility/IOS.md` e registre versão/commit/hash/configuração/observações/captura sanitizada.
 
 Terreno histórico não significa migração integral: entidades/tiles/ticks/extra-data não preservados são recusados, seed/spawn explícitos, sem level.dat automático, LevelDB moderno/repair/escrita ausentes. A origem deve permanecer consistente/parada/imutável; administrador que altera arquivos não é contido. Limites de tamanho podem recusar mundos maiores. Cliente original e banco de uma instalação histórica real são portas distintas de aceitação.
 
@@ -90,7 +100,7 @@ Serviço emissor próprio, credenciais/endpoint comerciais, refresh automático 
 
 ## Próximos passos exatos
 
-1. Executar MCPE original 0.15.10 no iOS em host UDP alcançável conforme IOS.md; registrar entrada visual, versão/configuração/captura e corrigir o primeiro desvio com teste de bytes independente.
+1. Retestar partículas/som no iPhone e coletar o erro específico de autenticação ao reconectar; registrar build/configuração/duração e ampliar aceitação original a chat, persistência e multiplayer. Entrada/colocação/quebra já confirmadas pelo operador.
 2. Fornecer/exportar cópia parada de mundo histórico real para validar variantes Anvil/LevelDB, compressão/keys e rejeições; ampliar preservação de entities/tiles/ticks de forma explícita.
 3. Ampliar ABI/SDK com CommandSender/argumentos, Entity/Inventory/Task/permissions e consultas/mutações validadas; ownership/reload público, sem alegar compatibilidade PHP completa.
 4. Evoluir gameplay/persistência de jogadores, inventário/transações/crafting/dano e física; medir latência de fontes históricas e Lua/getters em carga.

@@ -28,11 +28,12 @@ clock_skew_seconds = 30
 
 [world]
 # Overlay próprio crash-safe; fontes históricas opcionais são somente leitura.
+# Sem world.source: terreno plano (bedrock, terra, grama); geração normal ainda ausente.
 path = "../data/world"
 cache_mb = 16
 view_distance = 2
 chunks_per_tick = 2
-seed = 0
+seed = 0 # Identidade/protocolo; não produz relevo no gerador plano atual.
 spawn = [0.5, 4.0, 0.5]
 # Para uma fonte histórica, use formato explícito e diretório SEPARADO do overlay:
 # [world.source]

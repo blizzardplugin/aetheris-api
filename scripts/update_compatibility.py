@@ -25,7 +25,7 @@ def generate():
 
 Relatório regenerado por `python3 scripts/update_compatibility.py`; `--check` impede aceitar mudanças de contrato sem atualização. A tabela de equivalência é conservadora e deve ser revisada pelo implementador ao criar novos conceitos. Inventário e fingerprint são automáticos; extração de símbolos não prova equivalência funcional.
 
-PHP não é carregado. Não existe compatibilidade binária, textual ou total com plugins PocketMine. Protocolo 84/RakNet 6 e 8 tem testes sintéticos com login assinado, chunks, spawn e gameplay criativo; cliente original e entrada no mundo por ele: **NOT VERIFIED**.
+PHP não é carregado. Não existe compatibilidade binária, textual ou total com plugins PocketMine. Protocolo 84/RakNet 6 e 8 tem testes sintéticos com login assinado, chunks, spawn e gameplay criativo; entrada, colocação e quebra de blocos no iPhone foram confirmadas pelo operador em 15/10/2026, conforme [registro manual](compatibility/IOS_FIRST_PLAYABLE.md). Compatibilidade integral, reconexão e versão por inspeção independente: **NOT VERIFIED**.
 
 | Conceito PocketMine 2.x | Equivalente Aetheris | Estado funcional |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ PHP não é carregado. Não existe compatibilidade binária, textual ou total co
 | Permission / PermissionAttachment | capacidades de plugin | Conceito distinto; permissões de jogador NOT STARTED |
 | PlayerJoin/Quit/Chat/Move/CommandEvent | GameEvents nativos; on_event para Chat/Move/Command | PARTIAL; cancelamento síncrono WASM com snapshots/PlayerHandle; Join/Quit somente nativos |\n| PlayerDeathEvent / EntityDamage / InventoryTransaction | ausente | NOT STARTED; PvP/dano/crafting não implementados |
 | BlockBreak/Place | BlockBreakEvent / BlockPlaceEvent / on_event kinds 2/3 | PARTIAL; cancelamento nativo/WASM antes da mutação; snapshots limitados sem setters de World |
-| Transmissão de chunks | FullChunkData columns 128 de altura | VERIFIED com cliente sintético independente, não com original |\n| Anvil / LevelDB | ChunkStore .aech, Region Anvil e Database LevelDB read-only | PARTIAL: fontes Anvil/LevelDB históricas com overlay .aech; snapshot parado, limites e recursos rejeitados explícitos |
+| Transmissão de chunks | FullChunkData columns 128 de altura | VERIFIED sintético; mundo acessado no iPhone segundo relato manual, sem certificação de todas as variantes |\n| Anvil / LevelDB | ChunkStore .aech, Region Anvil e Database LevelDB read-only | PARTIAL: fontes Anvil/LevelDB históricas com overlay .aech; snapshot parado, limites e recursos rejeitados explícitos |
 | Plugins Lua/PHP | LuaManager/worker isolado; PHP ausente | PARTIAL: comandos/tick assíncrono Lua Linux; sem eventos canceláveis Lua, PHP incompatível |
 
 ## Migração concreta para WASM

@@ -318,10 +318,40 @@ fn cancellable_block_event_prevents_mutation_and_persistence() {
     game.break_block(id, 0, 3, 0);
     assert_eq!(game.block(0, 3, 0).unwrap().id, 2);
     assert!(game.world.dirty().is_empty());
+    assert!(!game.output.iter().any(|command| matches!(command,
+        NetworkCommand::Send { packet, .. } if packet[0] == 0x16)));
+    game.output.clear();
+    game.output_bytes = 0;
     game.events.block_break.remove(listener);
     game.break_block(id, 0, 3, 0);
     assert_eq!(game.block(0, 3, 0).unwrap().id, 0);
     assert_eq!(game.world.dirty(), vec![ChunkPos { x: 0, z: 0 }]);
+    let packets: Vec<_> = game
+        .output
+        .iter()
+        .filter_map(|command| match command {
+            NetworkCommand::Send { packet, .. } => Some(packet.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(packets.len(), 2);
+    assert_eq!(packets[0][0], 0x13);
+    assert_eq!(
+        packets[1],
+        &[
+            0x16, 0x07, 0xd1, 0x3f, 0, 0, 0, 0x40, 0x60, 0, 0, 0x3f, 0, 0, 0, 0, 0, 0, 2,
+        ]
+    );
+    game.break_block(id, 0, 3, 0);
+    game.break_block(id, 0, 0, 0);
+    assert_eq!(
+        game.output
+            .iter()
+            .filter(|command| matches!(command,
+        NetworkCommand::Send { packet, .. } if packet[0] == 0x16))
+            .count(),
+        1
+    );
     game.shutdown().unwrap();
 }
 #[test]

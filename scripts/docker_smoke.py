@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import secrets
 import socket
+import struct
 import subprocess
 import tempfile
 import time
@@ -75,6 +76,9 @@ def scenario(image, panel):
             client.until(lambda: any(p == b"\x02\x00\x00\x00\x03" for p in client.records), seconds=10)
             assert len(chunks(client)) == 25
             inventory_sync(client)
+            client.application(b"\x12" + bytes(8) + struct.pack(">iiB", 0, 0, 3))
+            expected_effect = b"\x16" + struct.pack(">Hfffi", 2001, 0.5, 3.5, 0.5, 2)
+            client.until(lambda: expected_effect in client.records)
             client.application(chat("/luabrasil"))
             client.until(lambda: any("Lua isolado:" in m for m in messages(client)))
             probe=json.loads(docker("exec",name,"/usr/local/bin/aetheris-lua-worker","--sandbox-probe"))
@@ -86,7 +90,7 @@ def scenario(image, panel):
                 copy = path / "preserved.toml"
                 docker("cp", name + ":/home/container/config/server.toml", str(copy))
                 assert copy.read_text() == config, "launcher sobrescreveu configuração do operador"
-            return {"container": "Pterodactyl launcher" if panel else "Docker default", "result": "PASS", "login_and_world": "PASS", "legacy_inventory_sync": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
+            return {"container": "Pterodactyl launcher" if panel else "Docker default", "result": "PASS", "login_and_world": "PASS", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
         except Exception:
             if created:
                 # Não imprime inspect/env; logs do motor não incluem JWT ou token.

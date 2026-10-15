@@ -1,6 +1,6 @@
 # Login local no iOS e diagnóstico sem nova compilação
 
-O operador informou MCPE 0.15.10 com apenas nome local. Após corrigir RakNet 8, o login chegou à autenticação e o log mostrou `assinatura ES384 inválida`. O verificador atual descarta falhas durante a busca da cadeia: esse erro isolado não demonstra que houve uma assinatura criptograficamente incorreta. Não foi fornecido JWT do cliente e ele não deve ser publicado.
+O operador informou MCPE 0.15.10 com apenas nome local. Em 15/10 confirmou entrada/colocação/quebra no iPhone; ver [registro manual](IOS_FIRST_PLAYABLE.md). Os erros e orientações abaixo preservam o diagnóstico anterior; há rejeição intermitente na reconexão, ainda dependente do log específico. Após corrigir RakNet 8, o login chegou à autenticação e o log mostrou `assinatura ES384 inválida`. O verificador atual descarta falhas durante a busca da cadeia: esse erro isolado não demonstra que houve uma assinatura criptograficamente incorreta. Não foi fornecido JWT do cliente e ele não deve ser publicado.
 
 `trusted` exige cadeia ancorada nas raízes configuradas. Uma identidade somente local pode não oferecer essa cadeia. `self_signed` é uma opção explícita para identidade autodeclarada: ainda exige prova de posse da chave, assinatura da skin, formato e tempos aceitos, mas não autentica nome/UUID como conta Mojang/Xbox e não concede privilégio administrativo. Não há fallback automático. O padrão distribuído continua `trusted`.
 
@@ -41,4 +41,5 @@ Essa ferramenta baixa uma imagem Python e uma dependência, sem compilar o servi
 
 - Nove testes Python usam assinaturas ES384 reais para cadeias confiáveis/autodeclaradas, skin adulterada, ausência de campos de tempo, envelopes inválidos, fragmentação e não exposição de conteúdo.
 - Teste de processo nativo com configuração `self_signed`, RakNet 8 e cliente sintético assinado separado da raiz histórica: login, StartGame e spawn do mundo. Não equivale ao teste com iPhone.
-- Captura ao vivo AF_PACKET em Docker e login local do iPhone: NOT VERIFIED até execução e revisão da evidência.
+- Login local/entrada/colocação/quebra no iPhone: confirmados por relato do operador. Captura ao vivo da nova falha de reconexão e compatibilidade integral: NOT VERIFIED.
+- O verificador distingue intervalo inválido, token expirado e token ainda não válido nos logs; a configuração e a rejeição de credenciais inválidas permanecem ativas. Reutilização de credencial local e renovação assinada têm teste de regressão.

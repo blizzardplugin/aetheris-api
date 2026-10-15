@@ -305,6 +305,9 @@ def run(binary):
                 assert abs(struct.unpack_from(">f", correction, 9)[0] - 0.9) < 0.001
                 client.application(b"\x12" + bytes(8) + struct.pack(">iiB", 0, 0, 3))
                 client.until(lambda: any(p[0] == 0x13 and p[9:11] == b"\x03\x00" for p in client.records))
+                # LevelEvent 2001 BE fixo: centro do bloco removido e material grass (2).
+                expected_effect = b"\x16" + struct.pack(">Hfffi", 2001, 0.5, 3.5, 0.5, 2)
+                client.until(lambda: expected_effect in client.records)
                 # Coloca stone acima de grass ao lado do jogador, sem modificar o stack autoritativo.
                 use = b"\x1f" + struct.pack(">iiiB", 2, 3, 0, 1) + struct.pack(">ffffffi", 0.5, 1, 0.5, 0.9, 4, 0.5, 0)
                 use += struct.pack(">HBH", 1, 64, 0) + b"\x00\x00"
@@ -324,7 +327,7 @@ def run(binary):
                 assert terrain[3] == 0, "quebra não persistiu"
                 assert terrain[(2 << 11) | 4] == 1, "colocação não persistiu"
                 again.close(); stop(process)
-                return {"result": "PASS", "signed_login": "PASS", "invalid_signature_rejected": "PASS", "world_spawn_25_chunks": "PASS", "legacy_inventory_sync": "PASS", "catalog_item_correction": "PASS", "chat_and_wasm_command": "PASS", "movement_authority": "PASS", "block_break_place": "PASS", "persistence_after_restart": "PASS", "real_mcpe_0_15_10_client": "NOT VERIFIED"}
+                return {"result": "PASS", "signed_login": "PASS", "invalid_signature_rejected": "PASS", "world_spawn_25_chunks": "PASS", "legacy_inventory_sync": "PASS", "catalog_item_correction": "PASS", "chat_and_wasm_command": "PASS", "movement_authority": "PASS", "block_break_place": "PASS", "block_break_effect": "PASS", "persistence_after_restart": "PASS", "real_mcpe_0_15_10_client": "NOT VERIFIED"}
             except Exception:
                 output.seek(0); print(output.read())
                 raise

@@ -21,9 +21,15 @@ pub enum AuthError {
     /// Assinatura não corresponde à chave autorizada.
     #[error("assinatura ES384 inválida")]
     Signature,
-    /// Token fora do intervalo nbf/exp.
-    #[error("token expirado ou ainda não válido")]
+    /// Intervalo nbf/exp inconsistente ou incompleto.
+    #[error("intervalo de validade do token inválido ou incompleto")]
     Time,
+    /// Expiração autenticada já ultrapassada, inclusive a tolerância configurada.
+    #[error("token expirado; renove o login no aplicativo")]
+    Expired,
+    /// Início de validade autenticado posterior ao relógio do servidor e sua tolerância.
+    #[error("token ainda não válido; confira os relógios do aparelho e do servidor")]
+    NotYetValid,
     /// Cadeia não alcança autoridade exigida.
     #[error("autoridade da identidade não confiável")]
     Trust,
@@ -152,8 +158,14 @@ fn verified_claims<T: serde::de::DeserializeOwned>(
     serde_json::from_slice(&data).map_err(|_| AuthError::Format)
 }
 fn time_bounds(nbf: u64, exp: u64, now: u64, skew: u64) -> Result<(), AuthError> {
-    if exp <= nbf || nbf > now.saturating_add(skew) || exp.saturating_add(skew) <= now {
+    if exp <= nbf {
         return Err(AuthError::Time);
+    }
+    if nbf > now.saturating_add(skew) {
+        return Err(AuthError::NotYetValid);
+    }
+    if exp.saturating_add(skew) <= now {
+        return Err(AuthError::Expired);
     }
     Ok(())
 }
@@ -366,7 +378,7 @@ mod tests {
         })
         .unwrap();
         let mut data = login(&root, &client, 10000);
-        assert!(matches!(auth.verify(&data, 12000), Err(AuthError::Time)));
+        assert!(matches!(auth.verify(&data, 12000), Err(AuthError::Expired)));
         data.skin_jwt = login(&root, &signing(3), 10000).skin_jwt;
         assert!(auth.verify(&data, 10000).is_err());
         let mut data = login(&root, &client, 10000);
@@ -397,6 +409,28 @@ mod tests {
             IdentityAuthority::SelfSigned
         );
         Authenticator::new(&AuthenticationConfig::default()).unwrap();
+    }
+    #[test]
+    fn reused_local_login_checks_current_time_on_every_connection() {
+        let root = signing(1);
+        let client = signing(2);
+        let auth = Authenticator::new(&AuthenticationConfig {
+            mode: AuthenticationMode::SelfSigned,
+            trusted_keys: vec![],
+            clock_skew_seconds: 30,
+        })
+        .unwrap();
+        let cached = login(&root, &client, 10000);
+        assert_eq!(
+            auth.verify(&cached, 9959).err(),
+            Some(AuthError::NotYetValid)
+        );
+        assert!(auth.verify(&cached, 9960).is_ok());
+        assert!(auth.verify(&cached, 11029).is_ok());
+        assert_eq!(auth.verify(&cached, 11030).err(), Some(AuthError::Expired));
+        // Renovação com nova assinatura é aceita, sem cache negativo por jogador.
+        assert!(auth.verify(&login(&root, &client, 11030), 11030).is_ok());
+        assert_eq!(time_bounds(100, 100, 100, 30), Err(AuthError::Time));
     }
     #[test]
     fn algorithm_confusion_malformed_keys_and_identity_are_rejected() {

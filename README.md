@@ -2,7 +2,7 @@
 
 **Engenharia brasileira. Desempenho sem fronteiras.**
 
-Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, aplicação **84**, RakNet **6**. Login assinado, mundo plano, chunks e gameplay criativo básico funcionam com um cliente sintético independente. **Compatibilidade com cliente original e release comercial ainda não foram aprovadas.**
+Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, aplicação **84**, RakNet **6/8**. Login assinado, chunks e gameplay criativo básico possuem testes sintéticos. **O operador confirmou entrada, colocação e quebra de blocos no iPhone com o cliente informado como 0.15.10.** Veja o [registro manual](docs/compatibility/IOS_FIRST_PLAYABLE.md): reconexão e compatibilidade completa ainda não estão aprovadas; não há release comercial.
 
 Disponível: tick 20 TPS alvo, ES384, skin, mundo persistente com cache limitado, spawn/movimento validado, chat, seleção de inventário, nove blocos criativos, quebra/colocação, eventos canceláveis, WASM com cotas e métricas. Consulte o [estado de implementação](docs/IMPLEMENTATION_STATUS.md).
 

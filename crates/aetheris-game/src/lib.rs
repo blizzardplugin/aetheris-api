@@ -1435,6 +1435,7 @@ impl Game {
         if self.world.set_block(x, y, z, Block::default()).is_ok() {
             self.wire.remove(&ChunkPos::from_block(x, z));
             self.broadcast(game::update_block(x, y, z, 0, 0));
+            self.broadcast(game::block_break_effect(x, y, z, block.id, block.data));
         }
     }
     fn place_block(&mut self, id: ConnectionId, use_item: game::BlockUse) {

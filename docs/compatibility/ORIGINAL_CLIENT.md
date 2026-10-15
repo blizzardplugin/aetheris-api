@@ -1,6 +1,6 @@
 # Aceitação com o cliente original MCPE 0.15.10
 
-Estado: **BLOCKED / NOT VERIFIED**. O operador informou possuir um dispositivo iOS; não há controle remoto dele nem instalação/captura fornecida no workspace. A versão instalada e a entrada visual ainda precisam ser verificadas. Consulte IOS.md para o roteiro específico. Os smokes Python, assinaturas de teste e consulta ao PHAR histórico não substituem sua execução. Não há APK, chave privada ou captura bruta distribuída pelo projeto.
+Estado: **PARTIAL / entrada, colocação e quebra confirmadas pelo operador no iPhone em 15/10/2026**. [Registro manual](IOS_FIRST_PLAYABLE.md). Não há controle remoto do aparelho; versão por inspeção independente e suíte completa continuam NOT VERIFIED. Consulte IOS.md para o roteiro específico. Os smokes Python, assinaturas de teste e consulta ao PHAR histórico não substituem sua execução. Não há APK, chave privada ou captura bruta distribuída pelo projeto.
 
 ## Procedimento reproduzível
 
@@ -60,4 +60,4 @@ Referência: PHAR do commit `65274c89ccbe3708e364b063b8c178c6a2ae452d`, extraíd
 | Spawn | Chunks columns e PlayStatus 3 precedem entrada visual; confirmar terreno, inventário, skin e salto sem desconexão |
 | Mundo | Columns 16×16×128 são formato de rede; `.aech` é armazenamento próprio. Não comprova leitura Anvil/LevelDB |
 
-O teste de entrada do cliente original é o próximo bloqueio de aceitação. Se falhar, mantenha o relatório NOT VERIFIED e corrija o primeiro byte/layout/estado discordante com testes independentes antes de ampliar gameplay.
+A entrada/colocação/quebra já foram confirmadas pelo operador; próximos cenários são efeito visual da quebra, saída/reconexão, persistência, chat e multiplayer. Registre cada um separadamente e corrija divergências com testes independentes, sem estender a aceitação manual para funcionalidades não exercitadas.

@@ -1,0 +1,71 @@
+{
+  "date_utc": "2026-10-15",
+  "base_commit": "a54f8975a23c02236c9688218b889274f404869b",
+  "result": "PASS",
+  "change": "LevelEvent 0x16/2001 após quebra efetiva; diagnóstico de validade sem mudança de política",
+  "validation": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_tests_passed": 143,
+    "python_tests_passed": 27,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "release_build": "PASS",
+    "sdk_guest": "PASS",
+    "golden_level_event_layout_and_metadata": "PASS",
+    "cancellation_air_bedrock_no_effect": "PASS",
+    "udp_block_break_effect_and_persistence": "PASS",
+    "cached_local_login_time_boundaries_and_renewal": "PASS",
+    "other_functional_smokes": "PASS"
+  },
+  "native_server_sha256": "bdc56e1c9b074751fa617e3921a150585a01fecb0a733e9c3b0488d65967a62a",
+  "docker": {
+    "image": "aetheris-enterprise:break-effects",
+    "image_id": "sha256:ed65dc416da0ed7e196d96c66287d189dc71b64695a41d1db63563c3b3539cf3",
+    "checks": [
+      {
+        "container": "Docker default",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      }
+    ],
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "panel_wings": "NOT VERIFIED",
+    "real_mcpe_client": "NOT VERIFIED"
+  },
+  "manual_original_client": {
+    "source": "relato do operador na conversa",
+    "client_declared": "MCPE 0.15.10 / iPhone",
+    "host_declared": "Windows / Docker Desktop",
+    "join_place_break": "CONFIRMED BY OPERATOR",
+    "executed_image_hash": "NOT COLLECTED",
+    "particles_after_change": "NOT VERIFIED",
+    "reconnect": "INTERMITTENT FAILURE; specific server log pending",
+    "full_compatibility": "NOT VERIFIED",
+    "record": "docs/compatibility/IOS_FIRST_PLAYABLE.md"
+  },
+  "benchmarks": "NOT MEASURED for this change",
+  "remote_ci": "NOT VERIFIED"
+}

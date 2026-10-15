@@ -18,11 +18,17 @@ O operador forneceu Login 7258 bytes, MovePlayer 35, oito ContainerSetSlot 0x2c 
 
 Validação nativa: scripts/check.sh PASS, fmt/Clippy estrito/release, **138 testes Rust e 26 testes Python**, SDK e todos os smokes. Cliente UDP RakNet 8 reproduz IDs/tamanhos da captura com campos reconstruídos, continua após sincronização e recebe correção de item fora do catálogo; depois executa chat/WASM/movimento/blocos e verifica persistência no restart. Imagem Docker compilada e validada em cenários default/Pterodactyl com 512 MiB/2 CPUs, RakNet 8 e sincronização de inventário, Lua/CLI/shutdown/configuração preservada. Evidência em docs/validation/inventory-sync.json. Entrada visual no mundo pelo iPhone continua NOT VERIFIED; os metadados fornecidos não eram uma captura binária integral e não revelavam índices/EID/janela.
 
+## Correção da janela de hotbar 122
+
+Nova captura do operador: ContainerSetSlot de 13 bytes, janela 0 nos slots 1/2/4/5/6/7/8 e janela 122 (0x7a) com slot 10..17/hint 1..8; ArmorEquipment com EID local zero. A rejeição foi localizada no handler que não reconhecia janela 122. Agora há confirmação em leitura desses vínculos contra inventário/hotbar autoritativos, sem conceder itens ou remapeamento por esse caminho. Divergências geram correção e métricas; quotas continuam ativas. Detalhes em docs/protocol/INVENTORY_SYNC.md.
+
+Validação nativa PASS: três testes Rust novos, scripts/check.sh completo (141 testes Rust/27 Python, fmt/Clippy/release/SDK e todos os smokes), regressão UDP que confirma ausência de ressincronização para espelhos válidos. Docker default/Pterodactyl PASS com 512 MiB/2 CPUs e a sequência da janela 122; evidência em docs/validation/hotbar-window122.json. Entrada visual pelo iPhone continua NOT VERIFIED. Os IDs/índices são observados; os itens usados nas fixtures são reconstruídos do catálogo, porque o diagnóstico não revelou payloads de itens. Próximo passo: atualizar a imagem mantendo server-ios-active.toml e o volume, repetir o teste original e observar o mundo.
+
 ## Pendências solicitadas nesta continuação
 
 ### Reteste após correção de inventário
 
-O operador informou que o iPhone chegou a mostrar “Pronto”, seguido de `Pacote inválido ou fora dos limites`. Entrada visual continua NOT VERIFIED. A mensagem não identifica qual fronteira foi rejeitada; próxima evidência necessária é o JSON final de packet_diagnostics, com janela/slot/hint, EID local zero/não-zero e slot/seleção de MobEquipment. O diagnóstico foi ampliado com esses campos categóricos, sem alterar o servidor, permissões ou limites. A imagem compilada pode permanecer em execução; basta atualizar os scripts para a captura.
+O operador informou que o iPhone chegou a mostrar “Pronto”, seguido de `Pacote inválido ou fora dos limites`. Entrada visual continua NOT VERIFIED. Naquele momento a fronteira rejeitada não era conhecida; o JSON posterior identificou a janela 122, tratada na correção descrita acima. O diagnóstico foi ampliado com esses campos categóricos, sem alterar o servidor, permissões ou limites. A imagem compilada pode permanecer em execução; basta atualizar os scripts para a captura.
 
 ### Registro anterior à captura de IDs
 
@@ -93,3 +99,5 @@ Serviço emissor próprio, credenciais/endpoint comerciais, refresh automático 
 ## Retomada/publicação
 
 `source scripts/dev-env.sh`; `bash scripts/setup.sh` instala/verifica, incluindo wasm32 e Lua vendorizado (C/make); `bash scripts/start.sh` inicia. Preserve instâncias/mundos/locks; use portas/diretórios próprios. Processos não sobrevivem ao snapshot. GitHub e publicação do ambiente são operações distintas; salvar install_script/start_skill no rascunho não publica um novo snapshot nem comprova restauração futura. O próximo agente deve ler este arquivo e retomar o primeiro bloqueio verificável, sem recomeçar a fundação ou declarar o original aprovado por testes sintéticos.
+
+Diagnóstico adicional: o teste Ethernet com dois peers reproduziu ausência de captura de saída com ETH_P_IP; ETH_P_ALL + filtro IPv4/UDP no parser corrigiu a observação bidirecional, sem expor conteúdo. Teste Docker dedicado PASS. O primeiro build Docker desta rodada falhou por espaço; caches descartáveis foram liberados e a repetição passou. Fontes/configurações/dados do mundo foram preservados. Não há nova medição de desempenho.

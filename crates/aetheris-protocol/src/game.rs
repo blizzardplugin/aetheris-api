@@ -746,6 +746,22 @@ pub fn remove_entity(entity: u64) -> Vec<u8> {
 mod tests {
     use super::*;
     #[test]
+    fn hotbar_window_122_uses_existing_13_byte_container_slot_layout() {
+        let packet = [0x2c, 122, 0, 10, 0, 1, 0, 3, 64, 0, 0, 0, 0];
+        let slot = ContainerSlot {
+            window: 122,
+            slot: 10,
+            hotbar_hint: 1,
+            item: ItemStack {
+                id: 3,
+                count: 64,
+                data: 0,
+            },
+        };
+        assert_eq!(decode(&packet).unwrap(), ClientPacket::ContainerSlot(slot));
+        assert_eq!(container_slot(slot), packet);
+    }
+    #[test]
     fn captured_inventory_packet_lengths_and_strict_boundaries() {
         let slot = [0x2c, 0, 0, 7, 0xff, 0xff, 0, 0];
         let expected = ContainerSlot {

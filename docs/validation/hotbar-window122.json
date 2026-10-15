@@ -1,0 +1,101 @@
+{
+  "result": "PASS",
+  "base_commit": "ef77ddbcc3f5a28d5da3cb5ea5c7e18ee21cddcd",
+  "observed_window": 122,
+  "observed_pairs": [
+    [
+      10,
+      1
+    ],
+    [
+      11,
+      2
+    ],
+    [
+      12,
+      3
+    ],
+    [
+      13,
+      4
+    ],
+    [
+      14,
+      5
+    ],
+    [
+      15,
+      6
+    ],
+    [
+      16,
+      7
+    ],
+    [
+      17,
+      8
+    ]
+  ],
+  "treatment": "espelhos em leitura contra vínculos/itens existentes; divergências recebem ressincronização limitada",
+  "validation": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_tests_passed": 141,
+    "python_tests_passed": 27,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "release_build": "PASS",
+    "udp_legacy_hotbar_sequence": "PASS",
+    "other_functional_smokes": "PASS"
+  },
+  "native_server_sha256": "041770a1c00b540bc7f1e6dbba6f677843e1d1ec0665d560553274e63bd40100",
+  "docker": {
+    "image": "aetheris-enterprise:hotbar-window",
+    "image_id": "sha256:00a04b22b6d6448edcc7e3908ef893420982deaaf863836adc0289e6254508d1",
+    "checks": [
+      {
+        "container": "Docker default",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      }
+    ],
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "panel_wings": "NOT VERIFIED",
+    "real_mcpe_client": "NOT VERIFIED"
+  },
+  "docker_server_sha256": "6c7b89a6f277338dac6dff9e9137e775ea0af52c694e6fbd27727f2deb70d343",
+  "diagnostics_eth0": {
+    "result": "PASS",
+    "interface": "eth0",
+    "incoming_application_id": "PASS",
+    "outgoing_disconnect": "PASS",
+    "private_content_absent": "PASS",
+    "fixture": "peers Docker em bridge isolada; não cliente Minecraft"
+  },
+  "diagnostics_before_fix": "FAIL: entrada observada e Disconnect de saída ausente com ETH_P_IP; corrigido para ETH_P_ALL com filtro IPv4/UDP no parser",
+  "initial_docker_build": "FAILED: no space left on device; caches de compilação/teste descartáveis removidos, retry PASS",
+  "physical_ios_world_entry": "NOT VERIFIED",
+  "windows_new_image": "NOT VERIFIED",
+  "benchmarks": "NOT MEASURED",
+  "item_fixture": "IDs/índices/hints da captura; itens reconstruídos do catálogo porque os payloads não foram expostos"
+}

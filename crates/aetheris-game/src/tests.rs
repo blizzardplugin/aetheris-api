@@ -195,6 +195,95 @@ fn pre_spawn_slot_proposal_and_foreign_armor_cannot_mutate_state() {
     game.shutdown().unwrap();
 }
 #[test]
+fn captured_hotbar_window_mirrors_are_idempotent_and_keep_session_open() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    let inventory = game.players[&id].inventory;
+    let hotbar = game.players[&id].hotbar;
+    for _ in 0..2 {
+        for hint in 1..=8 {
+            game.input(
+                id,
+                ClientPacket::ContainerSlot(game::ContainerSlot {
+                    window: 122,
+                    slot: hint + 9,
+                    hotbar_hint: hint,
+                    item: inventory[hint as usize],
+                }),
+            );
+        }
+    }
+    assert!(game.players.contains_key(&id));
+    assert_eq!(game.players[&id].inventory, inventory);
+    assert_eq!(game.players[&id].hotbar, hotbar);
+    assert_eq!(game.players[&id].selected, 0);
+    assert!(game.output.is_empty());
+    assert_eq!(game.metrics.packets_rejected.get(), 0);
+    assert!(game.world.dirty().is_empty());
+    game.input(
+        id,
+        ClientPacket::Equipment {
+            entity: 0,
+            item: ItemStack::default(),
+            slot: 255,
+            selected: 0,
+        },
+    );
+    game.input(
+        id,
+        ClientPacket::ContainerSlot(game::ContainerSlot {
+            window: 122,
+            slot: u16::MAX,
+            hotbar_hint: 0,
+            item: ItemStack::default(),
+        }),
+    );
+    assert_eq!(game.players[&id].hotbar[0], None);
+    assert_eq!(game.metrics.packets_rejected.get(), 0);
+    assert!(game.output.is_empty());
+    game.shutdown().unwrap();
+}
+#[test]
+fn hotbar_window_cannot_inject_items_change_links_or_index_out_of_bounds() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    let inventory = game.players[&id].inventory;
+    let hotbar = game.players[&id].hotbar;
+    let cases = [
+        (
+            10,
+            1,
+            ItemStack {
+                id: 264,
+                count: 64,
+                data: 0,
+            },
+        ),
+        (11, 1, inventory[2]),
+        (10, u16::MAX, inventory[1]),
+        (u16::MAX - 1, 1, ItemStack::default()),
+    ];
+    for (slot, hotbar_hint, item) in cases {
+        game.input(
+            id,
+            ClientPacket::ContainerSlot(game::ContainerSlot {
+                window: 122,
+                slot,
+                hotbar_hint,
+                item,
+            }),
+        );
+        assert!(game.players.contains_key(&id));
+        assert_eq!(game.players[&id].inventory, inventory);
+        assert_eq!(game.players[&id].hotbar, hotbar);
+    }
+    assert_eq!(game.metrics.packets_rejected.get(), 4);
+    assert_eq!(game.output.len(), 8);
+    game.shutdown().unwrap();
+}
+#[test]
 fn invalid_inventory_window_and_slot_are_rejected() {
     let (_dir, mut game, _side) = setup();
     for (window, slot) in [(0, 36), (0x78, 4), (1, 0)] {

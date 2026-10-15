@@ -39,7 +39,7 @@ PHP não é carregado. Não existe compatibilidade binária, textual ou total co
 | ServerScheduler / Task / PluginTask | TaskScheduler::schedule/run_due/cancel_owner | PARTIAL; ticks nativos limitados, sem import de scheduler WASM |
 | Logger | aetheris.log / tracing JSON | VERIFIED; texto limitado, saída de console |
 | Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/Anvil/LevelDB, snapshots Player/World, sem hierarquia PHP nem mobs |
-| Block / Item / Inventory | Block, ItemStack, inventário de 36 slots / hotbar legada | PARTIAL; nove blocos criativos, propostas ContainerSetSlot, correção autoritativa e slots auxiliares; sem crafting/NBT arbitrário |
+| Block / Item / Inventory | Block, ItemStack, inventário de 36 slots / hotbar legada | PARTIAL; nove blocos criativos, propostas ContainerSetSlot, espelho de hotbar 0x7a, correção autoritativa e slots auxiliares; sem crafting/NBT arbitrário |
 | Permission / PermissionAttachment | capacidades de plugin | Conceito distinto; permissões de jogador NOT STARTED |
 | PlayerJoin/Quit/Chat/Move/CommandEvent | GameEvents nativos; on_event para Chat/Move/Command | PARTIAL; cancelamento síncrono WASM com snapshots/PlayerHandle; Join/Quit somente nativos |\n| PlayerDeathEvent / EntityDamage / InventoryTransaction | ausente | NOT STARTED; PvP/dano/crafting não implementados |
 | BlockBreak/Place | BlockBreakEvent / BlockPlaceEvent / on_event kinds 2/3 | PARTIAL; cancelamento nativo/WASM antes da mutação; snapshots limitados sem setters de World |

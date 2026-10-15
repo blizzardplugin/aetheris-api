@@ -975,6 +975,25 @@ impl Game {
     fn container_slot(&mut self, id: ConnectionId, slot: game::ContainerSlot, spawned: bool) {
         let p = self.players.get_mut(&id).expect("jogador existe");
         let authoritative = match slot.window {
+            0x7a => {
+                // O cliente espelha links (índice de rede +9, hint da hotbar).
+                // Esta janela não cria itens nem altera o mapeamento autoritativo.
+                let mapped = match slot.slot {
+                    9..=44 => Some(Some((slot.slot - 9) as u8)),
+                    u16::MAX => Some(None),
+                    _ => None,
+                };
+                let matches = mapped.is_some_and(|mapped| {
+                    p.hotbar.get(slot.hotbar_hint as usize) == Some(&mapped)
+                        && mapped.map_or(ItemStack::default(), |index| p.inventory[index as usize])
+                            == slot.item
+                });
+                if !matches {
+                    self.metrics.packets_rejected.inc();
+                    self.resync_inventory(id);
+                }
+                return;
+            }
             0 if slot.slot < 36 => {
                 let allowed = slot.item == ItemStack::default()
                     || (slot.item.id <= u8::MAX as u16

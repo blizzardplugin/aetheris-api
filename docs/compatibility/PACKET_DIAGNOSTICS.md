@@ -25,3 +25,9 @@ Existem no máximo quatro observadores, cada qual com as cotas do parser sanitiz
 - Captura AF_PACKET real, em Python 3.13/Docker com namespace compartilhado/NET_RAW: request de aplicação 0x04 de fixture, Disconnect de retorno e conteúdo privado ausente da saída. Interface loopback de um namespace de teste; não representa um cliente Minecraft.
 - Relay sintético completo do servidor validado novamente, sem alterar o binário do motor.
 - Windows/iPhone, ID que causa a rejeição atual e entrada visual no mundo: NOT VERIFIED até receber a captura do operador.
+
+## Correção da captura de saída em Ethernet
+
+O teste inicial de AF_PACKET usava loopback. Um teste posterior com dois peers em bridge Docker/eth0 reproduziu uma limitação do filtro ETH_P_IP: o ID de entrada era registrado, mas o Disconnect de saída não era observado. O socket agora usa ETH_P_ALL e o parser continua descartando tudo que não for IPv4/UDP da porta configurada. O mesmo teste passou a observar os dois sentidos sem expor conteúdo privado. A ferramenta pode, portanto, encerrar ao receber o Disconnect e registrar PlayStatus do servidor nessa interface.
+
+Regressão reproduzível, com Docker disponível: `python3 scripts/packet_diagnostics_docker_smoke.py`. Cria uma bridge e containers de fixture com nomes aleatórios, testa entrada/saída e limpa somente esses recursos. Não representa cliente original nem teste visual do mundo.

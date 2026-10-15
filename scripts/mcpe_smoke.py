@@ -183,10 +183,28 @@ def inventory_sync(client):
     stone = struct.pack(">HBH", 1, 64, 0) + b"\x00\x00"
     client.application(b"\x2c\x00" + struct.pack(">HH", 0, 65535) + stone)
     client.application(b"\x1b" + bytes(8) + stone + b"\x09\x00")
-    # Um item fora do catálogo deve ser corrigido, sem conceder o item nem derrubar a sessão.
+    # A correção confirma que o primeiro burst foi processado antes da segunda fixture.
     diamond = struct.pack(">HBH", 264, 1, 0) + b"\x00\x00"
     client.application(b"\x2c\x00" + struct.pack(">HH", 0, 65535) + diamond)
-    client.until(lambda: any(p[:6] == b"\x2c\x00\x00\x00\xff\xff" and p[6:] == stone for p in client.records))
+    correction = lambda p: p[:6] == b"\x2c\x00\x00\x00\xff\xff" and p[6:] == stone
+    client.until(lambda: any(correction(p) for p in client.records))
+    marker = len(client.records)
+    # O slot 3 não muda na nova captura; restaura somente o estado da fixture anterior.
+    planks = struct.pack(">HBH", 5, 64, 0) + b"\x00\x00"
+    client.application(b"\x2c\x00" + struct.pack(">HH", 3, 0) + planks)
+    # Captura posterior: slots não vazios na janela principal e espelhos na janela 122.
+    creative_ids = [1, 3, 4, 5, 7, 12, 20, 45, 2]
+    for slot in (1, 2, 4, 5, 6, 7, 8):
+        item = struct.pack(">HBH", creative_ids[slot], 64, 0) + b"\x00\x00"
+        client.application(b"\x2c\x00" + struct.pack(">HH", slot, 0) + item)
+    for hint in range(1, 9):
+        item = struct.pack(">HBH", creative_ids[hint], 64, 0) + b"\x00\x00"
+        client.application(b"\x2c\x7a" + struct.pack(">HH", hint + 9, hint) + item)
+    client.application(b"\x1c" + bytes(16))
+    # Um item fora do catálogo deve ser corrigido, sem conceder o item nem derrubar a sessão.
+    client.application(b"\x2c\x00" + struct.pack(">HH", 0, 65535) + diamond)
+    client.until(lambda: any(correction(p) for p in client.records[marker:]))
+    assert not any(p[0] == 0x2e for p in client.records[marker:]), "espelho válido de hotbar provocou ressincronização"
 
 
 def chat(text):

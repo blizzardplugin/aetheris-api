@@ -69,7 +69,8 @@ class PacketDiagnostics:
 def capture(args):
     diagnostic = PacketDiagnostics()
     count = 0
-    with socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0800)) as incoming:
+    # ETH_P_ALL inclui o tap de saída; IPv4/UDP é filtrado no parser limitado.
+    with socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0003)) as incoming:
         incoming.bind((args.interface, 0))
         incoming.settimeout(1)
         print("Aguardando conexão do iPhone; exibindo somente IDs/tamanhos, sem salvar conteúdo...", flush=True)

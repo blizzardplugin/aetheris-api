@@ -37,9 +37,27 @@ Essa ferramenta baixa uma imagem Python e uma dependência, sem compilar o servi
 
 `trusted_root_signature_valid` significa verificação matemática da assinatura com uma raiz, não aceitação integral da cadeia. `declared_key_signature_valid` pode ser verdadeiro para uma identidade autodeclarada. Ausência de `nbf`/`exp`, falha de vínculo da skin e diferenças de formato precisam ser investigadas separadamente. Nunca declarar conta autenticada nem compatibilidade integral a partir desses metadados.
 
+## Reconexão: validade do token
+
+O operador forneceu rejeição em 15/10/2026 às 01:29:37 BRT (04:29:37Z), com `token expirado ou ainda não válido`. A versão anterior também usa esse erro para intervalo inconsistente; o log identifica a fronteira temporal, mas não qual condição falhou. Reabrir o aplicativo permite entrar segundo o relato: reutilização de credencial é hipótese, não causa comprovada. Não há evidência de falha da assinatura nessa tentativa.
+
+O diagnóstico v2 distingue `time_status` = `expired`, `not_yet_valid`, `invalid_interval`, `incomplete`, `invalid_type`, `absent` ou `valid`. Usa `clock_skew_seconds` do TOML (0..120, padrão 30), inclui horário UTC da observação e nunca imprime os valores nbf/exp. `absent` no token de skin é permitido pelo verificador quando ambos os campos estão ausentes; o token da cadeia precisa do intervalo completo. A classificação temporal sozinha não autentica uma assinatura/cadeia.
+
+Na instalação Windows já utilizada, a configuração efetiva é `server-ios-active.toml`. PowerShell normal, sem reiniciar o servidor nem recompilar Rust:
+
+```powershell
+Set-Location "$env:USERPROFILE\aetheris-api"
+git pull --ff-only origin main
+docker run --rm --network container:aetheris-ios --cap-add NET_RAW --mount "type=bind,source=$((Get-Location).Path),target=/work,readonly" -w /work python:3.13-slim sh -c "pip install --no-cache-dir -r scripts/requirements-test.txt >/dev/null && python -u scripts/login_diagnostics.py --config server-ios-active.toml"
+```
+
+Esperar `Aguardando uma tentativa de login`; repetir a tentativa que falha **antes de fechar completamente o aplicativo** e compartilhar o JSON categórico. Isso preserva a evidência da credencial reutilizada, sem publicá-la. Se o prazo de 120 segundos terminar, a ferramenta pode ser executada novamente. Não coleta outros clientes depois do primeiro login decodificado.
+
+Se `expired`, conferir relógios antes de atribuir o problema ao cache; com relógios corretos, renovar a sessão fechando completamente o jogo e reabrindo. Se `not_yet_valid`, conferir data/hora automáticas no iPhone, Windows e relógio do Docker/WSL; diferença de fuso na apresentação não é diferença do instante UTC. Se `invalid_interval` ou tipo/campos incorretos, investigar o contrato observado. Não aumentar tolerância sem medir o desvio nem desativar verificação de tempo como correção automática.
+
 ## Validação
 
-- Nove testes Python usam assinaturas ES384 reais para cadeias confiáveis/autodeclaradas, skin adulterada, ausência de campos de tempo, envelopes inválidos, fragmentação e não exposição de conteúdo.
+- Treze testes Python usam assinaturas ES384 reais para cadeias confiáveis/autodeclaradas, skin adulterada, campos de tempo, limites de tolerância/intervalo/tipo, política local sem raízes, envelopes inválidos, fragmentação e não exposição de conteúdo.
 - Teste de processo nativo com configuração `self_signed`, RakNet 8 e cliente sintético assinado separado da raiz histórica: login, StartGame e spawn do mundo. Não equivale ao teste com iPhone.
 - Login local/entrada/colocação/quebra no iPhone: confirmados por relato do operador. Captura ao vivo da nova falha de reconexão e compatibilidade integral: NOT VERIFIED.
 - O verificador distingue intervalo inválido, token expirado e token ainda não válido nos logs; a configuração e a rejeição de credenciais inválidas permanecem ativas. Reutilização de credencial local e renovação assinada têm teste de regressão.

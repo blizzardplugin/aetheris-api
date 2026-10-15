@@ -3,6 +3,7 @@
 import argparse
 import base64
 from collections import OrderedDict
+from datetime import UTC, datetime
 import json
 from pathlib import Path
 import socket
@@ -47,7 +48,25 @@ def signature_valid(parts, key):
         return False
 
 
-def token_summary(token, roots, now):
+def time_status(claims, now, skew):
+    """Classifica sem divulgar timestamps dos claims; limites iguais ao verificador Rust."""
+    if "nbf" not in claims and "exp" not in claims:
+        return "absent"
+    if "nbf" not in claims or "exp" not in claims:
+        return "incomplete"
+    nbf, exp = claims["nbf"], claims["exp"]
+    if any(type(value) is not int or not 0 <= value <= 2**64 - 1 for value in (nbf, exp)):
+        return "invalid_type"
+    if exp <= nbf:
+        return "invalid_interval"
+    if nbf > min(2**64 - 1, now + skew):
+        return "not_yet_valid"
+    if min(2**64 - 1, exp + skew) <= now:
+        return "expired"
+    return "valid"
+
+
+def token_summary(token, roots, now, skew=30):
     row = {"parseable": False}
     try:
         parts = token_parts(token)
@@ -56,8 +75,8 @@ def token_summary(token, roots, now):
                    nbf_present="nbf" in claims, exp_present="exp" in claims,
                    identity_key_present=isinstance(claims.get("identityPublicKey"), str),
                    extra_data_present=isinstance(claims.get("extraData"), dict))
-        bounds = type(claims.get("nbf")) is int and type(claims.get("exp")) is int
-        row["valid_time_window"] = bounds and 0 <= claims["nbf"] < claims["exp"] and claims["nbf"] <= now + 30 and claims["exp"] + 30 > now
+        row["time_status"] = time_status(claims, now, skew)
+        row["valid_time_window"] = row["time_status"] == "valid"
         row["trusted_root_signature_valid"] = any(signature_valid(parts, root) for root in roots)
         try:
             row["declared_key_signature_valid"] = signature_valid(parts, public_key(header.get("x5u")))
@@ -68,7 +87,7 @@ def token_summary(token, roots, now):
         return row, None
 
 
-def diagnose_login(packet, roots, now):
+def diagnose_login(packet, roots, now, skew=30):
     require(len(packet) >= 9 and packet[0] == 1)
     protocol, size = struct.unpack_from(">II", packet, 1)
     require(size == len(packet) - 9)
@@ -83,28 +102,30 @@ def diagnose_login(packet, roots, now):
     require(0 < skin_size <= 65536 and offset + 4 + skin_size == len(raw))
     summaries, keys = [], []
     for token in chain["chain"]:
-        summary, parts = token_summary(token, roots, now)
+        summary, parts = token_summary(token, roots, now, skew)
         summaries.append(summary)
         if parts:
             try:
                 keys.append(public_key(parts[1].get("identityPublicKey")))
             except Exception:
                 pass
-    skin, skin_parts = token_summary(raw[offset + 4:].decode("utf-8"), roots, now)
+    skin, skin_parts = token_summary(raw[offset + 4:].decode("utf-8"), roots, now, skew)
     skin["signature_matches_chain_key"] = skin_parts is not None and any(signature_valid(skin_parts, key) for key in keys)
-    return {"diagnostic": "login_metadata_v1", "protocol_84": protocol == 84, "chain_tokens": summaries, "skin_token": skin,
+    return {"diagnostic": "login_metadata_v2", "observed_at_utc": datetime.fromtimestamp(now, UTC).isoformat(),
+            "clock_skew_seconds": skew, "protocol_84": protocol == 84, "chain_tokens": summaries, "skin_token": skin,
             "notice": "Metadados não autenticam uma conta nem aprovam entrada no mundo; tokens/identidade/skin não são gravados."}
 
 
 class LoginObserver(Observer):
-    def __init__(self, roots):
+    def __init__(self, roots, skew=30):
         super().__init__()
         self.roots = roots
+        self.skew = skew
         self.result = None
 
     def application(self, packet, nested=False):
         if packet and packet[0] == 1:
-            self.result = diagnose_login(packet, self.roots, int(time.time()))
+            self.result = diagnose_login(packet, self.roots, int(time.time()), self.skew)
             return []
         return super().application(packet, nested)
 
@@ -115,12 +136,24 @@ def udp_payload(packet, port):
     return (result[1], result[2]) if result is not None and result[0] == "client" else None
 
 
+def diagnostic_policy(config):
+    """Lê somente política pública, incluindo configuração local sem raízes confiáveis."""
+    auth = config.get("authentication", {})
+    require(isinstance(auth, dict))
+    mode = auth.get("mode", "trusted")
+    require(mode in ("trusted", "self_signed"))
+    root_texts = auth.get("trusted_keys", [HISTORICAL_ROOT])
+    require(isinstance(root_texts, list) and len(root_texts) <= 4)
+    require(mode == "self_signed" or len(root_texts) > 0)
+    roots = [public_key(value) for value in root_texts]
+    skew = auth.get("clock_skew_seconds", 30)
+    require(type(skew) is int and 0 <= skew <= 120)
+    return roots, skew
+
+
 def capture(args):
     config = tomllib.loads(args.config.read_text()) if args.config else {}
-    auth = config.get("authentication", {})
-    root_texts = auth.get("trusted_keys", [HISTORICAL_ROOT])
-    require(isinstance(root_texts, list) and 1 <= len(root_texts) <= 4)
-    roots = [public_key(value) for value in root_texts]
+    roots, skew = diagnostic_policy(config)
     observers = OrderedDict()
     deadline = time.monotonic() + args.duration
     with socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0800)) as incoming:
@@ -139,7 +172,7 @@ def capture(args):
             if peer not in observers:
                 if len(observers) >= 4:
                     observers.popitem(last=False)
-                observers[peer] = LoginObserver(roots)
+                observers[peer] = LoginObserver(roots, skew)
             observer = observers[peer]
             try:
                 observer.observe("client", payload, time.monotonic())

@@ -8,7 +8,7 @@ import zlib
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from compatibility_capture import InvalidPacket
-from login_diagnostics import HISTORICAL_ROOT, LoginObserver, diagnose_login, public_key, token_summary, udp_payload
+from login_diagnostics import HISTORICAL_ROOT, LoginObserver, diagnose_login, diagnostic_policy, public_key, token_summary, udp_payload
 from mcpe_smoke import jwt, login, public
 
 
@@ -44,7 +44,59 @@ class LoginDiagnosticsTests(unittest.TestCase):
         self.assertFalse(row["nbf_present"])
         self.assertFalse(row["exp_present"])
         self.assertFalse(row["valid_time_window"])
+        self.assertEqual(row["time_status"], "absent")
         self.assertNotIn("NaoExpor", json.dumps(row))
+
+    def test_signed_time_failures_are_distinct_and_do_not_expose_claim_values(self):
+        for claims, expected in (
+            ({"nbf": 90000, "exp": 100000}, "expired"),
+            ({"nbf": 200000, "exp": 300000}, "not_yet_valid"),
+            ({"nbf": 90000, "exp": 90000}, "invalid_interval"),
+            ({"exp": 200000}, "incomplete"),
+            ({"nbf": False, "exp": 200000}, "invalid_type"),
+            ({"nbf": -1, "exp": 200000}, "invalid_type"),
+            ({"nbf": 0, "exp": 2**64}, "invalid_type"),
+        ):
+            with self.subTest(expected=expected, claims=claims):
+                row, _ = token_summary(jwt(self.root, claims), self.roots, 123456)
+                self.assertEqual(row["time_status"], expected)
+                self.assertTrue(row["trusted_root_signature_valid"])
+                self.assertFalse(row["valid_time_window"])
+                for value in ("90000", "100000", "200000", "300000"):
+                    self.assertNotIn(value, json.dumps(row))
+
+    def test_configured_skew_matches_expiry_and_future_boundaries(self):
+        token = jwt(self.root, {"nbf": 100, "exp": 200})
+        for now, skew, expected in (
+            (100, 0, "valid"), (200, 0, "expired"),
+            (199, 0, "valid"), (229, 30, "valid"), (230, 30, "expired"),
+            (69, 30, "not_yet_valid"), (70, 30, "valid"),
+            (99, 0, "not_yet_valid"),
+        ):
+            with self.subTest(now=now, skew=skew):
+                row, _ = token_summary(token, self.roots, now, skew)
+                self.assertEqual(row["time_status"], expected)
+
+    def test_config_allows_rootless_local_policy_and_rejects_invalid_limits(self):
+        roots, skew = diagnostic_policy({"authentication": {
+            "mode": "self_signed", "trusted_keys": [], "clock_skew_seconds": 0}})
+        self.assertEqual(roots, [])
+        self.assertEqual(skew, 0)
+        for auth in (
+            {"mode": "trusted", "trusted_keys": []},
+            {"mode": "unknown"}, {"clock_skew_seconds": 121},
+            {"clock_skew_seconds": True},
+        ):
+            with self.assertRaises(InvalidPacket):
+                diagnostic_policy({"authentication": auth})
+
+    def test_full_login_reports_observation_clock_without_skin_time_requirement(self):
+        result = diagnose_login(login(self.root), self.roots, 123456, 0)
+        self.assertEqual(result["diagnostic"], "login_metadata_v2")
+        self.assertEqual(result["clock_skew_seconds"], 0)
+        self.assertEqual(result["observed_at_utc"], "1970-01-02T10:17:36+00:00")
+        self.assertEqual(result["skin_token"]["time_status"], "absent")
+        self.assertTrue(result["skin_token"]["signature_matches_chain_key"])
 
     def test_invalid_token_does_not_echo_attacker_content(self):
         row, parts = token_summary("NaoExpor", self.roots, 100)

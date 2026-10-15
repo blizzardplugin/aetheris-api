@@ -78,10 +78,13 @@ class LoginDiagnosticsTests(unittest.TestCase):
                 self.assertEqual(row["time_status"], expected)
 
     def test_config_allows_rootless_local_policy_and_rejects_invalid_limits(self):
-        roots, skew = diagnostic_policy({"authentication": {
+        roots, skew, mode = diagnostic_policy({"authentication": {
             "mode": "self_signed", "trusted_keys": [], "clock_skew_seconds": 0}})
         self.assertEqual(roots, [])
         self.assertEqual(skew, 0)
+        self.assertEqual(mode, "self_signed")
+        self.assertEqual(diagnostic_policy({"authentication": {
+            "mode": "legacy_local", "trusted_keys": []}}), ([], 30, "legacy_local"))
         for auth in (
             {"mode": "trusted", "trusted_keys": []},
             {"mode": "unknown"}, {"clock_skew_seconds": 121},
@@ -96,6 +99,14 @@ class LoginDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["clock_skew_seconds"], 0)
         self.assertEqual(result["observed_at_utc"], "1970-01-02T10:17:36+00:00")
         self.assertEqual(result["skin_token"]["time_status"], "absent")
+        self.assertTrue(result["skin_token"]["signature_matches_chain_key"])
+
+    def test_legacy_policy_does_not_hide_actual_expiration_in_diagnostic(self):
+        packet = login(self.root, issued_at=10000)
+        result = diagnose_login(packet, [], 20000, 30, "legacy_local")
+        self.assertEqual(result["chain_tokens"][0]["time_status"], "expired")
+        self.assertFalse(result["chain_expiration_required"])
+        self.assertEqual(result["configured_authentication_mode"], "legacy_local")
         self.assertTrue(result["skin_token"]["signature_matches_chain_key"])
 
     def test_invalid_token_does_not_echo_attacker_content(self):

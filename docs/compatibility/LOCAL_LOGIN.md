@@ -1,12 +1,38 @@
-# Login local no iOS e diagnóstico sem nova compilação
+# Login local no iOS: políticas, atualização e diagnóstico
 
 O operador informou MCPE 0.15.10 com apenas nome local. Em 15/10 confirmou entrada/colocação/quebra no iPhone; ver [registro manual](IOS_FIRST_PLAYABLE.md). Os erros e orientações abaixo preservam o diagnóstico anterior; há rejeição intermitente na reconexão, ainda dependente do log específico. Após corrigir RakNet 8, o login chegou à autenticação e o log mostrou `assinatura ES384 inválida`. O verificador atual descarta falhas durante a busca da cadeia: esse erro isolado não demonstra que houve uma assinatura criptograficamente incorreta. Não foi fornecido JWT do cliente e ele não deve ser publicado.
 
 `trusted` exige cadeia ancorada nas raízes configuradas. Uma identidade somente local pode não oferecer essa cadeia. `self_signed` é uma opção explícita para identidade autodeclarada: ainda exige prova de posse da chave, assinatura da skin, formato e tempos aceitos, mas não autentica nome/UUID como conta Mojang/Xbox e não concede privilégio administrativo. Não há fallback automático. O padrão distribuído continua `trusted`.
 
-## Teste de configuração no Windows
+## Modo explícito para o certificado local antigo
 
-O operador pode testar o modo local na imagem já compilada. PowerShell normal:
+O operador confirmou relógio do Windows em 15/10/2026 01:58:24 BRT (04:58:24Z) e Docker em 01:58:26 BRT (04:58:26Z), comandos executados em sequência. Não há desvio relevante entre esses dois relógios; o relógio do iPhone não foi inspecionado independentemente. A foto anterior confirma certificado da cadeia expirado, com assinatura local válida e skin vinculada. Renovação/reutilização interna do aplicativo não foi inspecionada.
+
+A nova versão oferece `mode = "legacy_local"` para esse login local histórico. A exceção é uma escolha explícita de política de identidade, não renovação do certificado nem alteração do relógio. Ela permite a expiração do único certificado local da cadeia. Preserva assinaturas ES384, chave da skin correspondente, identidade/skin/limites válidos, nbf não futuro e intervalo exp > nbf. Se a skin anunciar tempos, eles continuam obrigatórios. Cadeias com mais de um certificado são recusadas nesse modo. Não há fallback automático dos modos estritos.
+
+| Modo | Autoridade | Expiração da cadeia | Assinatura e skin |
+| --- | --- | --- | --- |
+| `trusted` (padrão) | Raiz configurada | Obrigatória | Obrigatórias |
+| `self_signed` | Nome/UUID autodeclarados | Obrigatória | Obrigatórias |
+| `legacy_local` | Nome/UUID autodeclarados | Certificado único pode estar expirado | Obrigatórias; tempos da skin, se presentes, continuam validados |
+
+Certificado e skin capturados podem ser reapresentados nesse modo, sem limite temporal de expiração da cadeia. Não autentica conta Xbox/Mojang e não deve servir de base para privilégio por nome/UUID. A autoridade interna continua SelfSigned e o startup anuncia a política em PT-BR/en-US. O transporte histórico continua sem criptografia. Veja [SECURITY.md](../../SECURITY.md).
+
+É necessário compilar a nova versão **uma vez**: a imagem anterior não conhece esse modo. O [roteiro Windows](IOS.md#atualizar-a-instalação-windows-já-utilizada-pelo-operador) atualiza pelo cache, mantém o servidor atual até o build concluir e preserva volume/configuração. Após o build, no arquivo já montado `server-ios-active.toml`, alterar somente:
+
+```toml
+[authentication]
+mode = "legacy_local"
+clock_skew_seconds = 30
+```
+
+Manter os demais campos do arquivo como estão; o exemplo acima representa apenas o bloco relevante. Recriar o container com a nova imagem e o mesmo bind/volume conforme IOS.md, esperar healthy e repetir entrada → saída → entrada sem encerrar o aplicativo. Para voltar à expiração obrigatória, usar `self_signed`; para autoridade de conta configurada, `trusted`. Não usar `docker cp` para escrever sobre um arquivo montado readonly.
+
+Testes UDP nativos reutilizam os mesmos bytes de login expirado em duas conexões e depois de reiniciar o processo. Trusted e self_signed recusam esses bytes e aceitam uma credencial nova; legacy_local aceita com autoridade SelfSigned, sem dispensar assinatura adulterada. Reteste no iPhone após mudar a política: NOT VERIFIED. Não altera o formato do protocolo 84 nem exige modificação do cliente.
+
+## Registro histórico: teste self_signed sem arquivo montado
+
+Procedimento anterior à adoção do bind readonly, válido apenas para container sem esse bind. A instalação atual usa server-ios-active.toml: siga o roteiro acima. O modo self_signed já existia na imagem anterior. PowerShell normal:
 
 ```powershell
 docker cp aetheris-ios:/srv/aetheris/config/server.toml .\server-ios.toml
@@ -53,7 +79,7 @@ docker run --rm --network container:aetheris-ios --cap-add NET_RAW --mount "type
 
 Esperar `Aguardando uma tentativa de login`; repetir a tentativa que falha **antes de fechar completamente o aplicativo** e compartilhar o JSON categórico. Isso preserva a evidência da credencial reutilizada, sem publicá-la. Se o prazo de 120 segundos terminar, a ferramenta pode ser executada novamente. Não coleta outros clientes depois do primeiro login decodificado.
 
-Se `expired`, conferir relógios antes de atribuir o problema ao cache; com relógios corretos, renovar a sessão fechando completamente o jogo e reabrindo. Se `not_yet_valid`, conferir data/hora automáticas no iPhone, Windows e relógio do Docker/WSL; diferença de fuso na apresentação não é diferença do instante UTC. Se `invalid_interval` ou tipo/campos incorretos, investigar o contrato observado. Não aumentar tolerância sem medir o desvio nem desativar verificação de tempo como correção automática.
+Se `expired`, conferir relógios antes de atribuir o problema ao cache; com relógios corretos, renovar a sessão fechando completamente o jogo e reabrindo. Se `not_yet_valid`, conferir data/hora automáticas no iPhone, Windows e relógio do Docker/WSL; diferença de fuso na apresentação não é diferença do instante UTC. Se `invalid_interval` ou tipo/campos incorretos, investigar o contrato observado. Não aumentar tolerância sem medir o desvio nem desativar verificação como correção automática. A política explícita legacy_local descrita acima trata separadamente o certificado local antigo e mantém as demais verificações.
 
 Foto posterior fornecida pelo operador: observação em 15/10/2026 às 01:41:54 BRT (04:41:54Z), protocolo 84, tolerância 30 s, um token da cadeia com `time_status: expired`, `declared_key_signature_valid: true`, `trusted_root_signature_valid: false`. A skin fornecida separadamente tem assinatura correspondente à chave da cadeia e não possui tempos opcionais. A rejeição temporal está na cadeia. A validade do relógio Docker frente ao instante real não foi comprovada; conferir relógios é o próximo passo. Não aceitar tokens expirados automaticamente como solução. [Evidência transcrita](../validation/ios-expired-token.json).
 
@@ -68,7 +94,7 @@ Os dois resultados devem representar aproximadamente o mesmo instante; o iPhone 
 
 ## Validação
 
-- Treze testes Python usam assinaturas ES384 reais para cadeias confiáveis/autodeclaradas, skin adulterada, campos de tempo, limites de tolerância/intervalo/tipo, política local sem raízes, envelopes inválidos, fragmentação e não exposição de conteúdo.
+- Quatorze testes Python usam assinaturas ES384 reais para cadeias confiáveis/autodeclaradas, skin adulterada, campos de tempo, limites de tolerância/intervalo/tipo, política local sem raízes, envelopes inválidos, fragmentação e não exposição de conteúdo.
 - Teste de processo nativo com configuração `self_signed`, RakNet 8 e cliente sintético assinado separado da raiz histórica: login, StartGame e spawn do mundo. Não equivale ao teste com iPhone.
-- Login local/entrada/colocação/quebra no iPhone: confirmados por relato do operador. Diagnóstico da falha confirmado por foto (`expired` na cadeia); sincronização dos relógios, correção definitiva e compatibilidade integral: NOT VERIFIED.
+- Login local/entrada/colocação/quebra no iPhone: confirmados por relato do operador. Diagnóstico da falha confirmado por foto (`expired` na cadeia); Windows/Docker alinhados em comandos sequenciais, teste original da nova política e compatibilidade integral: NOT VERIFIED.
 - O verificador distingue intervalo inválido, token expirado e token ainda não válido nos logs; a configuração e a rejeição de credenciais inválidas permanecem ativas. Reutilização de credencial local e renovação assinada têm teste de regressão.

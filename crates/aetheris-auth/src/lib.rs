@@ -196,8 +196,15 @@ impl Authenticator {
             skew: config.clock_skew_seconds,
         })
     }
+    fn check_chain_time(&self, nbf: u64, exp: u64, now: u64) -> Result<(), AuthError> {
+        match time_bounds(nbf, exp, now, self.skew) {
+            Err(AuthError::Expired) if self.mode == AuthenticationMode::LegacyLocal => Ok(()),
+            result => result,
+        }
+    }
     /// Percorre cadeia ancorada em raízes mesmo quando o array é reordenado.
-    /// Prefixo redundante não concede identidade; todos os tokens aceitos têm assinatura e tempo validados.
+    /// Prefixo redundante não concede identidade. LegacyLocal tolera somente a
+    /// expiração de um certificado local; nunca dispensa assinatura ou vínculo da skin.
     pub fn verify(&self, login: &UnverifiedLogin, now: u64) -> Result<Identity, AuthError> {
         if login.chain_json.len() > 65536 || login.skin_jwt.len() > 65536 {
             return Err(AuthError::Format);
@@ -207,11 +214,16 @@ impl Authenticator {
         if chain.chain.is_empty() || chain.chain.len() > 4 {
             return Err(AuthError::Format);
         }
+        if self.mode == AuthenticationMode::LegacyLocal && chain.chain.len() != 1 {
+            return Err(AuthError::Format);
+        }
         let mut candidates = match self.mode {
             AuthenticationMode::Trusted => self.roots.clone(),
-            AuthenticationMode::SelfSigned => vec![key(&header(&chain.chain[0])?
-                .x5u
-                .ok_or(AuthError::Trust)?)?],
+            AuthenticationMode::SelfSigned | AuthenticationMode::LegacyLocal => {
+                vec![key(&header(&chain.chain[0])?
+                    .x5u
+                    .ok_or(AuthError::Trust)?)?]
+            }
         };
         let mut extra = None;
         let mut remaining: Vec<usize> = (0..chain.chain.len()).collect();
@@ -241,7 +253,7 @@ impl Authenticator {
             let Some((index, claims, next)) = selected else {
                 break;
             };
-            time_bounds(claims.nbf, claims.exp, now, self.skew)?;
+            self.check_chain_time(claims.nbf, claims.exp, now)?;
             if let Some(identity) = claims.extra_data
                 && extra.replace(identity).is_some()
             {
@@ -255,7 +267,7 @@ impl Authenticator {
         // aponta para uma raiz configurada e não contém identidade que possa sobrescrever a confiável.
         for index in remaining {
             let claims: Claims = verified_claims(&chain.chain[index], &candidates[0])?;
-            time_bounds(claims.nbf, claims.exp, now, self.skew)?;
+            self.check_chain_time(claims.nbf, claims.exp, now)?;
             let binding = key(&claims.identity_public_key)?;
             if self.mode != AuthenticationMode::Trusted
                 || claims.extra_data.is_some()
@@ -431,6 +443,83 @@ mod tests {
         // Renovação com nova assinatura é aceita, sem cache negativo por jogador.
         assert!(auth.verify(&login(&root, &client, 11030), 11030).is_ok());
         assert_eq!(time_bounds(100, 100, 100, 30), Err(AuthError::Time));
+    }
+    #[test]
+    fn expired_local_certificate_is_only_accepted_in_explicit_legacy_mode() {
+        let root = signing(1);
+        let client = signing(2);
+        let cached = login(&root, &client, 10000);
+        for mode in [
+            AuthenticationMode::Trusted,
+            AuthenticationMode::SelfSigned,
+            AuthenticationMode::LegacyLocal,
+        ] {
+            let auth = Authenticator::new(&AuthenticationConfig {
+                mode,
+                trusted_keys: vec![public(&root)],
+                clock_skew_seconds: 30,
+            })
+            .unwrap();
+            for now in [12000, 86400] {
+                let result = auth.verify(&cached, now);
+                if mode == AuthenticationMode::LegacyLocal {
+                    assert_eq!(result.unwrap().authority, IdentityAuthority::SelfSigned);
+                } else {
+                    assert_eq!(result.err(), Some(AuthError::Expired));
+                }
+            }
+        }
+    }
+    #[test]
+    fn legacy_mode_rejects_tampering_future_invalid_intervals_and_multiple_certificates() {
+        let root = signing(1);
+        let client = signing(2);
+        let auth = Authenticator::new(&AuthenticationConfig {
+            mode: AuthenticationMode::LegacyLocal,
+            trusted_keys: vec![],
+            clock_skew_seconds: 0,
+        })
+        .unwrap();
+        let mut cached = login(&root, &client, 10000);
+        assert_eq!(
+            auth.verify(&cached, 9989).err(),
+            Some(AuthError::NotYetValid)
+        );
+        cached.skin_jwt = unsafe_free_tamper(&cached.skin_jwt);
+        assert!(auth.verify(&cached, 12000).is_err());
+        let mut cached = login(&root, &client, 10000);
+        let mut chain: Chain = serde_json::from_str(&cached.chain_json).unwrap();
+        cached.chain_json =
+            serde_json::json!({"chain": [unsafe_free_tamper(&chain.chain[0])]}).to_string();
+        assert!(auth.verify(&cached, 12000).is_err());
+        cached.chain_json =
+            serde_json::json!({"chain": [&chain.chain[0], &chain.chain[0]]}).to_string();
+        assert_eq!(auth.verify(&cached, 12000).err(), Some(AuthError::Format));
+        chain.chain[0] = token(
+            &root,
+            serde_json::json!({"nbf":10000,"exp":10000,"identityPublicKey":public(&client),"extraData":{"displayName":"Brasileiro","identity":"00112233-4455-4677-8899-aabbccddeeff"}}),
+        );
+        cached.chain_json = serde_json::json!({"chain":chain.chain}).to_string();
+        assert_eq!(auth.verify(&cached, 12000).err(), Some(AuthError::Time));
+    }
+    #[test]
+    fn legacy_expiry_exception_never_applies_to_skin_time_or_binding() {
+        let root = signing(1);
+        let client = signing(2);
+        let auth = Authenticator::new(&AuthenticationConfig {
+            mode: AuthenticationMode::LegacyLocal,
+            trusted_keys: vec![],
+            clock_skew_seconds: 0,
+        })
+        .unwrap();
+        let mut cached = login(&root, &client, 10000);
+        cached.skin_jwt = token(
+            &client,
+            serde_json::json!({"nbf":9990,"exp":11000,"ClientRandomId":123,"SkinId":"Standard_Custom","SkinData":STANDARD.encode(vec![0;8192])}),
+        );
+        assert_eq!(auth.verify(&cached, 12000).err(), Some(AuthError::Expired));
+        cached.skin_jwt = login(&root, &signing(3), 10000).skin_jwt;
+        assert!(auth.verify(&cached, 12000).is_err());
     }
     #[test]
     fn algorithm_confusion_malformed_keys_and_identity_are_rejected() {

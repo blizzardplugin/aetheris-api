@@ -40,9 +40,9 @@ def jwt(key, claims):
     return data.decode() + "." + b64url(r.to_bytes(48, "big") + s.to_bytes(48, "big"))
 
 
-def login(root, name="ClienteBR", identity="00112233-4455-4677-8899-aabbccddeeff", tampered=False):
+def login(root, name="ClienteBR", identity="00112233-4455-4677-8899-aabbccddeeff", tampered=False, issued_at=None):
     client = ec.generate_private_key(ec.SECP384R1())
-    now = int(time.time())
+    now = int(time.time()) if issued_at is None else issued_at
     chain = json.dumps({"chain": [jwt(root, {"nbf": now - 10, "exp": now + 3600, "identityPublicKey": public(client), "extraData": {"displayName": name, "identity": identity}})]}).encode()
     skin = jwt(client, {"ClientRandomId": 123, "SkinId": "Standard_Custom", "SkinData": base64.b64encode(bytes([0, 200, 60, 255]) * 2048).decode()}).encode()
     if tampered:

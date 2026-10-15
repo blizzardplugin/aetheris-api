@@ -24,6 +24,9 @@ token_env = "AETHERIS_ADMIN_TOKEN"
 # trusted exige cadeia ES384 ancorada em autoridade. A chave histórica é o padrão.
 # self_signed aceita posse de chave local; NÃO autentica nome/UUID de conta Mojang.
 mode = "trusted"
+# legacy_local: cliente antigo com certificado local expirado; nomes/UUID autodeclarados.
+# Exige assinaturas válidas, mas permite replay de certificado local antigo capturado.
+# self_signed mantém expiração obrigatória; trusted permanece o padrão para autoridades.
 clock_skew_seconds = 30
 
 [world]

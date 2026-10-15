@@ -6,7 +6,7 @@ O servidor precisa estar em um host alcançável por UDP pelo iOS. Preview HTTP 
 
 ## Atualizar a instalação Windows já utilizada pelo operador
 
-PowerShell normal, mantendo `server-ios-active.toml` (incluindo a escolha explícita `self_signed`) e o volume existente. A primeira etapa usa o cache de compilação; mudanças no executável exigem compilação, sem `--no-cache` nem novo download de todas as dependências se o cache estiver disponível.
+PowerShell normal, mantendo `server-ios-active.toml` e o volume existente. Para o certificado local expirado confirmado pelo diagnóstico, a nova versão oferece a escolha explícita `legacy_local`, descrita em [LOCAL_LOGIN.md](LOCAL_LOGIN.md#modo-explícito-para-o-certificado-local-antigo). A atualização do código não altera automaticamente a política do arquivo montado. A primeira etapa usa o cache de compilação; mudanças no executável exigem compilação, sem `--no-cache` nem novo download de todas as dependências se o cache estiver disponível.
 
 ```powershell
 Set-Location "$env:USERPROFILE\aetheris-api"
@@ -17,7 +17,15 @@ docker build -f deploy/docker/Dockerfile -t aetheris-enterprise:ios .
 if ($LASTEXITCODE -ne 0) { throw "Falha na compilação; mantenha o container atual" }
 ```
 
-Somente após a compilação terminar com sucesso, na mesma janela:
+Após compilar com sucesso, abrir o arquivo efetivamente montado:
+
+```powershell
+notepad .\server-ios-active.toml
+```
+
+Para o teste local legado, trocar somente a linha `mode = "self_signed"` por `mode = "legacy_local"` dentro de `[authentication]`. Esse modo aceita certificado local expirado com assinatura válida e mantém nome/UUID autodeclarados; não autentica conta Xbox e permite reutilização de credencial capturada. Salvar e fechar. Não copiar o exemplo padrão sobre a configuração existente. Para continuar com validade temporal estrita, manter `self_signed`.
+
+Depois, na mesma janela:
 
 ```powershell
 docker stop --timeout 20 aetheris-ios
@@ -41,4 +49,4 @@ No Minecraft PE, adicione o IP LAN numérico do **host Docker** e porta 19132. N
 
 Para captura por relay, use execução nativa/host network no Linux ou host sem Docker, seguindo [ORIGINAL_CLIENT.md](ORIGINAL_CLIENT.md): servidor em 127.0.0.1:19132, relay no IP LAN:19132, mesma porta e endereços diferentes. Capture primeiro conexão direta, depois relay; isole diferenças de NAT/porta. A ferramenta não registra JWT/skin/chat/IP.
 
-A evidência deve guardar commit/hash do binário ou ID da imagem, configuração sem segredos, data/duração, versão 0.15.10/iOS, observações visuais e relatório sanitizado. Oculte identificadores em imagens. Um handshake/PlayStatus enviado ou uma declaração no JSON não aprova entrada visual no mundo. O relato atual aprova somente entrada/colocação/quebra declaradas; os demais cenários e a compatibilidade integral permanecem NOT VERIFIED. A imagem posterior de rejeição de login na reconexão precisa do erro correspondente no log para determinar a causa.
+A evidência deve guardar commit/hash do binário ou ID da imagem, configuração sem segredos, data/duração, versão 0.15.10/iOS, observações visuais e relatório sanitizado. Oculte identificadores em imagens. Um handshake/PlayStatus enviado ou uma declaração no JSON não aprova entrada visual no mundo. O relato atual aprova somente entrada/colocação/quebra declaradas; os demais cenários e a compatibilidade integral permanecem NOT VERIFIED. O diagnóstico posterior confirmou certificado da cadeia expirado. Windows/Docker mostram diferença de dois segundos entre comandos sequenciais. Reteste no modo explícito legacy_local está pendente no aparelho.

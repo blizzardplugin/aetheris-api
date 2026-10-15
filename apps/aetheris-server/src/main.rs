@@ -1,6 +1,6 @@
 //! Executável Aetheris Enterprise: supervisor de I/O e um proprietário de simulação.
 use aetheris_core::{
-    config::Config,
+    config::{AuthenticationMode, Config},
     locale::Catalog,
     tick::{TICK_PERIOD, TickClock},
 };
@@ -138,6 +138,9 @@ fn start() -> Result<(), ServerError> {
         );
     }
     tracing::info!("{}", locale.get("starting"));
+    if config.authentication.mode == AuthenticationMode::LegacyLocal {
+        tracing::warn!("{}", locale.get("legacy_local_auth"));
+    }
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(config.worker_threads)
         .max_blocking_threads(4)

@@ -87,7 +87,7 @@ def token_summary(token, roots, now, skew=30):
         return row, None
 
 
-def diagnose_login(packet, roots, now, skew=30):
+def diagnose_login(packet, roots, now, skew=30, mode="trusted"):
     require(len(packet) >= 9 and packet[0] == 1)
     protocol, size = struct.unpack_from(">II", packet, 1)
     require(size == len(packet) - 9)
@@ -112,20 +112,22 @@ def diagnose_login(packet, roots, now, skew=30):
     skin, skin_parts = token_summary(raw[offset + 4:].decode("utf-8"), roots, now, skew)
     skin["signature_matches_chain_key"] = skin_parts is not None and any(signature_valid(skin_parts, key) for key in keys)
     return {"diagnostic": "login_metadata_v2", "observed_at_utc": datetime.fromtimestamp(now, UTC).isoformat(),
-            "clock_skew_seconds": skew, "protocol_84": protocol == 84, "chain_tokens": summaries, "skin_token": skin,
+            "clock_skew_seconds": skew, "configured_authentication_mode": mode,
+            "chain_expiration_required": mode != "legacy_local", "protocol_84": protocol == 84, "chain_tokens": summaries, "skin_token": skin,
             "notice": "Metadados não autenticam uma conta nem aprovam entrada no mundo; tokens/identidade/skin não são gravados."}
 
 
 class LoginObserver(Observer):
-    def __init__(self, roots, skew=30):
+    def __init__(self, roots, skew=30, mode="trusted"):
         super().__init__()
         self.roots = roots
         self.skew = skew
+        self.mode = mode
         self.result = None
 
     def application(self, packet, nested=False):
         if packet and packet[0] == 1:
-            self.result = diagnose_login(packet, self.roots, int(time.time()), self.skew)
+            self.result = diagnose_login(packet, self.roots, int(time.time()), self.skew, self.mode)
             return []
         return super().application(packet, nested)
 
@@ -141,19 +143,19 @@ def diagnostic_policy(config):
     auth = config.get("authentication", {})
     require(isinstance(auth, dict))
     mode = auth.get("mode", "trusted")
-    require(mode in ("trusted", "self_signed"))
+    require(mode in ("trusted", "self_signed", "legacy_local"))
     root_texts = auth.get("trusted_keys", [HISTORICAL_ROOT])
     require(isinstance(root_texts, list) and len(root_texts) <= 4)
-    require(mode == "self_signed" or len(root_texts) > 0)
+    require(mode != "trusted" or len(root_texts) > 0)
     roots = [public_key(value) for value in root_texts]
     skew = auth.get("clock_skew_seconds", 30)
     require(type(skew) is int and 0 <= skew <= 120)
-    return roots, skew
+    return roots, skew, mode
 
 
 def capture(args):
     config = tomllib.loads(args.config.read_text()) if args.config else {}
-    roots, skew = diagnostic_policy(config)
+    roots, skew, mode = diagnostic_policy(config)
     observers = OrderedDict()
     deadline = time.monotonic() + args.duration
     with socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0800)) as incoming:
@@ -172,7 +174,7 @@ def capture(args):
             if peer not in observers:
                 if len(observers) >= 4:
                     observers.popitem(last=False)
-                observers[peer] = LoginObserver(roots, skew)
+                observers[peer] = LoginObserver(roots, skew, mode)
             observer = observers[peer]
             try:
                 observer.observe("client", payload, time.monotonic())

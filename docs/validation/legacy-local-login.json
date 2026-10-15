@@ -1,0 +1,118 @@
+{
+  "date_brasilia": "2026-10-15",
+  "base_commit": "6d04e94a1f3703a5867e1b79f6fcfc6475866380",
+  "result": "PASS",
+  "policy": {
+    "mode": "legacy_local",
+    "explicit_opt_in": true,
+    "chain_certificates": 1,
+    "chain_expiration_required": false,
+    "skin_time_when_present_required": true,
+    "signature_and_skin_binding_required": true,
+    "future_and_invalid_intervals_rejected": true,
+    "identity_authority": "SelfSigned",
+    "expiration_replay_protection": false,
+    "trusted_and_self_signed_unchanged": true
+  },
+  "validation": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_tests_passed": 147,
+    "python_tests_passed": 32,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "release_build": "PASS",
+    "sdk_guest": "PASS",
+    "all_functional_smokes": "PASS",
+    "local_login_smoke": {
+      "result": "PASS",
+      "checks": [
+        {
+          "mode": "trusted",
+          "result": "PASS",
+          "expired_certificate": "REJECTED",
+          "same_credentials_reconnect_and_restart": "N/A"
+        },
+        {
+          "mode": "self_signed",
+          "result": "PASS",
+          "expired_certificate": "REJECTED",
+          "same_credentials_reconnect_and_restart": "N/A"
+        },
+        {
+          "mode": "legacy_local",
+          "result": "PASS",
+          "expired_certificate": "ACCEPTED_AS_SELF_DECLARED",
+          "same_credentials_reconnect_and_restart": "PASS"
+        }
+      ],
+      "original_iphone_reconnect": "NOT VERIFIED"
+    }
+  },
+  "native_server_sha256": "3eaa43be6b10f8120162ccb1366c32ba2a0d5db9dec9b9c31041c79413292fdf",
+  "docker": {
+    "image": "aetheris-enterprise:legacy-local",
+    "image_id": "sha256:cbf03cb7b12ffdf4825ba89af6389e444eafba45850f775eff09d8143b40dac4",
+    "checks": [
+      {
+        "container": "Docker default",
+        "mode": "trusted",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "mode": "trusted",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "mode": "legacy_local",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      }
+    ],
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "panel_wings": "NOT VERIFIED",
+    "real_mcpe_client": "NOT VERIFIED"
+  },
+  "operator_clock_observations": {
+    "source": "texto enviado pelo operador, comandos sequenciais",
+    "windows_utc": "2026-10-15T04:58:24Z",
+    "docker_utc": "2026-10-15T04:58:26Z",
+    "conclusion": "sem desvio relevante entre os dois; não é medição de offset absoluta",
+    "iphone_clock": "NOT INDEPENDENTLY VERIFIED"
+  },
+  "original_iphone_after_policy_change": "NOT VERIFIED",
+  "benchmarks": "NOT MEASURED for this change",
+  "remote_ci": "NOT VERIFIED"
+}

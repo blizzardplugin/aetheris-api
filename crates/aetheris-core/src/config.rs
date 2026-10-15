@@ -44,6 +44,10 @@ pub enum AuthenticationMode {
     Trusted,
     /// Prova de posse de chave local; nomes/UUID são autodeclarados.
     SelfSigned,
+    /// Cliente local legado: um certificado autoassinado pode estar expirado.
+    /// Assinaturas, vínculo da skin e demais limites continuam obrigatórios.
+    /// Não autentica conta nem impede replay de credenciais capturadas.
+    LegacyLocal,
 }
 /// Política local sem chamadas HTTP nem chaves privadas.
 #[derive(Clone, Debug, Deserialize)]
@@ -294,6 +298,21 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_local_requires_an_explicit_mode_and_never_changes_the_default() {
+        assert_eq!(
+            AuthenticationConfig::default().mode,
+            AuthenticationMode::Trusted
+        );
+        let config: Config = toml::from_str(&include_str!("../../../config/server.toml").replace(
+            "mode = \"trusted\"",
+            "mode = \"legacy_local\"\ntrusted_keys = []",
+        ))
+        .unwrap();
+        config.validate().unwrap();
+        assert_eq!(config.authentication.mode, AuthenticationMode::LegacyLocal);
+        assert!(toml::from_str::<AuthenticationConfig>("mode = \"offline\"").is_err());
+    }
     #[test]
     fn checked_in_config_is_valid_and_rejects_unsafe_limits() {
         let mut c: Config = toml::from_str(include_str!("../../../config/server.toml")).unwrap();

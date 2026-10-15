@@ -19,7 +19,7 @@ def docker(*args, environment=None):
     return subprocess.run(["docker", *args], env=environment, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def scenario(image, panel):
+def scenario(image, panel, legacy_local=False):
     root = ec.generate_private_key(ec.SECP384R1())
     token = secrets.token_urlsafe(32)
     udp, port = free_port(socket.SOCK_DGRAM), free_port(socket.SOCK_STREAM)
@@ -42,6 +42,8 @@ def scenario(image, panel):
             docker(*args, environment=environment)
             created = True
             config = (ROOT / "config/server.toml").read_text().replace('mode = "trusted"', 'mode = "trusted"\ntrusted_keys = ["' + public(root) + '"]')
+            if legacy_local:
+                config = config.replace('mode = "trusted"', 'mode = "legacy_local"')
             config += '\n[[lua_plugins]]\nmanifest = "../plugins/lua-hello-world/plugin.toml"\nmodule = "../plugins/lua-hello-world/plugin.lua"\n'
             config = "# SENTINELA: configuração existente do operador\n" + config
             file = path / "server.toml"
@@ -72,7 +74,8 @@ def scenario(image, panel):
             docker("cp", str(region), name + ":/tmp/aetheris-region-test.mca")
             inspected = json.loads(docker("exec", name, "/usr/local/bin/aetheris-cli", "world", "inspect", "--region", "/tmp/aetheris-region-test.mca", "--region-x", "0", "--region-z", "0", "--chunk-x", "0", "--chunk-z", "0", "--json"))
             assert inspected["read_only"] and not inspected["chunk_present"] and inspected["server_world_loading_implemented"]
-            client = Client(udp, raknet_protocol=8); client.handshake(); client.application(login(root, name="DockerBR"))
+            credentials = login(root, name="DockerBR", issued_at=int(time.time()) - 7200 if legacy_local else None)
+            client = Client(udp, raknet_protocol=8); client.handshake(); client.application(credentials)
             client.until(lambda: any(p == b"\x02\x00\x00\x00\x03" for p in client.records), seconds=10)
             assert len(chunks(client)) == 25
             inventory_sync(client)
@@ -84,13 +87,22 @@ def scenario(image, panel):
             probe=json.loads(docker("exec",name,"/usr/local/bin/aetheris-lua-worker","--sandbox-probe"))
             assert all(probe.values()), "sandbox Lua não bloqueou syscalls no container"
             client.close(); client = None
+            if legacy_local:
+                deadline = time.monotonic() + 5
+                while json.loads(http(port, "/api/v1/status", token)[1])["players_online"] != 0:
+                    assert time.monotonic() < deadline, "sessão legada não foi recolhida"
+                    time.sleep(0.05)
+                client = Client(udp, raknet_protocol=8); client.handshake(); client.application(credentials)
+                client.until(lambda: b"\x02\x00\x00\x00\x03" in client.records)
+                assert len(chunks(client)) == 25
+                client.close(); client = None
             docker("stop", "--time", "20", name)
             assert docker("inspect", "--format", "{{.State.ExitCode}}", name) == "0"
             if panel:
                 copy = path / "preserved.toml"
                 docker("cp", name + ":/home/container/config/server.toml", str(copy))
                 assert copy.read_text() == config, "launcher sobrescreveu configuração do operador"
-            return {"container": "Pterodactyl launcher" if panel else "Docker default", "result": "PASS", "login_and_world": "PASS", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
+            return {"container": "Pterodactyl launcher" if panel else "Docker default", "mode": "legacy_local" if legacy_local else "trusted", "result": "PASS", "login_and_world": "PASS", "expired_local_reconnect": "PASS" if legacy_local else "N/A", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
         except Exception:
             if created:
                 # Não imprime inspect/env; logs do motor não incluem JWT ou token.
@@ -108,5 +120,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", default="aetheris-enterprise:local")
     args = parser.parse_args()
-    results = [scenario(args.image, False), scenario(args.image, True)]
+    results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True)]
     print(json.dumps({"image": args.image, "image_id": docker("image", "inspect", "--format", "{{.Id}}", args.image), "checks": results, "memory_limit_bytes": 512 * 1024 * 1024, "cpu_limit_cores": 2, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))

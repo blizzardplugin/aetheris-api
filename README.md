@@ -21,7 +21,7 @@ Console: ola, status, stop. SIGINT/SIGTERM encerram ordenadamente. --no-console 
 
 UDP padrão 19132; HTTP loopback 9090. /ready indica operação pronta para login, **não compatibilidade comprovada**. Status contém ready_for_login e client_compatibility_verified. Métricas/status requerem Bearer se AETHERIS_ADMIN_TOKEN estiver configurado; bind público exige token. Não salvar credenciais no repositório.
 
-Autenticação padrão trusted: raiz pública histórica e assinaturas válidas. SelfSigned é uma opção explícita para identidades autodeclaradas; não autentica conta Mojang nem concede privilégios. O UDP legado implementado não é criptografado. [Modelo de segurança](SECURITY.md).
+Autenticação padrão trusted: raiz pública histórica e assinaturas válidas. SelfSigned exige assinaturas e validade temporal para identidades autodeclaradas. `legacy_local` é uma opção explícita para um certificado local antigo expirado, mantendo assinaturas e vínculo da skin; não autentica conta nem concede privilégios e amplia a janela de replay. Veja o [guia do login local](docs/compatibility/LOCAL_LOGIN.md). O UDP legado implementado não é criptografado. [Modelo de segurança](SECURITY.md).
 
 ## Validar
 

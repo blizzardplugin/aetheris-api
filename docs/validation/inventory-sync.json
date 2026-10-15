@@ -1,0 +1,79 @@
+{
+  "result": "PASS",
+  "base_commit": "74a87657b82b8de87dcb6a49e8e60499df2ec3dd",
+  "observed_client_packets": {
+    "0x2c": {
+      "bytes": 8,
+      "occurrences": 8
+    },
+    "0x1b": {
+      "bytes": 13
+    },
+    "0x1c": {
+      "bytes": 17
+    }
+  },
+  "validation": {
+    "full_command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_tests_passed": 138,
+    "python_tests_passed": 26,
+    "strict_clippy": "PASS",
+    "fmt": "PASS",
+    "release_build": "PASS",
+    "sdk": "PASS"
+  },
+  "synthetic_mcpe": {
+    "result": "PASS",
+    "signed_login": "PASS",
+    "invalid_signature_rejected": "PASS",
+    "world_spawn_25_chunks": "PASS",
+    "legacy_inventory_sync": "PASS",
+    "catalog_item_correction": "PASS",
+    "chat_and_wasm_command": "PASS",
+    "movement_authority": "PASS",
+    "block_break_place": "PASS",
+    "persistence_after_restart": "PASS",
+    "real_mcpe_0_15_10_client": "NOT VERIFIED"
+  },
+  "docker": {
+    "image": "aetheris-enterprise:inventory-sync",
+    "image_id": "sha256:0c16109adb6923dd320107b60a4f7ccc46b8dbd80003e4b989a24368998388b8",
+    "checks": [
+      {
+        "container": "Docker default",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      }
+    ],
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "panel_wings": "NOT VERIFIED",
+    "real_mcpe_client": "NOT VERIFIED"
+  },
+  "native_server_sha256": "2735d59f43d4da8a6b1df26550a3512c4bcfd49a13b4fe7ba222abd60d7b7dbf",
+  "physical_ios": "NOT VERIFIED",
+  "windows_rebuild": "NOT VERIFIED",
+  "benchmarks": "NOT MEASURED",
+  "fixtures": "IDs/tamanhos da captura sanitizada; demais campos reconstruídos independentemente, sem JWT/identidade do operador",
+  "docker_server_sha256": "0adb38ec70b6c05ff1a039303c72f56672865b3b4896fedb336d3c55124bd239"
+}

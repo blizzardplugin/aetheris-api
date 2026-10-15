@@ -92,6 +92,7 @@ struct Player {
     pending: VecDeque<ChunkPos>,
     sent: BTreeSet<ChunkPos>,
     inventory: [ItemStack; 36],
+    hotbar: [Option<u8>; 9],
     selected: usize,
     flags: u8,
     input_tick: u64,
@@ -126,6 +127,7 @@ impl Player {
             pending: VecDeque::new(),
             sent: BTreeSet::new(),
             inventory,
+            hotbar: std::array::from_fn(|index| Some(index as u8)),
             selected: 0,
             flags: 0,
             input_tick: tick,
@@ -142,6 +144,10 @@ impl Player {
             self.position.x.floor() as i32,
             self.position.z.floor() as i32,
         )
+    }
+    fn held_item(&self) -> ItemStack {
+        self.hotbar[self.selected]
+            .map_or(ItemStack::default(), |slot| self.inventory[slot as usize])
     }
     fn refresh_view(&mut self) {
         let wanted = view_chunks(self.center(), self.radius).expect("raio de jogador validado");
@@ -821,18 +827,49 @@ impl Game {
             ClientPacket::Equipment {
                 entity,
                 item,
-                slot: _,
+                slot,
                 selected,
             } if phase == Phase::Spawned => {
-                let p = self.players.get_mut(&id).expect("jogador existe");
-                if entity != 0
-                    || selected > 8
-                    || p.inventory[selected as usize].id != item.id
-                    || p.inventory[selected as usize].data != item.data
-                {
+                if entity != 0 || selected > 8 || (slot != 255 && !(9..=44).contains(&slot)) {
                     self.kick(id, "invalid_packet");
-                } else {
-                    p.selected = selected as usize;
+                    return;
+                }
+                let mapped = if slot == 255 { None } else { Some(slot - 9) };
+                let p = self.players.get_mut(&id).expect("jogador existe");
+                let expected =
+                    mapped.map_or(ItemStack::default(), |index| p.inventory[index as usize]);
+                if item != expected {
+                    self.metrics.packets_rejected.inc();
+                    self.resync_inventory(id);
+                    return;
+                }
+                let selected = selected as usize;
+                if let Some(other) = p
+                    .hotbar
+                    .iter()
+                    .position(|entry| mapped.is_some() && *entry == mapped)
+                {
+                    p.hotbar[other] = p.hotbar[selected];
+                }
+                p.hotbar[selected] = mapped;
+                p.selected = selected;
+                self.broadcast_others(id, game::equipment(id.0, expected, mapped, selected as u8));
+            }
+            ClientPacket::ContainerSlot(slot)
+                if matches!(phase, Phase::Streaming | Phase::Spawned) =>
+            {
+                self.container_slot(id, slot, phase == Phase::Spawned);
+            }
+            ClientPacket::ArmorEquipment { entity, slots }
+                if matches!(phase, Phase::Streaming | Phase::Spawned) =>
+            {
+                if entity != 0 {
+                    self.kick(id, "invalid_packet");
+                } else if slots != [ItemStack::default(); 4] {
+                    self.metrics.packets_rejected.inc();
+                    if !self.send(id, game::armor_equipment(0, &[ItemStack::default(); 4])) {
+                        self.kick(id, "overloaded");
+                    }
                 }
             }
             ClientPacket::PlayerAction(action)
@@ -912,11 +949,74 @@ impl Game {
                     );
                 }
             }
-            ClientPacket::Unsupported(_) => {
+            ClientPacket::Unsupported(packet_id) => {
+                tracing::warn!(
+                    connection = id.0,
+                    packet_id,
+                    "{}",
+                    self.locale.get("unsupported_packet")
+                );
                 self.metrics.packets_rejected.inc();
                 self.kick(id, "unsupported_packet");
             }
             _ => self.kick(id, "invalid_state"),
+        }
+    }
+    fn resync_inventory(&mut self, id: ConnectionId) {
+        let p = self.players.get(&id).expect("jogador existe");
+        let packets = vec![
+            game::inventory_with_hotbar(&p.inventory, &p.hotbar),
+            game::equipment(0, p.held_item(), p.hotbar[p.selected], p.selected as u8),
+        ];
+        if !self.send_many(id, packets) {
+            self.kick(id, "overloaded");
+        }
+    }
+    fn container_slot(&mut self, id: ConnectionId, slot: game::ContainerSlot, spawned: bool) {
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        let authoritative = match slot.window {
+            0 if slot.slot < 36 => {
+                let allowed = slot.item == ItemStack::default()
+                    || (slot.item.id <= u8::MAX as u16
+                        && CREATIVE_IDS.contains(&(slot.item.id as u8))
+                        && slot.item.data == 0
+                        && (1..=64).contains(&slot.item.count));
+                if spawned && allowed {
+                    p.inventory[slot.slot as usize] = slot.item;
+                    if p.hotbar[p.selected] == Some(slot.slot as u8) {
+                        let packet = game::equipment(
+                            id.0,
+                            p.held_item(),
+                            p.hotbar[p.selected],
+                            p.selected as u8,
+                        );
+                        self.broadcast_others(id, packet);
+                    }
+                    return;
+                }
+                p.inventory[slot.slot as usize]
+            }
+            0x78 if slot.slot < 4 => {
+                if slot.item == ItemStack::default() {
+                    return;
+                }
+                ItemStack::default()
+            }
+            _ => {
+                self.metrics.packets_rejected.inc();
+                self.kick(id, "invalid_packet");
+                return;
+            }
+        };
+        self.metrics.packets_rejected.inc();
+        if !self.send(
+            id,
+            game::container_slot(game::ContainerSlot {
+                item: authoritative,
+                ..slot
+            }),
+        ) {
+            self.kick(id, "overloaded");
         }
     }
     fn stream(&mut self) {
@@ -1328,7 +1428,7 @@ impl Game {
             return;
         }
         let p = self.players.get(&id).expect("jogador existe");
-        let expected = p.inventory[p.selected];
+        let expected = p.held_item();
         if use_item.item.id != expected.id
             || use_item.item.data != expected.data
             || use_item.slot != p.selected as i32

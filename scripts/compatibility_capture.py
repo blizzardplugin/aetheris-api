@@ -18,7 +18,7 @@ MAX_BATCH = 1024 * 1024
 MAX_RECORDS = 100_000
 MAX_LOG_BYTES = 16 * 1024 * 1024
 TRANSPORT = {0: "connected_ping", 1: "unconnected_ping", 2: "unconnected_ping_open", 3: "connected_pong", 5: "open_request_1", 6: "open_reply_1", 7: "open_request_2", 8: "open_reply_2", 9: "client_connect", 0x10: "server_handshake", 0x13: "client_handshake", 0x15: "disconnect", 0x1c: "unconnected_pong", 0xa0: "nack", 0xc0: "ack"}
-APPLICATION = {1: "login", 2: "play_status", 5: "disconnect", 6: "batch", 7: "text", 9: "start_game", 0x10: "move_player", 0x12: "remove_block", 0x1b: "equipment", 0x1f: "use_item", 0x20: "player_action", 0x22: "entity_data", 0x27: "animate", 0x33: "player_input", 0x34: "full_chunk", 0x38: "player_list", 0x3d: "request_radius", 0x3e: "updated_radius"}
+APPLICATION = {1: "login", 2: "play_status", 5: "disconnect", 6: "batch", 7: "text", 9: "start_game", 0x10: "move_player", 0x12: "remove_block", 0x1b: "equipment", 0x1c: "armor_equipment", 0x1f: "use_item", 0x20: "player_action", 0x22: "entity_data", 0x27: "animate", 0x2c: "container_set_slot", 0x33: "player_input", 0x34: "full_chunk", 0x38: "player_list", 0x3d: "request_radius", 0x3e: "updated_radius"}
 
 
 class InvalidPacket(Exception):
@@ -138,6 +138,11 @@ class Observer:
         elif packet_id == 0x27 and len(packet) == 10:
             row["animation_code"] = packet[1]
             row["entity_is_zero"] = packet[2:10] == bytes(8)
+        elif packet_id == 0x2c and len(packet) >= 8:
+            row["window_id"] = packet[1]
+            row["slot_index"], row["hotbar_hint"] = struct.unpack_from(">HH", packet, 2)
+        elif packet_id == 0x1c and len(packet) >= 17:
+            row["entity_is_zero"] = packet[1:9] == bytes(8)
         # Não inspeciona login comprimido, strings, coordinates, UUID, skin ou conteúdo de chat.
         return [row]
 

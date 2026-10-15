@@ -16,7 +16,7 @@ PHP não é carregado. Não existe compatibilidade binária, textual ou total co
 | ServerScheduler / Task / PluginTask | TaskScheduler::schedule/run_due/cancel_owner | PARTIAL; ticks nativos limitados, sem import de scheduler WASM |
 | Logger | aetheris.log / tracing JSON | VERIFIED; texto limitado, saída de console |
 | Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/Anvil/LevelDB, snapshots Player/World, sem hierarquia PHP nem mobs |
-| Block / Item / Inventory | Block, ItemStack, inventário de 36 slots | PARTIAL; seleção e nove blocos criativos, sem crafting/NBT arbitrário |
+| Block / Item / Inventory | Block, ItemStack, inventário de 36 slots / hotbar legada | PARTIAL; nove blocos criativos, propostas ContainerSetSlot, correção autoritativa e slots auxiliares; sem crafting/NBT arbitrário |
 | Permission / PermissionAttachment | capacidades de plugin | Conceito distinto; permissões de jogador NOT STARTED |
 | PlayerJoin/Quit/Chat/Move/CommandEvent | GameEvents nativos; on_event para Chat/Move/Command | PARTIAL; cancelamento síncrono WASM com snapshots/PlayerHandle; Join/Quit somente nativos |
 | PlayerDeathEvent / EntityDamage / InventoryTransaction | ausente | NOT STARTED; PvP/dano/crafting não implementados |
@@ -52,4 +52,4 @@ Os nomes abaixo incluem métodos de diferentes tipos; não implicam que façam p
 | aetheris-leveldb | `Database`, `LevelDbError`, `MAX_RECORD_BYTES`, `byte`, `bytes`, `empty`, `get`, `level`, `new`, `open`, `read_chunk`, `remaining`, `take`, `u32`, `u64`, `varint` |
 | aetheris-plugin-lua | `LuaError`, `LuaManager`, `MAX_IPC_BYTES`, `Output`, `Request`, `Response`, `active_count`, `command`, `command_names`, `drain`, `load`, `shutdown`, `take_dropped_outputs`, `tick` |
 
-Fingerprint SHA-256 das fontes de contrato: `81ec88777f9b92aebeba6e897cc6812ecaab9fd0f9e0c62b8b45a922601d0299`.
+Fingerprint SHA-256 das fontes de contrato: `0c2b2de3e0f93e04dd5d3275c4b9f84684d74e9f1400439cec2062ca947b2036`.

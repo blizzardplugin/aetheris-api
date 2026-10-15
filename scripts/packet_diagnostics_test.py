@@ -76,6 +76,8 @@ class PacketDiagnosticsTests(unittest.TestCase):
         self.assertNotIn("123456", json.dumps(row))
         row = diagnostic.observe(ipv4(frame(b"\xfe\x33" + bytes(8) + b"\x01", sequence=1)), 19132, 0)[0]
         self.assertEqual(row["input_flags"], 1)
+        row = diagnostic.observe(ipv4(frame(b"\xfe\x2c\x00\x00\x07\xff\xff\x00\x00", sequence=2)), 19132, 0)[0]
+        self.assertEqual((row["name"], row["window_id"], row["slot_index"], row["hotbar_hint"]), ("container_set_slot", 0, 7, 65535))
 
 
 if __name__ == "__main__":

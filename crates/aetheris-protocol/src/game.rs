@@ -133,6 +133,15 @@ pub enum ClientPacket {
         /// Hotbar selecionada.
         selected: u8,
     },
+    /// Proposta criativa de alteração de um slot, validada pelo proprietário.
+    ContainerSlot(ContainerSlot),
+    /// Sincronização visual de armadura; não concede equipamento na simulação.
+    ArmorEquipment {
+        /// ID local do remetente.
+        entity: u64,
+        /// Quatro peças sem NBT arbitrário.
+        slots: [ItemStack; 4],
+    },
     /// Ação histórica do jogador, inclusive códigos ainda não suportados.
     PlayerAction(PlayerAction),
     /// Controles auxiliares; não substituem movimento autoritativo.
@@ -143,6 +152,18 @@ pub enum ClientPacket {
     Disconnect,
     /// Aceno/ação que pode ser validado e rejeitado explicitamente.
     Unsupported(u8),
+}
+/// Layout histórico de ContainerSetSlot 0x2c.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContainerSlot {
+    /// Janela 0 para inventário, 0x78 para armadura.
+    pub window: u8,
+    /// Índice BE16 da janela.
+    pub slot: u16,
+    /// Hint legado; mapeamento só pode mudar por MobEquipment.
+    pub hotbar_hint: u16,
+    /// Stack proposto pelo cliente, não autoritativo.
+    pub item: ItemStack,
 }
 /// Movimento recebido com floats finitos, modo e on-ground bem formados.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -405,6 +426,21 @@ pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
                 selected,
             }
         }
+        0x1c => ClientPacket::ArmorEquipment {
+            entity: r.be64()?,
+            slots: [
+                read_item(&mut r)?,
+                read_item(&mut r)?,
+                read_item(&mut r)?,
+                read_item(&mut r)?,
+            ],
+        },
+        0x2c => ClientPacket::ContainerSlot(ContainerSlot {
+            window: r.u8()?,
+            slot: r.be16()?,
+            hotbar_hint: r.be16()?,
+            item: read_item(&mut r)?,
+        }),
         0x20 => ClientPacket::PlayerAction(PlayerAction {
             entity: r.be64()?,
             action: PlayerActionKind::from_code(i32(&mut r)?),
@@ -592,15 +628,51 @@ pub fn initial_state(position: Position) -> Vec<Vec<u8>> {
 }
 /// Inventário criativo inicial limitado: nove blocos, slots restantes vazios.
 pub fn inventory(slots: &[ItemStack; 36]) -> Vec<u8> {
+    inventory_with_hotbar(slots, &std::array::from_fn(|index| Some(index as u8)))
+}
+/// Slots reais, nove auxiliares vazios e mapeamento histórico +9; -1 indica hotbar vazia.
+pub fn inventory_with_hotbar(slots: &[ItemStack; 36], hotbar: &[Option<u8>; 9]) -> Vec<u8> {
     let mut out = vec![0x2e, 0];
-    out.extend(36u16.to_be_bytes());
+    out.extend(45u16.to_be_bytes());
     for item in slots {
         put_item(&mut out, *item);
     }
-    out.extend(9u16.to_be_bytes());
-    for i in 0..9i32 {
-        out.extend(i.to_be_bytes());
+    for _ in 0..9 {
+        put_item(&mut out, ItemStack::default());
     }
+    out.extend(9u16.to_be_bytes());
+    for slot in hotbar {
+        out.extend(
+            slot.filter(|index| *index < 36)
+                .map_or(-1, |index| i32::from(index) + 9)
+                .to_be_bytes(),
+        );
+    }
+    out
+}
+/// Correção autoritativa de slot no formato legado.
+pub fn container_slot(slot: ContainerSlot) -> Vec<u8> {
+    let mut out = vec![0x2c, slot.window];
+    out.extend(slot.slot.to_be_bytes());
+    out.extend(slot.hotbar_hint.to_be_bytes());
+    put_item(&mut out, slot.item);
+    out
+}
+/// MobArmorEquipment sem NBT arbitrário.
+pub fn armor_equipment(entity: u64, slots: &[ItemStack; 4]) -> Vec<u8> {
+    let mut out = vec![0x1c];
+    out.extend(entity.to_be_bytes());
+    for item in slots {
+        put_item(&mut out, *item);
+    }
+    out
+}
+/// Seleção autoritativa; slot de saída é índice real, como na referência histórica.
+pub fn equipment(entity: u64, item: ItemStack, slot: Option<u8>, selected: u8) -> Vec<u8> {
+    let mut out = vec![0x1b];
+    out.extend(entity.to_be_bytes());
+    put_item(&mut out, item);
+    out.extend([slot.unwrap_or(255), selected]);
     out
 }
 /// Catálogo criativo limitado, separado do inventário.
@@ -673,6 +745,58 @@ pub fn remove_entity(entity: u64) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn captured_inventory_packet_lengths_and_strict_boundaries() {
+        let slot = [0x2c, 0, 0, 7, 0xff, 0xff, 0, 0];
+        let expected = ContainerSlot {
+            window: 0,
+            slot: 7,
+            hotbar_hint: 65535,
+            item: ItemStack::default(),
+        };
+        assert_eq!(
+            decode(&slot).unwrap(),
+            ClientPacket::ContainerSlot(expected)
+        );
+        assert_eq!(container_slot(expected), slot);
+        let mut armor = vec![0x1c];
+        armor.extend([0; 16]);
+        assert_eq!(
+            decode(&armor).unwrap(),
+            ClientPacket::ArmorEquipment {
+                entity: 0,
+                slots: [ItemStack::default(); 4]
+            }
+        );
+        assert_eq!(armor_equipment(0, &[ItemStack::default(); 4]), armor);
+        for packet in [&slot[..], &armor[..]] {
+            for end in 0..packet.len() {
+                assert!(decode(&packet[..end]).is_err());
+            }
+            let mut trailing = packet.to_vec();
+            trailing.push(0);
+            assert!(decode(&trailing).is_err());
+        }
+        let nbt = [0x2c, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0];
+        assert!(decode(&nbt).is_err());
+    }
+    #[test]
+    fn legacy_inventory_has_45_slots_and_offset_hotbar_mapping() {
+        let slots = [ItemStack::default(); 36];
+        let packet = inventory(&slots);
+        assert_eq!(&packet[..4], &[0x2e, 0, 0, 45]);
+        let mut reader = Reader::new(&packet[4..]);
+        for _ in 0..45 {
+            assert_eq!(read_item(&mut reader).unwrap(), ItemStack::default());
+        }
+        assert_eq!(reader.be16().unwrap(), 9);
+        for expected in 9..18 {
+            assert_eq!(reader.be32().unwrap(), expected);
+        }
+        reader.finish().unwrap();
+        let packet = inventory_with_hotbar(&slots, &[None; 9]);
+        assert_eq!(&packet[packet.len() - 36..], &[255; 36]);
+    }
     #[test]
     fn independent_movement_golden_and_nonfinite_rejection() {
         let mut bytes = vec![0x10];

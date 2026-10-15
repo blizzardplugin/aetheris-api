@@ -42,6 +42,178 @@ fn joined(game: &mut Game, id: ConnectionId) {
     game.players.insert(id, player);
 }
 #[test]
+fn captured_empty_slots_held_air_and_armor_do_not_disconnect() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    let original_mapping = game.players[&id].hotbar;
+    for slot in 0..8 {
+        game.input(
+            id,
+            ClientPacket::ContainerSlot(game::ContainerSlot {
+                window: 0,
+                slot,
+                hotbar_hint: 65535,
+                item: ItemStack::default(),
+            }),
+        );
+    }
+    assert_eq!(game.players[&id].hotbar, original_mapping);
+    game.input(
+        id,
+        ClientPacket::Equipment {
+            entity: 0,
+            item: ItemStack::default(),
+            slot: 255,
+            selected: 0,
+        },
+    );
+    game.input(
+        id,
+        ClientPacket::ArmorEquipment {
+            entity: 0,
+            slots: [ItemStack::default(); 4],
+        },
+    );
+    assert!(game.players.contains_key(&id));
+    assert_eq!(game.players[&id].held_item(), ItemStack::default());
+    assert_eq!(game.players[&id].hotbar[0], None);
+    assert!(game.world.dirty().is_empty());
+    game.shutdown().unwrap();
+}
+#[test]
+fn inventory_proposals_cannot_add_uncatalogued_items_or_armor() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    let original = game.players[&id].inventory;
+    for (window, item) in [
+        (
+            0,
+            ItemStack {
+                id: 264,
+                count: 64,
+                data: 0,
+            },
+        ),
+        (
+            0,
+            ItemStack {
+                id: 1,
+                count: 65,
+                data: 0,
+            },
+        ),
+        (
+            0,
+            ItemStack {
+                id: 1,
+                count: 1,
+                data: 1,
+            },
+        ),
+        (
+            0x78,
+            ItemStack {
+                id: 310,
+                count: 1,
+                data: 0,
+            },
+        ),
+    ] {
+        game.input(
+            id,
+            ClientPacket::ContainerSlot(game::ContainerSlot {
+                window,
+                slot: 0,
+                hotbar_hint: 0,
+                item,
+            }),
+        );
+        assert_eq!(game.players[&id].inventory, original);
+    }
+    assert_eq!(game.metrics.packets_rejected.get(), 4);
+    assert_eq!(game.output.len(), 4);
+    game.shutdown().unwrap();
+}
+#[test]
+fn equipment_remaps_only_server_owned_slots_and_swaps_duplicate_links() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    let dirt = game.players[&id].inventory[1];
+    game.input(
+        id,
+        ClientPacket::Equipment {
+            entity: 0,
+            item: dirt,
+            slot: 10,
+            selected: 0,
+        },
+    );
+    assert_eq!(game.players[&id].hotbar[..2], [Some(1), Some(0)]);
+    assert_eq!(game.players[&id].held_item(), dirt);
+    let original = game.players[&id].hotbar;
+    game.input(
+        id,
+        ClientPacket::Equipment {
+            entity: 0,
+            item: dirt,
+            slot: 44,
+            selected: 0,
+        },
+    );
+    assert_eq!(game.players[&id].hotbar, original);
+    assert_eq!(game.players[&id].inventory[35], ItemStack::default());
+    game.shutdown().unwrap();
+}
+#[test]
+fn pre_spawn_slot_proposal_and_foreign_armor_cannot_mutate_state() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    game.players.get_mut(&id).unwrap().phase = Phase::Streaming;
+    let stone = game.players[&id].inventory[0];
+    game.input(
+        id,
+        ClientPacket::ContainerSlot(game::ContainerSlot {
+            window: 0,
+            slot: 0,
+            hotbar_hint: 0,
+            item: ItemStack::default(),
+        }),
+    );
+    assert_eq!(game.players[&id].inventory[0], stone);
+    game.input(
+        id,
+        ClientPacket::ArmorEquipment {
+            entity: 999,
+            slots: [ItemStack::default(); 4],
+        },
+    );
+    assert!(!game.players.contains_key(&id));
+    game.shutdown().unwrap();
+}
+#[test]
+fn invalid_inventory_window_and_slot_are_rejected() {
+    let (_dir, mut game, _side) = setup();
+    for (window, slot) in [(0, 36), (0x78, 4), (1, 0)] {
+        let id = ConnectionId(1);
+        joined(&mut game, id);
+        game.input(
+            id,
+            ClientPacket::ContainerSlot(game::ContainerSlot {
+                window,
+                slot,
+                hotbar_hint: 0,
+                item: ItemStack::default(),
+            }),
+        );
+        assert!(!game.players.contains_key(&id));
+    }
+    game.shutdown().unwrap();
+}
+#[test]
 fn cancellable_block_event_prevents_mutation_and_persistence() {
     let (_dir, mut game, _side) = setup();
     let id = ConnectionId(1);

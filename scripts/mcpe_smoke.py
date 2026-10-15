@@ -172,6 +172,23 @@ class Client:
         self.socket.close()
 
 
+def inventory_sync(client):
+    # Reproduz IDs/tamanhos observados no iPhone: oito slots air, mão air, armadura air.
+    client.application(movement(0.5, 5.62, 0.5))
+    for slot in range(8):
+        client.application(b"\x2c\x00" + struct.pack(">HHH", slot, 65535, 0))
+    client.application(b"\x1b" + bytes(8) + b"\x00\x00\xff\x00")
+    client.application(b"\x1c" + bytes(16))
+    # Restaura stone por proposta criativa permitida, com mapeamento wire 9 -> slot real 0.
+    stone = struct.pack(">HBH", 1, 64, 0) + b"\x00\x00"
+    client.application(b"\x2c\x00" + struct.pack(">HH", 0, 65535) + stone)
+    client.application(b"\x1b" + bytes(8) + stone + b"\x09\x00")
+    # Um item fora do catálogo deve ser corrigido, sem conceder o item nem derrubar a sessão.
+    diamond = struct.pack(">HBH", 264, 1, 0) + b"\x00\x00"
+    client.application(b"\x2c\x00" + struct.pack(">HH", 0, 65535) + diamond)
+    client.until(lambda: any(p[:6] == b"\x2c\x00\x00\x00\xff\xff" and p[6:] == stone for p in client.records))
+
+
 def chat(text):
     data = text.encode()
     return b"\x07\x01\x00\x00" + struct.pack(">H", len(data)) + data
@@ -256,6 +273,7 @@ def run(binary):
                 state = json.loads(http(port, "/api/v1/status")[1])
                 assert state["players_online"] == 1 and state["ready_for_login"]
                 assert not state["client_compatibility_verified"]
+                inventory_sync(client)
                 client.application(chat("Brasil online"))
                 client.until(lambda: any("<ClienteBR> Brasil online" == message for message in messages(client)))
                 time.sleep(0.55)
@@ -288,7 +306,7 @@ def run(binary):
                 assert terrain[3] == 0, "quebra não persistiu"
                 assert terrain[(2 << 11) | 4] == 1, "colocação não persistiu"
                 again.close(); stop(process)
-                return {"result": "PASS", "signed_login": "PASS", "invalid_signature_rejected": "PASS", "world_spawn_25_chunks": "PASS", "chat_and_wasm_command": "PASS", "movement_authority": "PASS", "block_break_place": "PASS", "persistence_after_restart": "PASS", "real_mcpe_0_15_10_client": "NOT VERIFIED"}
+                return {"result": "PASS", "signed_login": "PASS", "invalid_signature_rejected": "PASS", "world_spawn_25_chunks": "PASS", "legacy_inventory_sync": "PASS", "catalog_item_correction": "PASS", "chat_and_wasm_command": "PASS", "movement_authority": "PASS", "block_break_place": "PASS", "persistence_after_restart": "PASS", "real_mcpe_0_15_10_client": "NOT VERIFIED"}
             except Exception:
                 output.seek(0); print(output.read())
                 raise

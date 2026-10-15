@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 from cryptography.hazmat.primitives.asymmetric import ec
-from mcpe_smoke import Client, chunks, login, public, chat, messages
+from mcpe_smoke import Client, chunks, login, public, chat, messages, inventory_sync
 from smoke import ROOT, free_port, http
 
 
@@ -71,9 +71,10 @@ def scenario(image, panel):
             docker("cp", str(region), name + ":/tmp/aetheris-region-test.mca")
             inspected = json.loads(docker("exec", name, "/usr/local/bin/aetheris-cli", "world", "inspect", "--region", "/tmp/aetheris-region-test.mca", "--region-x", "0", "--region-z", "0", "--chunk-x", "0", "--chunk-z", "0", "--json"))
             assert inspected["read_only"] and not inspected["chunk_present"] and inspected["server_world_loading_implemented"]
-            client = Client(udp); client.handshake(); client.application(login(root, name="DockerBR"))
+            client = Client(udp, raknet_protocol=8); client.handshake(); client.application(login(root, name="DockerBR"))
             client.until(lambda: any(p == b"\x02\x00\x00\x00\x03" for p in client.records), seconds=10)
             assert len(chunks(client)) == 25
+            inventory_sync(client)
             client.application(chat("/luabrasil"))
             client.until(lambda: any("Lua isolado:" in m for m in messages(client)))
             probe=json.loads(docker("exec",name,"/usr/local/bin/aetheris-lua-worker","--sandbox-probe"))
@@ -85,7 +86,7 @@ def scenario(image, panel):
                 copy = path / "preserved.toml"
                 docker("cp", name + ":/home/container/config/server.toml", str(copy))
                 assert copy.read_text() == config, "launcher sobrescreveu configuração do operador"
-            return {"container": "Pterodactyl launcher" if panel else "Docker default", "result": "PASS", "login_and_world": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
+            return {"container": "Pterodactyl launcher" if panel else "Docker default", "result": "PASS", "login_and_world": "PASS", "legacy_inventory_sync": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
         except Exception:
             if created:
                 # Não imprime inspect/env; logs do motor não incluem JWT ou token.

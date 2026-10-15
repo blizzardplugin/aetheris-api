@@ -12,11 +12,17 @@ Após a imagem com correção RakNet 8, o iPhone chegou ao login e exibiu rejei�
 
 Validação adicional: configuração `self_signed` em processo real com cliente sintético assinado/RakNet 8, StartGame e spawn PASS. Nove testes do diagnóstico categórico PASS; a ferramenta não grava tokens/nome/UUID/skin e distingue assinatura com raiz/assinatura com chave declarada/campos de tempo. A mensagem atual do verificador pode ocultar erros de formato/construção da cadeia; sua causa no cliente real ainda depende de evidência. Login local/entrada visual pelo iPhone e captura AF_PACKET ao vivo: NOT VERIFIED.
 
+## Correção de inventário a partir da captura do iPhone
+
+O operador forneceu Login 7258 bytes, MovePlayer 35, oito ContainerSetSlot 0x2c de 8 bytes, MobEquipment 0x1b de 13 bytes e MobArmorEquipment 0x1c de 17 bytes. Agora há codecs estritos para 0x2c/0x1c, sincronização air e propostas criativas limitadas ao catálogo, sem conceder armadura/transações/sobrevivência. Corrigida também a representação histórica: 36 slots reais + 9 auxiliares air, hotbar com deslocamento +9, seleção vazia 255 e remapeamento validado contra inventário autoritativo. Detalhes em [INVENTORY_SYNC.md](protocol/INVENTORY_SYNC.md).
+
+Validação nativa: scripts/check.sh PASS, fmt/Clippy estrito/release, **138 testes Rust e 26 testes Python**, SDK e todos os smokes. Cliente UDP RakNet 8 reproduz IDs/tamanhos da captura com campos reconstruídos, continua após sincronização e recebe correção de item fora do catálogo; depois executa chat/WASM/movimento/blocos e verifica persistência no restart. Imagem Docker compilada e validada em cenários default/Pterodactyl com 512 MiB/2 CPUs, RakNet 8 e sincronização de inventário, Lua/CLI/shutdown/configuração preservada. Evidência em docs/validation/inventory-sync.json. Entrada visual no mundo pelo iPhone continua NOT VERIFIED; os metadados fornecidos não eram uma captura binária integral e não revelavam índices/EID/janela.
+
 ## Pendências solicitadas nesta continuação
 
-### Bloqueio observado após validade temporal
+### Registro anterior à captura de IDs
 
-O operador apresentou logs de `token expirado ou ainda não válido`; após orientação para conferir relógios/renovar a tentativa, a mensagem visível mudou para `Pacote de gameplay ainda não suportado nesta versão`. O ID/variante que provoca a rejeição ainda não foi capturado. Não há comprovação visual de entrada no mundo nem de qual fase foi alcançada nessa tentativa.
+O operador apresentou logs de `token expirado ou ainda não válido`; após orientação para conferir relógios/renovar a tentativa, a mensagem visível mudou para `Pacote de gameplay ainda não suportado nesta versão`. Naquele momento o ID/variante não havia sido capturado; a captura posterior identificou 0x2c/0x1c e motivou a correção de inventário descrita acima. Não há comprovação visual de entrada no mundo nem de qual fase foi alcançada nessa tentativa.
 
 Ferramenta `scripts/packet_diagnostics.py` entregue para inspeção no namespace do container atual, sem recompilar: IDs/tamanhos e campos categóricos auxiliares, sem payloads/identidade em disco. Seis testes novos e os vinte testes Python anteriores PASS; captura AF_PACKET real em Docker/NET_RAW/namespace compartilhado PASS com fixture. Guia [PACKET_DIAGNOSTICS.md](compatibility/PACKET_DIAGNOSTICS.md). Próximo passo exato: coletar o JSON no Windows/iPhone, identificar o primeiro desvio, implementar o contrato histórico com teste independente e repetir a aceitação original. Nenhum pacote foi aceito/ignorado automaticamente para contornar esse bloqueio.
 

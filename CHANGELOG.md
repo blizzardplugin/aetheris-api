@@ -9,3 +9,5 @@ Continuação: cinco eventos de gameplay WASM, snapshots/handles/cotas compartil
 Leitor Anvil histórico read-only com parser NBT limitado, checksums e conversão explícita, CLI world inspect e fixtures independentes; fontes Anvil/LevelDB agora integram o worker com overlay separado.
 
 SDK Rust guest compilado e getters Player/World por capability/snapshot; LuaJIT em processos Linux com seccomp/rlimits/IPC assíncrono e exemplos reais. Cliente HTTPS/CLI activate/refresh com cache/grace e testes de socket. Configuração de spawn/origem, guardas de caminhos e namespace entre runtimes, Docker/cache/launcher corrigidos e testes de integração/security. Guia iOS preparado; cliente original, banco histórico real, API completa e release comercial permanecem não aprovados.
+
+Correções baseadas no teste Windows/iPhone: negociação RakNet 8, diagnóstico sanitizado de login/IDs e sincronização ContainerSetSlot/MobArmorEquipment. Inventário inicial com nove slots auxiliares e hotbar legada +9; seleção/remapeamento e propostas criativas validados contra estado autoritativo. Cliente original ainda sem entrada visual aprovada.

@@ -14,6 +14,12 @@ Validação adicional: configuração `self_signed` em processo real com cliente
 
 ## Pendências solicitadas nesta continuação
 
+### Bloqueio observado após validade temporal
+
+O operador apresentou logs de `token expirado ou ainda não válido`; após orientação para conferir relógios/renovar a tentativa, a mensagem visível mudou para `Pacote de gameplay ainda não suportado nesta versão`. O ID/variante que provoca a rejeição ainda não foi capturado. Não há comprovação visual de entrada no mundo nem de qual fase foi alcançada nessa tentativa.
+
+Ferramenta `scripts/packet_diagnostics.py` entregue para inspeção no namespace do container atual, sem recompilar: IDs/tamanhos e campos categóricos auxiliares, sem payloads/identidade em disco. Seis testes novos e os vinte testes Python anteriores PASS; captura AF_PACKET real em Docker/NET_RAW/namespace compartilhado PASS com fixture. Guia [PACKET_DIAGNOSTICS.md](compatibility/PACKET_DIAGNOSTICS.md). Próximo passo exato: coletar o JSON no Windows/iPhone, identificar o primeiro desvio, implementar o contrato histórico com teste independente e repetir a aceitação original. Nenhum pacote foi aceito/ignorado automaticamente para contornar esse bloqueio.
+
 | Item | Estado real | Verificação / limite |
 | --- | --- | --- |
 | Cliente original MCPE 0.15.10 | BLOCKED para aceitação / NOT VERIFIED | Operador possui iOS e informou 0.15.10; captura mostra rejeição RakNet 8/6, corrigida. Nova imagem e entrada visual ainda precisam de teste |

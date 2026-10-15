@@ -13,7 +13,7 @@ import tomllib
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 
-from compatibility_capture import InvalidPacket, Observer, inflate, require
+from compatibility_capture import InvalidPacket, Observer, inflate, ipv4_udp, require
 
 # Chave pública histórica; não é segredo nem autoridade Microsoft atual.
 HISTORICAL_ROOT = "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE8ELkixyLcwlZryUQcu1TvPOmI2B7vX83ndnWRUaXm74wFfa5f/lwQNTfrLVHa2PmenpGI6JhIMUJaWZrjmMj90NoKNFSNBuKdm8rYiXsfaz3K36x/1U26HpG0ZxK/V1V"
@@ -111,17 +111,8 @@ class LoginObserver(Observer):
 
 def udp_payload(packet, port):
     """AF_PACKET/SOCK_DGRAM começa no cabeçalho IPv4, sem Ethernet."""
-    if len(packet) < 28 or packet[0] >> 4 != 4 or packet[9] != 17:
-        return None
-    header = (packet[0] & 15) * 4
-    total = int.from_bytes(packet[2:4])
-    if header < 20 or total > len(packet) or total < header + 8 or int.from_bytes(packet[6:8]) & 0x3fff:
-        return None
-    source, destination, size = struct.unpack_from(">HHH", packet, header)
-    if destination != port or not 8 < size <= 1500 or header + size != total:
-        return None
-    # A chave só existe em memória para separar tentativas; nunca vai para o relatório.
-    return (packet[12:16], source), packet[header + 8:total]
+    result = ipv4_udp(packet, port)
+    return (result[1], result[2]) if result is not None and result[0] == "client" else None
 
 
 def capture(args):

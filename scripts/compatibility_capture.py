@@ -41,6 +41,26 @@ def inflate(data):
     return result
 
 
+def ipv4_udp(packet, port):
+    """Lê AF_PACKET/SOCK_DGRAM; endpoint privado serve só para separar observadores."""
+    if len(packet) < 28 or packet[0] >> 4 != 4 or packet[9] != 17:
+        return None
+    header = (packet[0] & 15) * 4
+    total = int.from_bytes(packet[2:4], "big")
+    if header < 20 or total > len(packet) or total < header + 8 or int.from_bytes(packet[6:8], "big") & 0x3fff:
+        return None
+    source, destination, size = struct.unpack_from(">HHH", packet, header)
+    if not 8 < size <= 1500 or header + size != total:
+        return None
+    if destination == port:
+        direction, peer = "client", (packet[12:16], source)
+    elif source == port:
+        direction, peer = "server", (packet[16:20], destination)
+    else:
+        return None
+    return direction, peer, packet[header + 8:total]
+
+
 class Observer:
     """Inspeciona bytes em memória e entrega apenas campos explícitos sem conteúdo."""
 
@@ -110,6 +130,14 @@ class Observer:
             size = struct.unpack_from(">I", packet, 10)[0]
             require(size == len(packet) - 14)
             row["columns_128"] = packet[9] == 0 and size == 83204
+        elif packet_id == 0x20 and len(packet) == 29:
+            row["action_code"] = struct.unpack_from(">i", packet, 9)[0]
+            row["entity_is_zero"] = packet[1:9] == bytes(8)
+        elif packet_id == 0x33 and len(packet) == 10:
+            row["input_flags"] = packet[9]
+        elif packet_id == 0x27 and len(packet) == 10:
+            row["animation_code"] = packet[1]
+            row["entity_is_zero"] = packet[2:10] == bytes(8)
         # Não inspeciona login comprimido, strings, coordinates, UUID, skin ou conteúdo de chat.
         return [row]
 

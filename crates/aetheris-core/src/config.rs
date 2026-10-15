@@ -132,6 +132,8 @@ pub enum WorldGenerator {
     Terrain,
     /// Biomas e superfícies próprios, sem vegetação ou equivalência vanilla.
     Biomes,
+    /// Biomas com cavernas fechadas e veios próprios, sem vegetação ou líquidos.
+    Underground,
 }
 /// Formato de origem; não há detecção pelo nome do diretório.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -390,6 +392,19 @@ mod tests {
         });
         assert!(config.validate().is_err());
         assert!(toml::from_str::<WorldConfig>("generator = \"normal\"").is_err());
+    }
+    #[test]
+    fn underground_preset_requires_an_explicit_generator_and_separate_source() {
+        let mut config: Config =
+            toml::from_str(include_str!("../../../config/underground.toml")).unwrap();
+        config.validate().unwrap();
+        assert_eq!(config.world.generator, WorldGenerator::Underground);
+        assert!(config.world.spawn_on_surface);
+        config.world.source = Some(WorldSourceConfig {
+            format: WorldSourceFormat::Anvil,
+            path: "snapshot".into(),
+        });
+        assert!(config.validate().is_err());
     }
     #[test]
     fn legacy_local_requires_an_explicit_mode_and_never_changes_the_default() {

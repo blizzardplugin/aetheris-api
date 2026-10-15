@@ -6,6 +6,7 @@ pub(crate) enum Source {
     Flat,
     Terrain(aetheris_world::terrain::TerrainGenerator),
     Biomes(aetheris_world::biomes::BiomeGenerator),
+    Underground(aetheris_world::underground::UndergroundGenerator),
     Anvil(PathBuf),
     Leveldb(aetheris_leveldb::Database),
 }
@@ -48,6 +49,12 @@ impl Source {
                     Self::Biomes(aetheris_world::biomes::BiomeGenerator::new(config.seed)),
                     "biomes-v1".into(),
                 ),
+                WorldGenerator::Underground => (
+                    Self::Underground(aetheris_world::underground::UndergroundGenerator::new(
+                        config.seed,
+                    )),
+                    "underground-v1".into(),
+                ),
             });
         };
         let root =
@@ -73,6 +80,7 @@ impl Source {
             Self::Flat => Ok(Chunk::flat(pos)),
             Self::Terrain(generator) => Ok(generator.generate(pos)),
             Self::Biomes(generator) => Ok(generator.generate(pos)),
+            Self::Underground(generator) => Ok(generator.generate(pos)),
             Self::Anvil(root) => {
                 let rx = pos.x.div_euclid(32);
                 let rz = pos.z.div_euclid(32);
@@ -107,6 +115,7 @@ mod tests {
             (WorldGenerator::Flat, "flat-v1"),
             (WorldGenerator::Terrain, "terrain-v1"),
             (WorldGenerator::Biomes, "biomes-v1"),
+            (WorldGenerator::Underground, "underground-v1"),
         ] {
             let temp = tempfile::tempdir().unwrap();
             drop(
@@ -118,6 +127,7 @@ mod tests {
                 WorldGenerator::Flat,
                 WorldGenerator::Terrain,
                 WorldGenerator::Biomes,
+                WorldGenerator::Underground,
             ] {
                 let config = WorldConfig {
                     generator: selected,

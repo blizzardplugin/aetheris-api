@@ -1,5 +1,7 @@
 # Biomas próprios — biomes-v1
 
+Há também o gerador separado [underground-v1](UNDERGROUND.md), que mantém esta superfície e acrescenta cavernas fechadas e minérios. O algoritmo biomes-v1 permanece disponível e inalterado.
+
 AETHERIS ENTERPRISE — Engenharia brasileira. Desempenho sem fronteiras.
 
 O gerador `biomes` acrescenta planícies, regiões de floresta, desertos e montanhas ao mundo histórico de 16×16×128 blocos por chunk. É uma implementação independente em Rust: não reproduz o gerador do PocketMine nem os mundos vanilla de uma mesma seed.

@@ -2,6 +2,8 @@
 
 ## 0.1.0 — em desenvolvimento
 
+Gerador opcional underground-v1: mantém biomes-v1 na superfície, escava cavernas fechadas por ruído 3D inteiro e distribui seis minérios em veios elipsoidais globais, com halo de fronteira e altitude por bloco. Teto vertical de oito blocos e base preservados; cavernas inicialmente sem skylight/block light. Configuração e identidade separadas, testes de invariantes/fronteiras e integração de mineração com persistência. Sem entradas, árvores, líquidos, drops/fundição ou propagação lateral de luz; aceitação original adiada pelo operador.
+
 Gerador opcional biomes-v1: clima/relevo determinísticos, planícies, regiões de floresta sem árvores, desertos com areia/arenito e montanhas com pedra exposta. IDs/cores históricos, heightmap, skylight vertical e spawn na superfície; configurações e identidades separadas preservam flat-v1/terrain-v1. Testes de camadas, fronteiras, seeds, ordem e metadados; integração UDP/restart e microbenchmark reproduzível de geração. Árvores, água, cavernas, minérios e estruturas ainda pendentes; teste visual original do novo gerador ainda não realizado.
 
 ES384, mundo plano/chunks, jogadores, movimento/chat/comandos, nove blocos criativos, persistência .aech, eventos canceláveis, WASM limitado, logging não bloqueante, Docker e launcher Pterodactyl testáveis. Cliente sintético chega ao mundo e recupera blocos após reinício. Entrada/colocação/quebra no iPhone confirmadas pelo operador em 15/10/2026; compatibilidade integral e release comercial ainda não aprovadas.

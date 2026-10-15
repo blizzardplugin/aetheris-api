@@ -34,6 +34,8 @@ O cliente sintético usa cryptography somente nos testes; o motor não depende d
 
 Reconexão local e presença das partículas foram confirmadas pelo operador; movimento e atrasos de interação motivaram as correções atuais, ainda pendentes de reteste no iPhone. O [guia de gameplay](docs/gameplay/CREATIVE.md) descreve orçamentos por tempo monotônico e limites. Os geradores opcionais [terrain](docs/world/TERRAIN.md) e [biomes](docs/world/BIOMES.md) criam relevo próprio por seed em outro mundo, preservando o flat existente. `biomes` acrescenta planícies, regiões de floresta sem árvores, desertos e montanhas; não reproduz a geração vanilla completa.
 
+O gerador [underground](docs/world/UNDERGROUND.md) mantém essa superfície e acrescenta cavernas fechadas e seis minérios por altitude, em mundo versionado separado. Não implementa survival, árvores, água ou iluminação lateral. O teste original dos novos geradores pode aguardar a rodada integrada solicitada pelo operador.
+
 O [procedimento do cliente original](docs/compatibility/ORIGINAL_CLIENT.md) inclui relay UDP sanitizado. A captura registra fases/IDs, sem JWT, skin ou conteúdo de chat, e exige confirmação visual/manual para aceitar compatibilidade.
 
 ## Ferramentas do operador

@@ -1,0 +1,109 @@
+{
+  "observed_at_utc": "2026-10-15T06:52:04.951252+00:00",
+  "base_commit": "a5b84b39d0aea229478deb4b5f1ea59901a46bdd",
+  "result": "MEASURED",
+  "command": "cargo run --locked --release -p aetheris-world --example generation_bench",
+  "conditions": {
+    "seed": 12345,
+    "samples_per_generator": 256,
+    "warmup_per_generator": 8,
+    "threads": 1,
+    "chunk_coordinates": "x=((i%16)-8)*16; z=((i/16)-8)*16; i=0..255 (divisão inteira)",
+    "timed": "alocação e geração do buffer; exclui checksum, desalocação, compressão, disco e rede",
+    "payload_bytes_per_chunk": 83204,
+    "concurrent_task_compilations": false,
+    "exclusive_hardware": false
+  },
+  "environment": {
+    "platform": "Linux-6.18.44-x86_64-with-glibc2.41",
+    "cpu_count": 5,
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "cpu_max": "400000 100000",
+    "memory_max": "34359738368"
+  },
+  "sha256": {
+    "example_binary": "f09001343917c67354a36cddadbd976ef3ac9dbd79272098275c73fa5dfc16f2",
+    "underground_source": "b07a5ee4d547ac8d06db628f6cf5287139ed8adbe4699529b6d1a9d39cbd126b",
+    "noise_source": "dab357d67d85bd27302c0f6c9b87f643aad298c3e1e73c536602ee983964c888",
+    "native_server": "5551b48ba58396b587fbc59277d5e8fc9c6f82d4dd0709f7549d2d6808716922",
+    "config": "97c767a62325ae2a7389d79067dc0d2c6d818b57be9c301271292d08bcfde9ec"
+  },
+  "measurements": [
+    {
+      "generator": "flat-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.06674100000000001,
+      "p95_ms": 0.182114,
+      "p99_ms": 0.30573,
+      "chunks_per_second": 11301.308104340214,
+      "biome_columns": [
+        0,
+        65536,
+        0,
+        0,
+        0
+      ],
+      "checksum": 16732999100978888704
+    },
+    {
+      "generator": "terrain-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.083626,
+      "p95_ms": 0.17505400000000002,
+      "p99_ms": 0.26574,
+      "chunks_per_second": 10021.947281582032,
+      "biome_columns": [
+        0,
+        65536,
+        0,
+        0,
+        0
+      ],
+      "checksum": 5511127510704474656
+    },
+    {
+      "generator": "biomes-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.09291,
+      "p95_ms": 0.226602,
+      "p99_ms": 0.707595,
+      "chunks_per_second": 8105.998597282271,
+      "biome_columns": [
+        0,
+        16845,
+        9751,
+        14644,
+        24296
+      ],
+      "checksum": 8267682424186412219
+    },
+    {
+      "generator": "underground-v1",
+      "samples": 256,
+      "warmup": 8,
+      "p50_ms": 0.569738,
+      "p95_ms": 1.025404,
+      "p99_ms": 1.712578,
+      "chunks_per_second": 1570.4908595560883,
+      "biome_columns": [
+        0,
+        16845,
+        9751,
+        14644,
+        24296
+      ],
+      "checksum": 3184297492999001418
+    }
+  ],
+  "not_measured": [
+    "pico de RSS por geração",
+    "latência de entrada com exploração concorrente",
+    "TPS sob carga",
+    "Windows/Wi-Fi/iPhone",
+    "densidade multi-instância",
+    "baseline PocketMine"
+  ]
+}

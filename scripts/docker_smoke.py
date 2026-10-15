@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Valida a imagem Linux e o launcher Pterodactyl sem exigir um painel externo."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import time
 from cryptography.hazmat.primitives.asymmetric import ec
 from mcpe_smoke import Client, chunks, login, public, chat, messages, inventory_sync, movement
 from smoke import ROOT, free_port, http
+from terrain_smoke import GOLDEN_COLUMNS, underground_content, mine_underground
 
 
 def docker(*args, environment=None):
@@ -81,7 +83,11 @@ def scenario(image, panel, legacy_local=False, generator="flat"):
             assert len(chunks(client)) == 25
             standing_y=struct.unpack_from(">f",next(p for p in client.records if p[0]==9),38)[0]
             working_y=standing_y+8 if generator!="flat" else standing_y
-            if generator!="flat":assert standing_y==chunks(client)[(0,0)][81920]+1
+            generated=chunks(client)
+            if generator!="flat":
+                assert standing_y==generated[(0,0)][81920]+1
+                assert hashlib.sha256(b"".join(generated[pos] for pos in sorted(generated))).hexdigest()==GOLDEN_COLUMNS[generator]
+            underground=underground_content(generated) if generator=="underground" else None
             inventory_sync(client,working_y)
             # Isola a fixture de inventário do burst de movimento; a cota por tick permanece ativa.
             time.sleep(0.1)
@@ -97,6 +103,7 @@ def scenario(image, panel, legacy_local=False, generator="flat"):
             block_id=chunks(client)[(0,0)][top]
             expected_effect = b"\x16" + struct.pack(">Hfffi", 2001, 0.5, top+0.5, 0.5, block_id)
             client.until(lambda: expected_effect in client.records)
+            mined=mine_underground(client,generated) if generator=="underground" else None
             client.application(chat("/luabrasil"))
             client.until(lambda: any("Lua isolado:" in m for m in messages(client)))
             probe=json.loads(docker("exec",name,"/usr/local/bin/aetheris-lua-worker","--sandbox-probe"))
@@ -117,7 +124,7 @@ def scenario(image, panel, legacy_local=False, generator="flat"):
                 copy = path / "preserved.toml"
                 docker("cp", name + ":/home/container/config/server.toml", str(copy))
                 assert copy.read_text() == config, "launcher sobrescreveu configuração do operador"
-            return {"container": "Pterodactyl launcher" if panel else "Docker default", "mode": "legacy_local" if legacy_local else "trusted", "generator":generator, "result": "PASS", "login_and_world": "PASS", "grouped_movement_without_correction": "PASS", "expired_local_reconnect": "PASS" if legacy_local else "N/A", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
+            return {"container": "Pterodactyl launcher" if panel else "Docker default", "mode": "legacy_local" if legacy_local else "trusted", "generator":generator, "world_generation_golden": "PASS" if generator!="flat" else "N/A", "underground_content":underground, "underground_mining":mined, "result": "PASS", "login_and_world": "PASS", "grouped_movement_without_correction": "PASS", "expired_local_reconnect": "PASS" if legacy_local else "N/A", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
         except Exception:
             if created:
                 # Não imprime inspect/env; logs do motor não incluem JWT ou token.
@@ -135,5 +142,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", default="aetheris-enterprise:local")
     args = parser.parse_args()
-    results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True), scenario(args.image, False, legacy_local=True, generator="terrain"), scenario(args.image, False, legacy_local=True, generator="biomes")]
+    results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True), scenario(args.image, False, legacy_local=True, generator="terrain"), scenario(args.image, False, legacy_local=True, generator="biomes"), scenario(args.image, False, legacy_local=True, generator="underground")]
     print(json.dumps({"image": args.image, "image_id": docker("image", "inspect", "--format", "{{.Id}}", args.image), "checks": results, "memory_limit_bytes": 512 * 1024 * 1024, "cpu_limit_cores": 2, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))

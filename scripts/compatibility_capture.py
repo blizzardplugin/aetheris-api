@@ -130,6 +130,8 @@ class Observer:
             size = struct.unpack_from(">I", packet, 10)[0]
             require(size == len(packet) - 14)
             row["columns_128"] = packet[9] == 0 and size == 83204
+        elif packet_id == 0x10 and len(packet) == 35:
+            row["movement_mode"] = packet[33]
         elif packet_id == 0x20 and len(packet) == 29:
             row["action_code"] = struct.unpack_from(">i", packet, 9)[0]
             row["entity_is_zero"] = packet[1:9] == bytes(8)

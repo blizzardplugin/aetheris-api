@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import time
 from cryptography.hazmat.primitives.asymmetric import ec
-from mcpe_smoke import Client, chunks, login, public, chat, messages, inventory_sync
+from mcpe_smoke import Client, chunks, login, public, chat, messages, inventory_sync, movement
 from smoke import ROOT, free_port, http
 
 
@@ -19,7 +19,7 @@ def docker(*args, environment=None):
     return subprocess.run(["docker", *args], env=environment, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def scenario(image, panel, legacy_local=False):
+def scenario(image, panel, legacy_local=False, terrain=False):
     root = ec.generate_private_key(ec.SECP384R1())
     token = secrets.token_urlsafe(32)
     udp, port = free_port(socket.SOCK_DGRAM), free_port(socket.SOCK_STREAM)
@@ -41,7 +41,8 @@ def scenario(image, panel, legacy_local=False):
                 args += [image]
             docker(*args, environment=environment)
             created = True
-            config = (ROOT / "config/server.toml").read_text().replace('mode = "trusted"', 'mode = "trusted"\ntrusted_keys = ["' + public(root) + '"]')
+            template="config/terrain.toml" if terrain else "config/server.toml"
+            config = (ROOT / template).read_text().replace('mode = "trusted"', 'mode = "trusted"\ntrusted_keys = ["' + public(root) + '"]')
             if legacy_local:
                 config = config.replace('mode = "trusted"', 'mode = "legacy_local"')
             config += '\n[[lua_plugins]]\nmanifest = "../plugins/lua-hello-world/plugin.toml"\nmodule = "../plugins/lua-hello-world/plugin.lua"\n'
@@ -78,9 +79,22 @@ def scenario(image, panel, legacy_local=False):
             client = Client(udp, raknet_protocol=8); client.handshake(); client.application(credentials)
             client.until(lambda: any(p == b"\x02\x00\x00\x00\x03" for p in client.records), seconds=10)
             assert len(chunks(client)) == 25
-            inventory_sync(client)
-            client.application(b"\x12" + bytes(8) + struct.pack(">iiB", 0, 0, 3))
-            expected_effect = b"\x16" + struct.pack(">Hfffi", 2001, 0.5, 3.5, 0.5, 2)
+            standing_y=struct.unpack_from(">f",next(p for p in client.records if p[0]==9),38)[0]
+            working_y=standing_y+8 if terrain else standing_y
+            if terrain:assert standing_y==chunks(client)[(0,0)][81920]+1
+            inventory_sync(client,working_y)
+            # Isola a fixture de inventário do burst de movimento; a cota por tick permanece ativa.
+            time.sleep(0.1)
+            marker=len(client.records)
+            for x in (1.2,1.9,2.6,3.3):client.application(movement(x,working_y+1.62,0.5))
+            client.application(movement(0.5,working_y+1.62,0.5))
+            client.application(b"\x2c\x00\x00\x00\xff\xff"+struct.pack(">HBH",264,1,0)+bytes(2))
+            client.until(lambda:any(p[0]==0x2c for p in client.records[marker:]))
+            assert not any(p[0]==0x10 and p[33]==1 for p in client.records[marker:]), "movimento agrupado recebeu teleporte"
+            client.application(movement(0.5,standing_y+1.62,0.5))
+            top=int(standing_y)-1
+            client.application(b"\x12" + bytes(8) + struct.pack(">iiB", 0, 0, top))
+            expected_effect = b"\x16" + struct.pack(">Hfffi", 2001, 0.5, top+0.5, 0.5, 2)
             client.until(lambda: expected_effect in client.records)
             client.application(chat("/luabrasil"))
             client.until(lambda: any("Lua isolado:" in m for m in messages(client)))
@@ -102,7 +116,7 @@ def scenario(image, panel, legacy_local=False):
                 copy = path / "preserved.toml"
                 docker("cp", name + ":/home/container/config/server.toml", str(copy))
                 assert copy.read_text() == config, "launcher sobrescreveu configuração do operador"
-            return {"container": "Pterodactyl launcher" if panel else "Docker default", "mode": "legacy_local" if legacy_local else "trusted", "result": "PASS", "login_and_world": "PASS", "expired_local_reconnect": "PASS" if legacy_local else "N/A", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
+            return {"container": "Pterodactyl launcher" if panel else "Docker default", "mode": "legacy_local" if legacy_local else "trusted", "generator":"terrain" if terrain else "flat", "result": "PASS", "login_and_world": "PASS", "grouped_movement_without_correction": "PASS", "expired_local_reconnect": "PASS" if legacy_local else "N/A", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
         except Exception:
             if created:
                 # Não imprime inspect/env; logs do motor não incluem JWT ou token.
@@ -120,5 +134,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", default="aetheris-enterprise:local")
     args = parser.parse_args()
-    results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True)]
+    results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True), scenario(args.image, False, legacy_local=True, terrain=True)]
     print(json.dumps({"image": args.image, "image_id": docker("image", "inspect", "--format", "{{.Id}}", args.image), "checks": results, "memory_limit_bytes": 512 * 1024 * 1024, "cpu_limit_cores": 2, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))

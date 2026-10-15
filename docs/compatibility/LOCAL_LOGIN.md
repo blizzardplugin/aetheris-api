@@ -28,7 +28,7 @@ clock_skew_seconds = 30
 
 Manter os demais campos do arquivo como estão; o exemplo acima representa apenas o bloco relevante. Recriar o container com a nova imagem e o mesmo bind/volume conforme IOS.md, esperar healthy e repetir entrada → saída → entrada sem encerrar o aplicativo. Para voltar à expiração obrigatória, usar `self_signed`; para autoridade de conta configurada, `trusted`. Não usar `docker cp` para escrever sobre um arquivo montado readonly.
 
-Testes UDP nativos reutilizam os mesmos bytes de login expirado em duas conexões e depois de reiniciar o processo. Trusted e self_signed recusam esses bytes e aceitam uma credencial nova; legacy_local aceita com autoridade SelfSigned, sem dispensar assinatura adulterada. Reteste no iPhone após mudar a política: NOT VERIFIED. Não altera o formato do protocolo 84 nem exige modificação do cliente.
+Testes UDP nativos reutilizam os mesmos bytes de login expirado em duas conexões e depois de reiniciar o processo. Trusted e self_signed recusam esses bytes e aceitam uma credencial nova; legacy_local aceita com autoridade SelfSigned, sem dispensar assinatura adulterada. O operador confirmou a reconexão no iPhone após mudar a política; estabilidade prolongada e correções posteriores de gameplay continuam pendentes de reteste. Não altera o formato do protocolo 84 nem exige modificação do cliente.
 
 ## Registro histórico: teste self_signed sem arquivo montado
 

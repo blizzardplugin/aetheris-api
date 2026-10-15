@@ -15,10 +15,13 @@ cargo build --locked --release
 python3 scripts/smoke.py
 python3 scripts/mcpe_smoke.py
 python3 scripts/local_login_smoke.py
+python3 scripts/gameplay_latency.py --verify
+python3 scripts/terrain_smoke.py
 python3 scripts/plugin_gameplay_smoke.py
 python3 scripts/historical_world_smoke.py
 python3 scripts/sdk_lua_smoke.py
 python3 scripts/compatibility_capture_test.py
 python3 scripts/login_diagnostics_test.py
 python3 scripts/packet_diagnostics_test.py
+python3 scripts/client_transport_test.py
 python3 scripts/compatibility_relay_smoke.py

@@ -29,14 +29,24 @@ mode = "trusted"
 # self_signed mantém expiração obrigatória; trusted permanece o padrão para autoridades.
 clock_skew_seconds = 30
 
+[gameplay]
+# Crédito por tempo real monotônico; tolera agrupamento de pacotes sem orçamento ilimitado.
+horizontal_speed = 24.0 # Blocos/s, incluindo voo criativo.
+vertical_speed = 80.0 # Blocos/s, incluindo queda.
+movement_burst_ms = 250
+block_actions_per_second = 20.0
+block_action_burst = 8
+
 [world]
 # Overlay próprio crash-safe; fontes históricas opcionais são somente leitura.
-# Sem world.source: terreno plano (bedrock, terra, grama); geração normal ainda ausente.
+# flat preserva o gerador inicial; terrain cria colinas próprias por seed, sem vanilla completo.
 path = "../data/world"
 cache_mb = 16
 view_distance = 2
 chunks_per_tick = 2
 seed = 0 # Identidade/protocolo; não produz relevo no gerador plano atual.
+generator = "flat"
+spawn_on_surface = false
 spawn = [0.5, 4.0, 0.5]
 # Para uma fonte histórica, use formato explícito e diretório SEPARADO do overlay:
 # [world.source]

@@ -23,7 +23,7 @@ Após compilar com sucesso, abrir o arquivo efetivamente montado:
 notepad .\server-ios-active.toml
 ```
 
-Para o teste local legado, trocar somente a linha `mode = "self_signed"` por `mode = "legacy_local"` dentro de `[authentication]`. Esse modo aceita certificado local expirado com assinatura válida e mantém nome/UUID autodeclarados; não autentica conta Xbox e permite reutilização de credencial capturada. Salvar e fechar. Não copiar o exemplo padrão sobre a configuração existente. Para continuar com validade temporal estrita, manter `self_signed`.
+Se o arquivo já contém legacy_local, preserve essa escolha e continue. Para a primeira ativação do teste local legado, trocar somente a linha `mode = "self_signed"` por `mode = "legacy_local"` dentro de `[authentication]`. Esse modo aceita certificado local expirado com assinatura válida e mantém nome/UUID autodeclarados; não autentica conta Xbox e permite reutilização de credencial capturada. Salvar e fechar. Não copiar o exemplo padrão sobre a configuração existente. Para continuar com validade temporal estrita, manter `self_signed`.
 
 Depois, na mesma janela:
 
@@ -50,3 +50,9 @@ No Minecraft PE, adicione o IP LAN numérico do **host Docker** e porta 19132. N
 Para captura por relay, use execução nativa/host network no Linux ou host sem Docker, seguindo [ORIGINAL_CLIENT.md](ORIGINAL_CLIENT.md): servidor em 127.0.0.1:19132, relay no IP LAN:19132, mesma porta e endereços diferentes. Capture primeiro conexão direta, depois relay; isole diferenças de NAT/porta. A ferramenta não registra JWT/skin/chat/IP.
 
 A evidência deve guardar commit/hash do binário ou ID da imagem, configuração sem segredos, data/duração, versão 0.15.10/iOS, observações visuais e relatório sanitizado. Oculte identificadores em imagens. Um handshake/PlayStatus enviado ou uma declaração no JSON não aprova entrada visual no mundo. O relato atual aprova somente entrada/colocação/quebra declaradas; os demais cenários e a compatibilidade integral permanecem NOT VERIFIED. O diagnóstico posterior confirmou certificado da cadeia expirado. Windows/Docker mostram diferença de dois segundos entre comandos sequenciais. Reteste no modo explícito legacy_local está pendente no aparelho.
+
+## Entrega consolidada de gameplay e relevo
+
+O operador confirmou reconexão legacy_local e partículas presentes; relatou movimento travado/teleportes e atrasos. As correções atuais usam os novos padrões de gameplay mesmo quando o TOML antigo não contém essa tabela. Reutilizar o arquivo montado e o volume, sem substituir configurações pessoais. Executar o procedimento de atualização UMA vez; se aparecer starting, repetir somente inspect, pois stop/rm/run recriam o container e reiniciam a contagem.
+
+Depois de healthy, testar caminhada, salto, voo, colocar/quebrar perto do jogador e reconectar. Se persistir, observar novas métricas de correções/limite de taxa; não presumir que todo atraso é protocolo. Relevo terrain é opcional para outro diretório: [guia](../world/TERRAIN.md). O mapa atual permanece flat e não é apagado/convertido. Evidências de teste/benchmark: [gameplay-terrain.json](../validation/gameplay-terrain.json).

@@ -69,7 +69,6 @@ pub async fn serve(
     cleanup.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         tokio::select! {
-            biased;
             changed=shutdown.changed()=>{if changed.is_err() || *shutdown.borrow() {break;}},
             _=cleanup.tick()=>{
                 let now=Instant::now();server.expire(now);server.set_online(metrics.players_online.get().max(0) as usize);let mut expired=Vec::new();
@@ -128,7 +127,7 @@ pub async fn serve(
                         },Err(_)=>{metrics.packets_rejected.inc();true},
                     };
                     if remove {close(peer,&mut sessions,&mut server,&side.events).await;}
-                } else {metrics.packets_rejected.inc();}
+                } else {metrics.rate_limited_packets.inc();metrics.packets_rejected.inc();}
             }
         }
         metrics.pending_handshakes.set(

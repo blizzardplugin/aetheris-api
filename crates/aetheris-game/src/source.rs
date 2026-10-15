@@ -1,9 +1,10 @@
 //! Terreno histórico imutável; a escrita pertence exclusivamente ao overlay .aech.
-use aetheris_core::config::{WorldConfig, WorldSourceFormat};
+use aetheris_core::config::{WorldConfig, WorldGenerator, WorldSourceFormat};
 use aetheris_world::{Chunk, ChunkPos};
 use std::path::{Path, PathBuf};
 pub(crate) enum Source {
     Flat,
+    Terrain(aetheris_world::terrain::TerrainGenerator),
     Anvil(PathBuf),
     Leveldb(aetheris_leveldb::Database),
 }
@@ -36,7 +37,13 @@ fn destination(path: &Path) -> Result<PathBuf, String> {
 impl Source {
     pub fn open(config: &WorldConfig) -> Result<(Self, String), String> {
         let Some(source) = &config.source else {
-            return Ok((Self::Flat, "flat-v1".into()));
+            return Ok(match config.generator {
+                WorldGenerator::Flat => (Self::Flat, "flat-v1".into()),
+                WorldGenerator::Terrain => (
+                    Self::Terrain(aetheris_world::terrain::TerrainGenerator::new(config.seed)),
+                    "terrain-v1".into(),
+                ),
+            });
         };
         let root =
             std::fs::canonicalize(&source.path).map_err(|e| format!("fonte de mundo: {e}"))?;
@@ -59,6 +66,7 @@ impl Source {
     pub fn load(&self, pos: ChunkPos) -> Result<Chunk, String> {
         match self {
             Self::Flat => Ok(Chunk::flat(pos)),
+            Self::Terrain(generator) => Ok(generator.generate(pos)),
             Self::Anvil(root) => {
                 let rx = pos.x.div_euclid(32);
                 let rz = pos.z.div_euclid(32);
@@ -87,6 +95,26 @@ impl Source {
 mod tests {
     use super::*;
     use aetheris_core::config::WorldSourceConfig;
+    #[test]
+    fn changing_generator_never_reuses_or_rewrites_an_existing_flat_world() {
+        let temp = tempfile::tempdir().unwrap();
+        drop(aetheris_storage::ChunkStore::open(temp.path(), 0).unwrap());
+        let before = std::fs::read(temp.path().join("world.toml")).unwrap();
+        let config = WorldConfig {
+            path: temp.path().into(),
+            generator: WorldGenerator::Terrain,
+            ..WorldConfig::default()
+        };
+        let (_, identity) = Source::open(&config).unwrap();
+        assert!(matches!(
+            aetheris_storage::ChunkStore::open_with_generator(temp.path(), 0, &identity),
+            Err(aetheris_storage::StorageError::Metadata)
+        ));
+        assert_eq!(
+            std::fs::read(temp.path().join("world.toml")).unwrap(),
+            before
+        );
+    }
     #[test]
     fn source_overlay_overlap_rejected_before_writes() {
         let temp = tempfile::tempdir().unwrap();

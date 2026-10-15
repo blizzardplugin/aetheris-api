@@ -15,6 +15,8 @@ const WINDOW: u32 = 256;
 const MAX_PENDING: usize = 64;
 const MAX_BUFFERED_BYTES: usize = 256 * 1024;
 const RETRY: Duration = Duration::from_millis(500);
+const FAST_RETRY: Duration = Duration::from_millis(50);
+const MAX_FAST_RETRIES: u8 = 2;
 const MAX_RETRIES: u8 = 8;
 fn advance(value: u32) -> u32 {
     (value + 1) & MASK
@@ -63,6 +65,8 @@ struct Pending {
     bytes: Vec<u8>,
     sent: Instant,
     retries: u8,
+    nacked: bool,
+    fast_retries: u8,
 }
 struct Queued {
     bytes: Vec<u8>,
@@ -276,6 +280,8 @@ impl Session {
                     bytes: out.clone(),
                     sent: now,
                     retries: 0,
+                    nacked: false,
+                    fast_retries: 0,
                 },
             );
         }
@@ -332,11 +338,17 @@ impl Session {
         });
         let mut out = Vec::new();
         for p in self.pending.values_mut() {
-            if now.duration_since(p.sent) >= RETRY {
+            let fast = p.nacked && p.fast_retries < MAX_FAST_RETRIES;
+            if now.duration_since(p.sent) >= if fast { FAST_RETRY } else { RETRY } {
                 if p.retries >= MAX_RETRIES {
                     return Err(DecodeError::State);
                 }
-                p.retries += 1;
+                if fast {
+                    p.fast_retries += 1;
+                } else {
+                    p.retries += 1;
+                }
+                p.nacked = false;
                 p.sent = now;
                 out.push(p.bytes.clone());
             }
@@ -358,16 +370,11 @@ impl Session {
                         .retain(|seq, _| *seq < range.start || *seq > range.end);
                 } else {
                     for (_, p) in self.pending.range_mut(range.start..=range.end) {
-                        // NACK antecipado não pode aumentar taxa além da janela de retry.
-                        if now.duration_since(p.sent) < RETRY {
-                            continue;
+                        // Poll aplica espaçamento e no máximo duas antecipações por datagrama.
+                        // NACK repetido não muda sent nem cria trabalho adicional na mesma janela.
+                        if p.fast_retries < MAX_FAST_RETRIES {
+                            p.nacked = true;
                         }
-                        if p.retries >= MAX_RETRIES {
-                            return Err(DecodeError::State);
-                        }
-                        p.retries += 1;
-                        p.sent = now;
-                        output.datagrams.push(p.bytes.clone());
                     }
                 }
             }
@@ -575,6 +582,61 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn nack_recovers_a_missing_ordered_packet_before_the_full_retry_timeout() {
+        let now = Instant::now();
+        let mut sender = connected(now);
+        let mut receiver = connected(now);
+        let missing = sender.send_reliable(&[0xfe, 1], now).unwrap().remove(0);
+        let later = sender.send_reliable(&[0xfe, 2], now).unwrap().remove(0);
+        let output = receiver
+            .receive(&later, now + Duration::from_millis(10))
+            .unwrap();
+        for packet in output.datagrams {
+            sender
+                .receive(&packet, now + Duration::from_millis(10))
+                .unwrap();
+        }
+        assert!(
+            sender
+                .poll(now + Duration::from_millis(49))
+                .unwrap()
+                .is_empty()
+        );
+        let retry = sender.poll(now + FAST_RETRY).unwrap();
+        assert_eq!(retry, vec![missing]);
+        assert_eq!(
+            receiver
+                .receive(&retry[0], now + FAST_RETRY)
+                .unwrap()
+                .application,
+            vec![vec![0xfe, 1], vec![0xfe, 2]]
+        );
+    }
+    #[test]
+    fn repeated_nacks_have_spacing_and_a_finite_fast_retry_budget() {
+        let now = Instant::now();
+        let mut sender = connected(now);
+        sender.send_reliable(&[0xfe, 1], now).unwrap();
+        let nack = vec![0xa0, 0, 1, 1, 0, 0, 0];
+        for step in 0..25 {
+            sender
+                .receive(&nack, now + Duration::from_millis(step))
+                .unwrap();
+        }
+        assert_eq!(sender.poll(now + FAST_RETRY).unwrap().len(), 1);
+        sender.receive(&nack, now + FAST_RETRY).unwrap();
+        assert!(
+            sender
+                .poll(now + Duration::from_millis(99))
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(sender.poll(now + FAST_RETRY * 2).unwrap().len(), 1);
+        sender.receive(&nack, now + FAST_RETRY * 2).unwrap();
+        assert!(sender.poll(now + FAST_RETRY * 3).unwrap().is_empty());
+        assert_eq!(sender.poll(now + FAST_RETRY * 2 + RETRY).unwrap().len(), 1);
+    }
     fn session(now: Instant) -> Session {
         Session::new(
             "127.0.0.1:1234".parse().unwrap(),

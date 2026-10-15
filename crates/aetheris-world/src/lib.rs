@@ -1,5 +1,6 @@
 //! Chunks columns MCPE 0.15, cache LRU limitado e estado de bloco autoritativo.
 use std::collections::BTreeMap;
+pub mod terrain;
 /// Altura histórica de MCPE 0.15.10.
 pub const HEIGHT: usize = 128;
 /// Quantidade de blocos numa coluna de chunk 16x16x128.
@@ -111,6 +112,11 @@ impl Chunk {
     /// Payload de transmissão, sem alteração em disco ou cópia.
     pub fn columns(&self) -> &[u8] {
         &self.bytes
+    }
+    /// Bloco mais alto da coluna residente, incluindo alterações já aplicadas.
+    pub fn highest_block(&self, x: u8, z: u8) -> Result<u8, WorldError> {
+        index(x, 0, z)?;
+        Ok(self.bytes[HEIGHTMAP + z as usize * 16 + x as usize])
     }
     /// Leitura limitada de bloco/metadata.
     pub fn block(&self, x: u8, y: u8, z: u8) -> Result<Block, WorldError> {

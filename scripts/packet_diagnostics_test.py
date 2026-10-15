@@ -19,6 +19,13 @@ def ipv4(payload, source=12345, destination=19132):
 
 
 class PacketDiagnosticsTests(unittest.TestCase):
+    def test_movement_mode_is_reported_without_position_or_rotation(self):
+        from mcpe_smoke import movement
+        diagnostic=PacketDiagnostics()
+        packet=bytearray(movement(12345,5.62,0.5));packet[33]=1
+        rows=diagnostic.observe(ipv4(frame(b"\xfe"+bytes(packet))),19132,0)
+        self.assertEqual(rows[0]["movement_mode"],1)
+        self.assertNotIn("12345",json.dumps(rows))
     def test_unknown_application_id_and_disconnect_are_reported_without_body(self):
         diagnostic = PacketDiagnostics()
         secret = b"NomePrivado TokenSecreto SkinData UUIDPrivado"

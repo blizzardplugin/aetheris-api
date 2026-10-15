@@ -2,6 +2,20 @@
 
 Continuação de 14/10/2026 sobre `d51bcbf877715b8af9e18f61749b3272762c37be`, com publicação no GitHub autorizada pelo operador. Engenharia brasileira. Desempenho sem fronteiras. Implementação Rust independente, sem executar/copiar PHP. O workspace agora contém 20 crates/apps reais; SDK guest e seu plugin Rust são dois pacotes separados, compilados para wasm32-unknown-unknown.
 
+## Entrega consolidada: movimento, interação e relevo — 15/10/2026
+
+**CONFIRMAÇÃO DO OPERADOR:** após ativar legacy_local e health healthy, relatou “tudo ok” em resposta ao teste de reconexão; partículas agora aparecem. Relatou teleporte/travamento tanto ao andar/pular quanto voar e atrasos intermitentes em quebra/colocação. Não é aprovação de estabilidade prolongada ou compatibilidade integral.
+
+**IMPLEMENTADO / VERIFIED sintético:** crédito finito por Instant para movimento horizontal/vertical, capacidade para jitter sem orçamento novo por pacote, contato AABB tolerante, percurso amostrado/revalidado após listener e resolução por eixos. Pacotes modo 1/2 coincidentes com posição autoritativa são no-op, sem ciclo de correções; espaçamento de correções 100 ms. Colocação usa AABB simétrica e restaura previsão recusada. StartBreak não cobra mutação duas vezes. Atualização/partícula compartilham batch pequeno e respeitam observadores do chunk. NACK tem até duas recuperações rápidas, separadas por 50 ms, além dos retries normais; loop UDP usa seleção justa. Métricas de correções e pacotes limitados; diagnóstico sanitizado inclui modo de movimento.
+
+**PRÓXIMA ETAPA IMPLEMENTADA / VERIFIED sintético:** terrain-v1 com colinas próprias por seed, interpolação inteira, coordenadas negativas, spawn na superfície e overlay persistente. Não é geração vanilla completa; sem árvores/água/cavernas/minérios/biomas variados. Padrão flat e caminho do mundo atual preservados. Metadados recusam misturar seed/gerador em mundo existente. Exemplo config/terrain.toml e guia docs/world/TERRAIN.md.
+
+**VALIDAÇÃO PASS:** scripts/check.sh completo (fmt, Clippy estrito, **160 testes Rust / 34 Python**, release, SDK e smokes), incluindo caminhada/voo, perda UDP com ordenação/NACK, spawn de 25 chunks terrain, blocos/restart/regeneração. Quatro cenários Docker PASS, 512 MiB/2 CPUs: default trusted, launcher trusted, launcher legacy_local, default terrain+legacy_local; inventário, movimento agrupado sem correção, partículas, Lua/CLI, shutdown/configuração preservada. Primeiro ensaio Docker excedeu a fixture de inventário após repetir a sincronização; teste foi isolado e passou sem relaxar cotas. Evidência: docs/validation/gameplay-terrain.json.
+
+**MEDIÇÃO:** mesmo template, processo real release, 1 cliente sintético/relay loopback e uma perda por binário: recuperação **558,769 → 109,693 ms**, burst caminhada **3 → 0** correções e voo **3 → 0**. Colocação sem perda continua em torno de 50 ms; amostras pequenas não provam melhora geral. Condições/hashes e 12 amostras de cada interação em docs/benchmarks/GAMEPLAY_TERRAIN.md. Wi-Fi/iPhone/Windows atual, quatro jogadores, densidade e PocketMine: NOT MEASURED para essa entrega.
+
+**RETOMADA EXATA:** no Windows, compilar pelo cache e recriar o container com o mesmo server-ios-active.toml/legacy_local e volume. Não precisa alterar configuração para as correções. Retestar andar/pular/voar, entrar/sair e colocar/quebrar. Relevo é opcional em OUTRO diretório; aparência original terrain e correções no aparelho ainda NOT VERIFIED. Depois ampliar catálogo/colisores reais, física e persistência de jogadores/inventário; não declarar survival/crafting prontos. Os registros abaixo preservam etapas anteriores.
+
 ## Marco original iOS — 15/10/2026
 
 **PARTIAL / VERIFIED por relato manual do operador:** entrada no mundo, colocação e quebra de blocos com o cliente informado como MCPE 0.15.10, no iPhone, servidor Windows/Docker. Registro de escopo em [IOS_FIRST_PLAYABLE.md](compatibility/IOS_FIRST_PLAYABLE.md). O aparelho não é controlado pelo agente; build exato/duração/versão por inspeção independente não foram registrados. Não equivale à certificação integral. Os diagnósticos abaixo preservam o estado histórico anterior a esse relato.
@@ -60,7 +74,7 @@ Ferramenta `scripts/packet_diagnostics.py` entregue para inspeção no namespace
 
 | Item | Estado real | Verificação / limite |
 | --- | --- | --- |
-| Cliente original MCPE 0.15.10 | PARTIAL / VERIFIED por relato manual | Entrada/colocação/quebra confirmadas; versão declarada, reconexão intermitente e suíte integral pendentes. Ver IOS_FIRST_PLAYABLE.md |
+| Cliente original MCPE 0.15.10 | PARTIAL / VERIFIED por relato manual | Entrada/colocação/quebra/reconexão local/partículas confirmadas; correções atuais de movimento e terrain aguardam reteste. Suíte integral pendente |
 | Loader Anvil no servidor | COMPLETE para terreno do contrato / VERIFIED sintético | Fonte read-only por worker, spawn validado, 25 chunks, overlay/reinício e origem intacta; entidades/tiles/formatos modernos rejeitados |
 | LevelDB | PARTIAL / VERIFIED parser e loader sintéticos | CURRENT/MANIFEST/WAL/SST, versões/tombstones, CRC32C, Snappy/zlib e terrain legado; banco histórico real ainda NOT VERIFIED; sem escrita/recovery e limites explícitos |
 | Lua | PARTIAL / VERIFIED Linux x86_64 | LuaJIT em processo separado com JIT desligado, seccomp/rlimits, comandos/ticks assíncronos e supervisão; sem eventos canceláveis, Player/World Lua ou Windows |
@@ -73,7 +87,7 @@ Ferramenta `scripts/packet_diagnostics.py` entregue para inspeção no namespace
 | --- | --- | --- |
 | 1 — Fundação | COMPLETE / VERIFIED | Workspace/configuração/localização/logging/testes |
 | 2 — Rede/protocolo | PARTIAL / VERIFIED sintético | RakNet 6/8, protocolo 84/ES384; entrada original confirmada pelo operador, demais variantes pendentes |
-| 3 — Simulação/mundo | PARTIAL / VERIFIED sintético | Flat/Anvil/LevelDB, chunks/spawn/cache/persistência; entrada no flat confirmada pelo operador no iPhone |
+| 3 — Simulação/mundo | PARTIAL / VERIFIED sintético | Flat/terrain/Anvil/LevelDB, chunks/spawn/cache/persistência; entrada no flat confirmada pelo operador no iPhone, terrain sintético |
 | 4 — Gameplay | PARTIAL / VERIFIED sintético | Movimento, chat/comandos, nove blocos/inventário criativo, break/place; survival/PvP/crafting ausentes |
 | 5 — Plugin API | PARTIAL / VERIFIED implementado | WASM cancelável, getters/SDK Rust, Lua isolado assíncrono; API completa/reload público/dependências pendentes |
 | 6 — Confiabilidade/licenciamento | PARTIAL / VERIFIED fronteiras testadas | Traps/cotas/atomicidade, Lua process containment, cliente HTTPS/cache; política B2B/emissor/compilação isolada pendentes |
@@ -102,7 +116,7 @@ Medições e hashes atuais em `docs/benchmarks/WORLD_RUNTIME.md`/JSONs: idle 19,
 
 ## Limites e bloqueios
 
-O dispositivo iOS está disponível ao operador, mas não acessível ao agente. Houve captura visual de tentativa de transporte: request 8 rejeitado por servidor 6. O relato de 15/10 confirma entrada/colocação/quebra; versão por inspeção independente, saída/reconexão estável e aceitação integral continuam NOT VERIFIED. `/ready=200` comprova operação auth/mundo/tick; client_compatibility_verified/gameplay_ready continuam false. Preview HTTP cloud não encaminha UDP do jogo. Use host LAN acessível conforme `docs/compatibility/IOS.md` e registre versão/commit/hash/configuração/observações/captura sanitizada.
+O dispositivo iOS está disponível ao operador, mas não acessível ao agente. Houve captura visual de tentativa de transporte: request 8 rejeitado por servidor 6. O relato de 15/10 confirma entrada/colocação/quebra; reconexão local e partículas confirmadas pelo operador; versão por inspeção independente, estabilidade prolongada e aceitação integral continuam NOT VERIFIED. `/ready=200` comprova operação auth/mundo/tick; client_compatibility_verified/gameplay_ready continuam false. Preview HTTP cloud não encaminha UDP do jogo. Use host LAN acessível conforme `docs/compatibility/IOS.md` e registre versão/commit/hash/configuração/observações/captura sanitizada.
 
 Terreno histórico não significa migração integral: entidades/tiles/ticks/extra-data não preservados são recusados, seed/spawn explícitos, sem level.dat automático, LevelDB moderno/repair/escrita ausentes. A origem deve permanecer consistente/parada/imutável; administrador que altera arquivos não é contido. Limites de tamanho podem recusar mundos maiores. Cliente original e banco de uma instalação histórica real são portas distintas de aceitação.
 
@@ -112,7 +126,7 @@ Serviço emissor próprio, credenciais/endpoint comerciais, refresh automático 
 
 ## Próximos passos exatos
 
-1. Retestar partículas/som no iPhone e coletar o erro específico de autenticação ao reconectar; registrar build/configuração/duração e ampliar aceitação original a chat, persistência e multiplayer. Entrada/colocação/quebra já confirmadas pelo operador.
+1. Retestar a entrega consolidada de movimento/interação no iPhone com o mundo atual; depois testar terrain em outro diretório. Registrar build/configuração/duração e ampliar aceitação original a chat, persistência e multiplayer. Reconexão legacy_local e partículas já confirmadas pelo operador.
 2. Fornecer/exportar cópia parada de mundo histórico real para validar variantes Anvil/LevelDB, compressão/keys e rejeições; ampliar preservação de entities/tiles/ticks de forma explícita.
 3. Ampliar ABI/SDK com CommandSender/argumentos, Entity/Inventory/Task/permissions e consultas/mutações validadas; ownership/reload público, sem alegar compatibilidade PHP completa.
 4. Evoluir gameplay/persistência de jogadores, inventário/transações/crafting/dano e física; medir latência de fontes históricas e Lua/getters em carga.

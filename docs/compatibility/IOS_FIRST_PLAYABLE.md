@@ -9,10 +9,10 @@ Data do registro: 15/10/2026. Evidência: relato manual do operador na conversa 
 | Entrada no mundo | VERIFIED por relato do operador |
 | Colocar blocos | VERIFIED por relato do operador |
 | Quebrar blocos | VERIFIED por relato do operador |
-| Partículas de quebra | Ausentes no teste; envio adicionado posteriormente, reteste visual pendente |
+| Partículas de quebra | Presença confirmada pelo operador após atualização; atraso intermitente motivou as correções atuais, reteste pendente |
 | Catálogo | Nove blocos criativos implementados; não é catálogo completo |
-| Geração | Flat deliberado; normal/default com relevo/biomas/cavernas NOT STARTED |
-| Saída/reconexão | PARTIAL: rejeição por certificado local expirado; nova política explícita legacy_local verificada sinteticamente, reteste original pendente |
+| Geração | Flat preservado; terrain-v1 próprio com relevo por seed verificado sinteticamente, sem vanilla completo nem teste visual original |
+| Saída/reconexão | VERIFIED por relato do operador após ativar legacy_local; estabilidade prolongada/suíte integral pendentes |
 | Mensagem apresentada | `Login rejeitado: assinatura ou identidade inválida`; imagem fornecida, foto posterior do diagnóstico v2 confirma token da cadeia expirado perante o relógio do servidor, assinatura local válida e tolerância de 30 s |
 | Chat, comandos, multiplayer, persistência após reinício | NOT VERIFIED neste relato do cliente original; possuem cobertura sintética em separado |
 | Duração, versão do iOS, inspeção independente da versão do app | NOT VERIFIED / não coletadas |
@@ -31,3 +31,7 @@ docker logs --since 5m aetheris-ios 2>&1 | Select-String "Login rejeitado"
 Compartilhar apenas a linha com `error`, sem JWT, skin ou identificadores. Conferir separadamente quebra com partículas/som, reconexão imediata e após alguns minutos, chat `/ola`, persistência depois de shutdown limpo e um segundo jogador. Anotar commit/imagem e duração. Não é necessário apagar volume ou recriar mundo para coletar o erro atual.
 
 O registro manual não altera os campos globais `client_compatibility_verified` e `gameplay_ready`, nem transforma os relatórios de clientes sintéticos em evidência original.
+
+## Reteste posterior e nova entrega
+
+O operador apresentou logs com LegacyLocal ativo e cinco health checks bem-sucedidos; depois informou “tudo ok”, seguido de teleporte/travamento ao andar/pular e voar e atraso em partículas/colocação. Isso confirma o reteste local de reconexão e a presença de partículas, mas identifica pendências de gameplay. A entrega consolidada de movimento/interação e terrain precisa de novo reteste; ver ../gameplay/CREATIVE.md, ../world/TERRAIN.md e ../validation/gameplay-terrain.json. Não confundir o benchmark sintético com medidas do aparelho.

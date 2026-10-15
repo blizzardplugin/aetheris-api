@@ -28,7 +28,7 @@ fn setup() -> (
     (dir, game, side)
 }
 fn joined(game: &mut Game, id: ConnectionId) {
-    let mut player = Player::new(game.tick, 1);
+    let mut player = Player::new(game.tick, 1, game.now, &game.config.gameplay);
     player.phase = Phase::Spawned;
     player.sent.insert(ChunkPos { x: 0, z: 0 });
     player.identity = Some(Identity {
@@ -334,10 +334,11 @@ fn cancellable_block_event_prevents_mutation_and_persistence() {
             _ => None,
         })
         .collect();
-    assert_eq!(packets.len(), 2);
+    assert_eq!(packets.len(), 1);
+    let packets = decode_batch(packets[0]).unwrap();
     assert_eq!(packets[0][0], 0x13);
     assert_eq!(
-        packets[1],
+        packets[1].as_slice(),
         &[
             0x16, 0x07, 0xd1, 0x3f, 0, 0, 0, 0x40, 0x60, 0, 0, 0x3f, 0, 0, 0, 0, 0, 0, 2,
         ]
@@ -347,8 +348,7 @@ fn cancellable_block_event_prevents_mutation_and_persistence() {
     assert_eq!(
         game.output
             .iter()
-            .filter(|command| matches!(command,
-        NetworkCommand::Send { packet, .. } if packet[0] == 0x16))
+            .filter(|command| matches!(command, NetworkCommand::Send {packet,..} if packet[0]==6))
             .count(),
         1
     );
@@ -521,6 +521,7 @@ fn native_move_listener_spends_the_final_authoritative_distance() {
     let id = ConnectionId(1);
     joined(&mut game, id);
     game.tick = 50;
+    game.players.get_mut(&id).unwrap().horizontal = TokenBucket::new(12.0, 0.9, game.now);
     game.events
         .movement
         .register(PluginId(1), 0, false, |event| {
@@ -554,5 +555,240 @@ fn native_move_listener_spends_the_final_authoritative_distance() {
         },
     );
     assert!((game.player_position(id).unwrap().x - 1.2).abs() < 0.001);
+    game.shutdown().unwrap();
+}
+#[test]
+fn grouped_walking_and_creative_flight_do_not_trigger_corrections() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    for (x, y) in [(1.2, 4.0), (1.9, 4.0), (2.6, 4.0), (2.6, 6.0), (2.6, 8.0)] {
+        game.move_player(
+            id,
+            Movement {
+                entity: 0,
+                position: Position {
+                    x,
+                    y: y + EYE_HEIGHT,
+                    z: 0.5,
+                },
+                yaw: 0.0,
+                body_yaw: 0.0,
+                pitch: 0.0,
+                mode: 0,
+                on_ground: false,
+            },
+        );
+        assert!((game.player_position(id).unwrap().x - x).abs() < 0.001);
+        assert!((game.player_position(id).unwrap().y - y).abs() < 0.001);
+    }
+    assert!(game.output.is_empty());
+    assert!(game.collision_free(Position {
+        x: 0.5,
+        y: 3.9995,
+        z: 0.5
+    }));
+    game.shutdown().unwrap();
+}
+#[test]
+fn correction_ack_does_not_loop_or_grant_client_teleports() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    let ack = Movement {
+        entity: 0,
+        position: Position {
+            x: 0.5,
+            y: 4.0 + EYE_HEIGHT,
+            z: 0.5,
+        },
+        yaw: 0.0,
+        body_yaw: 0.0,
+        pitch: 0.0,
+        mode: 1,
+        on_ground: false,
+    };
+    game.move_player(id, ack);
+    assert!(game.output.is_empty());
+    let bad = Movement {
+        position: Position {
+            x: 1000.0,
+            ..ack.position
+        },
+        ..ack
+    };
+    for _ in 0..10 {
+        game.move_player(id, bad);
+    }
+    assert_eq!(game.metrics.movement_corrections.get(), 1);
+    assert_eq!(game.player_position(id).unwrap().x, 0.5);
+    game.now += Duration::from_millis(100);
+    game.move_player(id, bad);
+    assert_eq!(game.metrics.movement_corrections.get(), 2);
+    game.shutdown().unwrap();
+}
+#[test]
+fn jumping_onto_a_block_accepts_a_free_axis_resolved_path() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    game.players.get_mut(&id).unwrap().position.x = 1.5;
+    game.world
+        .set_block(2, 4, 0, Block { id: 1, data: 0 })
+        .unwrap();
+    assert!(game.clear_path(
+        Position {
+            x: 1.5,
+            y: 4.0,
+            z: 0.5
+        },
+        Position {
+            x: 2.5,
+            y: 5.0,
+            z: 0.5
+        }
+    ));
+    game.world
+        .set_block(1, 6, 0, Block { id: 1, data: 0 })
+        .unwrap();
+    assert!(!game.clear_path(
+        Position {
+            x: 1.5,
+            y: 4.0,
+            z: 0.5
+        },
+        Position {
+            x: 2.5,
+            y: 5.0,
+            z: 0.5
+        }
+    ));
+    game.shutdown().unwrap();
+}
+#[test]
+fn movement_credit_is_finite_and_collision_is_checked_along_the_path() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    game.world
+        .set_block(2, 4, 0, Block { id: 1, data: 0 })
+        .unwrap();
+    let request = Movement {
+        entity: 0,
+        position: Position {
+            x: 4.5,
+            y: 4.0 + EYE_HEIGHT,
+            z: 0.5,
+        },
+        yaw: 0.0,
+        body_yaw: 0.0,
+        pitch: 0.0,
+        mode: 0,
+        on_ground: false,
+    };
+    game.move_player(id, request);
+    assert_eq!(game.player_position(id).unwrap().x, 0.5);
+    game.world.set_block(2, 4, 0, Block::default()).unwrap();
+    game.move_player(
+        id,
+        Movement {
+            position: Position {
+                x: 6.5,
+                ..request.position
+            },
+            ..request
+        },
+    );
+    assert_eq!(game.player_position(id).unwrap().x, 6.5);
+    game.move_player(
+        id,
+        Movement {
+            position: Position {
+                x: 6.6,
+                ..request.position
+            },
+            ..request
+        },
+    );
+    assert_eq!(game.player_position(id).unwrap().x, 6.5);
+    game.now += Duration::from_millis(250);
+    game.move_player(
+        id,
+        Movement {
+            position: Position {
+                x: 12.5,
+                ..request.position
+            },
+            ..request
+        },
+    );
+    assert_eq!(game.player_position(id).unwrap().x, 12.5);
+    game.shutdown().unwrap();
+}
+#[test]
+fn placement_next_to_player_is_accepted_and_overlap_is_restored() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    game.players.get_mut(&id).unwrap().position.x = 0.2;
+    let use_item = game::BlockUse {
+        x: 1,
+        y: 3,
+        z: 0,
+        face: 1,
+        item: game.players[&id].held_item(),
+        slot: 0,
+    };
+    game.place_block(id, use_item);
+    assert_eq!(game.block(1, 4, 0).unwrap().id, 1);
+    game.output.clear();
+    game.output_bytes = 0;
+    game.place_block(id, game::BlockUse { x: 0, ..use_item });
+    assert_eq!(game.block(0, 4, 0).unwrap().id, 0);
+    assert!(game.output.iter().any(|command|matches!(command,NetworkCommand::Send{packet,..} if packet.as_ref()==game::update_block(0,4,0,0,0))));
+    game.shutdown().unwrap();
+}
+#[test]
+fn start_break_does_not_spend_mutation_quota_and_updates_stay_in_view() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1);
+    joined(&mut game, id);
+    let distant = ConnectionId(2);
+    joined(&mut game, distant);
+    game.players.get_mut(&distant).unwrap().sent.clear();
+    for _ in 0..8 {
+        game.input(
+            id,
+            ClientPacket::PlayerAction(game::PlayerAction {
+                entity: 0,
+                action: game::PlayerActionKind::StartBreak,
+                x: 0,
+                y: 3,
+                z: 0,
+                face: 1,
+            }),
+        );
+    }
+    for (x, z) in [
+        (0, 0),
+        (1, 0),
+        (2, 0),
+        (3, 0),
+        (4, 0),
+        (0, 1),
+        (1, 1),
+        (2, 1),
+    ] {
+        game.break_block(id, x, 3, z);
+        assert_eq!(game.block(x, 3, z).unwrap().id, 0);
+    }
+    assert!(
+        !game
+            .output
+            .iter()
+            .any(|command| command_id(command) == distant)
+    );
+    game.break_block(id, 3, 3, 1);
+    assert_eq!(game.block(3, 3, 1).unwrap().id, 2);
     game.shutdown().unwrap();
 }

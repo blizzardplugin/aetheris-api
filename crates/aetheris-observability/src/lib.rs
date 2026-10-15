@@ -34,6 +34,12 @@ pub struct Metrics {
     pub network_bytes: IntCounter,
     /// Rejeições de formato/estado/cota.
     pub packets_rejected: IntCounter,
+    /// Correções de posição efetivamente enfileiradas, com espaçamento por jogador.
+    pub movement_corrections: IntCounter,
+    /// Restaurações de bloco previsto após recusa/cancelamento da ação.
+    pub block_corrections: IntCounter,
+    /// Datagrams conectados descartados pela cota por IP/global.
+    pub rate_limited_packets: IntCounter,
     /// Sessões RakNet conectadas; não são jogadores autenticados.
     pub active_connections: IntGauge,
     /// Sessões aguardando handshake conectado, separadas de conexões.
@@ -106,6 +112,21 @@ impl Metrics {
                 IntCounter,
                 "aetheris_packets_rejected_total",
                 "Datagrams rejeitados"
+            ),
+            movement_corrections: metric!(
+                IntCounter,
+                "aetheris_movement_corrections_total",
+                "Correções autoritativas de posição enfileiradas"
+            ),
+            block_corrections: metric!(
+                IntCounter,
+                "aetheris_block_corrections_total",
+                "Correções autoritativas de blocos enfileiradas"
+            ),
+            rate_limited_packets: metric!(
+                IntCounter,
+                "aetheris_rate_limited_packets_total",
+                "Datagrams conectados limitados por taxa"
             ),
             active_connections: metric!(
                 IntGauge,

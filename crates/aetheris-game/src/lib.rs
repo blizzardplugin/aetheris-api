@@ -1,4 +1,5 @@
 //! Proprietário autoritativo de jogadores, mundo, inputs e decisões síncronas de gameplay.
+mod input;
 mod source;
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,7 @@ use aetheris_protocol::{
 };
 use aetheris_storage::ChunkStore;
 use aetheris_world::{Block, ChunkPos, World, view_chunks};
+use input::TokenBucket;
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     sync::Arc,
@@ -29,6 +31,9 @@ pub const EYE_HEIGHT: f32 = 1.62;
 const OUTPUT_BYTES: usize = 4 * 1024 * 1024;
 const OUTPUT_MESSAGES: usize = 1024;
 const CREATIVE_IDS: [u8; 9] = [1, 3, 4, 5, 7, 12, 20, 45, 2];
+const COLLISION_EPSILON: f32 = 0.001;
+const CORRECTION_INTERVAL: Duration = Duration::from_millis(100);
+const POSITION_ACK_TOLERANCE: f32 = 0.05;
 /// Falha operacional fatal (erros de cliente são contidos em sua conexão).
 #[derive(Debug, thiserror::Error)]
 pub enum GameError {
@@ -98,13 +103,18 @@ struct Player {
     input_tick: u64,
     input_count: u8,
     last_chat: u64,
-    last_move: u64,
-    move_used: f32,
-    action_tick: u64,
-    actions: u8,
+    horizontal: TokenBucket,
+    vertical: TokenBucket,
+    actions: TokenBucket,
+    last_correction: Option<Instant>,
 }
 impl Player {
-    fn new(tick: u64, radius: u8) -> Self {
+    fn new(
+        tick: u64,
+        radius: u8,
+        now: Instant,
+        config: &aetheris_core::config::GameplayConfig,
+    ) -> Self {
         let mut inventory = [ItemStack::default(); 36];
         for (slot, id) in CREATIVE_IDS.into_iter().enumerate() {
             inventory[slot] = ItemStack {
@@ -133,10 +143,22 @@ impl Player {
             input_tick: tick,
             input_count: 0,
             last_chat: 0,
-            last_move: tick,
-            move_used: 0.0,
-            action_tick: tick,
-            actions: 0,
+            horizontal: TokenBucket::new(
+                config.horizontal_speed,
+                config.horizontal_speed * f64::from(config.movement_burst_ms) / 1000.0,
+                now,
+            ),
+            vertical: TokenBucket::new(
+                config.vertical_speed,
+                config.vertical_speed * f64::from(config.movement_burst_ms) / 1000.0,
+                now,
+            ),
+            actions: TokenBucket::new(
+                config.block_actions_per_second,
+                f64::from(config.block_action_burst),
+                now,
+            ),
+            last_correction: None,
         }
     }
     fn center(&self) -> ChunkPos {
@@ -187,6 +209,7 @@ pub struct Game {
     locale: Catalog,
     config: Config,
     tick: u64,
+    now: Instant,
     /// Eventos efetivamente associados a decisões implementadas.
     pub events: GameEvents,
 }
@@ -204,7 +227,7 @@ fn command_bytes(command: &NetworkCommand) -> usize {
 }
 impl Game {
     /// Abre store exclusivo e workers. I/O inicial ocorre antes do início da simulação.
-    pub fn new(config: Config, side: GameSide, metrics: Metrics) -> Result<Self, GameError> {
+    pub fn new(mut config: Config, side: GameSide, metrics: Metrics) -> Result<Self, GameError> {
         let auth = Authenticator::new(&config.authentication)?;
         let lua = if config.lua_plugins.is_empty() {
             None
@@ -226,12 +249,22 @@ impl Game {
             source::Source::open(&config.world).map_err(GameError::Service)?;
         let store =
             ChunkStore::open_with_generator(&config.world.path, config.world.seed, &generator)?;
-        let spawn = config.world.spawn;
+        let mut spawn = config.world.spawn;
         let spawn_pos = ChunkPos::from_block(spawn[0].floor() as i32, spawn[2].floor() as i32);
         let chunk = match store.load(spawn_pos)? {
             Some(chunk) => chunk,
             None => source.load(spawn_pos).map_err(GameError::Service)?,
         };
+        if config.world.spawn_on_surface {
+            let (x, z) = ChunkPos::local(spawn[0].floor() as i32, spawn[2].floor() as i32);
+            spawn[1] = f32::from(chunk.highest_block(x, z)?) + 1.0;
+            if spawn[1] > 125.0 {
+                return Err(GameError::Service(
+                    "superfície sem espaço para spawn".into(),
+                ));
+            }
+            config.world.spawn = spawn;
+        }
         for x in [
             (spawn[0] - 0.3).floor() as i32,
             (spawn[0] + 0.3).floor() as i32,
@@ -288,6 +321,7 @@ impl Game {
             locale,
             config,
             tick: 0,
+            now: Instant::now(),
             events: GameEvents::default(),
         };
         game.request_load(game.spawn_chunk());
@@ -900,7 +934,7 @@ impl Game {
                     StartBreak if phase == Phase::Spawned => {
                         if !(0..128).contains(&action.y)
                             || !(0..=5).contains(&action.face)
-                            || !self.action_allowed(id, action.x, action.y as u8, action.z)
+                            || !self.action_in_range(id, action.x, action.y as u8, action.z)
                         {
                             self.metrics.packets_rejected.inc();
                         }
@@ -1167,6 +1201,15 @@ impl Game {
         self.report(report);
     }
     fn correction(&mut self, id: ConnectionId) {
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        if p.last_correction
+            .is_some_and(|last| self.now.saturating_duration_since(last) < CORRECTION_INTERVAL)
+        {
+            return;
+        }
+        p.last_correction = Some(self.now);
         if let Some(p) = self.players.get(&id) {
             let mut position = p.position;
             position.y += EYE_HEIGHT;
@@ -1181,6 +1224,8 @@ impl Game {
             };
             if !self.send(id, game::movement(m)) {
                 self.kick(id, "overloaded");
+            } else {
+                self.metrics.movement_corrections.inc();
             }
         }
     }
@@ -1218,14 +1263,16 @@ impl Game {
             return false;
         }
         for x in [
-            (position.x - 0.3).floor() as i32,
-            (position.x + 0.3).floor() as i32,
+            (position.x - 0.3 + COLLISION_EPSILON).floor() as i32,
+            (position.x + 0.3 - COLLISION_EPSILON).floor() as i32,
         ] {
             for z in [
-                (position.z - 0.3).floor() as i32,
-                (position.z + 0.3).floor() as i32,
+                (position.z - 0.3 + COLLISION_EPSILON).floor() as i32,
+                (position.z + 0.3 - COLLISION_EPSILON).floor() as i32,
             ] {
-                for y in position.y.floor() as u8..=(position.y + 1.79).floor() as u8 {
+                for y in (position.y + COLLISION_EPSILON).floor() as u8
+                    ..=(position.y + 1.8 - COLLISION_EPSILON).floor() as u8
+                {
                     if !self.world.block(x, y, z).is_ok_and(|b| b.id == 0) {
                         return false;
                     }
@@ -1234,20 +1281,75 @@ impl Game {
         }
         true
     }
+    fn clear_segment(&mut self, from: Position, to: Position) -> bool {
+        if !to.valid() {
+            return false;
+        }
+        let delta = [
+            (to.x - from.x).abs(),
+            (to.y - from.y).abs(),
+            (to.z - from.z).abs(),
+        ];
+        let steps = (delta.into_iter().fold(0.0_f32, f32::max) / 0.25)
+            .ceil()
+            .max(1.0) as usize;
+        if steps > 512 {
+            return false;
+        }
+        (1..=steps).all(|step| {
+            let fraction = step as f32 / steps as f32;
+            self.collision_free(Position {
+                x: from.x + (to.x - from.x) * fraction,
+                y: from.y + (to.y - from.y) * fraction,
+                z: from.z + (to.z - from.z) * fraction,
+            })
+        })
+    }
+    fn clear_path(&mut self, from: Position, to: Position) -> bool {
+        if self.clear_segment(from, to) {
+            return true;
+        }
+        if from.y == to.y {
+            return false;
+        }
+        // O cliente resolve subida/queda por eixos; a diagonal pode atravessar
+        // o canto do degrau mesmo quando a trajetória resolvida é inteiramente livre.
+        let via = if to.y > from.y {
+            Position { y: to.y, ..from }
+        } else {
+            Position { y: from.y, ..to }
+        };
+        self.clear_segment(from, via) && self.clear_segment(via, to)
+    }
+    fn movement_cost(from: Position, to: Position) -> (f64, f64) {
+        let dx = f64::from(to.x) - f64::from(from.x);
+        let dz = f64::from(to.z) - f64::from(from.z);
+        (
+            (dx * dx + dz * dz).sqrt(),
+            (f64::from(to.y) - f64::from(from.y)).abs(),
+        )
+    }
     fn move_player(&mut self, id: ConnectionId, m: Movement) {
         let mut to = m.position;
         to.y -= EYE_HEIGHT;
-        let p = self.players.get(&id).expect("jogador existe");
+        let p = self.players.get_mut(&id).expect("jogador existe");
         let from = p.position;
-        let distance = from.distance_squared(to).sqrt();
-        let elapsed = self.tick.saturating_sub(p.last_move).clamp(1, 20) as f32;
-        let budget = elapsed * 0.6 + 0.3;
-        let used = if p.last_move == self.tick {
-            p.move_used
-        } else {
-            0.0
-        };
-        if m.entity != 0 || m.mode != 0 || distance + used > budget || !self.collision_free(to) {
+        if m.entity == 0
+            && matches!(m.mode, 1 | 2)
+            && from.distance_squared(to) <= POSITION_ACK_TOLERANCE.powi(2)
+        {
+            // Confirmação da correção não solicita outro teleporte nem muda a posição.
+            return;
+        }
+        p.horizontal.refill(self.now);
+        p.vertical.refill(self.now);
+        let (horizontal, vertical) = Self::movement_cost(from, to);
+        if m.entity != 0
+            || m.mode != 0
+            || !p.horizontal.permits(horizontal)
+            || !p.vertical.permits(vertical)
+            || !self.clear_path(from, to)
+        {
             self.correction(id);
             return;
         }
@@ -1266,9 +1368,12 @@ impl Game {
             },
             event.cancelled,
         );
+        let (horizontal, vertical) = Self::movement_cost(from, event.to);
+        let p = self.players.get(&id).expect("jogador existe");
         if event.cancelled
-            || from.distance_squared(event.to).sqrt() + used > budget
-            || !self.collision_free(event.to)
+            || !p.horizontal.permits(horizontal)
+            || !p.vertical.permits(vertical)
+            || !self.clear_path(from, event.to)
         {
             self.correction(id);
             return;
@@ -1277,8 +1382,8 @@ impl Game {
         let old = p.center();
         p.position = event.to;
         p.rotation = [m.yaw, m.body_yaw, m.pitch];
-        p.last_move = self.tick;
-        p.move_used = used + from.distance_squared(event.to).sqrt();
+        p.horizontal.spend(horizontal);
+        p.vertical.spend(vertical);
         if p.center() != old {
             p.refresh_view();
         }
@@ -1382,25 +1487,69 @@ impl Game {
         }
     }
     fn action_allowed(&mut self, id: ConnectionId, x: i32, y: u8, z: i32) -> bool {
-        let p = self.players.get_mut(&id).expect("jogador existe");
-        if p.action_tick != self.tick {
-            p.actions = 0;
-            p.action_tick = self.tick;
+        if !self.action_in_range(id, x, y, z) {
+            return false;
         }
-        p.actions = p.actions.saturating_add(1);
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        p.actions.refill(self.now);
+        p.actions.spend(1.0)
+    }
+    fn action_in_range(&self, id: ConnectionId, x: i32, y: u8, z: i32) -> bool {
+        let p = self.players.get(&id).expect("jogador existe");
         let center = Position {
             x: x as f32 + 0.5,
             y: y as f32 + 0.5,
             z: z as f32 + 0.5,
         };
-        p.actions <= 4
-            && y < 128
+        y < 128
             && p.position.distance_squared(center) <= 36.0
             && p.sent.contains(&ChunkPos::from_block(x, z))
     }
     fn restore_block(&mut self, id: ConnectionId, x: i32, y: u8, z: i32) {
         if let Ok(block) = self.world.block(x, y, z) {
-            self.send(id, game::update_block(x, y, z, block.id, block.data));
+            if !self.send(id, game::update_block(x, y, z, block.id, block.data)) {
+                self.pending_kicks.insert(id);
+            } else {
+                self.metrics.block_corrections.inc();
+            }
+        }
+    }
+    fn publish_block(&mut self, x: i32, y: u8, z: i32, block: Block, broken: Option<Block>) {
+        let pos = ChunkPos::from_block(x, z);
+        let update: Arc<[u8]> = Arc::from(game::update_block(x, y, z, block.id, block.data));
+        // Dois pacotes pequenos e limitados compartilham uma confirmação RakNet.
+        // Compressão de chunks permanece no worker; aqui o payload é menor que 64 bytes.
+        let effect: Arc<[u8]> = broken.map_or_else(
+            || update.clone(),
+            |old| {
+                Arc::from(
+                    aetheris_protocol::encode_batch(&[
+                        &update,
+                        &game::block_break_effect(x, y, z, old.id, old.data),
+                    ])
+                    .expect("dois pacotes pequenos válidos"),
+                )
+            },
+        );
+        let recipients: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| {
+                matches!(p.phase, Phase::Streaming | Phase::Spawned) && p.sent.contains(&pos)
+            })
+            .map(|(id, p)| (*id, p.phase == Phase::Spawned))
+            .collect();
+        for (id, spawned) in recipients {
+            if !self.queue(
+                id,
+                if spawned {
+                    effect.clone()
+                } else {
+                    update.clone()
+                },
+            ) {
+                self.pending_kicks.insert(id);
+            }
         }
     }
     fn break_block(&mut self, id: ConnectionId, x: i32, y: u8, z: i32) {
@@ -1434,17 +1583,14 @@ impl Game {
         }
         if self.world.set_block(x, y, z, Block::default()).is_ok() {
             self.wire.remove(&ChunkPos::from_block(x, z));
-            self.broadcast(game::update_block(x, y, z, 0, 0));
-            self.broadcast(game::block_break_effect(x, y, z, block.id, block.data));
+            self.publish_block(x, y, z, Block::default(), Some(block));
         }
     }
     fn place_block(&mut self, id: ConnectionId, use_item: game::BlockUse) {
         if use_item.face == 255 {
             return;
         }
-        if !(0..128).contains(&use_item.y)
-            || !self.action_allowed(id, use_item.x, use_item.y as u8, use_item.z)
-        {
+        if !(0..128).contains(&use_item.y) {
             return;
         }
         let p = self.players.get(&id).expect("jogador existe");
@@ -1476,17 +1622,24 @@ impl Game {
         if !(1..128).contains(&y) {
             return;
         }
+        if !self.action_allowed(id, use_item.x, use_item.y as u8, use_item.z) {
+            self.restore_block(id, x, y as u8, z);
+            return;
+        }
         if !self.world.block(x, y as u8, z).is_ok_and(|b| b.id == 0) {
             self.restore_block(id, x, y as u8, z);
             return;
         }
         if self.players.values().any(|p| {
             p.phase == Phase::Spawned
-                && (x as f32 - p.position.x).abs() < 0.9
-                && (z as f32 - p.position.z).abs() < 0.9
-                && y as f32 + 1.0 > p.position.y
-                && (y as f32) < p.position.y + 1.8
+                && (x as f32 + 1.0) > p.position.x - 0.3 + COLLISION_EPSILON
+                && (x as f32) < p.position.x + 0.3 - COLLISION_EPSILON
+                && (z as f32 + 1.0) > p.position.z - 0.3 + COLLISION_EPSILON
+                && (z as f32) < p.position.z + 0.3 - COLLISION_EPSILON
+                && y as f32 + 1.0 > p.position.y + COLLISION_EPSILON
+                && (y as f32) < p.position.y + 1.8 - COLLISION_EPSILON
         }) {
+            self.restore_block(id, x, y as u8, z);
             return;
         }
         let mut event = BlockPlaceEvent {
@@ -1523,18 +1676,22 @@ impl Game {
             .is_ok()
         {
             self.wire.remove(&ChunkPos::from_block(x, z));
-            self.broadcast(game::update_block(
+            self.publish_block(
                 x,
                 y as u8,
                 z,
-                expected.id as u8,
-                expected.data as u8,
-            ));
+                Block {
+                    id: expected.id as u8,
+                    data: expected.data as u8,
+                },
+                None,
+            );
         }
     }
     /// Passo limitado: inputs, resultados dos workers, chunks e submissão de persistência.
     pub fn tick(&mut self, tick: u64) -> Result<(), GameError> {
         self.tick = tick;
+        self.now = Instant::now();
         self.lua_results(tick);
         if let Some(plugins) = self.plugins.as_mut() {
             plugins.begin_tick(tick);
@@ -1554,7 +1711,12 @@ impl Game {
                     if self.players.len() >= self.config.network.max_sessions {
                         self.kick(id, "overloaded");
                     } else {
-                        let mut player = Player::new(tick, self.config.world.view_distance);
+                        let mut player = Player::new(
+                            tick,
+                            self.config.world.view_distance,
+                            self.now,
+                            &self.config.gameplay,
+                        );
                         let [x, y, z] = self.config.world.spawn;
                         player.position = Position { x, y, z };
                         self.players.insert(id, player);

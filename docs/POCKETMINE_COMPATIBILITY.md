@@ -2,7 +2,7 @@
 
 Relatório regenerado por `python3 scripts/update_compatibility.py`; `--check` impede aceitar mudanças de contrato sem atualização. A tabela de equivalência é conservadora e deve ser revisada pelo implementador ao criar novos conceitos. Inventário e fingerprint são automáticos; extração de símbolos não prova equivalência funcional.
 
-Autenticação mantém `trusted` como padrão e `self_signed` com validade temporal. `legacy_local` permite um certificado local expirado, exigindo assinatura e vínculo da skin, sem autoridade de conta nem privilégios; exceção não se aplica à expiração declarada pela skin. Reconexão com os mesmos bytes expirados tem cobertura sintética, sem validação posterior no iPhone.
+Autenticação mantém `trusted` como padrão e `self_signed` com validade temporal. `legacy_local` permite um certificado local expirado, exigindo assinatura e vínculo da skin, sem autoridade de conta nem privilégios; exceção não se aplica à expiração declarada pela skin. Reconexão com os mesmos bytes expirados tem cobertura sintética; o operador confirmou reconexão local e partículas no iPhone. Correções atuais de movimento e o novo terrain aguardam reteste original.
 
 PHP não é carregado. Não existe compatibilidade binária, textual ou total com plugins PocketMine. Protocolo 84/RakNet 6 e 8 tem testes sintéticos com login assinado, chunks, spawn e gameplay criativo; entrada, colocação e quebra de blocos no iPhone foram confirmadas pelo operador em 15/10/2026, conforme [registro manual](compatibility/IOS_FIRST_PLAYABLE.md). Compatibilidade integral, reconexão e versão por inspeção independente: **NOT VERIFIED**.
 
@@ -17,12 +17,13 @@ PHP não é carregado. Não existe compatibilidade binária, textual ou total co
 | CommandMap / Command / CommandSender | register_command / on_command | PARTIAL; console sem argumentos/sender; sem CommandMap público |
 | ServerScheduler / Task / PluginTask | TaskScheduler::schedule/run_due/cancel_owner | PARTIAL; ticks nativos limitados, sem import de scheduler WASM |
 | Logger | aetheris.log / tracing JSON | VERIFIED; texto limitado, saída de console |
-| Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/Anvil/LevelDB, snapshots Player/World, sem hierarquia PHP nem mobs |
+| Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/terrain/Anvil/LevelDB, snapshots Player/World, sem hierarquia PHP nem mobs |
 | Block / Item / Inventory | Block, ItemStack, inventário de 36 slots / hotbar legada | PARTIAL; nove blocos criativos, propostas ContainerSetSlot, espelho de hotbar 0x7a, correção autoritativa e slots auxiliares; sem crafting/NBT arbitrário |
 | Permission / PermissionAttachment | capacidades de plugin | Conceito distinto; permissões de jogador NOT STARTED |
 | PlayerJoin/Quit/Chat/Move/CommandEvent | GameEvents nativos; on_event para Chat/Move/Command | PARTIAL; cancelamento síncrono WASM com snapshots/PlayerHandle; Join/Quit somente nativos |
 | PlayerDeathEvent / EntityDamage / InventoryTransaction | ausente | NOT STARTED; PvP/dano/crafting não implementados |
 | BlockBreak/Place | BlockBreakEvent / BlockPlaceEvent / on_event kinds 2/3 | PARTIAL; cancelamento nativo/WASM antes da mutação; snapshots limitados sem setters de World |
+| Geração de mundo | Chunk::flat / TerrainGenerator | PARTIAL; relevo próprio por seed, spawn na superfície; sem reprodução vanilla, água/cavernas/árvores/minérios |
 | Transmissão de chunks | FullChunkData columns 128 de altura | VERIFIED sintético; mundo acessado no iPhone segundo relato manual, sem certificação de todas as variantes |
 | Anvil / LevelDB | ChunkStore .aech, Region Anvil e Database LevelDB read-only | PARTIAL: fontes Anvil/LevelDB históricas com overlay .aech; snapshot parado, limites e recursos rejeitados explícitos |
 | Plugins Lua/PHP | LuaManager/worker isolado; PHP ausente | PARTIAL: comandos/tick assíncrono Lua Linux; sem eventos canceláveis Lua, PHP incompatível |
@@ -48,10 +49,10 @@ Os nomes abaixo incluem métodos de diferentes tipos; não implicam que façam p
 | aetheris-events | `BlockBreakEvent`, `BlockPlaceEvent`, `DispatchReport`, `Event`, `EventManager`, `ListenerId`, `ListenerLimit`, `PlayerChatEvent`, `PlayerCommandEvent`, `PlayerJoinEvent`, `PlayerMoveEvent`, `PlayerQuitEvent`, `ServerTickEvent`, `dispatch`, `new`, `register`, `remove`, `remove_owner` |
 | aetheris-scheduler | `ScheduleError`, `TaskId`, `TaskScheduler`, `cancel`, `cancel_owner`, `clear`, `new`, `run_due`, `schedule` |
 | aetheris-auth | `AuthError`, `Authenticator`, `Identity`, `IdentityAuthority`, `new`, `verify` |
-| aetheris-world | `BLOCKS`, `Block`, `CACHE_ENTRY_BYTES`, `COLUMNS_BYTES`, `Chunk`, `ChunkPos`, `HEIGHT`, `World`, `WorldError`, `block`, `capacity`, `chunk`, `columns`, `contains`, `dirty`, `flat`, `from_block`, `from_columns`, `insert`, `loaded`, `local`, `mark_saved`, `new`, `position`, `revision`, `set_block`, `snapshot`, `view_chunks` |
-| aetheris-game | `EYE_HEIGHT`, `Game`, `GameError`, `GameEvents`, `PlayerCommand`, `block`, `drain_commands`, `healthy`, `install_plugins`, `load`, `loaded_chunks`, `lua_active_count`, `lua_command`, `new`, `online`, `open`, `player_position`, `plugin_manager`, `reply`, `shutdown`, `start`, `tick` |
+| aetheris-world | `BLOCKS`, `Block`, `CACHE_ENTRY_BYTES`, `COLUMNS_BYTES`, `Chunk`, `ChunkPos`, `HEIGHT`, `TerrainGenerator`, `World`, `WorldError`, `block`, `capacity`, `chunk`, `columns`, `contains`, `dirty`, `flat`, `from_block`, `from_columns`, `generate`, `highest_block`, `insert`, `loaded`, `local`, `mark_saved`, `new`, `position`, `revision`, `set_block`, `snapshot`, `surface_height`, `view_chunks` |
+| aetheris-game | `EYE_HEIGHT`, `Game`, `GameError`, `GameEvents`, `PlayerCommand`, `block`, `drain_commands`, `healthy`, `install_plugins`, `load`, `loaded_chunks`, `lua_active_count`, `lua_command`, `new`, `online`, `open`, `permits`, `player_position`, `plugin_manager`, `refill`, `reply`, `shutdown`, `spend`, `start`, `tick` |
 | aetheris-anvil | `AnvilError`, `ChunkMetadata`, `ImportedChunk`, `MAX_COMPRESSED_BYTES`, `MAX_DECOMPRESSED_BYTES`, `MAX_REGION_BYTES`, `Region`, `open`, `read_chunk` |
 | aetheris-leveldb | `Database`, `LevelDbError`, `MAX_RECORD_BYTES`, `byte`, `bytes`, `empty`, `get`, `level`, `new`, `open`, `read_chunk`, `remaining`, `take`, `u32`, `u64`, `varint` |
 | aetheris-plugin-lua | `LuaError`, `LuaManager`, `MAX_IPC_BYTES`, `Output`, `Request`, `Response`, `active_count`, `command`, `command_names`, `drain`, `load`, `shutdown`, `take_dropped_outputs`, `tick` |
 
-Fingerprint SHA-256 das fontes de contrato: `f491643f6bef65fcc607de8170959e05eec09265eb4d9f9e6f40051422b60419`.
+Fingerprint SHA-256 das fontes de contrato: `899043473b44795199440b39439ca1ed422135614b384461fe35f56fce96ad43`.

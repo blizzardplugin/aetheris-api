@@ -1,0 +1,63 @@
+{
+  "result": "MEASURED",
+  "walking_burst_corrections": 3,
+  "flying_burst_corrections": 3,
+  "loss_recovery_seconds": 0.5587692049994075,
+  "nacks_sent": 1,
+  "place_seconds": {
+    "samples": [
+      0.039144727001257706,
+      0.04961999199804268,
+      0.04976087900286075,
+      0.05013814700214425,
+      0.049770142999477684,
+      0.05016006900041248,
+      0.04937661999792908,
+      0.04967391899845097,
+      0.04956165900148335,
+      0.04982560700227623,
+      0.049222478999581654,
+      0.04944696199891041
+    ],
+    "p50": 0.04961999199804268,
+    "p95": 0.05016006900041248
+  },
+  "break_effect_seconds": {
+    "samples": [
+      0.050336915999650955,
+      0.049791820001701126,
+      0.050118167000618996,
+      0.049480382000183454,
+      0.05015382599958684,
+      0.050122412998462096,
+      0.0500667300002533,
+      0.050349445002211723,
+      0.05008350000207429,
+      0.05066950199761777,
+      0.050390452001011,
+      0.0503224650019547
+    ],
+    "p50": 0.050122412998462096,
+    "p95": 0.05066950199761777
+  },
+  "illegal_teleport_corrected": true,
+  "tick_p95_bucket_seconds": 0.0005,
+  "tick_overruns_lifetime": 0.0,
+  "tick_skipped_lifetime": 0.0,
+  "rss_bytes": 16818176.0,
+  "conditions": {
+    "clients": 1,
+    "transport": "RakNet 8 / loopback UDP relay",
+    "dropped_server_datagrams": 1,
+    "packet_rate_limit_per_ip": 500,
+    "world": "flat",
+    "view_distance": 2,
+    "sample_count": 12,
+    "platform": "Linux-6.18.44-x86_64-with-glibc2.41",
+    "cpu_count": 5
+  },
+  "binary_sha256": "3eaa43be6b10f8120162ccb1366c32ba2a0d5db9dec9b9c31041c79413292fdf",
+  "config_template_sha256": "b73457d89f2796d766178d6bde2addce16be4be5e8a2c4224e043f6fabd0010e",
+  "original_iphone_after_change": "NOT VERIFIED",
+  "density": "NOT MEASURED"
+}

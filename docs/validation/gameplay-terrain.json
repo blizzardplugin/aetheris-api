@@ -1,0 +1,179 @@
+{
+  "date_brasilia": "2026-10-15",
+  "base_commit": "56291d2993dd2aac02e05b37d2a31c5c23731621",
+  "result": "PASS",
+  "validation": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_tests_passed": 160,
+    "python_tests_passed": 34,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "release_build": "PASS",
+    "sdk_guest": "PASS",
+    "functional_smokes": "PASS",
+    "new_smokes": [
+      {
+        "result": "PASS",
+        "walking_burst_corrections": 0,
+        "flying_burst_corrections": 0,
+        "loss_recovery_seconds": 0.10060365200115484,
+        "nacks_sent": 1,
+        "place_seconds": {
+          "samples": [
+            0.04932250799902249,
+            0.04972999700112268,
+            0.049812306999228895
+          ],
+          "p50": 0.04972999700112268,
+          "p95": 0.049812306999228895
+        },
+        "break_effect_seconds": {
+          "samples": [
+            0.0498968040010368,
+            0.05018443200242473,
+            0.05002520600100979
+          ],
+          "p50": 0.05002520600100979,
+          "p95": 0.05018443200242473
+        },
+        "illegal_teleport_corrected": true,
+        "tick_p95_bucket_seconds": 0.01,
+        "tick_overruns_lifetime": 0.0,
+        "tick_skipped_lifetime": 0.0,
+        "rss_bytes": 16695296.0,
+        "conditions": {
+          "clients": 1,
+          "transport": "RakNet 8 / loopback UDP relay",
+          "dropped_server_datagrams": 1,
+          "packet_rate_limit_per_ip": 500,
+          "world": "flat",
+          "view_distance": 2,
+          "sample_count": 3,
+          "platform": "Linux-6.18.44-x86_64-with-glibc2.41",
+          "cpu_count": 5
+        },
+        "binary_sha256": "8e1967cff905d7dc4d06ca58d4cf747c68b2423df562d3cc983970e912581518",
+        "config_template_sha256": "2619380bd4dfdd80031dc71dfad45f2d066b1f7a3c2f1469edb91cd51160ec81",
+        "original_iphone_after_change": "NOT VERIFIED",
+        "density": "NOT MEASURED"
+      },
+      {
+        "result": "PASS",
+        "terrain_25_chunks": "PASS",
+        "surface_spawn": "PASS",
+        "block_overlay_restart": "PASS",
+        "untouched_seed_regeneration": "PASS",
+        "original_iphone_terrain": "NOT VERIFIED"
+      }
+    ]
+  },
+  "native_server_sha256": "8e1967cff905d7dc4d06ca58d4cf747c68b2423df562d3cc983970e912581518",
+  "docker": {
+    "image": "aetheris-enterprise:gameplay-terrain",
+    "image_id": "sha256:a7e38672f81dda480de4b59fa76d90a86e2c2279ed62a4c874a39d509ad4bc63",
+    "checks": [
+      {
+        "container": "Docker default",
+        "mode": "trusted",
+        "generator": "flat",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "mode": "trusted",
+        "generator": "flat",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "mode": "legacy_local",
+        "generator": "flat",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "terrain",
+        "result": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      }
+    ],
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "panel_wings": "NOT VERIFIED",
+    "real_mcpe_client": "NOT VERIFIED"
+  },
+  "docker_initial_failure": {
+    "result": "FAILED",
+    "stage": "segunda repetição integral da fixture de inventário após o burst de movimento",
+    "symptom": "Disconnect no teste antes de concluir a barreira",
+    "resolution": "teste mantém a fixture original uma vez, isola o burst e usa uma barreira pequena; nenhuma cota do servidor foi relaxada",
+    "retry": "PASS nos quatro cenários"
+  },
+  "benchmark": {
+    "before": "docs/benchmarks/gameplay-before.json",
+    "after": "docs/benchmarks/gameplay-after.json",
+    "same_config_template": true,
+    "same_reported_conditions": true,
+    "packet_loss_recovery_samples_per_binary": 1,
+    "place_break_samples_per_binary": 12
+  },
+  "manual_operator_report": {
+    "legacy_local_reconnect": "CONFIRMED BY OPERATOR",
+    "particles_present": "CONFIRMED BY OPERATOR; occasional lag reported",
+    "walking_and_flying_issues": "reported in both situations",
+    "new_fix_on_iphone": "NOT VERIFIED",
+    "terrain_on_iphone": "NOT VERIFIED"
+  },
+  "limitations": [
+    "geração própria de relevo, sem equivalência vanilla, cavernas/água/biomas variados/árvores/minérios",
+    "limite por IP continua ativo, NAT pode agregar clientes",
+    "física survival e colisores especiais ausentes",
+    "latência Windows/Wi-Fi/iPhone e densidade não medidas"
+  ],
+  "remote_ci": "NOT VERIFIED"
+}

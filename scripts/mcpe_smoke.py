@@ -63,6 +63,10 @@ class Client:
         self.seen = set()
         self.fragments = defaultdict(dict)
         self.records = []
+        self.next_received = 0
+        self.incoming_order = 0
+        self.ordered_payloads = {}
+        self.nacks_sent = 0
 
     def raw(self, data):
         self.socket.sendto(data, self.endpoint)
@@ -99,6 +103,13 @@ class Client:
         if sequence in self.seen:
             return
         self.seen.add(sequence)
+        ahead = (sequence - self.next_received) & 0xffffff
+        if ahead < 256:
+            if ahead:
+                missing = [(self.next_received + i) & 0xffffff for i in range(ahead)]
+                self.raw(b"\xa0" + struct.pack(">H", len(missing)) + b"".join(b"\x01" + value.to_bytes(3, "little") for value in missing))
+                self.nacks_sent += 1
+            self.next_received = (sequence + 1) & 0xffffff
         offset = 4
         while offset < len(data):
             flags = data[offset]
@@ -127,21 +138,38 @@ class Client:
                     continue
                 payload = b"".join(parts[i] for i in range(count))
                 del self.fragments[(split_id, order)]
-            if payload[0] == 0xFE:
-                packet = payload[1:]
-                if packet[0] == 6:
-                    n = struct.unpack_from(">I", packet, 1)[0]
-                    assert len(packet) == n + 5
-                    raw = zlib.decompress(packet[5:])
-                    pos = 0
-                    while pos < len(raw):
-                        n = struct.unpack_from(">I", raw, pos)[0]
-                        pos += 4
-                        assert n > 0 and pos + n <= len(raw)
-                        self.records.append(raw[pos:pos + n])
-                        pos += n
-                else:
-                    self.records.append(packet)
+            if reliability == 3:
+                if order != self.incoming_order:
+                    ahead = (order - self.incoming_order) & 0xffffff
+                    if ahead < 0x800000:
+                        assert ahead < 256 and len(self.ordered_payloads) < 128
+                        self.ordered_payloads[order] = payload
+                    continue
+                self.deliver(payload)
+                self.incoming_order = (self.incoming_order + 1) & 0xffffff
+                while self.incoming_order in self.ordered_payloads:
+                    self.deliver(self.ordered_payloads.pop(self.incoming_order))
+                    self.incoming_order = (self.incoming_order + 1) & 0xffffff
+            else:
+                self.deliver(payload)
+
+    def deliver(self, payload):
+        if payload[0] != 0xFE:
+            return
+        packet = payload[1:]
+        if packet[0] == 6:
+            n = struct.unpack_from(">I", packet, 1)[0]
+            assert len(packet) == n + 5
+            raw = zlib.decompress(packet[5:])
+            pos = 0
+            while pos < len(raw):
+                n = struct.unpack_from(">I", raw, pos)[0]
+                pos += 4
+                assert n > 0 and pos + n <= len(raw)
+                self.records.append(raw[pos:pos + n])
+                pos += n
+        else:
+            self.records.append(packet)
 
     def until(self, predicate, seconds=8):
         deadline = time.monotonic() + seconds
@@ -172,9 +200,9 @@ class Client:
         self.socket.close()
 
 
-def inventory_sync(client):
+def inventory_sync(client, standing_y=4.0):
     # Reproduz IDs/tamanhos observados no iPhone: oito slots air, mão air, armadura air.
-    client.application(movement(0.5, 5.62, 0.5))
+    client.application(movement(0.5, standing_y + 1.62, 0.5))
     for slot in range(8):
         client.application(b"\x2c\x00" + struct.pack(">HHH", slot, 65535, 0))
     client.application(b"\x1b" + bytes(8) + b"\x00\x00\xff\x00")

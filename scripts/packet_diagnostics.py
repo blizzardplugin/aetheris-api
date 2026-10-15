@@ -41,7 +41,7 @@ class PacketDiagnostics:
                 continue
             # Somente campos definidos pelo observador, sem conteúdo fornecido pelo jogador.
             safe = {"direction": direction, "id": f"0x{row['id']:02x}", "name": row["name"], "bytes": row["bytes"]}
-            for field in ("action_code", "input_flags", "animation_code", "entity_is_zero", "window_id", "slot_index", "hotbar_hint", "equipment_slot", "selected_hotbar", "item_is_air"):
+            for field in ("movement_mode", "action_code", "input_flags", "animation_code", "entity_is_zero", "window_id", "slot_index", "hotbar_hint", "equipment_slot", "selected_hotbar", "item_is_air"):
                 if field in row:
                     safe[field] = row[field]
             if direction == "client":

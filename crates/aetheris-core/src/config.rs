@@ -34,6 +34,35 @@ pub struct Config {
     /// Mundo inicial, cache e distribuição de chunks.
     #[serde(default)]
     pub world: WorldConfig,
+    /// Limites de input por tempo monotônico, independentes do agrupamento em ticks.
+    #[serde(default)]
+    pub gameplay: GameplayConfig,
+}
+/// Orçamentos de movimento criativo e ações; não substituem física/anti-cheat completos.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct GameplayConfig {
+    /// Velocidade horizontal máxima sustentada em blocos/s, incluindo voo criativo.
+    pub horizontal_speed: f64,
+    /// Velocidade vertical máxima sustentada, incluindo queda.
+    pub vertical_speed: f64,
+    /// Tempo de crédito retido para jitter e pacotes agrupados.
+    pub movement_burst_ms: u16,
+    /// Mutações de blocos sustentadas por segundo.
+    pub block_actions_per_second: f64,
+    /// Mutações aceitas num burst; avisos StartBreak não consomem duas vezes.
+    pub block_action_burst: u8,
+}
+impl Default for GameplayConfig {
+    fn default() -> Self {
+        Self {
+            horizontal_speed: 24.0,
+            vertical_speed: 80.0,
+            movement_burst_ms: 250,
+            block_actions_per_second: 20.0,
+            block_action_burst: 8,
+        }
+    }
 }
 /// Autoridade exigida para uma identidade. SelfSigned não autentica conta Mojang.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -83,10 +112,24 @@ pub struct WorldConfig {
     pub chunks_per_tick: usize,
     /// Seed do mundo plano determinístico.
     pub seed: i32,
+    /// Gerador próprio para chunks novos; padrão preserva mundos planos existentes.
+    pub generator: WorldGenerator,
+    /// Calcula spawn acima da superfície do chunk carregado, somente sem fonte histórica.
+    pub spawn_on_surface: bool,
     /// Fonte histórica imutável; alterações persistem somente no overlay .aech.
     pub source: Option<WorldSourceConfig>,
     /// Posição inicial dos pés, validada antes de abrir sockets.
     pub spawn: [f32; 3],
+}
+/// Geradores próprios, independentes dos formatos históricos de armazenamento.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum WorldGenerator {
+    /// Plano histórico inicial.
+    #[default]
+    Flat,
+    /// Colinas por seed, sem equivalência com geração vanilla.
+    Terrain,
 }
 /// Formato de origem; não há detecção pelo nome do diretório.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -114,6 +157,8 @@ impl Default for WorldConfig {
             view_distance: 2,
             chunks_per_tick: 2,
             seed: 0,
+            generator: WorldGenerator::Flat,
+            spawn_on_surface: false,
             source: None,
             spawn: [0.5, 4.0, 0.5],
         }
@@ -262,6 +307,18 @@ impl Config {
         if self.plugins.len() > 16 || self.lua_plugins.len() > 8 {
             return Err(EngineError::Invalid("plugins: máximo 16 WASM e 8 Lua"));
         }
+        let g = &self.gameplay;
+        if !g.horizontal_speed.is_finite()
+            || !(1.0..=64.0).contains(&g.horizontal_speed)
+            || !g.vertical_speed.is_finite()
+            || !(1.0..=128.0).contains(&g.vertical_speed)
+            || !(50..=1000).contains(&g.movement_burst_ms)
+            || !g.block_actions_per_second.is_finite()
+            || !(1.0..=80.0).contains(&g.block_actions_per_second)
+            || !(1..=32).contains(&g.block_action_burst)
+        {
+            return Err(EngineError::Invalid("gameplay"));
+        }
         if self.authentication.clock_skew_seconds > 120
             || self.authentication.trusted_keys.len() > 4
             || self
@@ -275,6 +332,8 @@ impl Config {
             return Err(EngineError::Invalid("authentication"));
         }
         if !(1..=256).contains(&self.world.cache_mb)
+            || (self.world.source.is_some()
+                && (self.world.generator != WorldGenerator::Flat || self.world.spawn_on_surface))
             || !(1..=4).contains(&self.world.view_distance)
             || !(1..=8).contains(&self.world.chunks_per_tick)
             || self.world.path.as_os_str().is_empty()
@@ -298,6 +357,24 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gameplay_and_generator_options_are_bounded_and_explicit() {
+        let mut config: Config =
+            toml::from_str(include_str!("../../../config/terrain.toml")).unwrap();
+        config.validate().unwrap();
+        assert_eq!(config.world.generator, WorldGenerator::Terrain);
+        config.gameplay.horizontal_speed = f64::NAN;
+        assert!(config.validate().is_err());
+        config.gameplay = GameplayConfig::default();
+        config.gameplay.block_action_burst = 0;
+        assert!(config.validate().is_err());
+        config.gameplay = GameplayConfig::default();
+        config.world.source = Some(WorldSourceConfig {
+            format: WorldSourceFormat::Anvil,
+            path: "example".into(),
+        });
+        assert!(config.validate().is_err());
+    }
     #[test]
     fn legacy_local_requires_an_explicit_mode_and_never_changes_the_default() {
         assert_eq!(

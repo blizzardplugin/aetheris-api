@@ -1,0 +1,44 @@
+# Login local no iOS e diagnóstico sem nova compilação
+
+O operador informou MCPE 0.15.10 com apenas nome local. Após corrigir RakNet 8, o login chegou à autenticação e o log mostrou `assinatura ES384 inválida`. O verificador atual descarta falhas durante a busca da cadeia: esse erro isolado não demonstra que houve uma assinatura criptograficamente incorreta. Não foi fornecido JWT do cliente e ele não deve ser publicado.
+
+`trusted` exige cadeia ancorada nas raízes configuradas. Uma identidade somente local pode não oferecer essa cadeia. `self_signed` é uma opção explícita para identidade autodeclarada: ainda exige prova de posse da chave, assinatura da skin, formato e tempos aceitos, mas não autentica nome/UUID como conta Mojang/Xbox e não concede privilégio administrativo. Não há fallback automático. O padrão distribuído continua `trusted`.
+
+## Teste de configuração no Windows
+
+O operador pode testar o modo local na imagem já compilada. PowerShell normal:
+
+```powershell
+docker cp aetheris-ios:/srv/aetheris/config/server.toml .\server-ios.toml
+notepad .\server-ios.toml
+```
+
+No bloco `[authentication]`, alterar somente `mode = "trusted"` para `mode = "self_signed"`, salvar como UTF-8 sem BOM e fechar o editor. Aplicar:
+
+```powershell
+docker cp .\server-ios.toml aetheris-ios:/srv/aetheris/config/server.toml
+docker restart --timeout 20 aetheris-ios
+docker inspect --format "{{.State.Health.Status}}" aetheris-ios
+```
+
+Aguardar `healthy` e repetir a conexão. Isso preserva o volume do mundo. A configuração sobrevive a restart, mas uma futura remoção/recriação do container exige reaplicar esse arquivo ou montá-lo explicitamente. Para restaurar a política anterior, voltar `mode` para `trusted`, copiar e reiniciar da mesma forma. Não é necessário recompilar.
+
+## Inspeção categórica opcional
+
+Se a rejeição continuar, `scripts/login_diagnostics.py` observa um login em memória na mesma rede do container. Não grava pcap, JWT, conteúdo dos claims, chave, nome, UUID, chat ou skin. Só imprime nomes fixos de campos, booleanos e resultados de verificação criptográfica. Usa no máximo quatro observadores com reassembly limitado; encerra no primeiro login decodificável ou em 120 segundos.
+
+Depois de `git pull --ff-only origin main`, na raiz do checkout Windows:
+
+```powershell
+docker run --rm --network container:aetheris-ios --cap-add NET_RAW --mount "type=bind,source=$((Get-Location).Path),target=/work,readonly" -w /work python:3.13-slim sh -c "pip install --no-cache-dir -r scripts/requirements-test.txt >/dev/null && python -u scripts/login_diagnostics.py --config config/server.toml"
+```
+
+Essa ferramenta baixa uma imagem Python e uma dependência, sem compilar o servidor. Esperar `Aguardando uma tentativa de login`, tentar conectar e revisar somente o JSON categórico. O script usa as raízes do arquivo indicado ou a raiz pública histórica padrão, não lê segredos do processo e não altera a política do servidor. Para configuração personalizada, fornecer cópia local sem segredos que preserve apenas as raízes públicas relevantes. A captura Linux requer AF_PACKET/NET_RAW; o Python é executado dentro do Docker, não no Windows.
+
+`trusted_root_signature_valid` significa verificação matemática da assinatura com uma raiz, não aceitação integral da cadeia. `declared_key_signature_valid` pode ser verdadeiro para uma identidade autodeclarada. Ausência de `nbf`/`exp`, falha de vínculo da skin e diferenças de formato precisam ser investigadas separadamente. Nunca declarar conta autenticada nem compatibilidade integral a partir desses metadados.
+
+## Validação
+
+- Nove testes Python usam assinaturas ES384 reais para cadeias confiáveis/autodeclaradas, skin adulterada, ausência de campos de tempo, envelopes inválidos, fragmentação e não exposição de conteúdo.
+- Teste de processo nativo com configuração `self_signed`, RakNet 8 e cliente sintético assinado separado da raiz histórica: login, StartGame e spawn do mundo. Não equivale ao teste com iPhone.
+- Captura ao vivo AF_PACKET em Docker e login local do iPhone: NOT VERIFIED até execução e revisão da evidência.

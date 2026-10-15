@@ -6,6 +6,12 @@ Continuação de 14/10/2026 sobre `d51bcbf877715b8af9e18f61749b3272762c37be`, co
 
 Captura fornecida pelo operador: request RakNet 8 recebia IncompatibleProtocolVersion (0x19) anunciando 6. Corrigida a allowlist para 6/8; versões desconhecidas continuam recusadas e agora contam como rejeição nas métricas. Protocolo Minecraft permanece 84. Referência PHP não validava sua constante 6 na sessão. Teste de regressão offline e smoke de gameplay com transporte 8 adicionados. Validação: scripts/check.sh PASS (fmt, Clippy estrito, 131 testes Rust, release, SDK e todos os smokes; 11 testes Python de captura). Login/chunks/spawn/gameplay sintéticos passam com RakNet 8, preservando sessões 6. Entrada visual pelo iOS continua NOT VERIFIED. Evidência: docs/validation/raknet8-ios-fix.json.
 
+## Login local — continuação do diagnóstico iOS
+
+Após a imagem com correção RakNet 8, o iPhone chegou ao login e exibiu rejeição de autenticação; o log contém `assinatura ES384 inválida`. O operador confirmou apenas nome local, sem conta Xbox. O padrão `trusted` foi preservado; `self_signed` é uma escolha explícita para identidades autodeclaradas, com limites descritos em [LOCAL_LOGIN.md](compatibility/LOCAL_LOGIN.md). Não houve alteração/fallback automático da autenticação nem nova compilação exigida para testar a configuração.
+
+Validação adicional: configuração `self_signed` em processo real com cliente sintético assinado/RakNet 8, StartGame e spawn PASS. Nove testes do diagnóstico categórico PASS; a ferramenta não grava tokens/nome/UUID/skin e distingue assinatura com raiz/assinatura com chave declarada/campos de tempo. A mensagem atual do verificador pode ocultar erros de formato/construção da cadeia; sua causa no cliente real ainda depende de evidência. Login local/entrada visual pelo iPhone e captura AF_PACKET ao vivo: NOT VERIFIED.
+
 ## Pendências solicitadas nesta continuação
 
 | Item | Estado real | Verificação / limite |

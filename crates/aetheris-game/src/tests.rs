@@ -1073,3 +1073,141 @@ fn restart_allows_passable_water_at_spawn_but_rejects_solid_blocks() {
         Err(GameError::Service(_))
     ));
 }
+
+#[test]
+fn inventory_listener_cancels_slots_and_whole_crafting_and_contains_failure() {
+    use aetheris_plugin_api::InventoryAction;
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(501);
+    joined(&mut game, id);
+    game.events
+        .inventory
+        .register(PluginId(1), 0, false, |event| {
+            assert!(!event.changes().is_empty());
+            event.cancelled = true;
+            Ok(())
+        })
+        .unwrap();
+    let before = game.players[&id].inventory;
+    game.container_slot(
+        id,
+        game::ContainerSlot {
+            window: 0,
+            slot: 0,
+            hotbar_hint: 65535,
+            item: ItemStack {
+                id: 264,
+                count: 23,
+                data: 0,
+            },
+        },
+        true,
+    );
+    assert_eq!(game.players[&id].inventory, before);
+    game.container_slot(
+        id,
+        game::ContainerSlot {
+            window: 0x78,
+            slot: 0,
+            hotbar_hint: 65535,
+            item: ItemStack {
+                id: 310,
+                count: 1,
+                data: 0,
+            },
+        },
+        true,
+    );
+    assert_eq!(game.players[&id].armor, [ItemStack::default(); 4]);
+    game.events.inventory.remove_owner(PluginId(1));
+    game.players.get_mut(&id).unwrap().inventory = [ItemStack::default(); 36];
+    game.players.get_mut(&id).unwrap().inventory[0] = ItemStack {
+        id: 17,
+        count: 2,
+        data: 0,
+    };
+    game.events
+        .inventory
+        .register(PluginId(2), 0, false, |event| {
+            assert_eq!(event.action, InventoryAction::Crafting);
+            assert_eq!(event.changes().len(), 2);
+            Err("falha contida na política de inventário".into())
+        })
+        .unwrap();
+    let before = game.players[&id].inventory;
+    let recipe = game.recipes[0].clone();
+    let request = game::CraftingEvent {
+        window: 0,
+        kind: 0,
+        uuid: recipe.uuid,
+        input: recipe.input,
+        output: vec![recipe.output],
+    };
+    game.craft(id, request.clone());
+    assert_eq!(game.players[&id].inventory, before);
+    assert_eq!(game.metrics.crafts.get(), 0);
+    assert_eq!(game.metrics.crafts_rejected.get(), 1);
+    game.craft(id, request);
+    assert_eq!(game.players[&id].inventory[0].count, 1);
+    assert_eq!(game.players[&id].inventory[1].id, 5);
+    game.shutdown().unwrap();
+}
+#[test]
+fn cancelled_bucket_inventory_keeps_both_source_and_empty_bucket() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(502);
+    joined(&mut game, id);
+    game.world
+        .set_block(2, 4, 0, Block { id: 8, data: 0 })
+        .unwrap();
+    let empty = ItemStack {
+        id: 325,
+        count: 1,
+        data: 0,
+    };
+    game.players.get_mut(&id).unwrap().inventory[0] = empty;
+    game.events
+        .inventory
+        .register(PluginId(1), 0, false, |event| {
+            event.cancelled = true;
+            Ok(())
+        })
+        .unwrap();
+    game.place_block(
+        id,
+        game::BlockUse {
+            x: 2,
+            y: 4,
+            z: 0,
+            face: 1,
+            item: empty,
+            slot: 0,
+        },
+    );
+    assert_eq!(game.world.block(2, 4, 0).unwrap(), Block { id: 8, data: 0 });
+    assert_eq!(game.players[&id].held_item(), empty);
+    // Backpressure durante correção remove a sessão sem dereferenciar um jogador já limpo.
+    game.output = std::iter::repeat_with(|| NetworkCommand::Send {
+        id,
+        packet: Arc::from(vec![0]),
+    })
+    .take(OUTPUT_MESSAGES)
+    .collect();
+    game.output_bytes = OUTPUT_MESSAGES;
+    game.container_slot(
+        id,
+        game::ContainerSlot {
+            window: 0x78,
+            slot: 0,
+            hotbar_hint: 65535,
+            item: ItemStack {
+                id: 310,
+                count: 1,
+                data: 0,
+            },
+        },
+        true,
+    );
+    assert!(!game.players.contains_key(&id));
+    game.shutdown().unwrap();
+}

@@ -89,6 +89,29 @@ impl Game {
             self.resync_inventory(id);
             return;
         }
+        if collect {
+            let player = &self.players[&id];
+            let Some(slot) = player.hotbar[player.selected] else {
+                self.resync_inventory(id);
+                return;
+            };
+            let changes = [aetheris_plugin_api::InventoryChange {
+                area: aetheris_plugin_api::InventoryArea::Backpack,
+                slot,
+                before: transactions::item(held),
+                after: transactions::item(ItemStack {
+                    id: 325,
+                    count: 1,
+                    data: 8,
+                }),
+            }];
+            if !self.authorize_inventory(id, aetheris_plugin_api::InventoryAction::Bucket, &changes)
+            {
+                self.restore_block(id, x, y as u8, z);
+                self.resync_inventory(id);
+                return;
+            }
+        }
         let next = if collect {
             Block::default()
         } else {

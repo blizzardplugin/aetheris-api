@@ -17,7 +17,8 @@ from smoke import ROOT, free_port, http
 from terrain_smoke import GOLDEN_COLUMNS, underground_content, mine_underground
 from landscape_smoke import FIXTURES as LANDSCAPE_FIXTURES, GOLDEN_COLUMNS as LANDSCAPE_GOLDENS
 from inventory_crafting_smoke import book,craft
-from catalog_smoke import confirmed,item_bytes
+from catalog_smoke import confirmed,propose,item_bytes
+from inventory_events_smoke import barrier,snapshot
 from gameplay_latency import place,update
 
 
@@ -25,7 +26,7 @@ def docker(*args, environment=None):
     return subprocess.run(["docker", *args], env=environment, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def scenario(image, panel, legacy_local=False, generator="flat", fixture=None):
+def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, inventory_guard=False):
     root = ec.generate_private_key(ec.SECP384R1())
     token = secrets.token_urlsafe(32)
     udp, port = free_port(socket.SOCK_DGRAM), free_port(socket.SOCK_STREAM)
@@ -55,6 +56,11 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None):
                 kind,x,z,level=fixture
                 config=config.replace('spawn = [0.5, 4.0, 0.5]',f'spawn = [{x+0.5},4.0,{z+0.5}]')
             config += '\n[[lua_plugins]]\nmanifest = "../plugins/lua-hello-world/plugin.toml"\nmodule = "../plugins/lua-hello-world/plugin.lua"\n'
+            if inventory_guard:
+                guest=ROOT/'plugins/sdk-example/target/wasm32-unknown-unknown/release/aetheris_sdk_example.wasm'
+                assert guest.is_file()
+                docker("cp",str(guest),name+":/srv/aetheris/plugins/sdk-example/guard.wasm")
+                config+='\n[[plugins]]\nmanifest="../plugins/sdk-example/plugin.toml"\nmodule="../plugins/sdk-example/guard.wasm"\n'
             config = "# SENTINELA: configuração existente do operador\n" + config
             file = path / "server.toml"
             file.write_text(config); file.chmod(0o644)
@@ -94,6 +100,19 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None):
             creative=next(p for p in client.records if p[:2]==b"\x2e\x79")
             assert struct.unpack_from('>H',creative,2)[0]==573
             recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==101
+            if inventory_guard:
+                marker=len(client.records);propose(client,(264,23,0));barrier(client,(1,64,0),marker)
+                confirmed(client,(17,2,0));before=snapshot(client);assert craft(client,recipes[0])==before
+                full=(325,1,8);empty=(325,1,0);confirmed(client,full);marker=len(client.records)
+                client.application(place(2,3,0)[:-7]+item_bytes(full))
+                client.until(lambda:any(update(p,2,4,0,8) for p in client.records[marker:]))
+                confirmed(client,empty);marker=len(client.records)
+                client.application(place(2,4,0)[:-7]+item_bytes(empty))
+                client.until(lambda:any(update(p,2,4,0,8) and p[-1]&15==0 for p in client.records[marker:]))
+                barrier(client,empty,marker)
+                client.close();client=None;docker("stop","--time","20",name)
+                assert docker("inspect","--format","{{.State.ExitCode}}",name)=="0"
+                return {"result":"PASS","container":"Docker default","generator":"flat","compiled_sdk_inventory_guard":"PASS","slot_craft_bucket_cancelled_before_commit":"PASS","graceful_shutdown":"PASS"}
             if fixture is not None:
                 raw=generated[(x//16,z//16)];at=(x%16<<11)|(z%16<<7)
                 assert raw[at+level]==(9 if kind=="lake" else 98)
@@ -167,4 +186,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     results = [scenario(args.image, False), scenario(args.image, True), scenario(args.image, True, legacy_local=True), scenario(args.image, False, legacy_local=True, generator="terrain"), scenario(args.image, False, legacy_local=True, generator="biomes"), scenario(args.image, False, legacy_local=True, generator="underground"), scenario(args.image, False, legacy_local=True, generator="nature"), scenario(args.image, False, legacy_local=True, generator="landscape")]
     results += [scenario(args.image, False, generator="landscape", fixture=fixture) for fixture in LANDSCAPE_FIXTURES if fixture[0]!="spawn"]
+    results.append(scenario(args.image, False, inventory_guard=True))
     print(json.dumps({"image": args.image, "image_id": docker("image", "inspect", "--format", "{{.Id}}", args.image), "checks": results, "memory_limit_bytes": 512 * 1024 * 1024, "cpu_limit_cores": 2, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))

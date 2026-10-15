@@ -33,7 +33,8 @@ Somente itens de bloco com ID <=255 e colocação implementada podem alterar o m
 | Poções, efeitos e projéteis | NOT IMPLEMENTED |
 | Redstone, pistões e automação | NOT IMPLEMENTED |
 | Veículos, montarias, pesca e entidades de ovos | NOT IMPLEMENTED |
-| Baús, funis, block entities e transações completas | NOT IMPLEMENTED |
+| Eventos de transação nativos/WASM para slots, crafting e coleta | IMPLEMENTED; snapshots limitados, cancelamento antes do commit |
+| Baús, funis, block entities e transações completas survival | NOT IMPLEMENTED |
 | Baldes/água | PARTIAL; fonte, queda, níveis e retração; sem lava/natação/fontes infinitas |
 | Iluminação lateral/tochas e agricultura | NOT IMPLEMENTED |
 | NBT de livros/mapas/encantamentos/personalização | NOT IMPLEMENTED; payload NBT não suportado é rejeitado |

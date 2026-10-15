@@ -1,7 +1,7 @@
 name = "AetherisBrasilSDK"
 version = "1.0.0"
 author = "Aetheris Brasil"
-description = "Comando brasil e leitura Player/World via SDK Rust."
+description = "Comando brasil, leitura Player/World e política opcional de inventário via SDK Rust."
 api_version = 1
 runtime = "wasm"
 [permissions]

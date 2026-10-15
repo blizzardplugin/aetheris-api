@@ -21,7 +21,8 @@ PHP não é carregado. Não existe compatibilidade binária, textual ou total co
 | Block / Item / Inventory | Block, ItemStack, inventário de 36 slots / hotbar legada | PARTIAL; catálogo de 573 variantes, blocos simples/variantes/armadura criativa, propostas ContainerSetSlot, espelho de hotbar 0x7a, correção autoritativa, snapshots persistentes e 101 receitas básicas atômicas; sem survival/NBT arbitrário/containers completos |
 | Permission / PermissionAttachment | capacidades de plugin | Conceito distinto; permissões de jogador NOT STARTED |
 | PlayerJoin/Quit/Chat/Move/CommandEvent | GameEvents nativos; on_event para Chat/Move/Command | PARTIAL; cancelamento síncrono WASM com snapshots/PlayerHandle; Join/Quit somente nativos |
-| PlayerDeathEvent / EntityDamage / InventoryTransaction | ausente | NOT STARTED para esses eventos; PvP/dano ausentes, crafting básico sem evento público de transação |
+| PlayerDeathEvent / EntityDamage | ausente | NOT STARTED; PvP/dano ausentes |
+| InventoryTransactionEvent | GameEvents.inventory e GameplayEventKind::InventoryTransaction (6) | PARTIAL; cancelamento síncrono nativo/WASM de slots, crafting e coleta; sem survival/containers/journal |
 | BlockBreak/Place | BlockBreakEvent / BlockPlaceEvent / on_event kinds 2/3 | PARTIAL; cancelamento nativo/WASM antes da mutação; snapshots limitados sem setters de World |
 | Geração de mundo | Chunk::flat / TerrainGenerator / BiomeGenerator / UndergroundGenerator / NatureGenerator / LandscapeGenerator / WaterSimulation | PARTIAL; relevo, biomas, cavernas/minérios, árvores/plantas e ravinas abertas/subterrâneas em geradores separados; lagos/ruínas, baldes e fluxo básico limitado; sem reprodução vanilla, lava/natação/iluminação lateral |
 | Transmissão de chunks | FullChunkData columns 128 de altura | VERIFIED sintético; mundo acessado no iPhone segundo relato manual, sem certificação de todas as variantes |
@@ -30,7 +31,7 @@ PHP não é carregado. Não existe compatibilidade binária, textual ou total co
 
 ## Persistência e transações: diferença intencional
 
-O Aetheris associa inventário a UUID/domínio de confiança dentro do mundo, sem derivar caminhos de nomes. O modelo legado que identifica dados por nome não é reproduzido: renomear mantendo UUID preserva o registro; UUID/domínio/mundo diferente usa outro registro. Não há migração automática dos dados PHP. Em modo local, UUID continua autodeclarada e não protege inventário contra impersonação. Crafting básico tem commit atômico, mas InventoryTransactionEvent, containers completos e conservação em survival não têm equivalente público nesta revisão. Água automática não emite BlockPlaceEvent de jogador. Contratos e limites em [INVENTORY.md](gameplay/INVENTORY.md) e [LANDSCAPE.md](world/LANDSCAPE.md).
+O Aetheris associa inventário a UUID/domínio de confiança dentro do mundo, sem derivar caminhos de nomes. O modelo legado que identifica dados por nome não é reproduzido: renomear mantendo UUID preserva o registro; UUID/domínio/mundo diferente usa outro registro. Não há migração automática dos dados PHP. Em modo local, UUID continua autodeclarada e não protege inventário contra impersonação. Crafting básico tem commit atômico, mas InventoryTransactionEvent nativo/WASM já permite cancelar as decisões implementadas; containers completos e conservação em survival não têm equivalente nesta revisão. Água automática não emite BlockPlaceEvent de jogador. Contratos e limites em [INVENTORY.md](gameplay/INVENTORY.md) e [LANDSCAPE.md](world/LANDSCAPE.md).
 
 ## Migração concreta para WASM
 
@@ -48,9 +49,9 @@ Os nomes abaixo incluem métodos de diferentes tipos; não implicam que façam p
 
 | Crate | Símbolos públicos |
 | --- | --- |
-| aetheris-plugin-api | `API_VERSION`, `BlockSnapshot`, `Capabilities`, `EngineSnapshot`, `GameplayEvent`, `GameplayEventError`, `GameplayEventKind`, `Limits`, `Manifest`, `ManifestError`, `PlayerHandle`, `PlayerSnapshot`, `PluginId`, `WorldHandle`, `from_id`, `get`, `kind`, `new`, `payload`, `player`, `validate`, `validate_for` |
+| aetheris-plugin-api | `API_VERSION`, `BlockSnapshot`, `Capabilities`, `EngineSnapshot`, `GameplayEvent`, `GameplayEventError`, `GameplayEventKind`, `InventoryAction`, `InventoryArea`, `InventoryChange`, `ItemSnapshot`, `Limits`, `MAX_INVENTORY_CHANGES`, `Manifest`, `ManifestError`, `PlayerHandle`, `PlayerSnapshot`, `PluginId`, `WorldHandle`, `from_id`, `get`, `kind`, `new`, `payload`, `player`, `validate`, `validate_for` |
 | aetheris-plugin-wasm | `EventDispatch`, `MAX_EVENT_CALLBACKS_PER_TICK`, `Plugin`, `PluginError`, `PluginManager`, `PluginOutput`, `active_count`, `begin_tick`, `command`, `dispatch_gameplay`, `dispatch_with_snapshot`, `drain_output`, `enabled`, `install`, `load`, `load_files`, `new`, `owns_command`, `shutdown`, `tick` |
-| aetheris-events | `BlockBreakEvent`, `BlockPlaceEvent`, `DispatchReport`, `Event`, `EventManager`, `ListenerId`, `ListenerLimit`, `PlayerChatEvent`, `PlayerCommandEvent`, `PlayerJoinEvent`, `PlayerMoveEvent`, `PlayerQuitEvent`, `ServerTickEvent`, `dispatch`, `new`, `register`, `remove`, `remove_owner` |
+| aetheris-events | `BlockBreakEvent`, `BlockPlaceEvent`, `DispatchReport`, `Event`, `EventManager`, `InventoryTransactionEvent`, `ListenerId`, `ListenerLimit`, `PlayerChatEvent`, `PlayerCommandEvent`, `PlayerJoinEvent`, `PlayerMoveEvent`, `PlayerQuitEvent`, `ServerTickEvent`, `changes`, `dispatch`, `new`, `register`, `remove`, `remove_owner` |
 | aetheris-scheduler | `ScheduleError`, `TaskId`, `TaskScheduler`, `cancel`, `cancel_owner`, `clear`, `new`, `run_due`, `schedule` |
 | aetheris-auth | `AuthError`, `Authenticator`, `Identity`, `IdentityAuthority`, `new`, `verify` |
 | aetheris-world | `BLOCKS`, `Biome`, `BiomeGenerator`, `Block`, `CACHE_ENTRY_BYTES`, `COLUMNS_BYTES`, `Cell`, `Chunk`, `ChunkPos`, `Feature`, `FeatureKind`, `HEIGHT`, `LandscapeGenerator`, `NatureGenerator`, `ORE_RULES`, `OreRule`, `QUEUE_CAPACITY`, `Surface`, `TerrainGenerator`, `UPDATES_PER_TICK`, `UndergroundGenerator`, `WaterSimulation`, `World`, `WorldError`, `block`, `capacity`, `changed`, `chunk`, `collides`, `columns`, `contains`, `dirty`, `features`, `flat`, `from_block`, `from_columns`, `generate`, `highest_block`, `id`, `insert`, `is_water`, `loaded`, `local`, `mark_saved`, `new`, `pending`, `position`, `replaceable`, `revision`, `set_block`, `simple_placement`, `sky_opacity`, `snapshot`, `step`, `surface`, `surface_height`, `take_overflow`, `view_chunks` |
@@ -61,4 +62,4 @@ Os nomes abaixo incluem métodos de diferentes tipos; não implicam que façam p
 | aetheris-leveldb | `Database`, `LevelDbError`, `MAX_RECORD_BYTES`, `byte`, `bytes`, `empty`, `get`, `level`, `new`, `open`, `read_chunk`, `remaining`, `take`, `u32`, `u64`, `varint` |
 | aetheris-plugin-lua | `LuaError`, `LuaManager`, `MAX_IPC_BYTES`, `Output`, `Request`, `Response`, `active_count`, `command`, `command_names`, `drain`, `load`, `shutdown`, `take_dropped_outputs`, `tick` |
 
-Fingerprint SHA-256 das fontes de contrato: `8fe755812aaa204b28b4ac3204e9fecfd0e571039901d49be397a06b5619f9a8`.
+Fingerprint SHA-256 das fontes de contrato: `e72db29f1862f3856516951f9763b4ad88defe9716fe2ee462e4ca4ff0fe78fe`.

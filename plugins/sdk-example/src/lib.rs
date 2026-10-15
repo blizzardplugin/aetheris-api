@@ -1,6 +1,9 @@
 //! Plugin Rust completo usando o SDK guest, sem WASI.
 #![no_std]
-use aetheris_sdk::{CommandMap, EventKind, EventManager, Logger, Player};
+use aetheris_sdk::{
+    CommandMap, Event, EventKind, EventManager, InventoryAction, InventoryTransaction, Logger,
+    Player,
+};
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
     core::arch::wasm32::unreachable()
@@ -14,6 +17,7 @@ pub extern "C" fn on_load() {
 pub extern "C" fn on_enable() {
     if CommandMap::register("brasil").is_err()
         || EventManager::subscribe(EventKind::Chat, 0).is_err()
+        || EventManager::subscribe(EventKind::InventoryTransaction, 0).is_err()
     {
         core::arch::wasm32::unreachable();
     }
@@ -31,7 +35,31 @@ pub extern "C" fn on_command(_: i32) {
     let _ = Logger::info("Engenharia brasileira. Desempenho sem fronteiras.");
 }
 #[unsafe(no_mangle)]
-pub extern "C" fn on_event(_: i32, handle: i64) -> i32 {
+pub extern "C" fn on_event(kind: i32, handle: i64) -> i32 {
+    if kind == EventKind::InventoryTransaction as i32 {
+        let mut buffer = [0; 256];
+        let Ok(bytes) = Event::read(&mut buffer) else {
+            return 1;
+        };
+        let Ok(transaction) = InventoryTransaction::parse(bytes) else {
+            return 1;
+        };
+        // Política opcional de exemplo: diamantes/capacete, tábuas por crafting e coleta de água.
+        return i32::from(
+            transaction.action() == InventoryAction::Bucket
+                || transaction
+                    .changes()
+                    .any(|change| match transaction.action() {
+                        InventoryAction::Creative => matches!(change.after.id, 264 | 310),
+                        InventoryAction::Crafting => {
+                            change.after.id == 5
+                                && (change.before.id != 5
+                                    || change.after.count > change.before.count)
+                        }
+                        InventoryAction::Bucket => true,
+                    }),
+        );
+    }
     let player = Player(handle as u64);
     let mut name = [0u8; 64];
     if player.name(&mut name).is_err() {

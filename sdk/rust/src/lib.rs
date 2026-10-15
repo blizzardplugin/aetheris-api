@@ -1,6 +1,10 @@
 //! SDK guest ABI v1, sem WASI, alocador, engine pointers, filesystem ou rede.
 #![no_std]
 #![deny(missing_docs)]
+mod inventory;
+pub use inventory::{
+    InventoryAction, InventoryArea, InventoryChange, InventoryItem, InventoryTransaction,
+};
 #[cfg(not(target_arch = "wasm32"))]
 compile_error!("o SDK guest deve ser compilado para wasm32-unknown-unknown");
 #[link(wasm_import_module = "aetheris")]
@@ -64,6 +68,8 @@ pub enum EventKind {
     Move = 4,
     /// Comando.
     Command = 5,
+    /// Lote de inventário antes do commit.
+    InventoryTransaction = 6,
 }
 /// Registro determinístico de callbacks.
 pub struct EventManager;

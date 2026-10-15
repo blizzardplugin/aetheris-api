@@ -891,7 +891,7 @@ mod tests {
         assert!(manager.install(metadata, wasm.as_bytes()).is_err());
         manager.install(manifest(), wasm.as_bytes()).unwrap();
         assert!(manager.dispatch_gameplay(&chat(), false).errors.is_empty());
-        let invalid = event_module(6, 0, "i32.const 0");
+        let invalid = event_module(7, 0, "i32.const 0");
         assert!(manager.install(manifest(), invalid.as_bytes()).is_err());
         let priority = event_module(1, 1001, "i32.const 0");
         assert!(manager.install(manifest(), priority.as_bytes()).is_err());
@@ -933,6 +933,54 @@ mod tests {
         );
         assert!(result.cancelled);
         assert!(result.errors.is_empty());
+    }
+    #[test]
+    fn inventory_payload_is_read_only_bounded_and_cancellable_in_wasm() {
+        use aetheris_plugin_api::{InventoryAction, InventoryArea, InventoryChange, ItemSnapshot};
+        let change = InventoryChange {
+            area: InventoryArea::Backpack,
+            slot: 0,
+            before: ItemSnapshot {
+                id: 1,
+                count: 64,
+                data: 0,
+            },
+            after: ItemSnapshot {
+                id: 264,
+                count: 23,
+                data: 0,
+            },
+        };
+        let mut manager = PluginManager::new().unwrap();
+        let module = event_module(
+            6,
+            0,
+            "i32.const 64 i32.const 256 call $read i32.const 14 i32.ne if unreachable end
+            i32.const 64 i32.load8_u i32.const 1 i32.ne if unreachable end
+            i32.const 73 i32.load16_u i32.const 264 i32.ne if unreachable end i32.const 1",
+        );
+        manager.install(manifest(), module.as_bytes()).unwrap();
+        let player = PlayerHandle::new(1).unwrap();
+        let event = GameplayEvent::InventoryTransaction {
+            player,
+            action: InventoryAction::Creative,
+            changes: &[change],
+        };
+        let report = manager.dispatch_gameplay(&event, false);
+        assert!(report.cancelled);
+        assert_eq!(report.executed, 1);
+        assert!(report.errors.is_empty());
+        let report = manager.dispatch_gameplay(
+            &GameplayEvent::InventoryTransaction {
+                player,
+                action: InventoryAction::Creative,
+                changes: &[change, change],
+            },
+            false,
+        );
+        assert!(report.cancelled);
+        assert_eq!(report.executed, 0);
+        assert_eq!(report.errors.len(), 1);
     }
     #[test]
     fn priority_order_and_cancellation_are_deterministic_and_monotonic() {

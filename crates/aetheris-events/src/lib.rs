@@ -4,6 +4,42 @@ use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     time::{Duration, Instant},
 };
+/// Decisão síncrona de um lote de inventário. Só cancelamento altera a decisão do owner.
+#[derive(Debug)]
+pub struct InventoryTransactionEvent {
+    /// Handle da conexão corrente.
+    pub player: u64,
+    /// Origem da operação.
+    pub action: aetheris_plugin_api::InventoryAction,
+    /// Diferenças imutáveis pelo contrato de acesso.
+    changes: Vec<aetheris_plugin_api::InventoryChange>,
+    /// Impede o commit inteiro.
+    pub cancelled: bool,
+}
+impl InventoryTransactionEvent {
+    /// O proprietário fornece diferenças verificadas antes de consultar listeners.
+    pub fn new(
+        player: u64,
+        action: aetheris_plugin_api::InventoryAction,
+        changes: Vec<aetheris_plugin_api::InventoryChange>,
+    ) -> Self {
+        Self {
+            player,
+            action,
+            changes,
+            cancelled: false,
+        }
+    }
+    /// Snapshots não concedem referências mutáveis aos slots reais.
+    pub fn changes(&self) -> &[aetheris_plugin_api::InventoryChange] {
+        &self.changes
+    }
+}
+impl Event for InventoryTransactionEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
 
 /// Evento com cancelamento consultado por cada listener.
 pub trait Event {

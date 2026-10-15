@@ -1,0 +1,117 @@
+//! Decodificação sem alocador do snapshot síncrono de inventário.
+use crate::HostError;
+/// Origem do lote, estabelecida pelo servidor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InventoryAction {
+    /// Proposta criativa.
+    Creative,
+    /// Consumo e resultado de crafting.
+    Crafting,
+    /// Coleta de água com balde.
+    Bucket,
+}
+/// Área lógica que não depende das janelas do protocolo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InventoryArea {
+    /// Slots 0..35.
+    Backpack,
+    /// Slots 0..3.
+    Armor,
+}
+/// Item do snapshot, sem NBT.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct InventoryItem {
+    /// ID legado.
+    pub id: u16,
+    /// Quantidade, zero exclusivamente para ar.
+    pub count: u8,
+    /// Metadata/damage.
+    pub data: u16,
+}
+/// Diferença de slot copiada; não é uma referência aos slots do engine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InventoryChange {
+    /// Área lógica.
+    pub area: InventoryArea,
+    /// Índice real da área.
+    pub slot: u8,
+    /// Estado anterior.
+    pub before: InventoryItem,
+    /// Estado proposto.
+    pub after: InventoryItem,
+}
+fn item(bytes: &[u8]) -> InventoryItem {
+    InventoryItem {
+        id: u16::from_le_bytes([bytes[0], bytes[1]]),
+        count: bytes[2],
+        data: u16::from_le_bytes([bytes[3], bytes[4]]),
+    }
+}
+fn change(bytes: &[u8]) -> InventoryChange {
+    InventoryChange {
+        area: if bytes[0] == 0 {
+            InventoryArea::Backpack
+        } else {
+            InventoryArea::Armor
+        },
+        slot: bytes[1],
+        before: item(&bytes[2..7]),
+        after: item(&bytes[7..12]),
+    }
+}
+fn valid(item: InventoryItem) -> bool {
+    if item.id == 0 {
+        item == InventoryItem::default()
+    } else {
+        item.id <= 511 && (1..=64).contains(&item.count)
+    }
+}
+/// Visão emprestada do buffer guest durante on_event; máximo dezesseis mudanças.
+pub struct InventoryTransaction<'a> {
+    bytes: &'a [u8],
+    action: InventoryAction,
+}
+impl<'a> InventoryTransaction<'a> {
+    /// Confere tamanho, origem, áreas, slots exclusivos e itens canônicos.
+    pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
+        if bytes.len() < 2
+            || !(1..=16).contains(&bytes[1])
+            || bytes.len() != 2 + usize::from(bytes[1]) * 12
+        {
+            return Err(HostError);
+        }
+        let action = match bytes[0] {
+            1 => InventoryAction::Creative,
+            2 => InventoryAction::Crafting,
+            3 => InventoryAction::Bucket,
+            _ => return Err(HostError),
+        };
+        let mut seen = [[false; 36]; 2];
+        for record in bytes[2..].as_chunks::<12>().0 {
+            if record[0] > 1 || record[1] >= if record[0] == 0 { 36 } else { 4 } {
+                return Err(HostError);
+            }
+            let change = change(record);
+            if change.before == change.after
+                || !valid(change.before)
+                || !valid(change.after)
+                || core::mem::replace(&mut seen[record[0] as usize][record[1] as usize], true)
+            {
+                return Err(HostError);
+            }
+        }
+        Ok(Self { bytes, action })
+    }
+    /// Origem autoritativa desta operação.
+    pub fn action(&self) -> InventoryAction {
+        self.action
+    }
+    /// Itera as diferenças sem heap e sem imports adicionais.
+    pub fn changes(&self) -> impl Iterator<Item = InventoryChange> + '_ {
+        self.bytes[2..]
+            .as_chunks::<12>()
+            .0
+            .iter()
+            .map(|record| change(record))
+    }
+}

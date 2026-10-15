@@ -33,3 +33,9 @@ Fatos de campos consultados no snapshot histórico `65274c89ccbe3708e364b063b8c1
 As receitas shaped usam grade row-major explícita. O writer PHP fornecido contém índices peculiares em formas não quadradas; a referência isolada não comprova o comportamento do cliente. Validação de grade, tipo, janela e UI no iPhone original permanece **NOT VERIFIED**; o teste sintético não deve ser apresentado como aceitação do cliente. O operador adiou esse ensaio para a rodada integrada.
 
 Testes: `cargo test -p aetheris-storage -p aetheris-game -p aetheris-protocol` e `python3 scripts/inventory_crafting_smoke.py` após compilar release. O cliente de teste usa serialização Python independente para auditar o livro, crafting válido/inválido, consumo, reconexão, armadura/hotbar e reinício, além de corrupção preservada.
+
+## Integração com plugins
+
+`GameEvents.inventory` despacha InventoryTransactionEvent nativo; WASM assina kind 6. Catálogo/receita/materiais/espaço são verificados antes do evento. O payload contém origem e até 16 diferenças imutáveis (área/slot/antes/depois). Cancelamento ou erro impede o commit inteiro, inclusive fonte/balde na coleta de água. O SDK Rust decodifica o lote sem heap. Slots idênticos, espelhos e seleção não emitem esse evento.
+
+O plugin opcional `plugins/sdk-example` demonstra políticas sobre diamantes, capacete, tábuas por crafting e coleta; não é carregado por padrão. `scripts/inventory_events_smoke.py` executa o guest Rust compilado no servidor UDP, verifica rollback/persistência e injeta trap em outro módulo. O módulo que falha é removido; futuras ações não mantêm proteção implícita. Contrato binário completo em [ABI_V1.md](../plugin-api/ABI_V1.md). Não há journal conjunto, transferências de containers ou survival completo.

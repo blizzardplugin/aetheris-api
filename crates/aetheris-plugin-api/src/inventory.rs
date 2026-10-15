@@ -1,0 +1,156 @@
+//! Snapshots de inventário independentes dos IDs de janela do protocolo de rede.
+use crate::GameplayEventError;
+/// Mantém o evento inteiro dentro do teto ABI de 256 bytes.
+pub const MAX_INVENTORY_CHANGES: usize = 16;
+/// Origem da transação; não é uma capacidade que permita ao guest criar itens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum InventoryAction {
+    /// Proposta autorizável do catálogo criativo.
+    Creative = 1,
+    /// Consumo/resultado de uma receita verificada.
+    Crafting = 2,
+    /// Coleta de fonte que muda o balde selecionado.
+    Bucket = 3,
+}
+/// Área lógica, sem acoplar plugins às janelas 0x78/0x7a da rede.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum InventoryArea {
+    /// Slots 0..35.
+    Backpack = 0,
+    /// Capacete/peitoral/calças/botas, slots 0..3.
+    Armor = 1,
+}
+/// Item somente leitura, sem NBT nesta revisão do contrato.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ItemSnapshot {
+    /// ID legado.
+    pub id: u16,
+    /// Quantidade; air exige zero.
+    pub count: u8,
+    /// Metadata/damage.
+    pub data: u16,
+}
+impl ItemSnapshot {
+    fn valid(self) -> bool {
+        if self.id == 0 {
+            self == Self::default()
+        } else {
+            self.id <= 511 && (1..=64).contains(&self.count)
+        }
+    }
+    fn write(self, bytes: &mut Vec<u8>) {
+        bytes.extend(self.id.to_le_bytes());
+        bytes.push(self.count);
+        bytes.extend(self.data.to_le_bytes());
+    }
+}
+/// Uma diferença confirmável de slot; modificar o snapshot guest não altera o engine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InventoryChange {
+    /// Área lógica.
+    pub area: InventoryArea,
+    /// Slot real da área.
+    pub slot: u8,
+    /// Estado anterior autoritativo.
+    pub before: ItemSnapshot,
+    /// Estado proposto, já validado pela simulação.
+    pub after: ItemSnapshot,
+}
+pub(super) fn payload(
+    action: InventoryAction,
+    changes: &[InventoryChange],
+) -> Result<Vec<u8>, GameplayEventError> {
+    if changes.is_empty() || changes.len() > MAX_INVENTORY_CHANGES {
+        return Err(GameplayEventError);
+    }
+    let mut seen = [[false; 36]; 2];
+    let mut bytes = Vec::with_capacity(2 + changes.len() * 12);
+    bytes.extend([action as u8, changes.len() as u8]);
+    for change in changes {
+        let limit = match change.area {
+            InventoryArea::Backpack => 36,
+            InventoryArea::Armor => 4,
+        };
+        if change.slot >= limit
+            || !change.before.valid()
+            || !change.after.valid()
+            || change.before == change.after
+            || std::mem::replace(&mut seen[change.area as usize][change.slot as usize], true)
+        {
+            return Err(GameplayEventError);
+        }
+        bytes.extend([change.area as u8, change.slot]);
+        change.before.write(&mut bytes);
+        change.after.write(&mut bytes);
+    }
+    Ok(bytes)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn wire_fixture_and_duplicate_slots_limits_canonical_air_are_strict() {
+        let change = InventoryChange {
+            area: InventoryArea::Backpack,
+            slot: 2,
+            before: ItemSnapshot {
+                id: 17,
+                count: 1,
+                data: 0,
+            },
+            after: ItemSnapshot {
+                id: 5,
+                count: 4,
+                data: 0,
+            },
+        };
+        assert_eq!(
+            payload(InventoryAction::Crafting, &[change]).unwrap(),
+            [2, 1, 0, 2, 17, 0, 1, 0, 0, 5, 0, 4, 0, 0]
+        );
+        assert!(payload(InventoryAction::Crafting, &[change, change]).is_err());
+        assert!(payload(InventoryAction::Crafting, &[]).is_err());
+        assert!(
+            payload(
+                InventoryAction::Crafting,
+                &[InventoryChange { slot: 36, ..change }]
+            )
+            .is_err()
+        );
+        assert!(
+            payload(
+                InventoryAction::Crafting,
+                &[InventoryChange {
+                    area: InventoryArea::Armor,
+                    slot: 4,
+                    ..change
+                }]
+            )
+            .is_err()
+        );
+        assert!(
+            payload(
+                InventoryAction::Crafting,
+                &[InventoryChange {
+                    after: ItemSnapshot {
+                        id: 0,
+                        count: 1,
+                        data: 0
+                    },
+                    ..change
+                }]
+            )
+            .is_err()
+        );
+        let changes: Vec<_> = (0..16)
+            .map(|slot| InventoryChange { slot, ..change })
+            .collect();
+        assert_eq!(
+            payload(InventoryAction::Crafting, &changes).unwrap().len(),
+            194
+        );
+        assert!(payload(InventoryAction::Crafting, &[change; 17]).is_err());
+    }
+}

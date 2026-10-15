@@ -220,7 +220,18 @@ impl Game {
                 next = apply(&player.inventory, recipe, &request);
             }
         }
+        let changes = next
+            .as_ref()
+            .map(|next| transactions::differences(&player.inventory, next));
+        let next = if changes.as_ref().is_some_and(|changes| {
+            self.authorize_inventory(id, aetheris_plugin_api::InventoryAction::Crafting, changes)
+        }) {
+            next
+        } else {
+            None
+        };
         if let Some(next) = next {
+            let player = self.players.get_mut(&id).expect("jogador existe");
             self.metrics.crafts.inc();
             player.inventory = next;
             let held = game::equipment(

@@ -1,5 +1,9 @@
 //! Contrato ABI v1: handles opacos, capacidades explícitas e limites finitos.
 use serde::{Deserialize, Serialize};
+mod inventory;
+pub use inventory::{
+    InventoryAction, InventoryArea, InventoryChange, ItemSnapshot, MAX_INVENTORY_CHANGES,
+};
 
 /// Versão do ABI, independente da versão do produto.
 pub const API_VERSION: u32 = 1;
@@ -70,6 +74,8 @@ pub enum GameplayEventKind {
     Move = 4,
     /// Nome de comando antes de executar seu callback.
     Command = 5,
+    /// Lote de alterações de inventário antes do commit.
+    InventoryTransaction = 6,
 }
 impl GameplayEventKind {
     /// Rejeita discriminantes desconhecidos, sem reinterpretar valores arbitrários.
@@ -80,6 +86,7 @@ impl GameplayEventKind {
             3 => Some(Self::BlockPlace),
             4 => Some(Self::Move),
             5 => Some(Self::Command),
+            6 => Some(Self::InventoryTransaction),
             _ => None,
         }
     }
@@ -88,6 +95,15 @@ impl GameplayEventKind {
 /// Snapshot somente leitura de uma decisão autoritativa; nenhum estado mutável é exportado.
 #[derive(Clone, Copy, Debug)]
 pub enum GameplayEvent<'a> {
+    /// Decisão síncrona de inventário, sem setters ou acesso a outros jogadores.
+    InventoryTransaction {
+        /// Jogador da decisão corrente.
+        player: PlayerHandle,
+        /// Origem autoritativa da operação.
+        action: InventoryAction,
+        /// Até dezesseis diferenças, sem slots duplicados.
+        changes: &'a [InventoryChange],
+    },
     /// Texto original do chat, no máximo 256 bytes UTF-8 e sem controles.
     Chat {
         /// Jogador associado ao snapshot corrente.
@@ -141,6 +157,7 @@ impl GameplayEvent<'_> {
             Self::BlockPlace { .. } => GameplayEventKind::BlockPlace,
             Self::Move { .. } => GameplayEventKind::Move,
             Self::Command { .. } => GameplayEventKind::Command,
+            Self::InventoryTransaction { .. } => GameplayEventKind::InventoryTransaction,
         }
     }
     /// Handle da conexão corrente, sem referência ao Player do servidor.
@@ -151,11 +168,15 @@ impl GameplayEvent<'_> {
             | Self::BlockPlace { player, .. }
             | Self::Move { player, .. }
             | Self::Command { player, .. } => *player,
+            Self::InventoryTransaction { player, .. } => *player,
         }
     }
     /// Valida na fronteira e serializa somente o snapshot, limitado a 256 bytes.
     pub fn payload(&self) -> Result<Vec<u8>, GameplayEventError> {
         match self {
+            Self::InventoryTransaction {
+                action, changes, ..
+            } => inventory::payload(*action, changes),
             Self::Chat { message, .. }
                 if !message.is_empty()
                     && message.len() <= 256
@@ -284,7 +305,7 @@ mod tests {
         assert!(PlayerHandle::new(0).is_none());
         let player = PlayerHandle::new(u64::MAX).unwrap();
         assert_eq!(player.get(), u64::MAX);
-        assert!(GameplayEventKind::from_id(6).is_none());
+        assert!(GameplayEventKind::from_id(7).is_none());
         assert!(
             GameplayEvent::Chat {
                 player,

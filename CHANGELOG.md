@@ -2,6 +2,8 @@
 
 ## 0.1.0 — em desenvolvimento
 
+InventoryTransactionEvent nativo e kind 6 do ABI WASM v1: lotes readonly de até 16 diferenças, origem/área/slots reais e itens antes/depois. Slots criativos, armadura, crafting e coleta com baldes consultam o hook antes do commit; erros/traps/cancelamento não concedem itens. SDK Rust sem heap e exemplo opcional de política de inventário; testes de backpressure e falha de listener. Transações survival/containers e journal conjunto continuam pendentes.
+
 Inventário persistente versionado por UUID/domínio, slots/armadura/hotbar/seleção, checkpoints assíncronos e login bloqueado perante corrupção sem sobrescrever o arquivo. Reconexão espera revisão confirmada. CraftingData/Event/ContainerClose históricos, 101 receitas próprias, bancada e rollback por materiais/espaço/resultado inválido. Modo criativo e ausência de transações survival/containers completos permanecem explícitos.
 
 Água básica com baldes, fonte/níveis/queda/retração, fila/carga por tick limitadas e reativação no carregamento; cancelamento de baldes por eventos. Novo landscape-v1 com lagos revestidos e ruínas abertas, seed/halos globais e metadados separados. Reinício aceita água/vegetação atravessável no spawn, mantendo recusa de colisores sólidos. Métricas reais de fila, gravações e crafting. Sem lava, natação, loot ou geração vanilla.

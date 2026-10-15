@@ -7,6 +7,7 @@ mod inventory;
 mod source;
 #[cfg(test)]
 mod tests;
+mod transactions;
 mod water;
 mod workers;
 use aetheris_auth::{Authenticator, Identity};
@@ -71,6 +72,8 @@ pub struct GameEvents {
     pub block_place: EventManager<BlockPlaceEvent>,
     /// Comandos antes de roteamento para plugin.
     pub command: EventManager<PlayerCommandEvent>,
+    /// Lote de inventário antes de qualquer alteração de slots.
+    pub inventory: EventManager<InventoryTransactionEvent>,
 }
 impl Default for GameEvents {
     fn default() -> Self {
@@ -82,6 +85,7 @@ impl Default for GameEvents {
             block_break: EventManager::new(1024, 64),
             block_place: EventManager::new(1024, 64),
             command: EventManager::new(1024, 64),
+            inventory: EventManager::new(1024, 64),
         }
     }
 }
@@ -1045,6 +1049,18 @@ impl Game {
         }
     }
     fn container_slot(&mut self, id: ConnectionId, slot: game::ContainerSlot, spawned: bool) {
+        if spawned && !self.authorize_slot(id, slot) {
+            self.metrics.packets_rejected.inc();
+            let armor = self.players[&id].armor;
+            self.resync_inventory(id);
+            if slot.window == 0x78
+                && self.players.contains_key(&id)
+                && !self.send(id, game::armor_equipment(0, &armor))
+            {
+                self.kick(id, "overloaded");
+            }
+            return;
+        }
         let p = self.players.get_mut(&id).expect("jogador existe");
         let authoritative = match slot.window {
             0x7a => {

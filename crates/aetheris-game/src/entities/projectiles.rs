@@ -129,6 +129,20 @@ impl Game {
         self.resync_inventory(id);
     }
     pub(crate) fn step_projectile(&mut self, e: &mut StoredEntity) -> bool {
+        if e.flags & 2 != 0 {
+            if e.age > 1200 {
+                return false;
+            }
+            if !self.rs_arrow_button(e.position) {
+                if e.flags & 1 != 0 {
+                    return false;
+                }
+                e.flags = 0;
+                e.kind = 0;
+                e.age = 0;
+            }
+            return true;
+        }
         if e.age > 1200 {
             return false;
         }
@@ -140,7 +154,17 @@ impl Game {
             if point[1] < 0.0 || point[1] > 127.0 {
                 return false;
             }
+            if e.kind == 80 && self.rs_arrow_button(point) {
+                e.position = point;
+                e.motion = [0.0; 3];
+                e.flags |= 2;
+                e.delay = 10;
+                return true;
+            }
             if !self.entity_free(point, 0.1, 0.1) {
+                if let Some(alive) = self.rs_projectile_impact(e) {
+                    return alive;
+                }
                 if e.kind == 80 && e.flags & 1 == 0 {
                     let _ = self.spawn_item(
                         ItemStack {
@@ -176,6 +200,18 @@ impl Game {
                 })
                 .map(|(id, _)| *id);
             if let Some(target) = target {
+                if e.kind == 68 {
+                    return self.rs_projectile_impact(e).unwrap_or(false);
+                }
+                if e.kind == 94 {
+                    if let Some(damage) = self.prepare_damage(target, 5, DamageCause::Fire) {
+                        self.commit_damage(target, damage);
+                        if let Some(p) = self.players.get_mut(&target) {
+                            p.fire_ticks = 100;
+                        }
+                    }
+                    return false;
+                }
                 if e.kind == 86 {
                     self.splash_potion(e);
                 } else if e.kind == 80 {
@@ -205,10 +241,19 @@ impl Game {
                 })
                 .map(|target| target.id);
             if let Some(target) = target {
+                if e.kind == 68 {
+                    return self.rs_projectile_impact(e).unwrap_or(false);
+                }
                 if e.kind == 86 {
                     self.splash_potion(e);
                 } else {
-                    let damage = if e.kind == 80 { e.health.max(1) } else { 0 };
+                    let damage = if e.kind == 80 {
+                        e.health.max(1)
+                    } else if e.kind == 94 {
+                        5
+                    } else {
+                        0
+                    };
                     let mut event = EntityDamageEvent {
                         entity: target,
                         amount: damage,
@@ -221,13 +266,28 @@ impl Game {
                     if !event.cancelled
                         && let Some(mob) = self.dynamics.entities.get_mut(&target)
                     {
-                        mob.health = mob.health.saturating_sub(event.amount);
+                        let armor = mob.armor.map(inventory::item);
+                        let damage = (u16::from(event.amount)
+                            * u16::from(25 - crate::survival::combat::armor_points(&armor)))
+                        .div_ceil(25) as u8;
+                        mob.health = mob.health.saturating_sub(damage);
+                        for slot in &mut mob.armor {
+                            let mut it = inventory::item(*slot);
+                            crate::survival::combat::wear(
+                                &mut it,
+                                u16::from((event.amount / 4).max(1)),
+                            );
+                            *slot = inventory::stored(it);
+                        }
+                        let equipment =
+                            game::armor_equipment(target, &mob.armor.map(inventory::item));
                         mob.hurt_ticks = 10;
                         if e.fire_ticks > 0 {
                             mob.fire_ticks = 100;
                         }
                         self.dynamics.dirty = true;
                         self.entity_packet(target, game::entity_event(target, 2));
+                        self.entity_packet(target, equipment);
                     }
                 }
                 return false;
@@ -236,7 +296,15 @@ impl Game {
         for v in &mut e.motion {
             *v *= 0.99;
         }
-        e.motion[1] = (e.motion[1] - if e.kind == 80 { 0.05 } else { 0.03 }).max(-3.0);
+        e.motion[1] = (e.motion[1]
+            - if e.kind == 80 {
+                0.05
+            } else if e.kind == 94 {
+                0.0
+            } else {
+                0.03
+            })
+        .max(-3.0);
         true
     }
     fn splash_potion(&mut self, e: &StoredEntity) {

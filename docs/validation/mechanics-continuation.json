@@ -1,0 +1,115 @@
+{
+  "state": "PASS_WITH_EXPLICIT_PARITY_LIMITATIONS",
+  "base_commit": "d90a09cde7642c8b5c301ab9024bbb85023eda1c",
+  "pocketmine_reference_commit": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+  "protocol": 84,
+  "published": false,
+  "native": {
+    "command": "source scripts/dev-env.sh; CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_workspace_tests": 454,
+    "sdk_parser_tests": 11,
+    "python_unit_tests": 36,
+    "functional_and_diagnostic_scripts": [
+      "scripts/smoke.py",
+      "scripts/mcpe_smoke.py",
+      "scripts/builtin_plugins_smoke.py",
+      "scripts/plugin_permissions_smoke.py",
+      "scripts/local_login_smoke.py",
+      "scripts/gameplay_latency.py",
+      "scripts/terrain_smoke.py",
+      "scripts/nature_smoke.py",
+      "scripts/catalog_smoke.py",
+      "scripts/inventory_crafting_smoke.py",
+      "scripts/inventory_events_smoke.py",
+      "scripts/containers_survival_smoke.py",
+      "scripts/survival_progress_smoke.py",
+      "scripts/survival_systems_smoke.py",
+      "scripts/animals_smoke.py",
+      "scripts/agriculture_smoke.py",
+      "scripts/weather_smoke.py",
+      "scripts/snow_biomes_smoke.py",
+      "scripts/redstone_smoke.py",
+      "scripts/mechanics_smoke.py",
+      "scripts/water_smoke.py",
+      "scripts/landscape_smoke.py",
+      "scripts/plugin_gameplay_smoke.py",
+      "scripts/historical_world_smoke.py",
+      "scripts/sdk_lua_smoke.py",
+      "scripts/compatibility_capture_test.py",
+      "scripts/login_diagnostics_test.py",
+      "scripts/packet_diagnostics_test.py",
+      "scripts/client_transport_test.py",
+      "scripts/compatibility_relay_smoke.py"
+    ],
+    "release_binary_sha256": "41f17b6846e6eab23acf574f977d1349da168819460772ee33a372d036bbb556",
+    "log": "evidence/full.log"
+  },
+  "independent_tools": {
+    "command": "source scripts/dev-env.sh; CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 bash tools/check-independent.sh --host-smoke",
+    "exit_code": 0,
+    "rust_tests": 7,
+    "python_tests": 31,
+    "converted_plugin_host_scenarios": 2,
+    "log": "evidence/independent.log"
+  },
+  "mechanics_udp": {
+    "exit_code": 0,
+    "log": "evidence/mechanics-udp.log",
+    "lava_flow": true,
+    "cart_entity_window": true,
+    "boat_wood_link_input_leave": true,
+    "journal_restart_vehicle_contents": true
+  },
+  "docker": {
+    "state": "PASS",
+    "tag": "aetheris-enterprise:mechanics-local",
+    "image_id": "sha256:f56cf0463fc4c1977a0e9fea8fbdd75b91016016e6280670dbcc7541665da79c",
+    "container_binary_sha256": "745c0ebb6c9ab1d01bde2c5a6d72d750a4dd084b743e827223b39d9e7cf2ac7a",
+    "dockerfile": "deploy/docker/Dockerfile",
+    "image_user": "aetheris:aetheris",
+    "runner_uid": 1000,
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "published": false,
+    "scenarios": [
+      {
+        "name": "docker-mechanics",
+        "exit_code": 0,
+        "log": "evidence/docker-mechanics.log"
+      },
+      {
+        "name": "docker-redstone",
+        "exit_code": 0,
+        "log": "evidence/docker-redstone.log"
+      },
+      {
+        "name": "docker-default",
+        "exit_code": 0,
+        "log": "evidence/docker-default.log"
+      },
+      {
+        "name": "docker-pterodactyl",
+        "exit_code": 0,
+        "log": "evidence/docker-pterodactyl.log"
+      }
+    ],
+    "external_panel_wings": "NOT VERIFIED"
+  },
+  "integrity": {
+    "original_head": "a83b59da26522168445c826fe4d43f4791a323e7",
+    "original_protected_files": 277,
+    "original_changed": [],
+    "prior_source_protected_files": 381,
+    "prior_source_changed": []
+  },
+  "limits": {
+    "full_vanilla_parity": "NOT CLAIMED",
+    "retail_iphone": "NOT VERIFIED",
+    "vehicle_currents_and_all_special_impacts": "NOT COMPLETE",
+    "vanilla_random_fire_jitter": "NOT REPRODUCED",
+    "complete_client_moving_block_rendering": "NOT VERIFIED",
+    "java_redstone_quirks": "NOT IMPLEMENTED",
+    "note": "See docs/gameplay/MECHANICS_CONTINUATION.md for actual contracts."
+  }
+}

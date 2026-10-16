@@ -60,7 +60,7 @@ pub(crate) enum WorldResult {
     Loaded {
         chunk: Chunk,
         packet: Arc<[u8]>,
-        has_water: bool,
+        has_fluids: bool,
         containers: Vec<BlockContainer>,
     },
     Prepared {
@@ -203,13 +203,13 @@ impl Workers {
                             let containers =
                                 store.load_containers(pos).map_err(|e| e.to_string())?;
                             let packet = packet(&chunk)?;
-                            let has_water = chunk.columns()[..aetheris_world::BLOCKS]
+                            let has_fluids = chunk.columns()[..aetheris_world::BLOCKS]
                                 .iter()
-                                .any(|id| matches!(id, 8 | 9));
+                                .any(|id| matches!(id, 8..=11 | 51));
                             Ok(WorldResult::Loaded {
                                 chunk,
                                 packet,
-                                has_water,
+                                has_fluids,
                                 containers,
                             })
                         })();

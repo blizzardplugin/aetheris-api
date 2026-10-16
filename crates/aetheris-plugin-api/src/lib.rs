@@ -71,6 +71,12 @@ impl PlayerHandle {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 #[repr(i32)]
 pub enum GameplayEventKind {
+    /// Explosão inteira antes de terreno, dano ou impulso.
+    Explosion = 12,
+    /// Inventário embarcado, com ou sem jogador.
+    VehicleInventory = 10,
+    /// Embarque, abertura ou desembarque validado.
+    VehicleInteract = 11,
     /// Mudança climática por mundo, antes da confirmação.
     WeatherChange = 9,
     /// Lote agrícola validado; sem ator fictício nas atualizações naturais.
@@ -103,6 +109,9 @@ impl GameplayEventKind {
             7 => Some(Self::WorldTransaction),
             8 => Some(Self::Agriculture),
             9 => Some(Self::WeatherChange),
+            10 => Some(Self::VehicleInventory),
+            11 => Some(Self::VehicleInteract),
+            12 => Some(Self::Explosion),
             _ => None,
         }
     }
@@ -111,6 +120,37 @@ impl GameplayEventKind {
 /// Snapshot somente leitura de uma decisão autoritativa; nenhum estado mutável é exportado.
 #[derive(Clone, Copy, Debug)]
 pub enum GameplayEvent<'a> {
+    /// Decisão global, inclusive explosões no ar sem alterações de blocos.
+    Explosion {
+        /// Mundo corrente, sem ambiguidade entre EIDs de mundos diferentes.
+        world: WorldHandle,
+        /// Centro finito no mundo corrente.
+        center: [f32; 3],
+        /// Intensidade TNT, limitada pelo host.
+        strength: f32,
+    },
+    /// Inventário real de um veículo.
+    VehicleInventory {
+        /// Mundo corrente, sem ambiguidade entre EIDs de mundos diferentes.
+        world: WorldHandle,
+        /// Ator opcional, ausente na automação.
+        player: Option<PlayerHandle>,
+        /// EID persistente do veículo.
+        entity: u64,
+        /// Diferenças somente leitura na área Container.
+        changes: &'a [InventoryChange],
+    },
+    /// Interação autoritativa antes de vincular jogador e veículo.
+    VehicleInteract {
+        /// Mundo corrente, sem ambiguidade entre EIDs de mundos diferentes.
+        world: WorldHandle,
+        /// Jogador atual.
+        player: PlayerHandle,
+        /// Veículo validado.
+        entity: u64,
+        /// 1=embarque, 2=inventário, 3=desembarque.
+        action: u8,
+    },
     /// Proposta de clima sem ator; o payload identifica o mundo.
     WeatherChange {
         /// Mundo da decisão corrente.
@@ -195,6 +235,9 @@ impl GameplayEvent<'_> {
     /// Discriminante estável recebido por on_event.
     pub fn kind(&self) -> GameplayEventKind {
         match self {
+            Self::Explosion { .. } => GameplayEventKind::Explosion,
+            Self::VehicleInventory { .. } => GameplayEventKind::VehicleInventory,
+            Self::VehicleInteract { .. } => GameplayEventKind::VehicleInteract,
             Self::WeatherChange { .. } => GameplayEventKind::WeatherChange,
             Self::Agriculture { .. } => GameplayEventKind::Agriculture,
             Self::WorldTransaction { .. } => GameplayEventKind::WorldTransaction,
@@ -215,13 +258,67 @@ impl GameplayEvent<'_> {
             | Self::Move { player, .. }
             | Self::Command { player, .. } => Some(*player),
             Self::InventoryTransaction { player, .. } => Some(*player),
-            Self::Agriculture { player, .. } => *player,
-            Self::WorldTransaction { .. } | Self::WeatherChange { .. } => None,
+            Self::Agriculture { player, .. } | Self::VehicleInventory { player, .. } => *player,
+            Self::VehicleInteract { player, .. } => Some(*player),
+            Self::WorldTransaction { .. } | Self::WeatherChange { .. } | Self::Explosion { .. } => {
+                None
+            }
         }
     }
     /// Valida na fronteira e serializa somente o snapshot, limitado a 256 bytes.
     pub fn payload(&self) -> Result<Vec<u8>, GameplayEventError> {
         match self {
+            Self::Explosion {
+                world,
+                center,
+                strength,
+            } => {
+                if center
+                    .iter()
+                    .any(|v| !v.is_finite() || v.abs() > 30_000_000.0)
+                    || !strength.is_finite()
+                    || !(0.1..=4.0).contains(strength)
+                {
+                    return Err(GameplayEventError);
+                }
+                let mut out = world.0.get().to_le_bytes().to_vec();
+                for v in center.iter().chain(std::iter::once(strength)) {
+                    out.extend(v.to_le_bytes());
+                }
+                Ok(out)
+            }
+            Self::VehicleInventory {
+                world,
+                entity,
+                changes,
+                ..
+            } => {
+                if *entity < 1u64 << 63
+                    || changes
+                        .iter()
+                        .any(|c| c.area != InventoryArea::Container || c.slot >= 27)
+                {
+                    return Err(GameplayEventError);
+                }
+                let mut out = world.0.get().to_le_bytes().to_vec();
+                out.extend(entity.to_le_bytes());
+                out.extend(inventory::payload(InventoryAction::Transfer, changes)?);
+                Ok(out)
+            }
+            Self::VehicleInteract {
+                world,
+                entity,
+                action,
+                ..
+            } => {
+                if *entity < 1u64 << 63 || !(1..=3).contains(action) {
+                    return Err(GameplayEventError);
+                }
+                let mut out = world.0.get().to_le_bytes().to_vec();
+                out.extend(entity.to_le_bytes());
+                out.push(*action);
+                Ok(out)
+            }
             Self::WeatherChange {
                 world,
                 before,
@@ -397,7 +494,7 @@ mod tests {
             GameplayEventKind::from_id(9),
             Some(GameplayEventKind::WeatherChange)
         );
-        assert!(GameplayEventKind::from_id(10).is_none());
+        assert!(GameplayEventKind::from_id(13).is_none());
         assert!(
             GameplayEvent::Chat {
                 player,

@@ -151,7 +151,7 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
                 return {"result":"PASS","container":"Docker default","generator":"flat","double_chest_conservative_transfer":"PASS","furnace_fuel_progress_smelt":"PASS","survival_restart_and_consumption":"PASS","survival_forged_creation_denied":"PASS","survival_hand_mining_timing":"PASS","compiled_sdk_new_actions_and_container_area":"PASS","graceful_shutdown":"PASS"}
             creative=next(p for p in client.records if p[:2]==b"\x2e\x79")
             assert struct.unpack_from('>H',creative,2)[0]==577
-            recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==141
+            recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==158
             if inventory_guard:
                 marker=len(client.records);propose(client,(264,23,0));barrier(client,(1,64,0),marker)
                 confirmed(client,(17,2,0));before=snapshot(client);assert craft(client,recipes[0])==before
@@ -171,7 +171,7 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
                 assert hashlib.sha256(b"".join(generated[pos] for pos in sorted(generated))).hexdigest()==LANDSCAPE_GOLDENS[kind]
                 client.close();client=None;docker("stop","--time","20",name)
                 assert docker("inspect","--format","{{.State.ExitCode}}",name)=="0"
-                return {"result":"PASS","container":"Docker default","generator":"landscape","fixture":kind,"chunks":25,"world_generation_golden":"PASS","recipes_announced":141,"graceful_shutdown":"PASS"}
+                return {"result":"PASS","container":"Docker default","generator":"landscape","fixture":kind,"chunks":25,"world_generation_golden":"PASS","recipes_announced":158,"graceful_shutdown":"PASS"}
             if generator!="flat":
                 assert standing_y==generated[(0,0)][81920]+1
                 assert hashlib.sha256(b"".join(generated[pos] for pos in sorted(generated))).hexdigest()==(LANDSCAPE_GOLDENS["spawn"] if generator=="landscape" else GOLDEN_COLUMNS[generator])

@@ -9,7 +9,15 @@ mod projectiles;
 #[cfg(test)]
 mod tests;
 pub(super) struct Dynamics {
+    pub block_updates: Vec<[i32; 3]>,
+    pub circuit_frame: Option<u64>,
+    pub circuit_advanced: BTreeSet<[i32; 3]>,
+    pub circuit_started: BTreeSet<[i32; 3]>,
+    pub fluid_random: Option<u64>,
     pub entities: BTreeMap<u64, StoredEntity>,
+    pub pistons: Vec<aetheris_storage::StoredPistonMotion>,
+    pub fluid_ticks: Vec<aetheris_storage::StoredFluidTick>,
+    pub circuits: BTreeMap<[i32; 3], aetheris_storage::StoredCircuit>,
     pub players: BTreeMap<aetheris_storage::InventoryKey, PlayerExtras>,
     pub dirty: bool,
     pub(super) next_id: u64,
@@ -18,6 +26,10 @@ pub(super) struct Dynamics {
     pub(super) weather: aetheris_storage::StoredWeather,
     pub(super) weather_last_tick: Option<u64>,
     pub(super) weather_flash: Option<crate::weather::Flash>,
+    pub(super) mechanism_tick: u64,
+    pub(super) piston_actions: u8,
+    pub(super) piston_last_tick: Option<u64>,
+    pub(super) blast_actions: u8,
 }
 impl Dynamics {
     pub fn load(state: SimulationSnapshot) -> Result<Self, String> {
@@ -30,7 +42,16 @@ impl Dynamics {
                 })
             })
             || state.entities.iter().any(|e| {
-                (e.item.id != 0 && !catalog::allowed(inventory::item(e.item))) || !supported(e.kind)
+                (e.item.id != 0 && !catalog::allowed(inventory::item(e.item)))
+                    || e.armor
+                        .iter()
+                        .any(|i| !catalog::allowed(inventory::item(*i)))
+                    || e.vehicle.as_ref().is_some_and(|v| {
+                        v.items
+                            .iter()
+                            .any(|i| !catalog::allowed(inventory::item(*i)))
+                    })
+                    || !supported(e.kind)
             })
         {
             return Err("entidades persistentes fora do catálogo/simulador".into());
@@ -43,7 +64,28 @@ impl Dynamics {
             .unwrap_or(1 << 63)
             .checked_add(1)
             .ok_or("EIDs esgotados")?;
+        let mut state = state;
+        for e in &mut state.entities {
+            if e.kind == 0 && e.health == 0 {
+                e.health = 5;
+            }
+            if e.vehicle.is_none() {
+                e.vehicle = aetheris_storage::VehicleState::new(e.kind);
+            }
+        }
         Ok(Self {
+            block_updates: state.block_updates,
+            circuit_frame: None,
+            circuit_advanced: BTreeSet::new(),
+            circuit_started: BTreeSet::new(),
+            fluid_random: state.fluid_random,
+            pistons: state.pistons,
+            fluid_ticks: state.fluid_ticks,
+            circuits: state
+                .circuits
+                .into_iter()
+                .map(|c| (c.position, c))
+                .collect(),
             entities: state.entities.into_iter().map(|e| (e.id, e)).collect(),
             players: state.players.into_iter().map(|p| (p.key, p)).collect(),
             dirty: false,
@@ -56,10 +98,19 @@ impl Dynamics {
             }),
             weather_last_tick: None,
             weather_flash: None,
+            mechanism_tick: u64::MAX,
+            piston_actions: 0,
+            piston_last_tick: None,
+            blast_actions: 0,
         })
     }
     pub fn snapshot(&self) -> SimulationSnapshot {
         SimulationSnapshot {
+            block_updates: self.block_updates.clone(),
+            fluid_random: self.fluid_random,
+            pistons: self.pistons.clone(),
+            fluid_ticks: self.fluid_ticks.clone(),
+            circuits: self.circuits.values().cloned().collect(),
             weather: Some(self.weather),
             time: self.time,
             entities: self.entities.values().cloned().collect(),
@@ -68,7 +119,9 @@ impl Dynamics {
     }
 }
 fn supported(kind: u8) -> bool {
-    kind == 0 || mobs::definition(kind).is_some() || matches!(kind, 69 | 80..=82 | 86)
+    kind == 0
+        || mobs::definition(kind).is_some()
+        || matches!(kind, 65 | 68 | 69 | 80..=82 | 84 | 86 | 90 | 94 | 96..=98)
 }
 fn position(p: [f32; 3]) -> Position {
     Position {
@@ -109,7 +162,7 @@ impl Game {
             kind,
             position: at,
             motion,
-            health: mobs::definition(kind).map_or(0, |d| d.health),
+            health: mobs::definition(kind).map_or(if kind == 0 { 5 } else { 0 }, |d| d.health),
             age: 0,
             item: inventory::stored(item),
             owner,
@@ -124,6 +177,8 @@ impl Game {
             fire_ticks: 0,
             flags: 0,
             animal: None,
+            armor: Default::default(),
+            vehicle: aetheris_storage::VehicleState::new(kind),
         };
         if !entity.valid()
             || !self.world.contains(ChunkPos::from_block(
@@ -180,7 +235,7 @@ impl Game {
             }
         }
     }
-    fn entity_free(&mut self, at: [f32; 3], width: f32, height: f32) -> bool {
+    pub(super) fn entity_free(&mut self, at: [f32; 3], width: f32, height: f32) -> bool {
         if at.iter().any(|v| !v.is_finite()) || at[1] < 0.0 || at[1] + height > 128.0 {
             return false;
         }
@@ -197,14 +252,7 @@ impl Game {
         for x in lo[0].floor() as i32..=hi[0].floor() as i32 {
             for z in lo[2].floor() as i32..=hi[2].floor() as i32 {
                 for y in lo[1].floor() as i32..=hi[1].floor() as i32 {
-                    let Ok(block) = self.world.block(x, y as u8, z) else {
-                        return false;
-                    };
-                    if aetheris_world::blocks::collides(
-                        block,
-                        [lo[0] - x as f32, lo[1] - y as f32, lo[2] - z as f32],
-                        [hi[0] - x as f32, hi[1] - y as f32, hi[2] - z as f32],
-                    ) {
+                    if self.world.collides_at([x, y, z], lo, hi) != Some(false) {
                         return false;
                     }
                 }
@@ -212,7 +260,12 @@ impl Game {
         }
         true
     }
-    fn integrate_entity(&mut self, e: &mut StoredEntity, width: f32, height: f32) -> bool {
+    pub(super) fn integrate_entity(
+        &mut self,
+        e: &mut StoredEntity,
+        width: f32,
+        height: f32,
+    ) -> bool {
         e.motion[1] = (e.motion[1] - 0.04).max(-1.5);
         let mut grounded = false;
         for axis in [1, 0, 2] {
@@ -277,10 +330,28 @@ impl Game {
                 if !self.send_checked(id, packet) {
                     self.pending_kicks.insert(id);
                 }
+                let armor = self.dynamics.entities[entity].armor.map(inventory::item);
+                if armor.iter().any(|i| i.id != 0)
+                    && !self.send_checked(id, game::armor_equipment(*entity, &armor))
+                {
+                    self.pending_kicks.insert(id);
+                }
+                if self.dynamics.entities[entity].kind == 90 {
+                    self.send_checked(
+                        id,
+                        game::boat_wood(*entity, self.dynamics.entities[entity].item.data as u8),
+                    );
+                }
                 if let Some(packet) = animals::metadata(&self.dynamics.entities[entity])
                     && !self.send_checked(id, packet)
                 {
                     self.pending_kicks.insert(id);
+                }
+            }
+            // Links must follow all AddEntity packets, including a restored mob passenger.
+            if old != wanted {
+                for entity in &wanted {
+                    self.sync_vehicle_links(id, *entity);
                 }
             }
             self.players
@@ -289,7 +360,7 @@ impl Game {
                 .seen_entities = wanted;
         }
     }
-    fn entity_packet(&mut self, entity: u64, packet: Vec<u8>) {
+    pub(super) fn entity_packet(&mut self, entity: u64, packet: Vec<u8>) {
         let clients: Vec<_> = self
             .players
             .iter()
@@ -303,6 +374,25 @@ impl Game {
         }
     }
     pub(crate) fn remove_world_entity(&mut self, id: u64) {
+        self.detach_vehicle(id);
+        let carriers: Vec<_> = self
+            .dynamics
+            .entities
+            .values()
+            .filter(|e| e.vehicle.as_ref().is_some_and(|v| v.passenger == Some(id)))
+            .map(|e| e.id)
+            .collect();
+        for carrier in carriers {
+            self.dynamics
+                .entities
+                .get_mut(&carrier)
+                .unwrap()
+                .vehicle
+                .as_mut()
+                .unwrap()
+                .passenger = None;
+            self.entity_packet(carrier, game::entity_link(carrier, id, 0));
+        }
         self.dynamics.entities.remove(&id);
         self.dynamics.dirty = true;
         self.entity_packet(id, game::remove_entity(id));
@@ -314,7 +404,7 @@ impl Game {
         let Some(e) = self.dynamics.entities.get(&id).cloned() else {
             return;
         };
-        if !matches!(e.kind, 0 | 69) || e.delay > 0 {
+        if !(matches!(e.kind, 0 | 69) || (e.kind == 80 && e.flags & 3 == 2)) || e.delay > 0 {
             return;
         }
         let players: Vec<_> = self
@@ -484,6 +574,12 @@ impl Game {
         self.dynamics
             .fall_peaks
             .retain(|id, _| self.dynamics.entities.contains_key(id));
+        let mut mounted: BTreeSet<_> = self
+            .dynamics
+            .entities
+            .values()
+            .filter_map(|e| e.vehicle.as_ref().and_then(|v| v.passenger))
+            .collect();
         let ids: Vec<_> = self.dynamics.entities.keys().copied().collect();
         for id in ids {
             let Some(mut e) = self.dynamics.entities.get(&id).cloned() else {
@@ -501,7 +597,15 @@ impl Game {
             e.hurt_ticks = e.hurt_ticks.saturating_sub(1);
             if matches!(e.kind, 0 | 69) {
                 self.integrate_entity(&mut e, 0.25, 0.25);
-                if e.age >= 6000 || e.position[1] < 0.0 {
+                if e.age >= 6000
+                    || e.position[1] < 0.0
+                    || (e.kind == 0 && !self.item_environment(&mut e))
+                {
+                    self.remove_world_entity(id);
+                    continue;
+                }
+            } else if matches!(e.kind, 65 | 84 | 90 | 96..=98) {
+                if !self.rs_step_mechanism_entity(&mut e) {
                     self.remove_world_entity(id);
                     continue;
                 }
@@ -513,7 +617,7 @@ impl Game {
                     continue;
                 }
                 self.mob_effect_tick(&mut e);
-                if e.health > 0 {
+                if e.health > 0 && !mounted.contains(&e.id) {
                     self.step_mob(&mut e);
                     let def = mobs::definition(e.kind).expect("mob validado");
                     if !def.flying {
@@ -555,14 +659,56 @@ impl Game {
                 self.dynamics.entities.insert(id, e.clone());
                 self.dynamics.dirty = true;
             }
+            if let Some(passenger) = e.vehicle.as_ref().and_then(|v| v.passenger) {
+                mounted.insert(passenger);
+            }
+            if e.vehicle.is_some() {
+                self.sync_vehicle_occupants(&e);
+            }
+            if e.vehicle.as_ref().map(|v| &v.items) != before.vehicle.as_ref().map(|v| &v.items) {
+                self.notify_vehicle(id);
+            }
             if e.position != before.position {
-                self.entity_packet(id, game::move_entity(id, position(e.position), 0.0));
+                self.entity_packet(
+                    id,
+                    game::move_entity(
+                        id,
+                        position(e.position),
+                        e.vehicle.as_ref().map_or(0.0, |v| v.yaw),
+                    ),
+                );
             }
             self.pickup_entity(id);
         }
         self.merge_items();
         self.natural_spawning();
         self.sync_entities();
+    }
+    fn item_environment(&mut self, e: &mut StoredEntity) -> bool {
+        let medium = self.world.medium_contact(e.position, 0.25, 0.25);
+        if medium.water {
+            e.fire_ticks = 0;
+        }
+        if medium.lava || medium.fire {
+            e.fire_ticks = if medium.lava { 300 } else { 160 };
+        }
+        e.fire_ticks = e.fire_ticks.saturating_sub(1);
+        if e.fire_ticks > 0 && self.tick.is_multiple_of(if medium.lava { 10 } else { 20 }) {
+            let mut event = EntityDamageEvent {
+                entity: e.id,
+                amount: if medium.lava { 4 } else { 1 },
+                cause: DamageCause::Fire,
+                cancelled: false,
+            };
+            let report = self.events.damage.dispatch(&mut event);
+            event.cancelled |= !report.failures.is_empty();
+            self.report(report);
+            if !event.cancelled {
+                e.health = e.health.max(1).saturating_sub(event.amount);
+                return e.health > 0;
+            }
+        }
+        true
     }
     fn merge_items(&mut self) {
         if !self.tick.is_multiple_of(20) {
@@ -615,5 +761,20 @@ impl Game {
             }
             buckets.insert(cell, id);
         }
+    }
+}
+
+impl Game {
+    pub(super) fn redstone_entity_dimensions(&self, e: &StoredEntity) -> (f32, f32) {
+        animals::dimensions(e).unwrap_or({
+            if matches!(e.kind, 84 | 90 | 96..=98) {
+                (0.98, 0.6)
+            } else {
+                (0.25, 0.25)
+            }
+        })
+    }
+    pub(super) fn redstone_mob_dimensions(&self, kind: u8) -> Option<(f32, f32)> {
+        mobs::definition(kind).map(|d| (d.width, d.height))
     }
 }

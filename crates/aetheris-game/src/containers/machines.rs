@@ -106,10 +106,7 @@ pub(super) fn brew(bottle: ItemStack, ingredient: ItemStack) -> Option<ItemStack
     })
 }
 impl Game {
-    pub(in crate::containers) fn world_inventory_allowed(
-        &mut self,
-        changes: &[WorldInventoryChange],
-    ) -> bool {
+    pub(crate) fn world_inventory_allowed(&mut self, changes: &[WorldInventoryChange]) -> bool {
         let event = GameplayEvent::WorldTransaction { changes };
         if event.payload().is_err() {
             return false;
@@ -123,7 +120,7 @@ impl Game {
         self.report(report);
         !self.wasm_cancelled(&event, native.cancelled)
     }
-    pub(in crate::containers) fn commit_machine_items(
+    pub(crate) fn commit_machine_items(
         &mut self,
         proposals: &[([i32; 3], Vec<aetheris_storage::StoredItem>)],
     ) -> bool {
@@ -159,32 +156,23 @@ impl Game {
         true
     }
     fn powered(&mut self, position: [i32; 3]) -> bool {
-        let [x, y, z] = position;
-        [
-            (-1, 0, 0),
-            (1, 0, 0),
-            (0, -1, 0),
-            (0, 1, 0),
-            (0, 0, -1),
-            (0, 0, 1),
-        ]
-        .into_iter()
-        .any(|(dx, dy, dz)| {
-            let ny = y + dy;
-            (0..128).contains(&ny)
-                && self
-                    .world
-                    .block(x + dx, ny as u8, z + dz)
-                    .is_ok_and(|b| b.id == 152 || (b.id == 69 && b.data & 8 != 0))
-        })
+        self.redstone_power(position).is_some_and(|v| v > 0)
     }
-    fn move_machine_one(&mut self, source: [i32; 3], target: [i32; 3], pull: bool) -> bool {
-        let Some(a) = self.container_at(source).cloned() else {
+    fn move_machine_one(
+        &mut self,
+        source: [i32; 3],
+        target: [i32; 3],
+        pull: bool,
+        source_slot: Option<usize>,
+    ) -> bool {
+        if self.piston_motion_busy(source) || self.piston_motion_busy(target) {
             return false;
-        };
-        let Some(b) = self.container_at(target).cloned() else {
-            return false;
-        };
+        }
+        if self.container_at(source).is_none() || self.container_at(target).is_none() {
+            return self.move_cart_machine_one(source, target, source_slot);
+        }
+        let a = self.container_at(source).unwrap().clone();
+        let b = self.container_at(target).unwrap().clone();
         if source == target
             || matches!(a.kind, ContainerKind::Anvil | ContainerKind::Enchanting)
             || matches!(b.kind, ContainerKind::Anvil | ContainerKind::Enchanting)
@@ -192,7 +180,10 @@ impl Game {
             return false;
         }
         for (from, stored) in a.items.iter().copied().enumerate() {
-            if stored.id == 0 || (a.kind == ContainerKind::Furnace && from != 2) {
+            if source_slot.is_some_and(|slot| slot != from)
+                || stored.id == 0
+                || (a.kind == ContainerKind::Furnace && from != 2)
+            {
                 continue;
             }
             for to in 0..b.items.len() {
@@ -255,8 +246,8 @@ impl Game {
             5 => (1, 0, 0),
             _ => (0, -1, 0),
         };
-        let mut moved = self.move_machine_one(position, [x + dx, y + dy, z + dz], false);
-        moved |= self.move_machine_one([x, y + 1, z], position, true);
+        let mut moved = self.move_machine_one(position, [x + dx, y + dy, z + dz], false, None);
+        moved |= self.move_machine_one([x, y + 1, z], position, true, None);
         if !moved
             && self
                 .world
@@ -353,15 +344,17 @@ impl Game {
     }
     /// Aciona dispenser/dropper como uma borda de sinal, reutilizável por hosts de redstone.
     pub fn activate_dispenser(&mut self, position: [i32; 3]) -> bool {
+        if self.piston_motion_busy(position) {
+            return false;
+        }
         let Some(c) = self.container_at(position).cloned() else {
             return false;
         };
         if !matches!(c.kind, ContainerKind::Dispenser | ContainerKind::Dropper) {
             return false;
         }
-        let Some(slot) = (0..9)
-            .map(|i| (i + usize::from(c.cook)) % 9)
-            .find(|i| c.items[*i].id != 0)
+        let nonempty: Vec<_> = (0..9).filter(|i| c.items[*i].id != 0).collect();
+        let Some(&slot) = nonempty.get((random::next() % nonempty.len().max(1) as u64) as usize)
         else {
             return false;
         };
@@ -376,8 +369,13 @@ impl Game {
             _ => (1, 0, 0),
         };
         let target = [x + dx, y + dy, z + dz];
-        if self.container_at(target).is_some() {
-            return self.move_machine_one(position, target, false);
+        if c.kind == ContainerKind::Dropper
+            && (self.container_at(target).is_some() || self.cart_inventory_at(target).is_some())
+        {
+            return self.move_machine_one(position, target, false, Some(slot));
+        }
+        if let Some(result) = self.special_dispense(position, slot, target, [dx, dy, dz]) {
+            return result;
         }
         if self.dynamics.entities.len() >= aetheris_storage::MAX_ENTITIES {
             return false;
@@ -442,49 +440,6 @@ impl Game {
             false
         }
     }
-    pub(crate) fn toggle_lever(&mut self, id: ConnectionId, position: [i32; 3]) -> bool {
-        let [x, y, z] = position;
-        if !(1..128).contains(&y) {
-            return false;
-        }
-        let Ok(block) = self.world.block(x, y as u8, z) else {
-            return false;
-        };
-        if block.id != 69 {
-            return false;
-        }
-        if !self.action_allowed(id, x, y as u8, z) {
-            return true;
-        }
-        let mut event = BlockPlaceEvent {
-            block: 69,
-            player: id.0,
-            position,
-            cancelled: false,
-        };
-        let report = self.events.block_place.dispatch(&mut event);
-        event.cancelled |= !report.failures.is_empty();
-        self.report(report);
-        if self.wasm_cancelled(
-            &GameplayEvent::BlockPlace {
-                player: PlayerHandle::new(id.0).expect("conexão válida"),
-                position,
-                block: 69,
-            },
-            event.cancelled,
-        ) {
-            return true;
-        }
-        let updated = Block {
-            id: 69,
-            data: block.data ^ 8,
-        };
-        if self.world.set_block(x, y as u8, z, updated).is_ok() {
-            self.wire.remove(&ChunkPos::from_block(x, z));
-            self.publish_block(x, y as u8, z, updated, None);
-        }
-        true
-    }
     pub(in crate::containers) fn tick_machines(&mut self) {
         let mut positions: Vec<_> = self
             .containers
@@ -507,6 +462,9 @@ impl Game {
             positions.rotate_left(split);
         }
         for position in positions.into_iter().take(64) {
+            if self.piston_motion_busy(position) {
+                continue;
+            }
             self.machine_cursor = Some(position);
             if !self
                 .world
@@ -517,6 +475,13 @@ impl Game {
             let Some(kind) = self.container_at(position).map(|c| c.kind) else {
                 continue;
             };
+            if matches!(
+                kind,
+                ContainerKind::Hopper | ContainerKind::Dispenser | ContainerKind::Dropper
+            ) && self.redstone_power(position).is_none()
+            {
+                continue;
+            }
             match kind {
                 ContainerKind::Hopper => self.hopper(position),
                 ContainerKind::Brewing => self.brewing(position),
@@ -527,8 +492,17 @@ impl Game {
                         .expect("recipiente existe")
                         .burn_total
                         != 0;
-                    if powered && !previous {
-                        self.activate_dispenser(position);
+                    let remaining = self.container_at(position).expect("recipiente existe").burn;
+                    if remaining > 0 {
+                        self.container_at_mut(position).unwrap().burn = remaining - 1;
+                        self.touch_container(position);
+                        if remaining == 1 {
+                            self.activate_dispenser(position);
+                        }
+                    }
+                    if powered && !previous && remaining == 0 {
+                        self.container_at_mut(position).unwrap().burn = 4;
+                        self.touch_container(position);
                     }
                     if powered != previous {
                         self.container_at_mut(position)
@@ -540,5 +514,156 @@ impl Game {
                 _ => {}
             }
         }
+    }
+}
+
+impl Game {
+    pub(crate) fn cart_inventory_at(&self, p: [i32; 3]) -> Option<u64> {
+        self.dynamics
+            .entities
+            .values()
+            .find(|e| {
+                e.vehicle.as_ref().is_some_and(|v| !v.items.is_empty())
+                    && (e.position[0] - p[0] as f32 - 0.5).abs() < 0.6
+                    && (e.position[2] - p[2] as f32 - 0.5).abs() < 0.6
+                    && e.position[1] >= p[1] as f32 - 0.1
+                    && e.position[1] < p[1] as f32 + 1.0
+            })
+            .map(|e| e.id)
+    }
+    fn move_cart_machine_one(
+        &mut self,
+        source: [i32; 3],
+        target: [i32; 3],
+        source_slot: Option<usize>,
+    ) -> bool {
+        if source == target || self.piston_motion_busy(source) || self.piston_motion_busy(target) {
+            return false;
+        }
+        let a = self.container_at(source).cloned();
+        let b = self.container_at(target).cloned();
+        let ac = if a.is_none() {
+            self.cart_inventory_at(source)
+        } else {
+            None
+        };
+        let bc = if b.is_none() {
+            self.cart_inventory_at(target)
+        } else {
+            None
+        };
+        if (a.is_none() && ac.is_none())
+            || (b.is_none() && bc.is_none())
+            || (ac.is_some() && ac == bc)
+        {
+            return false;
+        }
+        if a.as_ref()
+            .is_some_and(|c| matches!(c.kind, ContainerKind::Anvil | ContainerKind::Enchanting))
+            || b.as_ref()
+                .is_some_and(|c| matches!(c.kind, ContainerKind::Anvil | ContainerKind::Enchanting))
+        {
+            return false;
+        }
+        let ai = a.as_ref().map(|a| a.items.clone()).unwrap_or_else(|| {
+            self.dynamics.entities[&ac.unwrap()]
+                .vehicle
+                .as_ref()
+                .unwrap()
+                .items
+                .clone()
+        });
+        let bi = b.as_ref().map(|b| b.items.clone()).unwrap_or_else(|| {
+            self.dynamics.entities[&bc.unwrap()]
+                .vehicle
+                .as_ref()
+                .unwrap()
+                .items
+                .clone()
+        });
+        for (from, it) in ai.iter().copied().enumerate() {
+            if it.id == 0
+                || source_slot.is_some_and(|s| s != from)
+                || a.as_ref()
+                    .is_some_and(|a| a.kind == ContainerKind::Furnace && from != 2)
+            {
+                continue;
+            }
+            let one = ItemStack {
+                count: 1,
+                ..inventory::item(it)
+            };
+            for (to, old) in bi.iter().copied().map(inventory::item).enumerate() {
+                if b.as_ref().is_some_and(|b| {
+                    !accepts(b.kind, to, one, old)
+                        || (b.kind == ContainerKind::Furnace
+                            && (to == 2
+                                || (to == 0 && furnace::smelt(one).is_none())
+                                || (to == 1 && furnace::fuel(one).is_none())))
+                }) {
+                    continue;
+                }
+                if old.id != 0
+                    && (old.identity() != one.identity() || old.count >= catalog::max_stack(one.id))
+                {
+                    continue;
+                }
+                let mut next_a = ai.clone();
+                let mut next_b = bi.clone();
+                next_a[from].count -= 1;
+                if next_a[from].count == 0 {
+                    next_a[from] = Default::default();
+                }
+                next_b[to] = inventory::stored(ItemStack {
+                    count: old.count + 1,
+                    ..one
+                });
+                if ac.is_some_and(|id| !self.authorize_vehicle_inventory(None, id, &ai, &next_a))
+                    || bc
+                        .is_some_and(|id| !self.authorize_vehicle_inventory(None, id, &bi, &next_b))
+                {
+                    return false;
+                }
+                let mut diffs = Vec::new();
+                for (p, c, old, next, slot) in [
+                    (source, &a, &ai, &next_a, from),
+                    (target, &b, &bi, &next_b, to),
+                ] {
+                    if c.is_some() {
+                        diffs.push(WorldInventoryChange {
+                            position: p,
+                            slot: slot as u8,
+                            before: transactions::item(inventory::item(old[slot])),
+                            after: transactions::item(inventory::item(next[slot])),
+                        });
+                    }
+                }
+                if !diffs.is_empty() && !self.world_inventory_allowed(&diffs) {
+                    return false;
+                }
+                // No fallible operation follows the joint authorization.
+                for (p, c, cart, next) in [(source, &a, ac, next_a), (target, &b, bc, next_b)] {
+                    if c.is_some() {
+                        self.container_at_mut(p).unwrap().items = next;
+                        self.touch_container(p);
+                        self.notify_container(p);
+                    } else {
+                        let id = cart.unwrap();
+                        self.dynamics
+                            .entities
+                            .get_mut(&id)
+                            .unwrap()
+                            .vehicle
+                            .as_mut()
+                            .unwrap()
+                            .items = next;
+                        self.dynamics.dirty = true;
+                        self.notify_vehicle(id);
+                    }
+                }
+                return true;
+            }
+        }
+        false
     }
 }

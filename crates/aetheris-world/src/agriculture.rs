@@ -26,14 +26,15 @@ pub(super) fn index_chunk(chunk: &Chunk) -> Box<[u64; 512]> {
 impl World {
     /// Varredura circular do índice: no máximo limit células, sem carregar chunks ou duplicar células.
     pub fn agriculture_cells(&mut self, limit: usize) -> Vec<[i32; 3]> {
-        self.indexed_cells(limit, false)
+        self.indexed_cells(limit, 0)
     }
-    pub(super) fn indexed_cells(&mut self, limit: usize, winter: bool) -> Vec<[i32; 3]> {
+    pub(super) fn indexed_cells(&mut self, limit: usize, kind: u8) -> Vec<[i32; 3]> {
         let mut result = Vec::new();
-        let cursor = if winter {
-            self.winter_cursor
-        } else {
-            self.farm_cursor
+        let cursor = match kind {
+            1 => self.winter_cursor,
+            2 => self.redstone_cursor,
+            3 => self.wire_cursor,
+            _ => self.farm_cursor,
         };
         let positions: Vec<_> = self.chunks.keys().copied().collect();
         for pass in 0..2 {
@@ -46,10 +47,10 @@ impl World {
                 {
                     continue;
                 }
-                let bits = if winter {
-                    &self.chunks[&pos].winter
-                } else {
-                    &self.chunks[&pos].farm
+                let bits = match kind {
+                    1 => &self.chunks[&pos].winter,
+                    2 | 3 => &self.chunks[&pos].redstone,
+                    _ => &self.chunks[&pos].farm,
                 };
                 for (word, &bits) in bits.iter().enumerate() {
                     let mut bits = bits;
@@ -72,6 +73,9 @@ impl World {
                         let bit = bits.trailing_zeros() as usize;
                         bits &= bits - 1;
                         let i = word * 64 + bit;
+                        if kind == 3 && self.chunks[&pos].chunk.bytes[i] != 55 {
+                            continue;
+                        }
                         let key = (pos, i);
                         let after = cursor.is_none_or(|c| key > c);
                         if after != (pass == 0) {
@@ -84,10 +88,11 @@ impl World {
                         let z = i64::from(pos.z) * 16 + ((i >> 7) & 15) as i64;
                         if let (Ok(x), Ok(z)) = (i32::try_from(x), i32::try_from(z)) {
                             result.push([x, (i & 127) as i32, z]);
-                            if winter {
-                                self.winter_cursor = Some(key);
-                            } else {
-                                self.farm_cursor = Some(key);
+                            match kind {
+                                1 => self.winter_cursor = Some(key),
+                                2 => self.redstone_cursor = Some(key),
+                                3 => self.wire_cursor = Some(key),
+                                _ => self.farm_cursor = Some(key),
                             }
                         }
                     }
@@ -202,7 +207,22 @@ pub fn offset(p: [i32; 3], d: [i32; 3]) -> Option<[i32; 3]> {
 impl World {
     /// Aplica lote pequeno somente após validar todos os blocos/revisões, sem commit parcial.
     pub fn apply_blocks(&mut self, changes: &[([i32; 3], Block, Block)]) -> Result<(), WorldError> {
-        if changes.is_empty() || changes.len() > 128 {
+        self.apply_checked_blocks(changes, 128)
+    }
+    /// Atomic bounded terrain plan; hosts must authorize every public event batch first.
+    /// Standard TNT ray geometry fits this bound; the ABI batch remains 128 cells.
+    pub fn apply_bulk_blocks(
+        &mut self,
+        changes: &[([i32; 3], Block, Block)],
+    ) -> Result<(), WorldError> {
+        self.apply_checked_blocks(changes, 4096)
+    }
+    fn apply_checked_blocks(
+        &mut self,
+        changes: &[([i32; 3], Block, Block)],
+        limit: usize,
+    ) -> Result<(), WorldError> {
+        if changes.is_empty() || changes.len() > limit {
             return Err(WorldError::Capacity);
         }
         let mut counts = BTreeMap::<ChunkPos, u64>::new();

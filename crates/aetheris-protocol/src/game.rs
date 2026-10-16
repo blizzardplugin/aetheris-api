@@ -7,8 +7,9 @@ pub use entities::*;
 mod containers;
 mod crafting;
 pub use containers::{
-    block_entity, block_entity_named, chest_lid, container_content, container_data, container_open,
-    entity_event, food, health, respawn,
+    block_entity, block_entity_named, block_event, chest_lid, container_content, container_data,
+    container_open, entity_container_open, entity_event, food, health, moving_block, piston_arm,
+    piston_arm_motion, respawn,
 };
 pub use crafting::{CraftingEvent, CraftingRecipe, crafting_data};
 

@@ -135,3 +135,11 @@ O evento Agriculture preserva kinds 1..7 e as ações de inventário existentes.
 ## Atualizações de superfície no lote kind 8
 
 Causas aditivas 10 Snow, 11 Freeze e 12 Melt compartilham o payload e o veto do lote Agriculture. Support=7 e Wash=9 também se aplicam à neve. Ator natural continua zero; colocação manual tem ator e passa por BlockPlace/InventoryTransaction. IDs de eventos e causas anteriores são preservados. O SDK atual aceita causas 1..12; plugins com decoder antigo estrito precisam atualização para processar as novas causas. Consulte [SNOW_AND_BIOMES.md](../gameplay/SNOW_AND_BIOMES.md).
+
+### Redstone (extensão aditiva do lote kind 8)
+
+Causas 13=Redstone, 14=Piston e 15=Dispense acrescentadas, preservando 1..12. O mesmo lote de até 128 alterações protege circuitos, movimento atômico e ações especiais; ator zero identifica ambiente. Interações conservam o ator jogador. A saída analógica de comparador pode mudar com o mesmo ID/metadata ligado: nesse caso o lote contém o estado de bloco observado antes/depois e continua cancelável. Mudanças de contêineres usam kind 7 em lotes de até 16 slots, **todos autorizados antes de aplicar terreno/slots**. SDKs estritos devem atualizar o decoder. Não há nova capability de mutação arbitrária; [contrato completo](../gameplay/REDSTONE.md).
+
+## Veículos e explosões — extensão local aditiva
+
+Kinds 10=VehicleInventory, 11=VehicleInteract e 12=Explosion usam os payloads e atores descritos em [MECHANICS_CONTINUATION.md](../gameplay/MECHANICS_CONTINUATION.md#api-e-persistência). Todos incluem handle do mundo. Kind 10 prefixa mundo/EID à transação existente, origem Transfer, somente área Container e slots 0..26. Kind 11 tem 17 bytes; kind 12, 24. Nenhum concede setter, privilégio de console ou novo import. Falha ou veto impede a decisão correspondente. As causas do lote kind 8 acrescentam 16=Explosion, 17=Lava, 18=Fire; inventário kind 6 acrescenta origem 13=Vehicle.

@@ -38,14 +38,22 @@ impl Event for WeatherChangeEvent {
 }
 /// Tipo de interação com animal decidido pelo host, sem confiar em item do pacote.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AnimalInteraction {
+pub enum EntityInteraction {
     /// Alimento para crescimento/reprodução.
     Feed,
     /// Balde de leite de vaca ou coguvaca adulta.
     Milk,
     /// Ensopado coletado com tigela em coguvaca adulta.
     Stew,
+    /// Embarque em veículo.
+    Ride,
+    /// Abertura de inventário embarcado.
+    OpenVehicle,
+    /// Desembarque voluntário.
+    LeaveVehicle,
 }
+/// Nome legado preservado para plugins nativos existentes.
+pub type AnimalInteraction = EntityInteraction;
 /// Interação antes de alterar animal/inventário; só o cancelamento modifica a decisão.
 #[derive(Debug)]
 pub struct EntityInteractEvent {
@@ -74,6 +82,25 @@ pub struct EntityBreedEvent {
     pub cancelled: bool,
 }
 impl Event for EntityBreedEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
+/// Inventário embarcado antes de qualquer alteração de slots.
+#[derive(Debug)]
+pub struct VehicleInventoryEvent {
+    /// Handle opaco do mundo corrente.
+    pub world: u64,
+    /// Jogador, ausente em mecanismos automáticos.
+    pub player: Option<u64>,
+    /// EID real do veículo.
+    pub entity: u64,
+    /// Diferenças verificadas, sem setters guest.
+    pub changes: Vec<aetheris_plugin_api::InventoryChange>,
+    /// Impede toda a transferência.
+    pub cancelled: bool,
+}
+impl Event for VehicleInventoryEvent {
     fn cancelled(&self) -> bool {
         self.cancelled
     }
@@ -149,6 +176,8 @@ pub enum DamageCause {
         /// EID do lançador, zero para ambiente.
         attacker: u64,
     },
+    /// Explosão autoritativa de TNT/mecanismo.
+    Explosion,
     /// Contato com fogo ou lava.
     Fire,
     /// Ataque melee validado; o handle identifica o agressor na conexão corrente.
@@ -479,6 +508,24 @@ impl BlockUpdateEvent {
     }
 }
 impl Event for BlockUpdateEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
+
+/// Explosão global antes de qualquer efeito, inclusive quando só existe ar.
+#[derive(Debug)]
+pub struct ExplosionEvent {
+    /// Handle opaco do mundo corrente.
+    pub world: u64,
+    /// Centro autoritativo.
+    pub center: [f32; 3],
+    /// Intensidade autoritativa; alterações de listeners não ampliam a explosão.
+    pub strength: f32,
+    /// Cancela terreno, itens, dano e impulso conjuntamente.
+    pub cancelled: bool,
+}
+impl Event for ExplosionEvent {
     fn cancelled(&self) -> bool {
         self.cancelled
     }

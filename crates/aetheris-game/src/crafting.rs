@@ -293,6 +293,89 @@ pub(super) fn recipes() -> Vec<CraftingRecipe> {
         );
         add(3, 2, vec![m, air, m, m, air, m], stack(first + 3, 1, 0));
     }
+    // Redstone MCPE 0.15: additions do not renumber existing recipe UUIDs.
+    let stone = stack(1, 1, 0);
+    let dust = stack(331, 1, 0);
+    let torch = stack(76, 1, 0);
+    let iron = stack(265, 1, 0);
+    let plank = stack(5, 1, 0);
+    add(1, 2, vec![dust, stick], torch);
+    add(1, 2, vec![stick, cobble], stack(69, 1, 0));
+    add(1, 1, vec![stone], stack(77, 1, 0));
+    add(1, 1, vec![plank], stack(143, 1, 0));
+    for (material, plate) in [
+        (stone, 70),
+        (plank, 72),
+        (iron, 148),
+        (stack(266, 1, 0), 147),
+    ] {
+        add(2, 1, vec![material; 2], stack(plate, 1, 0));
+    }
+    add(
+        3,
+        2,
+        vec![torch, dust, torch, stone, stone, stone],
+        stack(356, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![
+            air,
+            torch,
+            air,
+            torch,
+            stack(406, 1, 0),
+            torch,
+            stone,
+            stone,
+            stone,
+        ],
+        stack(404, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![
+            plank, plank, plank, cobble, iron, cobble, cobble, dust, cobble,
+        ],
+        stack(33, 1, 0),
+    );
+    add(
+        1,
+        2,
+        vec![stack(341, 1, 0), stack(33, 1, 0)],
+        stack(29, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![air, dust, air, dust, stack(89, 1, 0), dust, air, dust, air],
+        stack(123, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![stack(20, 1, 0); 3]
+            .into_iter()
+            .chain(vec![stack(406, 1, 0); 3])
+            .chain(vec![stack(158, 1, 0); 3])
+            .collect(),
+        stack(151, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![plank, plank, plank, plank, dust, plank, plank, plank, plank],
+        stack(25, 1, 0),
+    );
+    add(1, 3, vec![iron, stick, plank], stack(131, 2, 0));
+    add(
+        2,
+        1,
+        vec![stack(54, 1, 0), stack(131, 1, 0)],
+        stack(146, 1, 0),
+    );
     result
 }
 fn tool_patterns(m: ItemStack, ids: [u16; 5]) -> Vec<(u8, u8, Vec<ItemStack>, u16)> {

@@ -143,7 +143,7 @@ impl World {
     }
     /// Neve/gelo residentes, inclusive sob telhados; índice separado não atrasa cultivos.
     pub fn winter_cells(&mut self, limit: usize) -> Vec<[i32; 3]> {
-        self.indexed_cells(limit, true)
+        self.indexed_cells(limit, 1)
     }
     /// Visita circular de colunas de superfície, no máximo limit, sem chunks de vizinhos.
     pub fn surface_columns(&mut self, limit: usize) -> Vec<[i32; 3]> {

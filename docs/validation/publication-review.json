@@ -1,0 +1,42 @@
+{
+  "observed_at_utc": "2026-10-16T20:47:40.753041+00:00",
+  "state": "verified-for-publication",
+  "repository": "blizzardplugin/aetheris-api",
+  "target_branch": "main",
+  "remote_base_commit": "d90a09cde7642c8b5c301ab9024bbb85023eda1c",
+  "textual_conflicts": [],
+  "functional_reconciliation_changes": [],
+  "validated_delivery_source_files": 399,
+  "validated_delivery_hashes_and_modes_match_before_publication_note": true,
+  "validated_delivery_manifest_sha256": "aa59d53492dcb027944658c5f5be16c87c32d80d46e6dd61c612f183fd99ad71",
+  "existing_validation": "legacy-physics.json",
+  "publication_checks": {
+    "format": "PASS",
+    "generated_compatibility": "PASS",
+    "protocol_tests": "PASS",
+    "sdk_parser_tests": "PASS",
+    "redstone_udp": "PASS",
+    "mechanics_udp": "PASS",
+    "protocol_test_count": 38,
+    "sdk_parser_test_count": 11
+  },
+  "push_strategy": "normal fast-forward; never force; recheck main immediately before push",
+  "unpublished_other_environment_changes": "not available for comparison",
+  "original_checkout": "preserved",
+  "limitations": [
+    "Retail iPhone visual behavior not verified",
+    "Binary-identical vanilla parity not certified"
+  ],
+  "review_log_sha256": {
+    "protocol-tests.log": "3ac2a41d8cb62871620865052918d690131a8c82c5fa231808294c97583cc602",
+    "sdk-tests.log": "c766dd40c885ef5836bb071649cfbb585dfeba188266f55e3f9179c568523071",
+    "redstone-udp.log": "2bc1e37efb9542b04cf57c7ec2c74f4cef6da27b74830131064f0046f3b29cf5",
+    "mechanics-udp.log": "02efd4d097eeab26d9492dbc5d86e1d6488e006296ff731fb84ab43d3701ca39"
+  },
+  "integrity": {
+    "original_protected_files": 277,
+    "original_changed": [],
+    "validated_delivery_source_files": 399,
+    "validated_delivery_changed": []
+  }
+}

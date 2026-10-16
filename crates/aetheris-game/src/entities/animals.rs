@@ -99,6 +99,9 @@ impl Game {
                 enchantments: [0; 25],
             }),
             AnimalInteraction::Feed => None,
+            AnimalInteraction::Ride
+            | AnimalInteraction::OpenVehicle
+            | AnimalInteraction::LeaveVehicle => return,
         };
         if let Some(item) = result
             && !containers::insert(&mut next, item)

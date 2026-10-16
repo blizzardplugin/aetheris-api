@@ -24,3 +24,7 @@ Agricultura: `EventKind::Agriculture` (8), ator zero para atualizações naturai
 Clima: `EventManager::subscribe(EventKind::WeatherChange, priority)` usa o evento kind 9 com ator zero; `weather::WeatherChange::parse` valida os 15 bytes de mundo/estados/causa/duração. Consulte [WEATHER.md](../../docs/gameplay/WEATHER.md).
 
 O decoder Agriculture também reconhece Snow=10, Freeze=11 e Melt=12 no evento kind 8. Causas anteriores mantêm IDs. Neve natural não usa ator jogador fictício. Contrato em [SNOW_AND_BIOMES.md](../../docs/gameplay/SNOW_AND_BIOMES.md).
+
+Redstone reutiliza o lote `agriculture::Agriculture` kind 8 com causas aditivas 13/14/15 (circuito/pistão/dispenser), ator zero para ambiente e máximo 128 alterações. Eventos de slots kind 7 precedem qualquer movimento físico. Decoders anteriores limitados a 1..12 precisam atualização; formatos/causas anteriores são preservados. Veja [REDSTONE.md](../../docs/gameplay/REDSTONE.md).
+
+`VehicleTransaction`, `VehicleInteraction` e `explosion::Explosion` decodificam os eventos 10..12 sem heap, com mundo explícito. Agricultura aceita causas 1..18; `InventoryAction::Vehicle` representa origem 13. Consulte [o contrato](../../docs/gameplay/MECHANICS_CONTINUATION.md#api-e-persistência).

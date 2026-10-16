@@ -4,11 +4,19 @@ pub mod agriculture;
 pub mod biomes;
 pub mod blocks;
 pub mod climate;
+pub mod explosion;
+pub mod fire;
+mod fluid_index;
 pub mod landscape;
+pub mod medium;
+pub mod moving;
 pub mod nature;
 mod noise3;
+pub mod rails;
+pub mod redstone;
 pub mod terrain;
 pub mod underground;
+pub mod updates;
 pub mod water;
 /// Altura histórica de MCPE 0.15.10.
 pub const HEIGHT: usize = 128;
@@ -17,7 +25,7 @@ pub const BLOCKS: usize = 16 * 16 * HEIGHT;
 /// Payload columns: ids, metadata, sky/block light, heightmap, biome colors, extra count.
 pub const COLUMNS_BYTES: usize = BLOCKS + 3 * (BLOCKS / 2) + 256 + 1024 + 4;
 /// Reserva payload e representação encoded, mais overhead limitado por entrada.
-pub const CACHE_ENTRY_BYTES: usize = 2 * COLUMNS_BYTES + 512 + 8192;
+pub const CACHE_ENTRY_BYTES: usize = 2 * COLUMNS_BYTES + 512 + 16384;
 const DATA: usize = BLOCKS;
 const SKY: usize = DATA + BLOCKS / 2;
 const HEIGHTMAP: usize = BLOCKS + 3 * (BLOCKS / 2);
@@ -169,6 +177,8 @@ impl Chunk {
 struct Cached {
     farm: Box<[u64; 512]>,
     winter: Box<[u64; 512]>,
+    redstone: Box<[u64; 512]>,
+    fluids: Box<[u64; 512]>,
     chunk: Chunk,
     used: u64,
     revision: u64,
@@ -181,8 +191,12 @@ pub struct World {
     clock: u64,
     farm_cursor: Option<(ChunkPos, usize)>,
     winter_cursor: Option<(ChunkPos, usize)>,
+    redstone_cursor: Option<(ChunkPos, usize)>,
+    wire_cursor: Option<(ChunkPos, usize)>,
     surface_cursor: Option<(ChunkPos, u16)>,
     raining: bool,
+    moving: moving::MotionCollisions,
+    updates: updates::NeighborUpdates,
 }
 impl World {
     /// Cota em bytes de payload, com margem estrutural finita por entrada.
@@ -197,8 +211,12 @@ impl World {
             clock: 0,
             farm_cursor: None,
             winter_cursor: None,
+            redstone_cursor: None,
+            wire_cursor: None,
             surface_cursor: None,
             raining: false,
+            moving: Default::default(),
+            updates: Default::default(),
         })
     }
     /// Contagem de chunks realmente residentes.
@@ -242,6 +260,8 @@ impl World {
             Cached {
                 farm: agriculture::index_chunk(&chunk),
                 winter: climate::index_chunk(&chunk),
+                redstone: redstone::index_chunk(&chunk),
+                fluids: fluid_index::index_chunk(&chunk),
                 chunk,
                 used: self.clock,
                 revision: 0,
@@ -265,6 +285,7 @@ impl World {
     }
     /// Mutação marca uma revisão; confirmação de gravação antiga nunca limpa revisão nova.
     pub fn set_block(&mut self, x: i32, y: u8, z: i32, block: Block) -> Result<u64, WorldError> {
+        let global = [x, i32::from(y), z];
         let pos = ChunkPos::from_block(x, z);
         let (x, z) = ChunkPos::local(x, z);
         let c = self.chunks.get_mut(&pos).ok_or(WorldError::Missing)?;
@@ -273,7 +294,10 @@ impl World {
         let i = index(x, y, z)?;
         agriculture::mark(&mut c.farm, i, block.id);
         climate::mark(&mut c.winter, i, block.id);
+        redstone::mark(&mut c.redstone, i, block.id);
+        fluid_index::mark(&mut c.fluids, i, block.id);
         c.revision = revision;
+        self.notify_block_change(global);
         Ok(revision)
     }
     /// Marca alterações de block entities sem recalcular o terreno imutado.

@@ -289,15 +289,8 @@ impl Game {
                 continue;
             };
             let at = current.position;
-            let block = self
-                .world
-                .block(
-                    at.x.floor() as i32,
-                    at.y.floor().clamp(0.0, 127.0) as u8,
-                    at.z.floor() as i32,
-                )
-                .unwrap_or_default();
-            if matches!(block.id, 8 | 9)
+            let medium = self.world.medium_contact([at.x, at.y, at.z], 0.6, 1.8);
+            if medium.water
                 || self.world.rain_reaches([
                     at.x.floor() as i32,
                     at.y.floor() as i32,
@@ -309,24 +302,20 @@ impl Game {
                     .expect("jogador existe")
                     .fire_ticks = 0;
             }
-            if self.players[&id].survival && matches!(block.id, 10 | 11 | 51) {
+            if self.players[&id].survival && (medium.lava || medium.fire) {
                 self.players
                     .get_mut(&id)
                     .expect("jogador existe")
-                    .fire_ticks = 160;
+                    .fire_ticks = if medium.lava { 300 } else { 160 };
             }
             let p = self.players.get_mut(&id).expect("jogador existe");
             p.fire_ticks = p.fire_ticks.saturating_sub(1);
             if p.survival
                 && p.fire_ticks > 0
-                && self.tick.is_multiple_of(20)
+                && self.tick.is_multiple_of(if medium.lava { 10 } else { 20 })
                 && self.effect_level(id, 12) == 0
             {
-                self.hurt(
-                    id,
-                    if matches!(block.id, 10 | 11) { 4 } else { 1 },
-                    DamageCause::Fire,
-                );
+                self.hurt(id, if medium.lava { 4 } else { 1 }, DamageCause::Fire);
             }
         }
     }

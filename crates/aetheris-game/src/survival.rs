@@ -56,7 +56,29 @@ fn required_pick_tier(id: u8) -> u8 {
 fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
     let hardness = match block.id {
         0 | 7 | 8..=11 => return None,
-        31 | 32 | 37..=40 | 59 | 83 | 104 | 105 | 115 | 141 | 142 | 244 => 0.0,
+        31
+        | 32
+        | 37..=40
+        | 55
+        | 59
+        | 75
+        | 76
+        | 83
+        | 93
+        | 94
+        | 104
+        | 105
+        | 115
+        | 131
+        | 132
+        | 141
+        | 142
+        | 149
+        | 150
+        | 244 => 0.0,
+        29 | 33 | 34 | 69 | 70 | 72 | 77 | 143 | 147 | 148 => 0.5,
+        123 | 124 => 0.3,
+        23 | 125 => 3.5,
         60 => 0.6,
         81 => 0.4,
         78 => 0.1,
@@ -99,7 +121,10 @@ fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
     let harvest = pick_tier(item.id) >= required_pick_tier(block.id);
     Some(hardness * if harvest { 1.5 } else { 5.0 } / speed)
 }
-fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
+pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
+    if matches!(block.id, 64 | 71 | 193..=197) && block.data & 8 != 0 {
+        return None;
+    }
     let shovel = matches!(held.id, 256 | 269 | 273 | 277 | 284);
     if matches!(block.id, 78 | 80) {
         if !shovel {
@@ -143,6 +168,19 @@ fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         return None;
     }
     let (id, data) = match block.id {
+        55 => (331, 0),
+        132 => (287, 0),
+        75 | 76 => (76, 0),
+        93 | 94 => (356, 0),
+        149 | 150 => (404, 0),
+        123 | 124 => (123, 0),
+        29 | 33 | 69 | 70 | 72 | 77 | 107 | 143 | 147 | 148 | 151 | 178 | 183..=187 => {
+            (u16::from(block.id), 0)
+        }
+        64 => (324, 0),
+        71 => (330, 0),
+        193..=197 => (427 + u16::from(block.id - 193), 0),
+        34 => return None,
         1 if tier > 0 && block.data != 0 => (1, u16::from(block.data)),
         1 if tier > 0 => (4, 0),
         1 => return None,
@@ -466,6 +504,7 @@ impl Game {
         let physical = matches!(
             cause,
             DamageCause::PlayerAttack { .. }
+                | DamageCause::Explosion
                 | DamageCause::MobAttack { .. }
                 | DamageCause::Projectile { .. }
         );
@@ -483,6 +522,7 @@ impl Game {
                     + match cause {
                         DamageCause::Fall => u16::from(item.enchantments[2]) * 3,
                         DamageCause::Fire => u16::from(item.enchantments[1]) * 2,
+                        DamageCause::Explosion => u16::from(item.enchantments[3]) * 2,
                         DamageCause::Projectile { .. } => u16::from(item.enchantments[4]) * 2,
                         _ => 0,
                     }
@@ -513,7 +553,7 @@ impl Game {
         }
         let resistance = self.effect_level(id, 11);
         let amount =
-            (u16::from(event.amount.min(20)) * u16::from(5 - resistance.min(5))).div_ceil(5) as u8;
+            (u16::from(event.amount.min(200)) * u16::from(5 - resistance.min(5))).div_ceil(5) as u8;
         if amount == 0 {
             return None;
         }
@@ -523,33 +563,42 @@ impl Game {
         let Some(damage) = self.prepare_damage(id, amount, cause) else {
             return;
         };
-        if matches!(cause, DamageCause::MobAttack { .. }) {
-            let old = self.players[&id].armor;
-            let mut armor = old;
-            for item in &mut armor {
-                combat::wear(item, u16::from((amount / 4).max(1)));
-            }
-            let changes: Vec<_> = old
-                .iter()
-                .zip(armor)
-                .enumerate()
-                .filter(|(_, (a, b))| **a != *b)
-                .map(|(slot, (a, b))| aetheris_plugin_api::InventoryChange {
-                    area: aetheris_plugin_api::InventoryArea::Armor,
-                    slot: slot as u8,
-                    before: transactions::item(*a),
-                    after: transactions::item(b),
-                })
-                .collect();
-            if !self.authorize_inventory(id, InventoryAction::Combat, &changes) {
-                self.send(id, game::armor_equipment(0, &old));
-                return;
-            }
-            self.players.get_mut(&id).expect("jogador existe").armor = armor;
-            self.send(id, game::armor_equipment(0, &armor));
-            self.broadcast_others(id, game::armor_equipment(id.0, &armor));
+        if matches!(
+            cause,
+            DamageCause::MobAttack { .. } | DamageCause::Explosion
+        ) && !self.wear_damage_armor(id, amount)
+        {
+            return;
         }
+
         self.commit_damage(id, damage);
+    }
+    pub(crate) fn wear_damage_armor(&mut self, id: ConnectionId, amount: u8) -> bool {
+        let old = self.players[&id].armor;
+        let mut armor = old;
+        for item in &mut armor {
+            combat::wear(item, u16::from((amount / 4).max(1)));
+        }
+        let changes: Vec<_> = old
+            .iter()
+            .zip(armor)
+            .enumerate()
+            .filter(|(_, (a, b))| **a != *b)
+            .map(|(slot, (a, b))| aetheris_plugin_api::InventoryChange {
+                area: aetheris_plugin_api::InventoryArea::Armor,
+                slot: slot as u8,
+                before: transactions::item(*a),
+                after: transactions::item(b),
+            })
+            .collect();
+        if !self.authorize_inventory(id, InventoryAction::Combat, &changes) {
+            self.send(id, game::armor_equipment(0, &old));
+            return false;
+        }
+        self.players.get_mut(&id).expect("jogador existe").armor = armor;
+        self.send(id, game::armor_equipment(0, &armor));
+        self.broadcast_others(id, game::armor_equipment(id.0, &armor));
+        true
     }
     pub(crate) fn commit_damage(&mut self, id: ConnectionId, damage: u8) {
         let p = self.players.get_mut(&id).expect("jogador existe");
@@ -570,6 +619,7 @@ impl Game {
         }
         self.broadcast_others(id, game::entity_event(id.0, if died { 3 } else { 2 }));
         if died {
+            self.leave_vehicle(id, true);
             self.close_container(id, true);
             if let Some(p) = self.players.get_mut(&id) {
                 p.fire_ticks = 0;

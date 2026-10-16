@@ -1105,7 +1105,8 @@ fn worlds_load_transfer_isolate_mutations_and_refuse_occupied_unload() {
     game.admin.backup_replies.remove(&u64::MAX);
     wait_until("descarregamento do mundo extra após persistência", || {
         game.tick(game.tick + 1).unwrap();
-        invoke(&mut game, None, "worldunload extra").is_ok()
+        let _ = invoke(&mut game, None, "worldunload extra");
+        !game.realm_names().iter().any(|n| n == "extra")
     });
     assert!(!game.realm_names().iter().any(|n| n == "extra"));
     game.shutdown().unwrap();

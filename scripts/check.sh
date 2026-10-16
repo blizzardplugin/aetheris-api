@@ -38,6 +38,8 @@ python3 scripts/animals_smoke.py
 python3 scripts/agriculture_smoke.py
 python3 scripts/weather_smoke.py
 python3 scripts/snow_biomes_smoke.py
+python3 scripts/redstone_smoke.py
+python3 scripts/mechanics_smoke.py
 python3 scripts/water_smoke.py
 python3 scripts/landscape_smoke.py
 python3 scripts/plugin_gameplay_smoke.py

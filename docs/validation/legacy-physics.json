@@ -1,0 +1,123 @@
+{
+  "date": "2026-10-16",
+  "state": "PASS",
+  "published": false,
+  "base_commit": "d90a09cde7642c8b5c301ab9024bbb85023eda1c",
+  "remote_main_checked_same": true,
+  "source_path": "/workspace/scratch/aetheris-parity-vrq38umk/repo",
+  "references": {
+    "pocketmine": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+    "nukkit_protocol84": "1f008cded002082eab24b696700d198abbfca1dd",
+    "nukkit_later_tile_schema_only": "1e5242a38ac7e7a4ac2f9d0b6a075a4b87639a56"
+  },
+  "final_workspace": {
+    "rust_tests": 468,
+    "exit_code": 0,
+    "log": "evidence/workspace-final.log",
+    "followup": "Final wire-only Float tag correction additionally passed protocol crate Clippy/38 tests and rebuilt distribution/UDP checks; other contracts unchanged."
+  },
+  "checks": {
+    "fmt": true,
+    "generated_compatibility": true,
+    "clippy_all_targets_warnings_denied": true,
+    "final_release": true,
+    "release_binary_sha256": "c5e2507293198eb3354b62798763e28235ee38e27b94f7fd81614dbdc6bd949b",
+    "last_clippy_log": "evidence/clippy.log",
+    "release_log": "evidence/image-build-final.log",
+    "release_origin": "Official Dockerfile final build; identical distribution executables extracted for local UDP checks"
+  },
+  "integrated_suite": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "sdk_parser_tests": 11,
+    "python_tests": 36,
+    "wasm_examples": true,
+    "native_scenarios": "all scripts in check.sh passed",
+    "log": "evidence/integrated-before-final-review.log",
+    "note": "Full integration run followed by final vehicle/tile review, then final workspace/Clippy/release and targeted UDP revalidation. Final world suite additionally covers missing fire dependencies."
+  },
+  "final_protocol_revalidation": {
+    "protocol": 84,
+    "moving_block_250": true,
+    "moving_nbt_independent_decoder": true,
+    "initial_half_final_order": true,
+    "sticky_retraction": true,
+    "native_and_wasm_veto": true,
+    "real_vehicle_inventories": true,
+    "boat_input_link_leave": true,
+    "journal_restart": true,
+    "log": "evidence/final-protocol.log",
+    "final_codec_log": "evidence/codec.log",
+    "final_codec_tests": 38,
+    "moving_block_numeric_tags": "Float, coordinates Int; reference NumberTag conversion verified"
+  },
+  "independent_tools": {
+    "rust_tests": 7,
+    "python_tests": 31,
+    "converted_php_host_scenarios": 2,
+    "exit_code": 0,
+    "log": "evidence/independent.log"
+  },
+  "regressions": [
+    "fire jitter covers every interval 30..40; duplicate notifications retain deadline",
+    "fire RNG and relative timers match uninterrupted restart",
+    "fire missing adjacent chunk waits without reroll",
+    "historical FIFO order, unloading and restored borders",
+    "normal callbacks preserve redstone timer and torch burnout; scheduled callbacks idempotent",
+    "busy piston deferral does not expand its queue",
+    "six-direction extension/retraction and restart project block 250 and three phases",
+    "transported pistons/containers do not overwrite MovingBlock NBT",
+    "rail curves conserve speed; recenter adds no momentum",
+    "ramps preserve ceiling and side collisions and require matching upper endpoint",
+    "unridden boats follow current; falling state persists and damage veto works",
+    "cart collision exchanges momentum",
+    "TNT cart collision respects explosion veto"
+  ],
+  "docker": {
+    "state": "PASS",
+    "tag": "aetheris-enterprise:legacy-physics-local",
+    "image_id": "sha256:7eaedd0168803943f3e60bc5852089b65e46b2ad7f337130e775a72c7a36d572",
+    "image_user": "aetheris:aetheris",
+    "container_binary_sha256": "c5e2507293198eb3354b62798763e28235ee38e27b94f7fd81614dbdc6bd949b",
+    "dockerfile": "deploy/docker/Dockerfile",
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "published": false,
+    "scenarios": [
+      {
+        "name": "docker-mechanics",
+        "exit_code": 0,
+        "log": "evidence/docker-mechanics.log"
+      },
+      {
+        "name": "docker-redstone",
+        "exit_code": 0,
+        "log": "evidence/docker-redstone.log"
+      },
+      {
+        "name": "docker-default",
+        "exit_code": 0,
+        "log": "evidence/docker-default.log"
+      },
+      {
+        "name": "docker-pterodactyl",
+        "exit_code": 0,
+        "log": "evidence/docker-pterodactyl.log"
+      }
+    ],
+    "external_panel_wings": "NOT VERIFIED"
+  },
+  "integrity": {
+    "original_protected_files": 277,
+    "previous_source_protected_files": 395,
+    "original_changed": [],
+    "previous_source_changed": []
+  },
+  "limits": {
+    "full_vanilla_binary_identity": "NOT CLAIMED",
+    "retail_iphone_visual_validation": "NOT VERIFIED",
+    "random_stream": "independent deterministic RNG, historical 30..40 interval; not PHP mt_rand sequence",
+    "quotas": "65536 pending unique normal cells, 2048 normal callbacks per drain, existing finite component/wire/fluid budgets; see contracts",
+    "java_redstone_quirks": "outside MCPE target"
+  }
+}

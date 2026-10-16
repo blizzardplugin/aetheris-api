@@ -126,6 +126,10 @@ impl Game {
                 .contains(ChunkPos::from_block(position[0], position[2]))
         });
         for position in positions {
+            if self.piston_motion_busy(position) {
+                self.furnace_clock.insert(position, self.tick);
+                continue;
+            }
             self.furnace_cursor = Some(position);
             let last = self
                 .furnace_clock

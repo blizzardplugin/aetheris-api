@@ -30,6 +30,21 @@ pub fn add_entity(entity: u64, kind: u8, position: Position, motion: [f32; 3]) -
     out.extend(0u16.to_be_bytes());
     out
 }
+/// Historical SetEntityLink: vehicle first, rider second, type remove/ride/passenger.
+pub fn entity_link(vehicle: u64, rider: u64, kind: u8) -> Vec<u8> {
+    let mut out = vec![0x24];
+    out.extend(vehicle.to_be_bytes());
+    out.extend(rider.to_be_bytes());
+    out.push(kind);
+    out
+}
+/// Boat wood metadata uses legacy byte index 20, not modern runtime properties.
+pub fn boat_wood(entity: u64, wood: u8) -> Vec<u8> {
+    let mut out = vec![0x22];
+    out.extend(entity.to_be_bytes());
+    out.extend([20, wood.min(5), 0x7f]);
+    out
+}
 /// DATA_AGEABLE_FLAGS histórico: índice 14, tipo byte, bit zero para o filhote.
 pub fn animal_age(entity: u64, baby: bool) -> Vec<u8> {
     let mut out = vec![0x22];
@@ -168,6 +183,37 @@ pub fn world_time(ticks: u32, running: bool) -> Vec<u8> {
     out
 }
 
+/// TNT audiovisual event, radius four; block updates remain authoritative separate packets.
+pub fn explosion_effect(at: Position) -> Vec<u8> {
+    explosion_effect_blocks(at, &[]).expect("finite explosion center")
+}
+/// Complete protocol84 block records, relative to floor(center), without a modern count varint.
+pub fn explosion_effect_blocks(
+    at: Position,
+    blocks: &[[i32; 3]],
+) -> Result<Vec<u8>, ProtocolError> {
+    if [at.x, at.y, at.z]
+        .iter()
+        .any(|v| !v.is_finite() || v.abs() > 30_000_000.0)
+        || blocks.len() > 4096
+    {
+        return Err(DecodeError::Limit.into());
+    }
+    let origin = [at.x, at.y, at.z].map(|v| v.floor() as i32);
+    let mut out = vec![0x15];
+    put_position(&mut out, at);
+    out.extend(4.0f32.to_be_bytes());
+    out.extend((blocks.len() as i32).to_be_bytes());
+    for p in blocks {
+        for i in 0..3 {
+            let delta = i64::from(p[i]) - i64::from(origin[i]);
+            let value = i8::try_from(delta).map_err(|_| DecodeError::Invalid)?;
+            out.push(value as u8);
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -266,5 +312,46 @@ mod tests {
         assert_eq!(entity_motion(1, [0.0; 3]).len(), 21);
         assert_eq!(take_item(2, 3).len(), 17);
         assert_eq!(mob_effect(0, 1, 19, 0, 900).len(), 17);
+    }
+}
+
+#[cfg(test)]
+mod vehicle_codecs {
+    use super::*;
+    #[test]
+    fn historical_vehicle_link_and_wood_metadata_match_fixed_width_protocol84() {
+        let id = 0x1122334455667788;
+        let rider = 0x8877665544332211;
+        for kind in 0..=2 {
+            let b = entity_link(id, rider, kind);
+            assert_eq!(b.len(), 18);
+            assert_eq!(b[0], 0x24);
+            assert_eq!(&b[1..9], &id.to_be_bytes());
+            assert_eq!(&b[9..17], &rider.to_be_bytes());
+            assert_eq!(b[17], kind);
+        }
+        let wood = boat_wood(id, 4);
+        assert_eq!(
+            wood,
+            [vec![0x22], id.to_be_bytes().to_vec(), vec![20, 4, 0x7f]].concat()
+        );
+    }
+}
+
+#[cfg(test)]
+mod explosion_records_tests {
+    use super::*;
+    #[test]
+    fn explosion_records_preserve_negative_coordinates_and_fixed_signed_byte_offsets() {
+        let p = Position {
+            x: -1.5,
+            y: 4.5,
+            z: 3.5,
+        };
+        let b = explosion_effect_blocks(p, &[[-3, 4, 4], [0, 3, 2]]).unwrap();
+        assert_eq!(b[0], 0x15);
+        assert_eq!(&b[17..21], &2i32.to_be_bytes());
+        assert_eq!(&b[21..], &[255, 0, 1, 2, 255, 255]);
+        assert!(explosion_effect_blocks(p, &[[1000, 4, 4]]).is_err());
     }
 }

@@ -14,6 +14,7 @@ pub(super) struct OpenContainer {
     pub window: u8,
     pub positions: Vec<[i32; 3]>,
     pub offers: Option<enchanting::Offers>,
+    pub vehicle: Option<u64>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Address {
@@ -80,13 +81,13 @@ pub(super) fn insert(slots: &mut [ItemStack], item: ItemStack) -> bool {
     false
 }
 impl Game {
-    fn container_at(&self, position: [i32; 3]) -> Option<&BlockContainer> {
+    pub(super) fn container_at(&self, position: [i32; 3]) -> Option<&BlockContainer> {
         self.containers
             .get(&ChunkPos::from_block(position[0], position[2]))?
             .iter()
             .find(|c| c.position == position)
     }
-    fn container_at_mut(&mut self, position: [i32; 3]) -> Option<&mut BlockContainer> {
+    pub(super) fn container_at_mut(&mut self, position: [i32; 3]) -> Option<&mut BlockContainer> {
         self.containers
             .get_mut(&ChunkPos::from_block(position[0], position[2]))?
             .iter_mut()
@@ -104,12 +105,18 @@ impl Game {
             .filter_map(|(dx, dz)| {
                 let p = [x.checked_add(dx)?, y, z.checked_add(dz)?];
                 self.container_at(p)
-                    .filter(|c| c.kind == ContainerKind::Chest)
+                    .filter(|c| {
+                        c.kind == ContainerKind::Chest
+                            && self.world.resident_block(position).is_none_or(|own| {
+                                !matches!(own.id, 54 | 146)
+                                    || self.world.resident_block(p).is_some_and(|b| b.id == own.id)
+                            })
+                    })
                     .map(|_| p)
             })
             .collect()
     }
-    pub(super) fn chest_placement_valid(&self, position: [i32; 3]) -> bool {
+    pub(super) fn chest_placement_valid(&self, position: [i32; 3], block: u8) -> bool {
         if [(-1, 0), (1, 0), (0, -1), (0, 1)]
             .into_iter()
             .any(|(dx, dz)| {
@@ -120,11 +127,15 @@ impl Game {
         {
             return false;
         }
-        let neighbors = self.chest_neighbors(position);
+        let neighbors: Vec<_> = self
+            .chest_neighbors(position)
+            .into_iter()
+            .filter(|p| self.world.resident_block(*p).is_some_and(|b| b.id == block))
+            .collect();
         neighbors.is_empty()
             || (neighbors.len() == 1 && self.chest_neighbors(neighbors[0]).is_empty())
     }
-    fn chest_pair(&self, position: [i32; 3]) -> Option<[i32; 3]> {
+    pub(super) fn chest_pair(&self, position: [i32; 3]) -> Option<[i32; 3]> {
         let neighbors = self.chest_neighbors(position);
         if neighbors.len() == 1 && self.chest_neighbors(neighbors[0]) == [position] {
             Some(neighbors[0])
@@ -164,7 +175,10 @@ impl Game {
         }
         self.publish_container_tile(position);
     }
-    fn tile_packet(&self, position: [i32; 3]) -> Option<Vec<u8>> {
+    pub(crate) fn tile_packet(&self, position: [i32; 3]) -> Option<Vec<u8>> {
+        if self.piston_motion_busy(position) {
+            return None;
+        }
         let c = self.container_at(position)?;
         let pair = (c.kind == ContainerKind::Chest)
             .then(|| self.chest_pair(position))
@@ -172,7 +186,7 @@ impl Game {
             .map(|p| [p[0], p[2]]);
         Some(game::block_entity_named(position, c.kind.tile(), pair))
     }
-    fn publish_container_tile(&mut self, position: [i32; 3]) {
+    pub(super) fn publish_container_tile(&mut self, position: [i32; 3]) {
         let Some(packet) = self.tile_packet(position) else {
             return;
         };
@@ -208,10 +222,23 @@ impl Game {
         let Some(open) = self.players.get(&id).and_then(|p| p.container.as_ref()) else {
             return false;
         };
+        if let Some(entity) = open.vehicle {
+            return self.dynamics.entities.get(&entity).is_some_and(|e| {
+                let p = &self.players[&id];
+                p.seen_entities.contains(&entity)
+                    && p.position.distance_squared(Position {
+                        x: e.position[0],
+                        y: e.position[1],
+                        z: e.position[2],
+                    }) <= 36.0
+                    && e.vehicle.as_ref().is_some_and(|v| !v.items.is_empty())
+            });
+        }
         let positions = open.positions.clone();
         positions.into_iter().all(|p| {
             let kind = self.container_at(p).map(|c| c.kind);
-            self.action_in_range(id, p[0], p[1] as u8, p[2])
+            !self.piston_motion_busy(p)
+                && self.action_in_range(id, p[0], p[1] as u8, p[2])
                 && self
                     .world
                     .block(p[0], p[1] as u8, p[2])
@@ -293,6 +320,7 @@ impl Game {
             window,
             positions: positions.clone(),
             offers: None,
+            vehicle: None,
         });
         let slots = if kind == ContainerKind::Chest {
             27 * positions.len()
@@ -352,6 +380,9 @@ impl Game {
                 station.items.iter().copied().map(inventory::item).collect(),
             ));
         }
+        if let Some(entity) = open.vehicle {
+            return Some((open.window, self.vehicle_items(entity)?));
+        }
         let mut items = Vec::new();
         for position in &open.positions {
             items.extend(
@@ -364,7 +395,7 @@ impl Game {
         }
         Some((open.window, items))
     }
-    fn sync_container(&mut self, id: ConnectionId) {
+    pub(super) fn sync_container(&mut self, id: ConnectionId) {
         let Some((window, mut items)) = self.session_items(id) else {
             return;
         };
@@ -402,7 +433,7 @@ impl Game {
         }
         self.refresh_enchantment_offers(id, false);
     }
-    fn notify_container(&mut self, position: [i32; 3]) {
+    pub(super) fn notify_container(&mut self, position: [i32; 3]) {
         let viewers: Vec<_> = self
             .players
             .iter()
@@ -482,7 +513,12 @@ impl Game {
             return true;
         }
         let before = self.read_address(id, address).expect("endereço validado");
-        if let Address::Container(index) = address {
+        if self.players[&id]
+            .container
+            .as_ref()
+            .is_none_or(|o| o.vehicle.is_none())
+            && let Address::Container(index) = address
+        {
             let open = self.players[&id]
                 .container
                 .as_ref()
@@ -507,7 +543,12 @@ impl Game {
                 return true;
             }
         }
-        if let Address::Container(index) = address {
+        if self.players[&id]
+            .container
+            .as_ref()
+            .is_none_or(|o| o.vehicle.is_none())
+            && let Address::Container(index) = address
+        {
             let c = self
                 .container_at(
                     self.players[&id]
@@ -573,6 +614,25 @@ impl Game {
                 after: transactions::item(*after),
             })
             .collect();
+        let vehicle = self.players[&id].container.as_ref().and_then(|o| o.vehicle);
+        if let Some(entity) = vehicle {
+            let before = self.dynamics.entities[&entity]
+                .vehicle
+                .as_ref()
+                .unwrap()
+                .items
+                .clone();
+            let mut after = before.clone();
+            for (address, (_, item)) in &transfer.changes {
+                if let Address::Container(i) = address {
+                    after[*i as usize] = inventory::stored(*item);
+                }
+            }
+            if !self.authorize_vehicle_inventory(Some(id), entity, &before, &after) {
+                self.reject_transfer(id);
+                return true;
+            }
+        }
         if !self.authorize_inventory(id, InventoryAction::Transfer, &changes) {
             self.reject_transfer(id);
             return true;
@@ -591,6 +651,18 @@ impl Game {
                     self.players.get_mut(&id).expect("jogador existe").armor[i as usize] = after
                 }
                 Address::Container(i) => {
+                    if let Some(entity) = vehicle {
+                        self.dynamics
+                            .entities
+                            .get_mut(&entity)
+                            .unwrap()
+                            .vehicle
+                            .as_mut()
+                            .unwrap()
+                            .items[i as usize] = inventory::stored(after);
+                        self.dynamics.dirty = true;
+                        continue;
+                    }
                     let index = i as usize;
                     let (part, slot) = if positions.len() == 2 {
                         (index / 27, index % 27)
@@ -620,6 +692,9 @@ impl Game {
         }
         self.checkpoint_inventory(id);
         self.checkpoint_extras();
+        if let Some(entity) = vehicle {
+            self.notify_vehicle(entity);
+        }
         for position in positions {
             self.notify_container(position);
         }
@@ -637,7 +712,7 @@ impl Game {
         }
         true
     }
-    fn touch_container(&mut self, position: [i32; 3]) {
+    pub(super) fn touch_container(&mut self, position: [i32; 3]) {
         let pos = ChunkPos::from_block(position[0], position[2]);
         let revision = self
             .world
@@ -708,6 +783,7 @@ impl Game {
                 self.reject_transfer(id);
             }
         }
+        self.tick_redstone();
         self.tick_furnaces();
         self.tick_machines();
         self.tick_stations();

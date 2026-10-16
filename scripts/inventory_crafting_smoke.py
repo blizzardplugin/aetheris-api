@@ -86,7 +86,7 @@ def run(binary):
             try:
                 process=start(binary,config,path,log);wait_ready(process,port)
                 client=connect(udp,root)
-                recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==141
+                recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==158
                 recipe=recipes[0];assert recipe[2]==[(17,1,0)] and recipe[3]==(5,4,0)
                 confirmed(client,(17,2,0))
                 before=craft(client,recipe,output=(5,64,0))

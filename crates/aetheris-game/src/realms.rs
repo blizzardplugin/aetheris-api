@@ -277,16 +277,30 @@ impl Game {
                 }
                 continue;
             }
+            if self.admin.unload_pending.contains(&name) {
+                // Freeze all owners while the final joint checkpoint drains.
+                self.save_dirty();
+                if !self.persisting
+                    && !self.inventory_pending()
+                    && self.saving.is_empty()
+                    && self.world.dirty().is_empty()
+                    && !self.dynamics.dirty
+                {
+                    let _ = self.unload_realm(&name);
+                }
+                continue;
+            }
             self.expire_loading_players();
             self.stream();
             self.tick_weather();
+            self.step_water();
             self.tick_containers();
             self.tick_agriculture();
             self.tick_survival();
             self.tick_effects();
             self.tick_entities();
             self.tick_impulses();
-            self.step_water();
+            self.tick_neighbor_updates();
             self.inventory_requests();
             if self.tick.is_multiple_of(100) {
                 self.checkpoint_realm_inventories();
@@ -301,6 +315,9 @@ impl Game {
     pub(super) fn transfer(&mut self, id: ConnectionId, name: &str) -> Result<String, String> {
         if self.realm_errors.contains_key(name) {
             return Err("mundo isolado após falha; consulte /worldinfo".into());
+        }
+        if self.admin.unload_pending.contains(name) {
+            return Err("mundo em descarregamento".into());
         }
         self.activate_player(id);
         if !self
@@ -329,6 +346,7 @@ impl Game {
                 .teleport(id, target)
                 .map(|_| "Teleporte para o spawn".into());
         }
+        self.leave_vehicle(id, true);
         self.close_container(id, true);
         self.checkpoint_inventory(id);
         self.checkpoint_extras();
@@ -409,19 +427,27 @@ impl Game {
         if !self.activate_realm(name) {
             return Err("mundo não carregado".into());
         }
-        if !self.players.is_empty()
-            || !self.world.dirty().is_empty()
+        if !self.players.is_empty() {
+            self.activate_realm(&prior);
+            return Err("mundo ocupado por jogadores".into());
+        }
+        if !self.world.dirty().is_empty()
             || !self.saving.is_empty()
             || self.inventory_pending()
             || self.persisting
             || self.dynamics.dirty
         {
+            self.admin.unload_pending.insert(name.into());
+            self.save_dirty();
             self.activate_realm(&prior);
-            return Err("mundo ocupado ou com gravações pendentes".into());
+            return Ok(format!(
+                "Descarregamento solicitado: {name}; aguardando checkpoint final"
+            ));
         }
         self.activate_realm("default");
         let mut r = self.realms.remove(name).ok_or("mundo não carregado")?;
         self.realm_errors.remove(name);
+        self.admin.unload_pending.remove(name);
         // Join e liberação de locks acontecem fora do tick.
         std::thread::spawn(move || {
             let _ = r.workers.shutdown();

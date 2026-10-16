@@ -125,7 +125,7 @@ fn double_chest_maps_second_half_and_breaking_one_half_closes_both_viewers() {
     let right = [3, 4, 2];
     add(&mut game, left, ContainerKind::Chest);
     add(&mut game, right, ContainerKind::Chest);
-    assert!(!game.chest_placement_valid([4, 4, 2]));
+    assert!(!game.chest_placement_valid([4, 4, 2], 54));
     assert!(game.open_container(id, right));
     assert_eq!(
         game.players[&id].container.as_ref().unwrap().positions,

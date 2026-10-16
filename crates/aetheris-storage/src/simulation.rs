@@ -83,6 +83,95 @@ impl AnimalState {
             && (self.love_ticks == 0 || (self.growth_ticks == 0 && self.breed_ticks == 0))
     }
 }
+/// Estado de veículo independente de qualquer conexão de jogador.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VehicleState {
+    /// Inventário real: baú 27, funil 5; veículos sem inventário usam lista vazia.
+    pub items: Vec<StoredItem>,
+    /// Orientação autoritativa em graus.
+    pub yaw: f32,
+    /// Dano acumulado, com decaimento enquanto não há novos impactos.
+    pub damage: u16,
+    /// Distância de queda do barco; persiste junto do movimento e não avança offline.
+    #[serde(default, skip_serializing_if = "zero_float")]
+    pub fall_distance: f32,
+    /// Passageiro mob persistente; jogadores usam vínculo de sessão, nunca EID reutilizável.
+    pub passenger: Option<u64>,
+}
+fn zero_float(value: &f32) -> bool {
+    *value == 0.0
+}
+impl VehicleState {
+    /// Layout histórico por ID de entidade.
+    pub fn new(kind: u8) -> Option<Self> {
+        let slots = match kind {
+            98 => 27,
+            96 => 5,
+            84 | 90 | 97 => 0,
+            _ => return None,
+        };
+        Some(Self {
+            items: vec![StoredItem::default(); slots],
+            yaw: 0.0,
+            damage: 0,
+            fall_distance: 0.0,
+            passenger: None,
+        })
+    }
+    fn valid(&self, kind: u8) -> bool {
+        Self::new(kind).is_some_and(|v| v.items.len() == self.items.len())
+            && self.items.iter().all(|i| i.valid())
+            && self.yaw.is_finite()
+            && (0.0..360.0).contains(&self.yaw)
+            && self.damage <= 400
+            && self.fall_distance.is_finite()
+            && (0.0..=144.0).contains(&self.fall_distance)
+            && self.passenger.is_none_or(|id| id >= 1u64 << 63)
+    }
+}
+/// Temporizador relativo de fluido/fogo no mesmo journal do terreno.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredFluidTick {
+    /// 0=água, 1=lava, 2=fogo.
+    pub kind: u8,
+    /// Coordenada global residente ou aguardando carregamento.
+    pub position: [i32; 3],
+    /// Tempo de simulação restante; offline não avança.
+    pub ticks: u8,
+}
+/// Um bloco que acompanha um curso de pistão de dois ticks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredMovingBlock {
+    /// Origem.
+    pub from: [i32; 3],
+    /// Destino final.
+    pub to: [i32; 3],
+    /// ID/metadata do bloco movido.
+    pub block: [u8; 2],
+}
+/// Animação/movimento transitório recuperável, sem NBT fornecido pelo cliente.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredPistonMotion {
+    /// Base.
+    pub base: [i32; 3],
+    /// Frente histórica 0..5.
+    pub facing: u8,
+    /// Extensão ou retração.
+    pub extending: bool,
+    /// Meio-passos já concluídos, zero ou um.
+    pub progress: u8,
+    /// Até doze blocos aderidos e uma cabeça.
+    pub blocks: Vec<StoredMovingBlock>,
+}
+fn valid_cell(p: [i32; 3]) -> bool {
+    (0..128).contains(&p[1])
+        && p[0].unsigned_abs() <= 30_000_000
+        && p[2].unsigned_abs() <= 30_000_000
+}
 /// Entidade serializável; EID usa o domínio alto, separado das conexões.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -117,17 +206,36 @@ pub struct StoredEntity {
     /// Fogo restante em ticks.
     #[serde(default)]
     pub fire_ticks: u16,
-    /// Bit zero impede recuperar flechas de criativo/infinity.
+    /// Bit 0: flecha criativa/infinity ou pavio de vagão TNT; bit 1: flecha presa.
     #[serde(default)]
     pub flags: u8,
     /// Ausência preserva snapshots antigos como adultos sem progresso de criação.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub animal: Option<AnimalState>,
+    /// Armadura equipada por automação em mobs humanoides.
+    #[serde(default, skip_serializing_if = "armor_empty")]
+    pub armor: [StoredItem; 4],
+    /// Ausência em AESM0004 permite migrar veículos antigos sem perder sua variante.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vehicle: Option<VehicleState>,
+}
+fn armor_empty(armor: &[StoredItem; 4]) -> bool {
+    armor.iter().all(|i| *i == StoredItem::default())
 }
 impl StoredEntity {
     /// Validação estrutural antes de aceitar disco ou journal.
     pub fn valid(&self) -> bool {
-        self.animal.is_none_or(|state| state.valid(self.kind))
+        self.vehicle.as_ref().is_none_or(|v| v.valid(self.kind))
+            && self.armor.iter().enumerate().all(|(slot, i)| {
+                *i == StoredItem::default()
+                    || (matches!(self.kind, 32 | 34 | 36 | 44 | 46 | 47 | 48)
+                        && ((matches!(i.id, 86 | 397) && slot == 0)
+                            || ((298..=317).contains(&i.id)
+                                && usize::from((i.id - 298) % 4) == slot))
+                        && i.count == 1
+                        && i.valid())
+            })
+            && self.animal.is_none_or(|state| state.valid(self.kind))
             && self.effects.len() <= 23
             && {
                 let mut seen = std::collections::BTreeSet::new();
@@ -139,11 +247,12 @@ impl StoredEntity {
                 })
             }
             && self.fire_ticks <= 7200
-            && self.flags <= 1
+            && self.flags <= 3
+            && (self.flags & 2 == 0 || self.kind == 80)
             && self.hurt_ticks <= 20
             && self.owner_key.is_none_or(|key| key[0] <= 1)
             && self.id >= (1u64 << 63)
-            && matches!(self.kind, 0 | 10..=27 | 32..=48 | 65 | 69 | 80..=82 | 86)
+            && matches!(self.kind, 0 | 10..=27 | 32..=48 | 65 | 68 | 69 | 80..=82 | 84 | 86 | 90 | 94 | 96..=98)
             && self
                 .position
                 .iter()
@@ -171,10 +280,64 @@ impl StoredWeather {
         self.kind <= 3 && (1..=1_728_000).contains(&self.remaining_ticks)
     }
 }
+/// Cota de componentes com temporizadores/saída analógica por mundo.
+pub const MAX_CIRCUITS: usize = 8192;
+/// Estado finito de componente; coordenadas pertencem ao mesmo journal do terreno.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredCircuit {
+    /// Coordenadas globais.
+    pub position: [i32; 3],
+    /// Família do bloco (estados ligado/desligado compartilham família).
+    pub family: u8,
+    /// Saída analógica atual.
+    pub output: u8,
+    /// Saída agendada.
+    pub pending: u8,
+    /// Atraso restante em ticks carregados.
+    pub ticks: u16,
+    /// Borda de entrada/estado auxiliar.
+    pub input: u8,
+    /// Idades das últimas comutações; janela móvel de 60 ticks, até oito eventos.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub switch_ages: Vec<u8>,
+    /// Pausa por burnout da tocha.
+    pub burnout: u16,
+}
+impl StoredCircuit {
+    fn valid(&self) -> bool {
+        (1..128).contains(&self.position[1])
+            && self.position[0].unsigned_abs() <= 30_000_000
+            && self.position[2].unsigned_abs() <= 30_000_000
+            && matches!(self.family,25|64|69|71|75|77|93|96|107|123|131|143|149|151|167|178|183..=187|193..=197)
+            && self.output <= 15
+            && self.pending <= 15
+            && self.input <= if self.family == 25 { 24 } else { 15 }
+            && self.ticks <= 160
+            && self.switch_ages.len() <= 8
+            && self.switch_ages.iter().all(|age| *age <= 60)
+            && self.burnout <= 160
+    }
+}
 /// Snapshot inteiro para troca atômica, sem consultas de disco no tick.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SimulationSnapshot {
+    /// Ordered normal block callbacks not yet completed at the checkpoint.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub block_updates: Vec<[i32; 3]>,
+    /// Random stream for fire decisions and 30..40 tick delays; absent in older snapshots.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fluid_random: Option<u64>,
+    /// Decisões de fluido/fogo aguardando seu prazo.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fluid_ticks: Vec<StoredFluidTick>,
+    /// Cursos de pistão que ainda precisam de meio-passos.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pistons: Vec<StoredPistonMotion>,
+    /// Temporizadores/saídas; snapshots antigos iniciam vazios.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub circuits: Vec<StoredCircuit>,
     /// Ausência em snapshots antigos inicia um período limpo no primeiro boot novo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weather: Option<StoredWeather>,
@@ -192,6 +355,11 @@ fn default_time() -> u32 {
 impl Default for SimulationSnapshot {
     fn default() -> Self {
         Self {
+            block_updates: Vec::new(),
+            fluid_random: None,
+            fluid_ticks: Vec::new(),
+            pistons: Vec::new(),
+            circuits: Vec::new(),
             weather: None,
             time: 6000,
             entities: Vec::new(),
@@ -204,11 +372,86 @@ impl SimulationSnapshot {
     pub fn valid(&self) -> bool {
         let mut ids = std::collections::BTreeSet::new();
         let mut keys = std::collections::BTreeSet::new();
-        self.weather.is_none_or(StoredWeather::valid)
+        let mut circuits = std::collections::BTreeSet::new();
+        let mut fluids = std::collections::BTreeSet::new();
+        let mut piston_bases = std::collections::BTreeSet::new();
+        let mut moving_targets = std::collections::BTreeSet::new();
+        let mut passengers = std::collections::BTreeSet::new();
+        self.block_updates.len() <= 65536
+            && self.block_updates.iter().all(|p| valid_cell(*p))
+            && self
+                .block_updates
+                .iter()
+                .copied()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                == self.block_updates.len()
+            && self.fluid_random.is_none_or(|v| v != 0)
+            && self.fluid_ticks.len() <= 8192
+            && self.fluid_ticks.iter().all(|f| {
+                f.kind <= 2
+                    && f.ticks <= if f.kind == 2 { 40 } else { 30 }
+                    && valid_cell(f.position)
+                    && fluids.insert((f.kind, f.position))
+            })
+            && self.pistons.len() <= 64
+            && self.pistons.iter().all(|m| {
+                let mut positions = std::collections::BTreeSet::new();
+                let mut origins = std::collections::BTreeSet::new();
+                let direction = match m.facing {
+                    0 => [0, -1, 0],
+                    1 => [0, 1, 0],
+                    2 => [0, 0, -1],
+                    3 => [0, 0, 1],
+                    4 => [-1, 0, 0],
+                    _ => [1, 0, 0],
+                };
+                valid_cell(m.base)
+                    && m.facing <= 5
+                    && m.progress <= 1
+                    && piston_bases.insert(m.base)
+                    && m.blocks.len() <= 13
+                    && m.blocks.iter().all(|b| {
+                        valid_cell(b.from)
+                            && valid_cell(b.to)
+                            && b.block[0] != 0
+                            && b.block[1] <= 15
+                            && positions.insert(b.to)
+                            && origins.insert(b.from)
+                            && moving_targets.insert(b.to)
+                            && (0..3).all(|i| {
+                                b.to[i] - b.from[i]
+                                    == direction[i] * if m.extending { 1 } else { -1 }
+                            })
+                            && (0..3)
+                                .map(|i| (i64::from(b.from[i]) - i64::from(b.to[i])).abs())
+                                .sum::<i64>()
+                                == 1
+                    })
+            })
+            && self.circuits.len() <= MAX_CIRCUITS
+            && self
+                .circuits
+                .iter()
+                .all(|c| c.valid() && circuits.insert(c.position))
+            && self.weather.is_none_or(StoredWeather::valid)
             && self.time < 24000
             && self.entities.len() <= MAX_ENTITIES
             && self.players.len() <= 8192
             && self.entities.iter().all(|e| e.valid() && ids.insert(e.id))
+            && self.entities.iter().all(|e| {
+                e.vehicle.as_ref().is_none_or(|v| {
+                    v.passenger.is_none_or(|id| {
+                        matches!(e.kind, 84 | 90)
+                            && id != e.id
+                            && passengers.insert(id)
+                            && self
+                                .entities
+                                .iter()
+                                .any(|m| m.id == id && matches!(m.kind, 10..=27 | 32..=48))
+                    })
+                })
+            })
             && self.players.iter().all(|p| {
                 let mut effects = std::collections::BTreeSet::new();
                 p.key[0] <= 1
@@ -226,6 +469,21 @@ impl SimulationSnapshot {
                     })
             })
     }
+    fn requires_v5(&self) -> bool {
+        !self.block_updates.is_empty()
+            || self.fluid_random.is_some()
+            || !self.fluid_ticks.is_empty()
+            || !self.pistons.is_empty()
+            || self.entities.iter().any(|e| e.vehicle.is_some())
+    }
+    fn requires_v4(&self) -> bool {
+        !self.circuits.is_empty()
+            || self.entities.iter().any(|e| e.flags & 2 != 0)
+            || self.entities.iter().any(|e| {
+                e.armor.iter().any(|i| i.id != 0)
+                    || matches!(e.kind, 65 | 68 | 84 | 90 | 94 | 96..=98)
+            })
+    }
     fn requires_v2(&self) -> bool {
         self.entities.iter().any(|e| e.item.name != [0; 32])
             || self.players.iter().any(|p| p.station.is_some())
@@ -239,7 +497,11 @@ impl SimulationSnapshot {
             return Err(StorageError::Simulation);
         }
         // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
-        let mut bytes = if self.weather.is_some() {
+        let mut bytes = if self.requires_v5() {
+            b"AESM0005".to_vec()
+        } else if self.requires_v4() {
+            b"AESM0004".to_vec()
+        } else if self.weather.is_some() {
             b"AESM0003".to_vec()
         } else if self.requires_v2() {
             b"AESM0002".to_vec()
@@ -256,7 +518,9 @@ impl SimulationSnapshot {
             || bytes.len() > MAX_BYTES + 16
             || (&bytes[..8] != b"AESM0001"
                 && &bytes[..8] != b"AESM0002"
-                && &bytes[..8] != b"AESM0003")
+                && &bytes[..8] != b"AESM0003"
+                && &bytes[..8] != b"AESM0004"
+                && &bytes[..8] != b"AESM0005")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -267,8 +531,13 @@ impl SimulationSnapshot {
         let state: Self = serde_json::from_slice(&bytes[12..bytes.len() - 4])
             .map_err(|_| StorageError::Simulation)?;
         if !state.valid()
+            || (state.requires_v5() && &bytes[..8] != b"AESM0005")
+            || (state.requires_v4() && &bytes[..8] != b"AESM0004" && &bytes[..8] != b"AESM0005")
             || (state.requires_v2() && &bytes[..8] == b"AESM0001")
-            || (state.weather.is_some() && &bytes[..8] != b"AESM0003")
+            || (state.weather.is_some()
+                && &bytes[..8] != b"AESM0003"
+                && &bytes[..8] != b"AESM0004"
+                && &bytes[..8] != b"AESM0005")
         {
             return Err(StorageError::Simulation);
         }
@@ -422,8 +691,15 @@ mod tests {
             fire_ticks: 0,
             flags: 0,
             animal: None,
+            armor: Default::default(),
+            vehicle: None,
         };
         let mut state = SimulationSnapshot {
+            block_updates: Vec::new(),
+            fluid_random: None,
+            fluid_ticks: Vec::new(),
+            pistons: Vec::new(),
+            circuits: vec![],
             weather: None,
             time: 6000,
             entities: vec![entity.clone()],
@@ -470,5 +746,185 @@ mod tests {
         let duplicate = state.players[0].effects[0];
         state.players[0].effects.push(duplicate);
         assert!(!state.valid());
+    }
+}
+#[cfg(test)]
+mod redstone_tests {
+    use super::*;
+    #[test]
+    fn redstone_snapshot_requires_v4_and_rejects_downgrade_even_with_valid_crc() {
+        let state = SimulationSnapshot {
+            circuits: vec![StoredCircuit {
+                position: [2, 4, 3],
+                family: 93,
+                output: 15,
+                pending: 0,
+                ticks: 7,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let bytes = state.encode().unwrap();
+        assert_eq!(&bytes[..8], b"AESM0004");
+        assert_eq!(SimulationSnapshot::decode(&bytes).unwrap(), state);
+        for header in [b"AESM0001", b"AESM0002", b"AESM0003"] {
+            let mut bad = bytes.clone();
+            bad[..8].copy_from_slice(header);
+            let n = bad.len() - 4;
+            let crc = crc32fast::hash(&bad[..n]);
+            bad[n..].copy_from_slice(&crc.to_be_bytes());
+            assert!(SimulationSnapshot::decode(&bad).is_err());
+        }
+    }
+    #[test]
+    fn circuit_duplicates_invalid_power_timers_and_unknown_families_are_refused() {
+        let good = StoredCircuit {
+            position: [2, 4, 3],
+            family: 149,
+            output: 7,
+            pending: 13,
+            ticks: 2,
+            ..Default::default()
+        };
+        let mut state = SimulationSnapshot {
+            circuits: vec![good.clone()],
+            ..Default::default()
+        };
+        assert!(state.valid());
+        state.circuits.push(good.clone());
+        assert!(!state.valid());
+        state.circuits = vec![StoredCircuit {
+            ticks: 161,
+            ..good.clone()
+        }];
+        assert!(!state.valid());
+        state.circuits = vec![StoredCircuit {
+            output: 16,
+            ..good.clone()
+        }];
+        assert!(!state.valid());
+        state.circuits = vec![StoredCircuit {
+            family: 250,
+            ..good
+        }];
+        assert!(!state.valid());
+        assert!(
+            SimulationSnapshot::default()
+                .encode()
+                .unwrap()
+                .starts_with(b"AESM0001")
+        );
+    }
+}
+
+#[cfg(test)]
+mod v5_tests {
+    use super::*;
+    fn state() -> SimulationSnapshot {
+        SimulationSnapshot {
+            fluid_ticks: vec![StoredFluidTick {
+                kind: 1,
+                position: [2, 4, 3],
+                ticks: 29,
+            }],
+            pistons: vec![StoredPistonMotion {
+                base: [2, 4, 4],
+                facing: 5,
+                extending: true,
+                progress: 1,
+                blocks: vec![StoredMovingBlock {
+                    from: [3, 4, 4],
+                    to: [4, 4, 4],
+                    block: [1, 0],
+                }],
+            }],
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn v5_relative_fluid_and_motion_state_roundtrip_rejects_crc_valid_downgrades() {
+        let state = state();
+        let bytes = state.encode().unwrap();
+        assert_eq!(&bytes[..8], b"AESM0005");
+        assert_eq!(SimulationSnapshot::decode(&bytes).unwrap(), state);
+        for header in [b"AESM0001", b"AESM0002", b"AESM0003", b"AESM0004"] {
+            let mut bad = bytes.clone();
+            bad[..8].copy_from_slice(header);
+            let n = bad.len() - 4;
+            let crc = crc32fast::hash(&bad[..n]);
+            bad[n..].copy_from_slice(&crc.to_be_bytes());
+            assert!(SimulationSnapshot::decode(&bad).is_err());
+        }
+        for i in [12, bytes.len() - 1] {
+            let mut bad = bytes.clone();
+            bad[i] ^= 1;
+            assert!(SimulationSnapshot::decode(&bad).is_err());
+        }
+    }
+    #[test]
+    fn v5_rejects_duplicate_timers_impossible_motion_and_unknown_passengers() {
+        let mut s = state();
+        s.fluid_ticks.push(s.fluid_ticks[0]);
+        assert!(!s.valid());
+        let mut s = state();
+        s.pistons[0].blocks[0].to = [3, 5, 4];
+        assert!(!s.valid());
+        let mut s = state();
+        s.pistons[0].progress = 2;
+        assert!(!s.valid());
+        let mut s = state();
+        s.fluid_ticks[0].ticks = 31;
+        assert!(!s.valid());
+        for kind in [84, 90, 96, 97, 98] {
+            let mut v = VehicleState::new(kind).unwrap();
+            assert!(v.valid(kind));
+            v.items.push(StoredItem::default());
+            assert!(!v.valid(kind));
+        }
+    }
+}
+
+#[cfg(test)]
+mod parity_persistence_tests {
+    use super::*;
+    #[test]
+    fn normal_order_fire_jitter_and_random_stream_share_the_validated_journal() {
+        let mut state = SimulationSnapshot {
+            block_updates: vec![[5, 5, 5], [5, 4, 5], [5, 6, 5]],
+            fluid_random: Some(12345),
+            fluid_ticks: vec![StoredFluidTick {
+                kind: 2,
+                position: [5, 5, 5],
+                ticks: 40,
+            }],
+            ..Default::default()
+        };
+        assert_eq!(
+            SimulationSnapshot::decode(&state.encode().unwrap()).unwrap(),
+            state
+        );
+        state.block_updates.push([5, 5, 5]);
+        assert!(!state.valid());
+        state.block_updates.pop();
+        state.fluid_random = Some(0);
+        assert!(!state.valid());
+        state.fluid_random = Some(12345);
+        state.fluid_ticks[0].ticks = 41;
+        assert!(!state.valid());
+        state.fluid_ticks[0].ticks = 40;
+        state.fluid_ticks[0].kind = 1;
+        assert!(!state.valid());
+        let mut boat = VehicleState::new(90).unwrap();
+        boat.fall_distance = 12.5;
+        assert!(boat.valid(90));
+        boat.fall_distance = f32::NAN;
+        assert!(!boat.valid(90));
+        let old = r#"{"items":[],"yaw":0.0,"damage":0,"passenger":null}"#;
+        assert_eq!(
+            serde_json::from_str::<VehicleState>(old)
+                .unwrap()
+                .fall_distance,
+            0.0
+        );
     }
 }

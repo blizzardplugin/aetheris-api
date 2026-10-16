@@ -90,6 +90,7 @@ pub(super) struct Administration {
     pub addresses: BTreeMap<ConnectionId, std::net::IpAddr>,
     pub saving_enabled: bool,
     pub(super) save_all_pending: BTreeSet<String>,
+    pub(super) unload_pending: BTreeSet<String>,
     pub(super) save_all_submitted: BTreeSet<String>,
     pub(super) backup_flush_submitted: bool,
     pub(super) backup_flush_done: bool,
@@ -308,6 +309,7 @@ impl Administration {
             addresses: BTreeMap::new(),
             saving_enabled: true,
             save_all_pending: BTreeSet::new(),
+            unload_pending: BTreeSet::new(),
             save_all_submitted: BTreeSet::new(),
             backup_flush_submitted: false,
             backup_flush_done: false,
@@ -453,6 +455,7 @@ impl Game {
         if !pos.valid() || !self.collision_free(pos) {
             return Err("destino não residente ou sem espaço seguro".into());
         }
+        self.leave_vehicle(id, true);
         self.close_container(id, true);
         let p = self.players.get_mut(&id).ok_or("jogador indisponível")?;
         p.fall_peak = pos.y;

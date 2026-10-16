@@ -110,18 +110,26 @@ impl Game {
             effect.ticks -= 1;
         }
         e.effects.retain(|effect| effect.ticks > 0);
-        if self
-            .world
-            .rain_reaches(e.position.map(|v| v.floor() as i32))
+        let (w, h) = self.redstone_entity_dimensions(e);
+        let medium = self.world.medium_contact(e.position, w, h);
+        let immune = matches!(e.kind, 36 | 41..=43) || e.effects.iter().any(|v| v.id == 12);
+        if medium.water
+            || self
+                .world
+                .rain_reaches(e.position.map(|v| v.floor() as i32))
+            || immune
         {
             e.fire_ticks = 0;
         }
+        if !immune && (medium.lava || medium.fire) {
+            e.fire_ticks = if medium.lava { 300 } else { 160 };
+        }
         if e.fire_ticks > 0 {
             e.fire_ticks -= 1;
-            if self.tick.is_multiple_of(20) && !e.effects.iter().any(|e| e.id == 12) {
+            if self.tick.is_multiple_of(if medium.lava { 10 } else { 20 }) && !immune {
                 let mut event = EntityDamageEvent {
                     entity: e.id,
-                    amount: 1,
+                    amount: if medium.lava { 4 } else { 1 },
                     cause: DamageCause::Fire,
                     cancelled: false,
                 };

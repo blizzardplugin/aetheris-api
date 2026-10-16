@@ -30,6 +30,18 @@ pub enum BlockUpdateCause {
     Freeze = 11,
     /// Neve ou gelo derrete.
     Melt = 12,
+    /// Alteração de circuito/receptor.
+    Redstone = 13,
+    /// Movimento atômico de pistão.
+    Piston = 14,
+    /// Ação especial de dispenser.
+    Dispense = 15,
+    /// Explosão: todos os lotes são autorizados antes de alterar o terreno.
+    Explosion = 16,
+    /// Escoamento e solidificação de lava.
+    Lava = 17,
+    /// Ignição, combustão e extinção de fogo.
+    Fire = 18,
 }
 /// Estado anterior/posterior imutável; ambos usam IDs/metadata históricos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

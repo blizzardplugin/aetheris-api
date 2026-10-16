@@ -268,6 +268,39 @@ impl Game {
         drops.retain(|s| s.count > 0);
         Some(drops)
     }
+    pub(super) fn authorize_block_changes(
+        &mut self,
+        actor: Option<ConnectionId>,
+        cause: Cause,
+        changes: &[BlockChange],
+    ) -> bool {
+        if changes.iter().any(|c| {
+            self.piston_motion_busy(c.position)
+                || self.farm_block(c.position)
+                    != Some(Block {
+                        id: c.before[0],
+                        data: c.before[1],
+                    })
+        }) {
+            return false;
+        }
+        let event = GameplayEvent::Agriculture {
+            player: actor.and_then(|id| PlayerHandle::new(id.0)),
+            cause,
+            changes,
+        };
+        if event.payload().is_err() {
+            return false;
+        }
+        let mut native = BlockUpdateEvent::new(actor.map(|id| id.0), cause, changes.to_vec());
+        let report = self.events.agriculture.dispatch(&mut native);
+        native.cancelled |= !report.failures.is_empty();
+        self.report(report);
+        if self.wasm_cancelled(&event, native.cancelled) {
+            return false;
+        }
+        true
+    }
     pub(super) fn farm_commit(
         &mut self,
         actor: Option<ConnectionId>,
@@ -275,6 +308,26 @@ impl Game {
         changes: Vec<BlockChange>,
         next: Option<[ItemStack; 36]>,
         drops: Vec<([i32; 3], ItemStack)>,
+    ) -> bool {
+        self.farm_commit_mode(actor, cause, changes, next, drops, true)
+    }
+    pub(crate) fn farm_commit_projected(
+        &mut self,
+        actor: Option<ConnectionId>,
+        cause: Cause,
+        changes: Vec<BlockChange>,
+        drops: Vec<([i32; 3], ItemStack)>,
+    ) -> bool {
+        self.farm_commit_mode(actor, cause, changes, None, drops, false)
+    }
+    fn farm_commit_mode(
+        &mut self,
+        actor: Option<ConnectionId>,
+        cause: Cause,
+        changes: Vec<BlockChange>,
+        next: Option<[ItemStack; 36]>,
+        drops: Vec<([i32; 3], ItemStack)>,
+        publish: bool,
     ) -> bool {
         if changes.is_empty()
             || changes.len() > aetheris_plugin_api::block_updates::MAX_BLOCK_CHANGES
@@ -293,28 +346,7 @@ impl Game {
         {
             return false;
         }
-        if changes.iter().any(|c| {
-            self.farm_block(c.position)
-                != Some(Block {
-                    id: c.before[0],
-                    data: c.before[1],
-                })
-        }) {
-            return false;
-        }
-        let event = GameplayEvent::Agriculture {
-            player: actor.and_then(|id| PlayerHandle::new(id.0)),
-            cause,
-            changes: &changes,
-        };
-        if event.payload().is_err() {
-            return false;
-        }
-        let mut native = BlockUpdateEvent::new(actor.map(|id| id.0), cause, changes.clone());
-        let report = self.events.agriculture.dispatch(&mut native);
-        native.cancelled |= !report.failures.is_empty();
-        self.report(report);
-        if self.wasm_cancelled(&event, native.cancelled) {
+        if !self.authorize_block_changes(actor, cause, &changes) {
             return false;
         }
         if let (Some(id), Some(next)) = (actor, next.as_ref()) {
@@ -376,6 +408,19 @@ impl Game {
             }
             self.wire
                 .remove(&ChunkPos::from_block(c.position[0], c.position[2]));
+            if !publish {
+                self.schedule_fluid_change(
+                    c.position[0],
+                    c.position[1] as u8,
+                    c.position[2],
+                    Block {
+                        id: c.after[0],
+                        data: c.after[1],
+                    },
+                    None,
+                );
+                continue;
+            }
             self.publish_block(
                 c.position[0],
                 c.position[1] as u8,
@@ -550,7 +595,7 @@ impl Game {
         self.resync_inventory(id);
         true
     }
-    fn fertilized(&self, p: [i32; 3], b: Block, seed: u64) -> Vec<BlockChange> {
+    pub(super) fn fertilized(&self, p: [i32; 3], b: Block, seed: u64) -> Vec<BlockChange> {
         if matches!(b.id, 39 | 40) {
             return self.fertilize_fungus(p, b, seed);
         }

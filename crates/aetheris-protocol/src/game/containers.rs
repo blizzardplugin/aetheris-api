@@ -24,6 +24,22 @@ pub fn container_open(
     out.extend(u64::MAX.to_be_bytes());
     Ok(out)
 }
+/// The legacy window can target an entity, using its real EID in the final field.
+pub fn entity_container_open(
+    window: u8,
+    kind: u8,
+    slots: u16,
+    position: [i32; 3],
+    entity: u64,
+) -> Result<Vec<u8>, ProtocolError> {
+    if entity < 1u64 << 63 {
+        return Err(DecodeError::Invalid.into());
+    }
+    let mut packet = container_open(window, kind, slots, position)?;
+    let len = packet.len();
+    packet[len - 8..].copy_from_slice(&entity.to_be_bytes());
+    Ok(packet)
+}
 /// Conteúdo de um recipiente, sem links de hotbar.
 pub fn container_content(window: u8, items: &[ItemStack]) -> Result<Vec<u8>, ProtocolError> {
     if !(2..=99).contains(&window) || ![2, 3, 4, 5, 9, 27, 54].contains(&items.len()) {
@@ -187,4 +203,176 @@ mod respawn_tests {
         );
         assert!(decode(&[0x18, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0]).is_err());
     }
+}
+
+/// BlockEvent historique: coordonnées et deux cas BE32 (notes/pistons).
+pub fn block_event(position: [i32; 3], first: i32, second: i32) -> Vec<u8> {
+    let mut out = vec![0x1a];
+    for p in position {
+        out.extend(p.to_be_bytes());
+    }
+    out.extend(first.to_be_bytes());
+    out.extend(second.to_be_bytes());
+    out
+}
+/// Final, recoverable piston-arm tile for protocol 84; coordinates are server-owned.
+pub fn piston_arm(position: [i32; 3], sticky: bool, extended: bool) -> Vec<u8> {
+    piston_arm_motion(
+        position,
+        sticky,
+        extended,
+        if extended { 1.0 } else { 0.0 },
+        &[],
+    )
+}
+/// Server-owned legacy piston arm half-step, with attached source coordinates.
+pub fn piston_arm_motion(
+    position: [i32; 3],
+    sticky: bool,
+    extending: bool,
+    progress: f32,
+    attached: &[[i32; 3]],
+) -> Vec<u8> {
+    let progress = if progress.is_finite() {
+        progress.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let complete = if extending {
+        progress == 1.0
+    } else {
+        progress == 0.0
+    };
+    let state = if complete {
+        if extending { 2 } else { 0 }
+    } else if extending {
+        1
+    } else {
+        3
+    };
+    fn name(out: &mut Vec<u8>, s: &str) {
+        out.extend((s.len() as u16).to_le_bytes());
+        out.extend(s.as_bytes());
+    }
+    let mut out = block_entity_named(position, "PistonArm", None);
+    out.pop();
+    for (key, value) in [
+        ("Progress", progress),
+        (
+            "LastProgress",
+            if complete {
+                progress
+            } else {
+                (progress + if extending { -0.5 } else { 0.5 }).clamp(0.0, 1.0)
+            },
+        ),
+    ] {
+        out.push(5);
+        name(&mut out, key);
+        out.extend(value.to_le_bytes());
+    }
+    for (key, value) in [
+        ("State", state),
+        ("NewState", if extending { 2 } else { 0 }),
+        ("Sticky", u8::from(sticky)),
+        ("isMovable", 0),
+    ] {
+        out.push(1);
+        name(&mut out, key);
+        out.push(value);
+    }
+    for key in ["AttachedBlocks", "BreakBlocks"] {
+        out.push(9);
+        name(&mut out, key);
+        out.push(3);
+        let coordinates = if key == "AttachedBlocks" {
+            attached.len().min(12) * 3
+        } else {
+            0
+        };
+        out.extend((coordinates as i32).to_le_bytes());
+        if coordinates > 0 {
+            for p in attached.iter().take(12) {
+                for v in p {
+                    out.extend(v.to_le_bytes());
+                }
+            }
+        }
+    }
+    out.push(0);
+    out
+}
+#[cfg(test)]
+mod redstone_codec_tests {
+    use super::*;
+    #[test]
+    fn piston_arm_and_note_use_protocol84_headers_and_little_endian_nbt_values() {
+        let p = [-2, 4, 3];
+        let arm = piston_arm(p, true, true);
+        assert_eq!(arm[0], 0x32);
+        assert_eq!(&arm[1..5], &(-2i32).to_be_bytes());
+        assert!(arm.windows(9).any(|w| w == b"PistonArm"));
+        assert!(arm.windows(4).any(|w| w == 1.0f32.to_le_bytes()));
+        assert_eq!(arm.last(), Some(&0));
+        let moving = moving_block([-2, 4, 3], [-3, 4, 3], [35, 14]);
+        let mut tag = vec![5, 13, 0];
+        tag.extend(b"movingBlockId");
+        tag.extend(35.0f32.to_le_bytes());
+        assert!(moving.windows(tag.len()).any(|w| w == tag));
+        let mut tag = vec![5, 15, 0];
+        tag.extend(b"movingBlockData");
+        tag.extend(14.0f32.to_le_bytes());
+        assert!(moving.windows(tag.len()).any(|w| w == tag));
+        let note = block_event(p, 4, 24);
+        assert_eq!(note.len(), 21);
+        assert_eq!(note[0], 0x1a);
+        assert_eq!(&note[13..17], &4i32.to_be_bytes());
+        assert_eq!(&note[17..21], &24i32.to_be_bytes());
+    }
+}
+
+#[cfg(test)]
+mod vehicle_window_tests {
+    use super::*;
+    #[test]
+    fn cart_window_identifies_the_real_entity_and_historical_layout() {
+        let id = 0x8877665544332211;
+        let b = entity_container_open(2, 0, 27, [1, 4, 3], id).unwrap();
+        assert_eq!(&b[b.len() - 8..], &id.to_be_bytes());
+        let mut physical = container_open(2, 0, 27, [1, 4, 3]).unwrap();
+        let n = physical.len();
+        physical[n - 8..].copy_from_slice(&id.to_be_bytes());
+        assert_eq!(b, physical);
+    }
+}
+
+/// Legacy MovingBlock spawn tile. IDs/data use historical Float tags; coordinates use Int.
+pub fn moving_block(position: [i32; 3], piston: [i32; 3], block: [u8; 2]) -> Vec<u8> {
+    fn name(out: &mut Vec<u8>, key: &str) {
+        out.extend((key.len() as u16).to_le_bytes());
+        out.extend(key.as_bytes());
+    }
+    let mut out = block_entity_named(position, "MovingBlock", None);
+    out.pop();
+    for (key, value) in [
+        ("movingBlockId", f32::from(block[0])),
+        ("movingBlockData", f32::from(block[1])),
+    ] {
+        out.push(5);
+        name(&mut out, key);
+        out.extend(value.to_le_bytes());
+    }
+    for (key, value) in [
+        ("pistonPosX", piston[0]),
+        ("pistonPosY", piston[1]),
+        ("pistonPosZ", piston[2]),
+    ] {
+        out.push(3);
+        name(&mut out, key);
+        out.extend(value.to_le_bytes());
+    }
+    out.push(1);
+    name(&mut out, "isMovable");
+    out.extend([1, 0]);
+    out
 }

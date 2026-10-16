@@ -30,7 +30,7 @@ impl ContainerKind {
     /// Tipo de bloco legado para layouts persistentes.
     pub fn from_block(id: u8) -> Option<Self> {
         Some(match id {
-            54 => Self::Chest,
+            54 | 146 => Self::Chest,
             61 | 62 => Self::Furnace,
             154 => Self::Hopper,
             125 => Self::Dropper,

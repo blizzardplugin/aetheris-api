@@ -303,7 +303,17 @@ impl Game {
             .entities
             .get_mut(&target)
             .expect("mob residente");
-        e.health = e.health.saturating_sub(event.amount.min(100));
+        let armor = e.armor.map(inventory::item);
+        let damage = (u16::from(event.amount.min(100))
+            * u16::from(25 - crate::survival::combat::armor_points(&armor)))
+        .div_ceil(25) as u8;
+        e.health = e.health.saturating_sub(damage);
+        for slot in &mut e.armor {
+            let mut i = inventory::item(*slot);
+            crate::survival::combat::wear(&mut i, u16::from((event.amount / 4).max(1)));
+            *slot = inventory::stored(i);
+        }
+        let armor_packet = game::armor_equipment(target, &e.armor.map(inventory::item));
         e.owner = attacker.0;
         e.hurt_ticks = 10;
         let dx = e.position[0] - from[0];
@@ -314,11 +324,20 @@ impl Game {
         self.checkpoint_inventory(attacker);
         self.resync_inventory(attacker);
         self.entity_packet(target, game::entity_event(target, 2));
+        self.entity_packet(target, armor_packet);
         let _ = d;
     }
     pub(crate) fn kill_mob(&mut self, mut entity: StoredEntity) {
         let baby = animals::baby(&entity);
-        let loot = if baby { Vec::new() } else { loot(entity.kind) };
+        let mut loot = if baby { Vec::new() } else { loot(entity.kind) };
+        loot.extend(
+            entity
+                .armor
+                .iter()
+                .copied()
+                .map(inventory::item)
+                .filter(|i| i.id != 0),
+        );
         let orb_slots = if baby { 0 } else { 1 };
         if self.dynamics.entities.len() + loot.len() + orb_slots > MAX_ENTITIES {
             entity.health = 1;

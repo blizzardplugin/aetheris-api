@@ -120,6 +120,13 @@ pub(crate) fn block(item: ItemStack) -> Option<aetheris_world::Block> {
         && item.data == 0
         && let Some(id) = match item.id {
             379 => Some(117),
+            331 => Some(55),
+            287 => Some(132),
+            356 => Some(93),
+            404 => Some(149),
+            324 => Some(64),
+            330 => Some(71),
+            427..=431 => Some(193 + (item.id - 427) as u8),
             410 => Some(154),
             _ => None,
         }
@@ -135,6 +142,9 @@ pub(crate) fn block(item: ItemStack) -> Option<aetheris_world::Block> {
     })
 }
 pub(crate) fn armor_slot(id: u16) -> Option<usize> {
+    if matches!(id, 86 | 397) {
+        return Some(0);
+    }
     (298..=317).contains(&id).then(|| ((id - 298) % 4) as usize)
 }
 #[cfg(test)]

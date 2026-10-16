@@ -66,7 +66,8 @@ pub extern "C" fn on_event(kind: i32, handle: i64) -> i32 {
                         | InventoryAction::Drop
                         | InventoryAction::Pickup
                         | InventoryAction::Projectile
-                        | InventoryAction::Animal => false,
+                        | InventoryAction::Animal
+                        | InventoryAction::Vehicle => false,
                     }),
         );
     }

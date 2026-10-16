@@ -104,6 +104,10 @@ fn dispenser_activates_only_on_rising_edge_and_veto_keeps_inventory() {
     game.world
         .set_block(4, 4, 3, Block { id: 152, data: 0 })
         .unwrap();
+    for _ in 0..4 {
+        game.tick_containers();
+    }
+    assert_eq!(game.container_at(at).unwrap().items[0].count, 3);
     game.tick_containers();
     assert_eq!(game.container_at(at).unwrap().items[0].count, 2);
     game.tick_containers();

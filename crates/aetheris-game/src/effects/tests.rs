@@ -111,3 +111,31 @@ fn splash_effects_invert_instant_damage_and_healing_on_undead() {
     assert!(game.dynamics.entities[&mob].effects.is_empty());
     game.shutdown().unwrap();
 }
+
+#[test]
+fn lava_touches_upper_body_burns_for_fifteen_seconds_and_fire_resistance_prevents_damage() {
+    let (_d, mut g, _s) = setup();
+    let id = actor(&mut g);
+    g.players.get_mut(&id).unwrap().position = Position {
+        x: 5.5,
+        y: 4.0,
+        z: 5.5,
+    };
+    g.world
+        .set_block(5, 5, 5, Block { id: 10, data: 0 })
+        .unwrap();
+    g.tick_effects();
+    assert_eq!(g.players[&id].vitals.health, 16);
+    assert_eq!(g.players[&id].fire_ticks, 299);
+    g.apply_effect(id, 12, 100, 0);
+    g.tick += 10;
+    g.tick_effects();
+    assert_eq!(g.players[&id].vitals.health, 16);
+    g.world
+        .set_block(5, 5, 5, Block { id: 8, data: 0 })
+        .unwrap();
+    g.tick += 1;
+    g.tick_effects();
+    assert_eq!(g.players[&id].fire_ticks, 0);
+    g.shutdown().unwrap();
+}

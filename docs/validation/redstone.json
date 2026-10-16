@@ -1,0 +1,216 @@
+{
+  "observed_at_utc": "2026-10-16T11:37:22.950496+00:00",
+  "result": "PASS",
+  "base_commit": "d90a09cde7642c8b5c301ab9024bbb85023eda1c",
+  "remote_main_observed": "d90a09cde7642c8b5c301ab9024bbb85023eda1c",
+  "source_directory": "/workspace/scratch/aetheris-redstone-wr3pnt5g/repo",
+  "commit_created": false,
+  "push_performed": false,
+  "pr_created": false,
+  "image_pushed": false,
+  "protected_original_files_unchanged": 277,
+  "architecture": "Existing owner/Realm, World, native/WASM hooks, workers and joint DurableBatch journal; no extra plugin runtime",
+  "implemented": [
+    "wire strength, shape, attenuation, steps and source-off ring resolution",
+    "sources, strong/weak conduction, torch inversion/rolling burnout, timed buttons and recoverable arrows",
+    "real pressure occupancy, weighted plates, solar inversion, trapped chests and tripwire break/shears rules",
+    "directional repeaters, four delays, minimum pulse and side locking",
+    "analog comparators, subtraction, container fullness/double chest and live output changes",
+    "six-direction pistons/sticky/slime, 12-block aggregate limit, shaped head/body, collision safety",
+    "full container/tag custody across chunks, preflight of every slot batch and native/WASM veto",
+    "signal consumers, doors/gates/trapdoors/lamps/rails/notes and 17 appended recipes",
+    "delayed edge-triggered dispenser versus dropper, fluid buckets, fire/TNT/XP/bone meal/spawn/armor/golems/vehicle emission",
+    "bounded persistent timers/output/burnout/notes, legacy lever hook and journal recovery"
+  ],
+  "limits": {
+    "components_per_pass": 1024,
+    "wire_nodes_per_pass_and_connected_network": 4096,
+    "piston_attempts_per_tick": 16,
+    "explosions_per_tick": 4,
+    "max_pushed_blocks_including_slime": 12,
+    "persistent_circuit_states": 8192,
+    "extra_cache_bytes_per_chunk": 4096,
+    "piston_tiles_per_stream_call": 32,
+    "max_entities_existing": 1024,
+    "max_new_special_projectiles": 64,
+    "new_configuration_required": false
+  },
+  "api": {
+    "block_update_event_kind": 8,
+    "stable_existing_causes": "1..12",
+    "new_causes": {
+      "Redstone": 13,
+      "Piston": 14,
+      "Dispense": 15
+    },
+    "max_block_changes": 128,
+    "inventory_batches": "all batches of <=16 slots authorized before mutations",
+    "native_queries": [
+      "Game::redstone_power",
+      "Game::activate_dispenser",
+      "World::redstone_cells",
+      "World::piston_tiles",
+      "World::collision_block"
+    ],
+    "legacy_lever_blockplace_hook_preserved": true,
+    "fake_fence_interactions_rejected": true
+  },
+  "storage": {
+    "chunks": "AECH0001 unchanged",
+    "simulation": "AESM0004 when new circuit/entity states used",
+    "old_simulation_readers": "AESM0001/2/3 supported",
+    "joint_redo_after_partial_disk_apply": "PASS",
+    "forged_downgrade_with_correct_crc": "REJECTED",
+    "rollback": "restore compatible complete backup"
+  },
+  "validation": {
+    "command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 bash scripts/check.sh",
+    "full_pipeline_exit_code": 0,
+    "workspace_rust_tests": 419,
+    "new_redstone_game_tests": 32,
+    "sdk_parser_tests": 9,
+    "python_unittests": 36,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "release": "PASS",
+    "wasm_examples": "PASS",
+    "native_udp_redstone": "PASS",
+    "native_udp_production_network_pps": 100,
+    "official_docker_scenarios": 13,
+    "extra_docker_scenarios": [
+      "redstone",
+      "weather",
+      "agriculture",
+      "snow_biomes",
+      "animals",
+      "survival_systems"
+    ],
+    "docker_total": 19,
+    "docker_memory_bytes": 536870912,
+    "docker_cpu_cores": 2,
+    "image": "aetheris-enterprise:redstone-final-local",
+    "image_id": "sha256:d380d4f67407a41548a74cfcf0480d095c217ad609f704e338c967b225861ddc",
+    "native_server_sha256": "69ab7814f349e66574143c4b316ee6e9e1c8e2afb52e5f568daab7668fd81767",
+    "commercial_rust_tests": 7,
+    "php_python_tests": 31,
+    "php_hosts_repeated_on_final_binary": 2,
+    "logs": {
+      "full": {
+        "path": "/tmp/aetheris-redstone-full6.log",
+        "sha256": "1bc79fe263be0ca78e2e197c2e9947ca0adfc5a2e01c202ae0bde637a2668c50"
+      },
+      "targeted-redstone": {
+        "path": "/tmp/aetheris-redstone-tests-final.log",
+        "sha256": "b08abe520de81228b0e5a2fde7ba6289df578bc48cbd4286ae6e13d369234b6a"
+      },
+      "independent": {
+        "path": "/tmp/aetheris-redstone-independent.log",
+        "sha256": "ffbf32ff27f718e2c62517e115ce1c7995bfc86410894e25b7fa6daf2cc89058"
+      },
+      "final-php-hosts": {
+        "path": "/tmp/aetheris-redstone-final-php-hosts.log",
+        "sha256": "7b0579e91133ce21728fea602d5b888e203a47d928cbf9618f479d0c7a52ca9f"
+      },
+      "final-image": {
+        "path": "/tmp/aetheris-redstone-final-image.log",
+        "sha256": "99c30d08560d548b8f22c7cdd8dd4934372365ba50b6a9ef4fcc6578cff05d8c"
+      },
+      "docker-official": {
+        "path": "/tmp/aetheris-redstone-docker-official.log",
+        "sha256": "4b6fbc78d7ed372af4bafd2724ab512e1cd6acff9d2f1ea7b959a4469fce033e"
+      },
+      "docker-redstone": {
+        "path": "/tmp/aetheris-redstone-docker-redstone.log",
+        "sha256": "36387fc5dee5967ab720e30f333ea5deedb45ac8edb6e9d4d3d3792809ae8d7f"
+      },
+      "docker-weather": {
+        "path": "/tmp/aetheris-redstone-docker-weather.log",
+        "sha256": "fb506cd76ba850947bc846668911149543f3e2684a449ded590dc41c458f4c3b"
+      },
+      "docker-agriculture": {
+        "path": "/tmp/aetheris-redstone-docker-agriculture.log",
+        "sha256": "f6d4ad46562276e2e5b4138355faf092b96f101c69568cebfdd42ad8236f6739"
+      },
+      "docker-snow_biomes": {
+        "path": "/tmp/aetheris-redstone-docker-snow_biomes.log",
+        "sha256": "d21fce11397fafea4b16445adec7808acf0af4b5a4d0a69dc202b4778e8e69dc"
+      },
+      "docker-animals": {
+        "path": "/tmp/aetheris-redstone-docker-animals.log",
+        "sha256": "5a2a85f3a3ad93f22ec3247c625e8eef28bdfccc4e0b250876595617d13337ce"
+      },
+      "docker-survival_systems": {
+        "path": "/tmp/aetheris-redstone-docker-survival_systems.log",
+        "sha256": "47e2317ef51d9e5fc16f5219e87bc8bd05b5a11d368fa012b6c449e09087002f"
+      }
+    }
+  },
+  "historical_reference": {
+    "repository": "https://github.com/yToqst/PMMP-API-2.0.0-MCPE-0.15.10-",
+    "commit": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+    "phar_read_as_bounded_data": true,
+    "php_executed": false,
+    "implementation_copied": false,
+    "reference_has_complete_pistons_and_comparators": false
+  },
+  "modified_files_count": 47,
+  "modified_files": [
+    "crates/aetheris-events/src/lib.rs",
+    "crates/aetheris-game/src/agriculture.rs",
+    "crates/aetheris-game/src/catalog.rs",
+    "crates/aetheris-game/src/containers.rs",
+    "crates/aetheris-game/src/containers/machine_tests.rs",
+    "crates/aetheris-game/src/containers/machines.rs",
+    "crates/aetheris-game/src/crafting.rs",
+    "crates/aetheris-game/src/entities.rs",
+    "crates/aetheris-game/src/entities/mobs.rs",
+    "crates/aetheris-game/src/entities/projectiles.rs",
+    "crates/aetheris-game/src/lib.rs",
+    "crates/aetheris-game/src/redstone.rs",
+    "crates/aetheris-game/src/redstone/components.rs",
+    "crates/aetheris-game/src/redstone/dispense.rs",
+    "crates/aetheris-game/src/redstone/pistons.rs",
+    "crates/aetheris-game/src/redstone/signal.rs",
+    "crates/aetheris-game/src/redstone/tests.rs",
+    "crates/aetheris-game/src/survival.rs",
+    "crates/aetheris-game/src/tests/containers.rs",
+    "crates/aetheris-plugin-api/src/block_updates.rs",
+    "crates/aetheris-protocol/src/game.rs",
+    "crates/aetheris-protocol/src/game/containers.rs",
+    "crates/aetheris-protocol/src/game/entities.rs",
+    "crates/aetheris-storage/src/containers.rs",
+    "crates/aetheris-storage/src/journal.rs",
+    "crates/aetheris-storage/src/lib.rs",
+    "crates/aetheris-storage/src/simulation.rs",
+    "crates/aetheris-world/src/agriculture.rs",
+    "crates/aetheris-world/src/blocks.rs",
+    "crates/aetheris-world/src/climate.rs",
+    "crates/aetheris-world/src/lib.rs",
+    "crates/aetheris-world/src/redstone.rs",
+    "crates/aetheris-world/src/water.rs",
+    "docs/IMPLEMENTATION_STATUS.md",
+    "docs/POCKETMINE_COMPATIBILITY.md",
+    "docs/gameplay/REDSTONE.md",
+    "docs/gameplay/SNOW_AND_BIOMES.md",
+    "docs/plugin-api/ABI_V1.md",
+    "docs/validation/redstone.json",
+    "scripts/check.sh",
+    "scripts/docker_smoke.py",
+    "scripts/inventory_crafting_smoke.py",
+    "scripts/redstone_smoke.py",
+    "scripts/sdk_parser_tests.rs",
+    "scripts/update_compatibility.py",
+    "sdk/rust/README.md",
+    "sdk/rust/src/agriculture.rs"
+  ],
+  "limitations": [
+    "Retail iPhone rendering/animation/audio NOT VERIFIED",
+    "External Wings panel NOT VERIFIED; container/launcher scenarios verified",
+    "Hosting density NOT MEASURED",
+    "Connected wire networks above 4096 nodes require segmentation; updates can lag under budget saturation",
+    "Vehicle dispensing/basic motion does not implement complete riding or onboard inventory UI",
+    "Lava source placement/collection does not add lava flow simulation",
+    "Finite TNT blast contract; no full probabilistic vanilla resistance/parity claim",
+    "Survival vanilla as a whole remains outside this redstone milestone"
+  ]
+}

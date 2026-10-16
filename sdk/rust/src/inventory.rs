@@ -34,6 +34,8 @@ pub enum InventoryAction {
     Administrative,
     /// Interação autorizável com animal.
     Animal,
+    /// Vehicle placement/maintenance.
+    Vehicle,
 }
 /// Área lógica que não depende das janelas do protocolo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,6 +151,7 @@ impl<'a> InventoryTransaction<'a> {
             10 => InventoryAction::Projectile,
             11 => InventoryAction::Administrative,
             12 => InventoryAction::Animal,
+            13 => InventoryAction::Vehicle,
             _ => return Err(HostError),
         };
         let mut seen = [[false; 54]; 3];
@@ -185,5 +188,81 @@ impl<'a> InventoryTransaction<'a> {
     /// Itera as diferenças sem heap e sem imports adicionais.
     pub fn changes(&self) -> impl Iterator<Item = InventoryChange> + '_ {
         self.bytes[2..].chunks_exact(self.stride).map(change)
+    }
+}
+
+/// Inventário de veículo: mundo, EID persistente e transação limitada existente.
+pub struct VehicleTransaction<'a> {
+    world: u64,
+    entity: u64,
+    transaction: InventoryTransaction<'a>,
+}
+impl<'a> VehicleTransaction<'a> {
+    /// Valida EID, origem Transfer e somente os slots reais de contêiner 0..26.
+    pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
+        let entity = u64::from_le_bytes(
+            bytes
+                .get(8..16)
+                .ok_or(HostError)?
+                .try_into()
+                .map_err(|_| HostError)?,
+        );
+        let world = u64::from_le_bytes(bytes[..8].try_into().map_err(|_| HostError)?);
+        if world == 0 || entity < 1u64 << 63 {
+            return Err(HostError);
+        }
+        let transaction = InventoryTransaction::parse(&bytes[16..])?;
+        if transaction.action() != InventoryAction::Transfer
+            || transaction
+                .changes()
+                .any(|c| c.area != InventoryArea::Container || c.slot >= 27)
+        {
+            return Err(HostError);
+        }
+        Ok(Self {
+            world,
+            entity,
+            transaction,
+        })
+    }
+    /// Mundo que contém o veículo.
+    pub fn world(&self) -> u64 {
+        self.world
+    }
+    /// Identidade do veículo; o ator opcional vem do contexto do evento.
+    pub fn entity(&self) -> u64 {
+        self.entity
+    }
+    /// Diferenças propostas, sem alocação.
+    pub fn changes(&self) -> impl Iterator<Item = InventoryChange> + '_ {
+        self.transaction.changes()
+    }
+}
+/// Interação com veículo, com ID e ação validados sem heap.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VehicleInteraction {
+    /// Mundo que contém o veículo.
+    pub world: u64,
+    /// EID persistente do veículo.
+    pub entity: u64,
+    /// 1=embarcar, 2=abrir inventário, 3=desembarcar.
+    pub action: u8,
+}
+impl VehicleInteraction {
+    /// Decodifica o payload exato do evento VehicleInteract.
+    pub fn parse(bytes: &[u8]) -> Result<Self, HostError> {
+        if bytes.len() != 17 || !(1..=3).contains(&bytes[16]) {
+            return Err(HostError);
+        }
+        let entity = u64::from_le_bytes(bytes[8..16].try_into().map_err(|_| HostError)?);
+        let world = u64::from_le_bytes(bytes[..8].try_into().map_err(|_| HostError)?);
+        if world == 0 || entity < 1u64 << 63 {
+            return Err(HostError);
+        }
+        Ok(Self {
+            world,
+            entity,
+            action: bytes[16],
+        })
     }
 }

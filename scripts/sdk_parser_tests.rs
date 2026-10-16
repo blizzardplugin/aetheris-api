@@ -53,6 +53,11 @@ fn animal_action_is_distinct_and_unknown_values_still_fail_closed() {
         InventoryAction::Animal
     );
     bytes[0] = 13;
+    assert_eq!(
+        InventoryTransaction::parse(&bytes).unwrap().action(),
+        InventoryAction::Vehicle
+    );
+    bytes[0] = 14;
     assert!(InventoryTransaction::parse(&bytes).is_err());
 }
 
@@ -155,6 +160,74 @@ fn climate_block_causes_are_additive_and_unknown_values_remain_rejected() {
         b[0] = cause;
         assert_eq!(agriculture::Agriculture::parse(&b).unwrap().cause(), cause);
     }
-    b[0] = 13;
+    b[0] = 19;
     assert!(agriculture::Agriculture::parse(&b).is_err());
+}
+
+#[test]
+fn redstone_causes_preserve_existing_records_and_enforce_the_host_batch_limit() {
+    let mut bytes = vec![13, 1, 0];
+    for p in [2i32, 4, 3] {
+        bytes.extend(p.to_le_bytes());
+    }
+    bytes.extend([33, 5, 33, 13]);
+    for cause in 13..=18 {
+        bytes[0] = cause;
+        let parsed = agriculture::Agriculture::parse(&bytes).unwrap();
+        assert_eq!(parsed.cause(), cause);
+        assert_eq!(parsed.changes().next().unwrap().after, [33, 13]);
+    }
+    bytes[0] = 19;
+    assert!(agriculture::Agriculture::parse(&bytes).is_err());
+    let mut too_many = vec![13, 129, 0];
+    for i in 0i32..129 {
+        for p in [i, 4, 0] {
+            too_many.extend(p.to_le_bytes());
+        }
+        too_many.extend([55, 0, 55, 1]);
+    }
+    assert!(agriculture::Agriculture::parse(&too_many).is_err());
+}
+
+#[test]
+fn vehicle_payloads_validate_entity_domain_slots_and_exact_lengths() {
+    let entity = 0x8000000000000123u64;
+    for action in 1..=3 {
+        let mut bytes = 1u64.to_le_bytes().to_vec();
+        bytes.extend(entity.to_le_bytes());
+        bytes.push(action);
+        assert_eq!(VehicleInteraction::parse(&bytes).unwrap().action, action);
+        bytes.push(0);
+        assert!(VehicleInteraction::parse(&bytes).is_err());
+    }
+    let mut bytes = 1u64.to_le_bytes().to_vec();
+    bytes.extend(entity.to_le_bytes());
+    bytes.extend([4, 1, 2, 26, 0, 0, 0, 0, 0, 8, 1, 1, 0, 0]);
+    let tx = VehicleTransaction::parse(&bytes).unwrap();
+    assert_eq!(tx.entity(), entity);
+    assert_eq!(tx.changes().next().unwrap().slot, 26);
+    bytes[19] = 27;
+    assert!(VehicleTransaction::parse(&bytes).is_err());
+    bytes[19] = 26;
+    bytes[..8].fill(0);
+    assert!(VehicleTransaction::parse(&bytes).is_err());
+}
+
+#[path = "../sdk/rust/src/explosion.rs"]
+mod explosion;
+#[test]
+fn explosion_snapshot_rejects_truncation_nonfinite_center_and_unbounded_strength() {
+    let mut bytes = 1u64.to_le_bytes().to_vec();
+    for v in [2.5f32, 4.5, 6.5, 4.0] {
+        bytes.extend(v.to_le_bytes());
+    }
+    assert_eq!(
+        explosion::Explosion::parse(&bytes).unwrap().center,
+        [2.5, 4.5, 6.5]
+    );
+    for size in 0..24 {
+        assert!(explosion::Explosion::parse(&bytes[..size]).is_err());
+    }
+    bytes[8..12].copy_from_slice(&f32::NAN.to_le_bytes());
+    assert!(explosion::Explosion::parse(&bytes).is_err());
 }

@@ -128,7 +128,10 @@ fn world_metrics_include_secondary_state_and_remove_it_after_unload() {
     let primary_chunks = game.world.loaded();
     joined(&mut game, ConnectionId(731));
     game.checkpoint_inventory(ConnectionId(731));
-    game.water.changed((2, 4, 2), 10_000);
+    game.world
+        .set_block(2, 4, 2, Block { id: 10, data: 0 })
+        .unwrap();
+    game.water.changed((2, 4, 2), game.tick);
     let primary_water = game.water.pending();
     game.activate_realm("extra");
     for pos in [ChunkPos { x: 1, z: 0 }, ChunkPos { x: 2, z: 0 }] {
@@ -137,8 +140,11 @@ fn world_metrics_include_secondary_state_and_remove_it_after_unload() {
     let secondary_chunks = game.world.loaded();
     joined(&mut game, ConnectionId(732));
     game.checkpoint_inventory(ConnectionId(732));
-    game.water.changed((2, 4, 2), 10_000);
-    game.water.changed((8, 4, 8), 10_000);
+    game.world
+        .set_block(2, 4, 2, Block { id: 10, data: 0 })
+        .unwrap();
+    game.water.changed((2, 4, 2), game.tick);
+    game.water.changed((8, 4, 8), game.tick);
     let secondary_water = game.water.pending();
     game.tick(game.tick + 1).unwrap();
 
@@ -162,11 +168,16 @@ fn world_metrics_include_secondary_state_and_remove_it_after_unload() {
     game.activate_realm("default");
     wait_until("descarregamento do mundo extra após persistência", || {
         game.tick(game.tick + 1).unwrap();
-        game.unload_realm("extra").is_ok()
+        let _ = game.unload_realm("extra");
+        !game.realm_names().iter().any(|n| n == "extra")
     });
     game.tick(game.tick + 1).unwrap();
     assert_eq!(game.metrics.loaded_chunks.get(), primary_chunks as i64);
-    assert_eq!(game.metrics.water_pending.get(), primary_water as i64);
+    assert!(game.water.pending() > 0); // the primary lava source remains scheduled
+    assert_eq!(
+        game.metrics.water_pending.get(),
+        game.water.pending() as i64
+    );
     assert_eq!(game.metrics.inventory_pending.get(), 0);
     assert_eq!(game.metrics.players_online.get(), 1);
     game.shutdown().unwrap();

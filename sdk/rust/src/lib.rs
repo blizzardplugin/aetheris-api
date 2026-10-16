@@ -2,11 +2,13 @@
 #![no_std]
 #![deny(missing_docs)]
 pub mod agriculture;
+pub mod explosion;
 mod inventory;
 pub mod weather;
 mod world_inventory;
 pub use inventory::{
     InventoryAction, InventoryArea, InventoryChange, InventoryItem, InventoryTransaction,
+    VehicleInteraction, VehicleTransaction,
 };
 pub use world_inventory::{WorldInventoryChange, WorldTransaction};
 #[cfg(not(target_arch = "wasm32"))]
@@ -113,6 +115,12 @@ pub enum EventKind {
     Agriculture = 8,
     /// Mudança climática por mundo, sem jogador fictício.
     WeatherChange = 9,
+    /// Inventário embarcado real.
+    VehicleInventory = 10,
+    /// Interação com veículo validada pelo host.
+    VehicleInteract = 11,
+    /// Explosão global antes de terreno, dano e impulso.
+    Explosion = 12,
 }
 /// Registro determinístico de callbacks.
 pub struct EventManager;

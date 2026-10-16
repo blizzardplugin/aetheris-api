@@ -326,6 +326,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = ChunkStore::open(dir.path(), 0).unwrap();
         let state = SimulationSnapshot {
+            circuits: vec![],
             weather: Some(StoredWeather {
                 kind: 2,
                 remaining_ticks: 321,
@@ -557,6 +558,8 @@ mod dynamic_recovery_tests {
             fire_ticks: 0,
             flags: 0,
             animal: None,
+            armor: Default::default(),
+            vehicle: None,
         }
     }
     fn inventory() -> InventorySnapshot {
@@ -573,6 +576,11 @@ mod dynamic_recovery_tests {
         let dir = tempfile::tempdir().unwrap();
         let store = ChunkStore::open(dir.path(), 0).unwrap();
         let state = SimulationSnapshot {
+            block_updates: Vec::new(),
+            fluid_random: None,
+            fluid_ticks: Vec::new(),
+            pistons: Vec::new(),
+            circuits: vec![],
             weather: None,
             time: 6000,
             entities: vec![entity()],
@@ -613,6 +621,11 @@ mod dynamic_recovery_tests {
         store
             .commit(&DurableBatch {
                 simulation: Some(SimulationSnapshot {
+                    block_updates: Vec::new(),
+                    fluid_random: None,
+                    fluid_ticks: Vec::new(),
+                    pistons: Vec::new(),
+                    circuits: vec![],
                     weather: None,
                     time: 6000,
                     entities: vec![entity()],
@@ -641,6 +654,11 @@ mod dynamic_recovery_tests {
         let dir = tempfile::tempdir().unwrap();
         let store = ChunkStore::open(dir.path(), 0).unwrap();
         let state = SimulationSnapshot {
+            block_updates: Vec::new(),
+            fluid_random: None,
+            fluid_ticks: Vec::new(),
+            pistons: Vec::new(),
+            circuits: vec![],
             weather: None,
             time: 6000,
             entities: vec![entity()],
@@ -697,5 +715,75 @@ mod dynamic_recovery_tests {
         assert_eq!(&bytes[..8], b"AEIN0003");
         std::fs::write(&file, &bytes[..bytes.len() - 1]).unwrap();
         assert!(store.load_inventory([0; 17]).is_err());
+    }
+}
+#[cfg(test)]
+mod redstone_recovery_tests {
+    use super::*;
+    #[test]
+    fn redo_recovery_joins_piston_terrain_container_and_timer_after_partial_disk_apply() {
+        let dir = tempfile::tempdir().unwrap();
+        let pos = aetheris_world::ChunkPos { x: 0, z: 0 };
+        let mut chunk = aetheris_world::Chunk::flat(pos);
+        chunk
+            .set_block(2, 4, 2, aetheris_world::Block { id: 33, data: 13 })
+            .unwrap();
+        chunk
+            .set_block(3, 4, 2, aetheris_world::Block { id: 34, data: 5 })
+            .unwrap();
+        chunk
+            .set_block(4, 4, 2, aetheris_world::Block { id: 54, data: 0 })
+            .unwrap();
+        let mut chest = BlockContainer::empty([4, 4, 2], ContainerKind::Chest);
+        chest.items[0] = StoredItem {
+            id: 264,
+            count: 23,
+            ..Default::default()
+        };
+        let state = SimulationSnapshot {
+            fluid_ticks: vec![crate::StoredFluidTick {
+                kind: 1,
+                position: [8, 4, 8],
+                ticks: 17,
+            }],
+            pistons: vec![crate::StoredPistonMotion {
+                base: [2, 4, 2],
+                facing: 5,
+                extending: true,
+                progress: 1,
+                blocks: vec![crate::StoredMovingBlock {
+                    from: [3, 4, 2],
+                    to: [4, 4, 2],
+                    block: [54, 0],
+                }],
+            }],
+            circuits: vec![crate::StoredCircuit {
+                position: [6, 4, 2],
+                family: 93,
+                pending: 15,
+                ticks: 7,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let batch = DurableBatch {
+            chunks: vec![chunk.clone()],
+            containers: vec![(pos, vec![chest.clone()])],
+            simulation: Some(state.clone()),
+            ..Default::default()
+        };
+        {
+            let store = ChunkStore::open(dir.path(), 0).unwrap();
+            std::fs::write(dir.path().join("pending.aetx"), batch.encode().unwrap()).unwrap();
+            store.save(&chunk).unwrap();
+        }
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        assert_eq!(store.load_containers(pos).unwrap(), vec![chest]);
+        assert_eq!(store.load_simulation().unwrap(), state);
+        assert_eq!(
+            store.load(pos).unwrap().unwrap().block(3, 4, 2).unwrap().id,
+            34
+        );
+        assert!(!dir.path().join("pending.aetx").exists());
     }
 }

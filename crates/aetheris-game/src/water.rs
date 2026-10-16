@@ -1,4 +1,4 @@
-//! Interação limitada a baldes de água; lava/leite continuam explicitamente pendentes.
+//! Baldes de água/lava sobre os mesmos eventos, inventário e scheduler de fluidos.
 use super::*;
 impl Game {
     pub(super) fn water_bucket(
@@ -12,9 +12,19 @@ impl Game {
             return;
         };
         let collect = held.data == 0;
+        let fluid_id = if held.data == 10 { 10 } else { 8 };
+        let result_data = if collect {
+            if aetheris_world::water::is_lava(clicked) {
+                10
+            } else {
+                8
+            }
+        } else {
+            0
+        };
         if !collect
             && !aetheris_world::blocks::replaceable(clicked.id)
-            && !aetheris_world::water::is_water(clicked)
+            && !aetheris_world::water::is_fluid(clicked)
         {
             let (dx, dy, dz) = match request.face {
                 0 => (0, -1, 0),
@@ -40,9 +50,9 @@ impl Game {
             return;
         };
         let valid = if collect {
-            aetheris_world::water::is_water(old) && old.data == 0
+            aetheris_world::water::is_fluid(old) && old.data == 0
         } else {
-            aetheris_world::blocks::replaceable(old.id) || aetheris_world::water::is_water(old)
+            aetheris_world::blocks::replaceable(old.id) || aetheris_world::water::is_fluid(old)
         };
         if !valid {
             self.restore_block(id, x, y as u8, z);
@@ -71,7 +81,7 @@ impl Game {
             let mut event = BlockPlaceEvent {
                 player: id.0,
                 position,
-                block: 8,
+                block: fluid_id,
                 cancelled: false,
             };
             let report = self.events.block_place.dispatch(&mut event);
@@ -81,7 +91,7 @@ impl Game {
                 &GameplayEvent::BlockPlace {
                     player: handle,
                     position,
-                    block: 8,
+                    block: fluid_id,
                 },
                 event.cancelled,
             )
@@ -106,7 +116,7 @@ impl Game {
                     enchantments: [0; 25],
                     id: 325,
                     count: 1,
-                    data: if collect { 8 } else { 0 },
+                    data: result_data,
                 }),
             }];
             if !self.authorize_inventory(id, aetheris_plugin_api::InventoryAction::Bucket, &changes)
@@ -119,7 +129,10 @@ impl Game {
         let next = if collect {
             Block::default()
         } else {
-            Block { id: 8, data: 0 }
+            Block {
+                id: fluid_id,
+                data: 0,
+            }
         };
         if self.world.set_block(x, y as u8, z, next).is_ok() {
             self.wire.remove(&ChunkPos::from_block(x, z));
@@ -132,7 +145,7 @@ impl Game {
                         enchantments: [0; 25],
                         id: 325,
                         count: 1,
-                        data: if collect { 8 } else { 0 },
+                        data: result_data,
                     };
                 }
             }

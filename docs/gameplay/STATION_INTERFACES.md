@@ -32,11 +32,11 @@ Estações antigas podem conter itens persistidos por bloco, sem dono registrado
 
 ## Cobertura e escopo restante
 
-Testes Rust cobrem isolamento de dois jogadores, devolução/overflow, migração de resultado antigo, isolamento de funis, preview virtual, janela 255, confirmação única, vetos/forja/XP/espaço, nomes e restart. O cenário UDP `scripts/survival_systems_smoke.py` exercita ofertas, veto WASM com dono, reparo, renomeação com custo de cliente adulterado, transferência e restart. SDK real e parsers de disco/rede têm testes separados. O cliente sintético mantém retransmissão/ACK/NACK limitados: entrada simultânea pode atingir o limite por IP, que permanece habilitado no servidor. Resultados executados ficam em `docs/validation/station-interfaces.json`.
+Testes Rust cobrem isolamento de dois jogadores, devolução/overflow, migração de resultado antigo, isolamento de funis, preview virtual, janela 255, confirmação única, vetos/forja/XP/espaço, nomes e restart. O cenário UDP `scripts/survival_systems_smoke.py` exercita ofertas, veto WASM com dono, reparo, renomeação com custo de cliente adulterado, transferência e restart. SDK real e parsers de disco/rede têm testes separados. O cliente sintético mantém retransmissão/ACK/NACK limitados: entrada simultânea pode atingir o limite por IP, que permanece habilitado no servidor. Resultados executados ficam em [station-interfaces.json](../validation/station-interfaces.json): 327 testes Rust, 5 parsers reais do SDK, 36 testes Python, Clippy/release e todas as suítes UDP PASS; imagem Docker da revisão `475e008` passou em três cenários com 512 MiB/2 CPUs. Isso não mede capacidade ou latência sob carga.
 
 | Frente | Estado real |
 | --- | --- |
-| Custódia privada e recuperação de estações | Implementada, sujeita à validação registrada |
+| Custódia privada e recuperação de estações | Implementada; VERIFIED em Rust, UDP e Docker desta revisão |
 | Bigorna: confirmação, reparo, combinação e nome limitado | Implementada com cálculo próprio; sem penalidade histórica completa |
 | Mesa: três opções, estantes, XP/lápis | Implementada com distribuição própria, um encantamento por oferta |
 | Gestos/renderização de todas as janelas no iPhone | NOT VERIFIED nesta revisão |

@@ -11,7 +11,7 @@
     "cliente sintético retransmite datagramas limitados/perdidos sem relaxar limites do servidor"
   ],
   "base_commit": "51bbaa9ba75100eac5914972d53bf97df45e7b1e",
-  "recorded_at_utc": "2026-10-16T04:02:59.752644+00:00",
+  "recorded_at_utc": "2026-10-16T04:08:12.787187+00:00",
   "native": {
     "result": "PASS",
     "command": "source scripts/dev-env.sh && bash scripts/check.sh",
@@ -44,8 +44,81 @@
     "vanilla_gameplay_parity": "NOT CERTIFIED"
   },
   "docker": {
-    "result": "NOT VERIFIED",
-    "reason": "Rodada desta revisão será registrada após o build da imagem."
+    "result": "PASS",
+    "build_exit_code": 0,
+    "build_command": "docker build --label org.opencontainers.image.revision=475e00840b171e2b6e7b0cf963031d849aa6b05e -f deploy/docker/Dockerfile -t aetheris-enterprise:station-interfaces .",
+    "build_note": "No ambiente com proxy, foi usado o secret opcional build_ca; TLS permaneceu habilitado.",
+    "command": "python3 scripts/docker_survival_smoke.py --image aetheris-enterprise:station-interfaces",
+    "exit_code": 0,
+    "image_tag": "aetheris-enterprise:station-interfaces",
+    "oci_revision": "475e00840b171e2b6e7b0cf963031d849aa6b05e",
+    "local_build_log": "/tmp/aetheris-stations-docker-build.log",
+    "local_report": "/tmp/aetheris-stations-docker.json",
+    "report": {
+      "result": "PASS",
+      "image": "sha256:85bdde8078947f9fe925c21f3141b1616a01ad889bfad254f2d3649801f52737",
+      "memory_limit_bytes": 536870912,
+      "cpu_limit": 2,
+      "scenarios": [
+        {
+          "built_in_plugins_enabled": true,
+          "native_status_command": "PASS",
+          "plugin_count_with_origin": "PASS",
+          "container": "Docker default",
+          "mode": "trusted",
+          "generator": "flat",
+          "world_generation_golden": "N/A",
+          "underground_content": null,
+          "underground_mining": null,
+          "result": "PASS",
+          "crafting_atomic": "PASS",
+          "water_bucket_flow": "PASS",
+          "login_and_world": "PASS",
+          "grouped_movement_without_correction": "PASS",
+          "expired_local_reconnect": "N/A",
+          "legacy_inventory_sync": "PASS",
+          "block_break_effect": "PASS",
+          "graceful_shutdown": "PASS",
+          "cli_license_init": "PASS",
+          "cli_anvil_inspect": "PASS",
+          "lua_command": "PASS",
+          "lua_syscall_sandbox": "PASS",
+          "operator_config_preserved": "N/A"
+        },
+        {
+          "suite": "animals_smoke",
+          "result": "PASS",
+          "feeding_consumes_two_wheat": "PASS",
+          "single_baby_and_legacy_metadata": "PASS",
+          "milking_converts_real_bucket": "PASS",
+          "joint_parent_child_and_inventory_restart": "PASS",
+          "wasm_action_12_veto_no_consumption": "PASS",
+          "original_iphone_ui": "NOT VERIFIED",
+          "full_vanilla_survival": "PARTIAL"
+        },
+        {
+          "suite": "survival_systems_smoke",
+          "result": "PASS",
+          "wasm_system_actor_zero_and_owned_station_veto_xp_conservation": "PASS",
+          "legacy_enchantment_offers_choice_and_veto": "PASS",
+          "two_clients_private_station_isolation": "PASS",
+          "private_stations_anvil_preview_rename_window_255_and_restart": "PASS",
+          "physical_drop_pickup_and_joint_restart": "PASS",
+          "spawn_egg_mob_combat_loot_xp": "PASS",
+          "charged_bow_authoritative_hit_and_ammo_consumption": "PASS",
+          "poison_potion_and_milk_residue": "PASS",
+          "brewing_400_ticks_and_progress": "PASS",
+          "hopper_chest_item_conservation": "PASS",
+          "dispenser_and_dropper_lever_activation": "PASS",
+          "original_iphone_ui": "NOT VERIFIED",
+          "vanilla_gameplay_parity": "NOT CERTIFIED"
+        }
+      ],
+      "original_iphone": "NOT VERIFIED",
+      "hosting_density": "NOT MEASURED"
+    },
+    "scope": "Três cenários atuais. Não é repetição da matriz histórica de 13 casos nem homologação de Windows, Wings, cliente original ou densidade.",
+    "image_distribution": "Imagem construída e testada localmente na nuvem; não publicada em registry nem instalada no computador do operador."
   },
   "original_iphone_ui": "NOT VERIFIED",
   "hosting_density_p95_p99": "NOT MEASURED",
@@ -57,5 +130,6 @@
     "ACK de rede não equivale a fsync; falha anterior ao journal pode reverter o lote inteiro",
     "custódia cujo retorno falha na morte permanece com o jogador; não vira drop de morte"
   ],
-  "upgrade": "Backup parado obrigatório para rollback; preservar configurações ativas. Novos dados usam AEIN0004/AECT0003/AETX0004/AESM0002 quando necessário."
+  "upgrade": "Backup parado obrigatório para rollback; preservar configurações ativas. Novos dados usam AEIN0004/AECT0003/AETX0004/AESM0002 quando necessário.",
+  "tested_code_commit": "475e00840b171e2b6e7b0cf963031d849aa6b05e"
 }

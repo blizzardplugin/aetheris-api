@@ -1,0 +1,173 @@
+{
+  "observed_at_utc": "2026-10-16T21:22:33.200250+00:00",
+  "base_revision": "462b5e728c287717d076d1f65bc2ea481b62deda",
+  "publication": "AUTHORIZED_FOR_GITHUB_AFTER_VALIDATION",
+  "publication_method": "normal fast-forward of origin/main, without force push",
+  "previous_local_evidence_is_historical": [
+    "mobs.json",
+    "mobility.json",
+    "equine-equipment.json"
+  ],
+  "client_target": "MCPE 0.15.10 / protocolo 84; recursos nativos",
+  "checks": {
+    "full_pipeline": {
+      "command": "source scripts/dev-env.sh && bash scripts/check.sh",
+      "exit_code": 0
+    },
+    "final_source_workspace": {
+      "command": "cargo test --locked --workspace",
+      "exit_code": 0,
+      "passed": 544,
+      "gameplay_passed": 284,
+      "storage_passed": 38,
+      "protocol_passed": 40
+    },
+    "final_source_fmt": "PASS",
+    "final_source_clippy_workspace_all_targets_deny_warnings": "PASS",
+    "release_build": "PASS",
+    "sdk_parsers": {
+      "result": "PASS",
+      "passed": 11
+    },
+    "python_unittests": {
+      "result": "PASS",
+      "passed": 39
+    },
+    "wasm_guests_and_all_pipeline_udp_scenarios": "PASS",
+    "equine_equipment_udp": {
+      "result": "PASS",
+      "equine_equipment": [
+        "entity_bound_window",
+        "saddle_and_armor_conserved_transfer",
+        "legacy_metadata_fields",
+        "donkey_15_cargo_slots",
+        "shared_inventory_entity_restart",
+        "wasm_transfer_veto",
+        "zero_rate_limits"
+      ],
+      "fixture_owner": "prepared_offline_only_in_temporary_world",
+      "original_iphone_gui_and_metadata": "NOT VERIFIED",
+      "metadata_indices_and_window_type": "HISTORICAL_INFERENCE_NOT_ORIGINAL_CAPTURE"
+    },
+    "production_sources_unchanged_during_release_and_udp": true,
+    "final_test_source_note": "Runner completo executado sobre a fonte congelada final, além de uma repetição independente de Clippy/testes da workspace. O teste save-off aguarda o journal inicial mantendo suas asserções."
+  },
+  "integration_regressions": {
+    "new_gameplay_tests": 7,
+    "new_storage_tests": 2,
+    "new_plugin_api_tests": 1,
+    "behaviors": [
+      "animal/vehicle seat exclusivity and both exit paths",
+      "ridden pig excluded from automatic boat passenger capture",
+      "cart/equine cross-window proposals cannot move custody",
+      "unreturnable station custody prevents cart GUI opening",
+      "fire-charge impact preserves ignition",
+      "TNT applies equine armor without humanoid slot confusion",
+      "all projectile kinds share capacity before dispenser consumption",
+      "both historical snapshot branches load and mixed downgrades fail with valid CRC",
+      "equipment/cart/circuit recover together from partial journal apply",
+      "published redstone wire IDs remain unchanged"
+    ]
+  },
+  "abi": {
+    "published_block_causes_13_to_18": "UNCHANGED",
+    "Graze": 19,
+    "MobExplosion": 20,
+    "published_entity_link_return_type": "Vec<u8> preserved; try_entity_link added for validation"
+  },
+  "persistence": {
+    "new_combined_writer": "AESM0007",
+    "legacy_reader": "AESM0001..6 for their original feature sets",
+    "mixed_old_envelopes": "REJECTED even with recomputed CRC",
+    "rollback": "restore a full compatible stopped-world backup"
+  },
+  "preserved": [
+    "upstream redstone/vehicles/physics",
+    "local mobs/mobility/equipment",
+    "configuration, authentication, manifests, lockfiles and deployment files"
+  ],
+  "scope": {
+    "original_iphone_equipment_gui_metadata_controls": "NOT VERIFIED",
+    "specific_equine_fields": "HISTORICAL_INFERENCE_NOT_ORIGINAL_CAPTURE",
+    "all_vanilla_mob_rules": "PARTIAL",
+    "windows_current_revision": "NOT VERIFIED",
+    "docker_current_revision": "NOT VERIFIED",
+    "benchmarks": "NOT MEASURED"
+  },
+  "evidence": {
+    "server_binary_sha256": "a1b60ca761977e379a28f0c023a5f56bc4585f405498c4924bc6eab762f341ee",
+    "contract_sources_sha256": "069b7d0306378a82d0a979b6208edb41875f4aa49712bf57b67da9c73fd3cba9",
+    "frozen_sources_sha256": "a54535a16852c04b06c5b5f2a5081729cf5d5698d5525c7d2a06353bdcf02a35",
+    "pipeline_log_sha256": "cc2159eb92fb3dd138e3d48f880d952c7509434a0206b8fc21e707962edb90ad",
+    "final_workspace_log_sha256": "0c513a68a95658ad3218b58ec9a43f3460fde4b38b5d1cdb3ae9b1a66219a5c0",
+    "final_clippy_log_sha256": "b813b6f8c944b94e2c74dd6229b2a9c09825a2952a93f65150364afb46593550",
+    "pipeline_log_local_path": "/tmp/aetheris-462-release-check.log",
+    "workspace_log_local_path": "/tmp/aetheris-462-final-workspace.log",
+    "pre_integration_backup_sha256": "eb2b070178c2246878ba81f60264d6e237c20874f262200b55880f34bba482f1"
+  },
+  "changed_files": [
+    "CHANGELOG.md",
+    "README.md",
+    "crates/aetheris-events/src/lib.rs",
+    "crates/aetheris-game/src/administration.rs",
+    "crates/aetheris-game/src/containers.rs",
+    "crates/aetheris-game/src/containers/enchanting.rs",
+    "crates/aetheris-game/src/containers/equines.rs",
+    "crates/aetheris-game/src/containers/equines_tests.rs",
+    "crates/aetheris-game/src/entities.rs",
+    "crates/aetheris-game/src/entities/animals.rs",
+    "crates/aetheris-game/src/entities/creatures.rs",
+    "crates/aetheris-game/src/entities/creatures/tests.rs",
+    "crates/aetheris-game/src/entities/mob_effects.rs",
+    "crates/aetheris-game/src/entities/mobility_tests.rs",
+    "crates/aetheris-game/src/entities/mobs.rs",
+    "crates/aetheris-game/src/entities/navigation.rs",
+    "crates/aetheris-game/src/entities/projectiles.rs",
+    "crates/aetheris-game/src/entities/ranged.rs",
+    "crates/aetheris-game/src/entities/riding.rs",
+    "crates/aetheris-game/src/entities/species.rs",
+    "crates/aetheris-game/src/lib.rs",
+    "crates/aetheris-game/src/realms.rs",
+    "crates/aetheris-game/src/redstone/dispense.rs",
+    "crates/aetheris-game/src/redstone/explosions.rs",
+    "crates/aetheris-game/src/redstone/tests.rs",
+    "crates/aetheris-game/src/survival.rs",
+    "crates/aetheris-game/src/tests/reconciliation.rs",
+    "crates/aetheris-game/src/vehicles.rs",
+    "crates/aetheris-game/src/vehicles/tests.rs",
+    "crates/aetheris-plugin-api/src/block_updates.rs",
+    "crates/aetheris-protocol/src/game.rs",
+    "crates/aetheris-protocol/src/game/containers.rs",
+    "crates/aetheris-protocol/src/game/entities.rs",
+    "crates/aetheris-storage/src/equine.rs",
+    "crates/aetheris-storage/src/journal.rs",
+    "crates/aetheris-storage/src/lib.rs",
+    "crates/aetheris-storage/src/mob.rs",
+    "crates/aetheris-storage/src/simulation.rs",
+    "docs/IMPLEMENTATION_STATUS.md",
+    "docs/POCKETMINE_COMPATIBILITY.md",
+    "docs/ROADMAP.md",
+    "docs/gameplay/EQUINE_EQUIPMENT.md",
+    "docs/gameplay/MOBILITY_AND_COMBAT.md",
+    "docs/gameplay/MOBS.md",
+    "docs/plugin-api/ABI_V1.md",
+    "docs/validation/equine-equipment.json",
+    "docs/validation/mob-equipment-integration.json",
+    "docs/validation/mobility.json",
+    "docs/validation/mobs.json",
+    "scripts/check.sh",
+    "scripts/client_transport_test.py",
+    "scripts/compatibility_capture.py",
+    "scripts/equine_equipment_smoke.py",
+    "scripts/inventory_crafting_smoke.py",
+    "scripts/mcpe_smoke.py",
+    "scripts/mobility_smoke.py",
+    "scripts/mobs_smoke.py",
+    "scripts/packet_diagnostics_test.py",
+    "scripts/sdk_parser_tests.rs",
+    "scripts/survival_systems_smoke.py",
+    "scripts/update_compatibility.py",
+    "sdk/rust/README.md",
+    "sdk/rust/src/agriculture.rs"
+  ]
+}

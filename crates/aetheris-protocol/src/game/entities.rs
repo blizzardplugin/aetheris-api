@@ -1,5 +1,20 @@
 //! Codecs factuais do protocolo 84 para entidades e efeitos.
 use super::*;
+/// SetEntityLink 0x24 legado: veículo BE64, passageiro BE64 e tipo 0/1/2.
+pub fn try_entity_link(vehicle: u64, rider: u64, kind: u8) -> Result<Vec<u8>, ProtocolError> {
+    if kind > 2 || vehicle == rider || vehicle == 0 {
+        return Err(DecodeError::Invalid.into());
+    }
+    Ok(entity_link(vehicle, rider, kind))
+}
+/// Codificador infalível preservado da API publicada; os IDs são de propriedade do servidor.
+pub fn entity_link(vehicle: u64, rider: u64, kind: u8) -> Vec<u8> {
+    let mut out = vec![0x24];
+    out.extend(vehicle.to_be_bytes());
+    out.extend(rider.to_be_bytes());
+    out.push(kind);
+    out
+}
 /// Entidade de item no formato histórico, sem metadata de versões novas.
 pub fn add_item_entity(
     entity: u64,
@@ -30,14 +45,6 @@ pub fn add_entity(entity: u64, kind: u8, position: Position, motion: [f32; 3]) -
     out.extend(0u16.to_be_bytes());
     out
 }
-/// Historical SetEntityLink: vehicle first, rider second, type remove/ride/passenger.
-pub fn entity_link(vehicle: u64, rider: u64, kind: u8) -> Vec<u8> {
-    let mut out = vec![0x24];
-    out.extend(vehicle.to_be_bytes());
-    out.extend(rider.to_be_bytes());
-    out.push(kind);
-    out
-}
 /// Boat wood metadata uses legacy byte index 20, not modern runtime properties.
 pub fn boat_wood(entity: u64, wood: u8) -> Vec<u8> {
     let mut out = vec![0x22];
@@ -50,6 +57,24 @@ pub fn animal_age(entity: u64, baby: bool) -> Vec<u8> {
     let mut out = vec![0x22];
     out.extend(entity.to_be_bytes());
     out.extend([14, u8::from(baby), 0x7f]);
+    out
+}
+/// Um campo byte legado, com índices restritos aos estados de criaturas utilizados.
+pub fn creature_byte(entity: u64, index: u8, value: u8) -> Result<Vec<u8>, ProtocolError> {
+    if !matches!(index, 16 | 18) {
+        return Err(DecodeError::Invalid.into());
+    }
+    let mut out = vec![0x22];
+    out.extend(entity.to_be_bytes());
+    out.extend([index, value, 0x7f]);
+    Ok(out)
+}
+/// Explosão histórica sem registros de blocos; UpdateBlock transmite o lote autoritativo.
+pub fn creature_explosion(at: Position) -> Vec<u8> {
+    let mut out = vec![0x15];
+    put_position(&mut out, at);
+    out.extend(3.0f32.to_be_bytes());
+    out.extend(0i32.to_be_bytes());
     out
 }
 /// Oferta histórica: nível mínimo, um encantamento e nome rúnico.
@@ -217,6 +242,27 @@ pub fn explosion_effect_blocks(
 #[cfg(test)]
 mod tests {
     #[test]
+    fn creature_metadata_keeps_protocol84_byte_types_and_explosion_uses_fixed_width() {
+        assert_eq!(
+            super::creature_byte(5, 16, 0x1b).unwrap(),
+            vec![0x22, 0, 0, 0, 0, 0, 0, 0, 5, 16, 0x1b, 0x7f]
+        );
+        assert_eq!(
+            &super::creature_byte(9, 18, 3).unwrap()[9..],
+            &[18, 3, 0x7f]
+        );
+        assert!(super::creature_byte(9, 31, 3).is_err());
+        let bytes = super::creature_explosion(super::Position {
+            x: 1.0,
+            y: 4.0,
+            z: -2.0,
+        });
+        assert_eq!(bytes.len(), 21);
+        assert_eq!(bytes[0], 0x15);
+        assert_eq!(&bytes[13..17], &3.0f32.to_be_bytes());
+        assert_eq!(&bytes[17..], &[0; 4]);
+    }
+    #[test]
     fn weather_golden_packets_match_historical_fixed_width_level_events() {
         let clear = super::weather_state(false, false);
         assert_eq!(clear[0], [vec![0x16, 0x0b, 0xbb], vec![0; 16]].concat());
@@ -354,4 +400,59 @@ mod explosion_records_tests {
         assert_eq!(&b[21..], &[255, 0, 1, 2, 255, 255]);
         assert!(explosion_effect_blocks(p, &[[1000, 4, 4]]).is_err());
     }
+}
+
+#[cfg(test)]
+mod mobility_tests {
+    use super::*;
+    #[test]
+    fn legacy_link_golden_and_vehicle_move_decode_are_fixed_width() {
+        let packet = try_entity_link(0x8000000000000001, 0, 1).unwrap();
+        assert_eq!(
+            packet,
+            vec![0x24, 0x80, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+        );
+        assert!(try_entity_link(1, 1, 1).is_err());
+        assert!(try_entity_link(1, 0, 3).is_err());
+        let movement = move_entity(
+            0x8000000000000001,
+            Position {
+                x: 1.5,
+                y: 4.0,
+                z: 2.5,
+            },
+            90.0,
+        );
+        assert!(matches!(
+            decode(&movement),
+            Ok(ClientPacket::VehicleMove {
+                entity: 0x8000000000000001,
+                yaw: 90.0,
+                ..
+            })
+        ));
+        for n in 0..movement.len() {
+            assert!(decode(&movement[..n]).is_err());
+        }
+        let mut invalid = movement.clone();
+        invalid.push(0);
+        assert!(decode(&invalid).is_err());
+        invalid = movement;
+        invalid[9..13].copy_from_slice(&f32::NAN.to_be_bytes());
+        assert!(decode(&invalid).is_err());
+        assert!(matches!(decode(&[0x11]), Ok(ClientPacket::RiderJump)));
+        assert!(decode(&[0x11, 0]).is_err());
+    }
+}
+
+/// Flags de equino no layout legado: índice 16, inteiro BE32 (não o bitset Bedrock moderno).
+/// A correlação com o cliente 0.15.10 exige captura original; ver EQUINE_EQUIPMENT.md.
+pub fn equine_metadata(entity: u64, tamed: bool, saddled: bool, chested: bool) -> Vec<u8> {
+    let flags = (i32::from(tamed) << 1) | (i32::from(saddled) << 2) | (i32::from(chested) << 3);
+    let mut out = vec![0x22];
+    out.extend(entity.to_be_bytes());
+    out.push((2 << 5) | 16);
+    out.extend(flags.to_be_bytes());
+    out.push(0x7f);
+    out
 }

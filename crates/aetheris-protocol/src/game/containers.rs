@@ -42,7 +42,7 @@ pub fn entity_container_open(
 }
 /// Conteúdo de um recipiente, sem links de hotbar.
 pub fn container_content(window: u8, items: &[ItemStack]) -> Result<Vec<u8>, ProtocolError> {
-    if !(2..=99).contains(&window) || ![2, 3, 4, 5, 9, 27, 54].contains(&items.len()) {
+    if !(2..=99).contains(&window) || ![2, 3, 4, 5, 9, 17, 27, 54].contains(&items.len()) {
         return Err(DecodeError::Invalid.into());
     }
     let mut out = vec![0x2e, window];
@@ -375,4 +375,44 @@ pub fn moving_block(position: [i32; 3], piston: [i32; 3], block: [u8; 2]) -> Vec
     name(&mut out, "isMovable");
     out.extend([1, 0]);
     out
+}
+/// Janela de equino ligada ao EID, com dois slots ou dois mais quinze de carga.
+/// Tipo legado 12: inferência histórica explícita, aguardando captura original do alvo.
+pub fn equine_open(window: u8, entity: u64, slots: u16) -> Result<Vec<u8>, ProtocolError> {
+    if !(2..=99).contains(&window) || entity < (1 << 63) || !matches!(slots, 2 | 17) {
+        return Err(DecodeError::Invalid.into());
+    }
+    let mut out = vec![0x2a, window, 12];
+    out.extend(slots.to_be_bytes());
+    out.extend([0u8; 12]);
+    out.extend(entity.to_be_bytes());
+    Ok(out)
+}
+#[cfg(test)]
+mod equine_tests {
+    use super::*;
+    #[test]
+    fn entity_window_uses_fixed_legacy_eid_and_content_has_no_hotbar_links() {
+        let entity = 0x8000000000000001;
+        let open = equine_open(2, entity, 17).unwrap();
+        assert_eq!(&open[..5], &[0x2a, 2, 12, 0, 17]);
+        assert_eq!(&open[5..17], &[0; 12]);
+        assert_eq!(&open[17..], &entity.to_be_bytes());
+        assert_eq!(equine_open(2, entity, 2).unwrap().len(), 25);
+        assert!(equine_open(2, 0, 2).is_err());
+        assert!(equine_open(0, entity, 2).is_err());
+        assert!(equine_open(2, entity, 27).is_err());
+        let contents = container_content(2, &[ItemStack::default(); 17]).unwrap();
+        assert_eq!(contents.len(), 40);
+        assert_eq!(&contents[38..], &[0, 0]);
+        assert_eq!(
+            equine_metadata(entity, true, true, true),
+            [
+                vec![0x22],
+                entity.to_be_bytes().to_vec(),
+                vec![0x50, 0, 0, 0, 14, 0x7f]
+            ]
+            .concat()
+        );
+    }
 }

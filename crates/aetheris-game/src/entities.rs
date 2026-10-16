@@ -3,9 +3,19 @@ use super::*;
 use aetheris_plugin_api::InventoryAction;
 use aetheris_storage::{MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StoredEntity};
 mod animals;
+pub(crate) fn is_baby(e: &StoredEntity) -> bool {
+    animals::baby(e)
+}
+mod creatures;
 mod mob_effects;
+#[cfg(test)]
+mod mobility_tests;
 mod mobs;
+mod navigation;
 mod projectiles;
+mod ranged;
+mod riding;
+mod species;
 #[cfg(test)]
 mod tests;
 pub(super) struct Dynamics {
@@ -22,6 +32,12 @@ pub(super) struct Dynamics {
     pub dirty: bool,
     pub(super) next_id: u64,
     fall_peaks: BTreeMap<u64, f32>,
+    /// Ameaças recentes em runtime; UUID/domínio impede reutilizar conexão como dono.
+    pub(super) mob_threats: BTreeMap<aetheris_storage::InventoryKey, (u64, u64)>,
+    rides: BTreeMap<ConnectionId, riding::Ride>,
+    paths: BTreeMap<u64, navigation::Path>,
+    navigation_tick: u64,
+    navigation_budget: usize,
     pub(super) time: u32,
     pub(super) weather: aetheris_storage::StoredWeather,
     pub(super) weather_last_tick: Option<u64>,
@@ -52,6 +68,14 @@ impl Dynamics {
                             .any(|i| !catalog::allowed(inventory::item(*i)))
                     })
                     || !supported(e.kind)
+                    || e.mob
+                        .as_ref()
+                        .and_then(|m| m.equipment.as_ref())
+                        .is_some_and(|eq| {
+                            eq.items()
+                                .into_iter()
+                                .any(|i| !catalog::allowed(inventory::item(i)))
+                        })
             })
         {
             return Err("entidades persistentes fora do catálogo/simulador".into());
@@ -91,6 +115,11 @@ impl Dynamics {
             dirty: false,
             next_id,
             fall_peaks: BTreeMap::new(),
+            mob_threats: BTreeMap::new(),
+            rides: BTreeMap::new(),
+            paths: BTreeMap::new(),
+            navigation_tick: 0,
+            navigation_budget: 0,
             time: state.time,
             weather: state.weather.unwrap_or(aetheris_storage::StoredWeather {
                 kind: 0,
@@ -121,7 +150,11 @@ impl Dynamics {
 fn supported(kind: u8) -> bool {
     kind == 0
         || mobs::definition(kind).is_some()
-        || matches!(kind, 65 | 68 | 69 | 80..=82 | 84 | 86 | 90 | 94 | 96..=98)
+        || matches!(kind, 65 | 68 | 69 | 80..=82 | 84 | 85 | 86 | 90 | 94 | 96..=98)
+}
+/// Todas as famílias de projétil compartilham a mesma cota, inclusive automação.
+pub(crate) fn projectile_kind(kind: u8) -> bool {
+    matches!(kind, 68 | 80..=82 | 85 | 86 | 94)
 }
 fn position(p: [f32; 3]) -> Position {
     Position {
@@ -152,6 +185,14 @@ impl Game {
         if self.dynamics.entities.len() >= MAX_ENTITIES
             || !supported(kind)
             || !catalog::allowed(item)
+            || (projectile_kind(kind)
+                && self
+                    .dynamics
+                    .entities
+                    .values()
+                    .filter(|e| projectile_kind(e.kind))
+                    .count()
+                    >= 64)
         {
             return None;
         }
@@ -162,7 +203,14 @@ impl Game {
             kind,
             position: at,
             motion,
-            health: mobs::definition(kind).map_or(if kind == 0 { 5 } else { 0 }, |d| d.health),
+            health: mobs::definition(kind).map_or(
+                if kind == 0 {
+                    5
+                } else {
+                    u8::from(matches!(kind, 85 | 94))
+                },
+                |d| d.health,
+            ),
             age: 0,
             item: inventory::stored(item),
             owner,
@@ -179,6 +227,7 @@ impl Game {
             animal: None,
             armor: Default::default(),
             vehicle: aetheris_storage::VehicleState::new(kind),
+            mob: None,
         };
         if !entity.valid()
             || !self.world.contains(ChunkPos::from_block(
@@ -342,6 +391,11 @@ impl Game {
                         game::boat_wood(*entity, self.dynamics.entities[entity].item.data as u8),
                     );
                 }
+                if let Some(packet) = creatures::metadata(&self.dynamics.entities[entity])
+                    && !self.send_checked(id, packet)
+                {
+                    self.pending_kicks.insert(id);
+                }
                 if let Some(packet) = animals::metadata(&self.dynamics.entities[entity])
                     && !self.send_checked(id, packet)
                 {
@@ -353,6 +407,11 @@ impl Game {
                 for entity in &wanted {
                     self.sync_vehicle_links(id, *entity);
                 }
+            }
+            for entity in wanted.difference(&old) {
+                let e = self.dynamics.entities[entity].clone();
+                self.sync_equine_equipment_for(id, &e);
+                self.sync_ride_for(id, *entity);
             }
             self.players
                 .get_mut(&id)
@@ -393,6 +452,9 @@ impl Game {
                 .passenger = None;
             self.entity_packet(carrier, game::entity_link(carrier, id, 0));
         }
+        self.close_equine_viewers(id);
+        self.unseat_entity(id);
+        self.dynamics.paths.remove(&id);
         self.dynamics.entities.remove(&id);
         self.dynamics.dirty = true;
         self.entity_packet(id, game::remove_entity(id));
@@ -558,6 +620,7 @@ impl Game {
         self.resync_inventory(id);
     }
     pub(super) fn tick_entities(&mut self) {
+        self.cleanup_rides();
         if self.config.gameplay.daylight_cycle
             && self.players.values().any(|p| p.phase == Phase::Spawned)
         {
@@ -571,6 +634,9 @@ impl Game {
             }
         }
         self.sync_entities();
+        self.dynamics
+            .mob_threats
+            .retain(|_, (_, tick)| self.tick.saturating_sub(*tick) <= 200);
         self.dynamics
             .fall_peaks
             .retain(|id, _| self.dynamics.entities.contains_key(id));
@@ -669,12 +735,22 @@ impl Game {
                 self.notify_vehicle(id);
             }
             if e.position != before.position {
+                let yaw = self
+                    .dynamics
+                    .rides
+                    .iter()
+                    .find(|(_, r)| r.entity == id)
+                    .and_then(|(rider, _)| self.players.get(rider))
+                    .map_or_else(
+                        || (-e.motion[0]).atan2(e.motion[2]).to_degrees(),
+                        |p| p.rotation[0],
+                    );
                 self.entity_packet(
                     id,
                     game::move_entity(
                         id,
                         position(e.position),
-                        e.vehicle.as_ref().map_or(0.0, |v| v.yaw),
+                        e.vehicle.as_ref().map_or(yaw, |v| v.yaw),
                     ),
                 );
             }

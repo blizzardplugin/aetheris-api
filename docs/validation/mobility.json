@@ -1,0 +1,140 @@
+{
+  "observed_at_utc": "2026-10-16T12:47:20.953081+00:00",
+  "base_revision": "d90a09cde7642c8b5c301ab9024bbb85023eda1c",
+  "publication": "LOCAL_UNCOMMITTED_UNPUBLISHED",
+  "git_index_unchanged": true,
+  "client_target": "MCPE 0.15.10 / protocolo 84; somente recursos nativos",
+  "checks": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "cargo_fmt": "PASS",
+    "cargo_clippy_workspace_all_targets_deny_warnings": "PASS",
+    "cargo_test_workspace": {
+      "result": "PASS",
+      "passed": 429,
+      "gameplay_passed": 204,
+      "new_gameplay_regressions": 22,
+      "new_protocol_regressions": 1,
+      "new_storage_regressions": 1
+    },
+    "cargo_build_release": "PASS",
+    "sdk_parser_tests": {
+      "result": "PASS",
+      "passed": 8
+    },
+    "python_unittests": {
+      "result": "PASS",
+      "passed": 39,
+      "new_privacy_diagnostic_regressions": 1
+    },
+    "wasm_guests_and_all_script_udp_scenarios": "PASS",
+    "mobility_smoke": {
+      "result": "PASS",
+      "protocol_84_riding": [
+        "saddle_survival_consumption",
+        "legacy_entity_link",
+        "player_input_control",
+        "teleport_forgery_rejected",
+        "input_expiration",
+        "rider_jump_bounded",
+        "leave_vehicle",
+        "disconnect_releases_seat",
+        "saddle_persists_restart",
+        "wasm_veto_reverts_vehicle_and_passenger"
+      ],
+      "rate_limited_packets": 0,
+      "original_client": "NOT VERIFIED"
+    }
+  },
+  "evidence": {
+    "server_binary_sha256": "6ab4f9ad030db7e235fa3d6f8d3714aefbbfa41e34dee0307760c7f33b2d39b8",
+    "contract_sources_sha256": "fadd294000e83d15d6a3916ef764af50ae1f1ebc63e804fde37dbe2c77a63c87",
+    "full_check_log_sha256": "522db385c0ee7ce996b578119cdf2fb4a87eb8923c96bf0923ca3fa9afe47466",
+    "full_check_log_local_path": "/tmp/aetheris-mobility-full-check.log"
+  },
+  "implemented": [
+    "Montaria de equinos adultos/porcos com ocupação exclusiva e dono UUID/domínio de equinos",
+    "Sela/temperamento e ciclos de ataque persistidos no AESM0005; migração e recusa de downgrade",
+    "Controles autoritativos normalizados, colisão animal/passageiro, salto com chão e TTL de input",
+    "Saída/morte/teleporte/mundo/desconexão liberam ocupação; restart não restaura passageiro",
+    "A* residente limitado e compartilhado por mundo, invalidação de obstáculos, água, desvio em voo, escalada/saltos",
+    "Carga/bola de ghast, rajadas de blaze, fogo após dano aceito e rebatida com política PvP",
+    "Poções defensivas e seleção de ataque de bruxa; balística discreta de arqueiros/poções",
+    "Olhar/evasão residente de enderman; cota de 64 projéteis compartilhada por lançadores"
+  ],
+  "scope": {
+    "backend_requested_behaviors": "IMPLEMENTED / SYNTHETICALLY VERIFIED",
+    "original_iphone_riding_controls_metadata_and_attack_visuals": "NOT VERIFIED",
+    "all_vanilla_mob_rules": "PARTIAL",
+    "not_implemented_in_this_revision": [
+      "metadados específicos/visual da sela e janela de equipamento de equinos",
+      "furto/recolocação de blocos por enderman",
+      "resistência/drops de explosão e incêndio de terreno integrais",
+      "reputação/população de vila, equipamentos completos de mobs e pathfinding global",
+      "cruzamento cavalo/burro e regras vanilla integrais de todas as espécies"
+    ],
+    "not_applicable_native_client": [
+      "interface moderna de comércio",
+      "Wither",
+      "Ender Dragon"
+    ],
+    "windows_current_revision": "NOT VERIFIED",
+    "docker_current_revision": "NOT VERIFIED",
+    "mob_cpu_memory_density_benchmarks": "NOT MEASURED"
+  },
+  "protocol_references": {
+    "pocketmine_operator": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+    "nukkit_protocol_84": "8a786e61539ed090392f20159868090003cf8c65",
+    "minet_2016_08_06": "a7adee03574d4b76d926d6d8da09eac8d8e6f9fc",
+    "link_type_and_eid_orientation_original_capture": "NOT VERIFIED; historical helper differs from packet constants"
+  },
+  "changed_files": [
+    "CHANGELOG.md",
+    "README.md",
+    "crates/aetheris-events/src/lib.rs",
+    "crates/aetheris-game/src/administration.rs",
+    "crates/aetheris-game/src/entities.rs",
+    "crates/aetheris-game/src/entities/animals.rs",
+    "crates/aetheris-game/src/entities/creatures.rs",
+    "crates/aetheris-game/src/entities/creatures/tests.rs",
+    "crates/aetheris-game/src/entities/mob_effects.rs",
+    "crates/aetheris-game/src/entities/mobility_tests.rs",
+    "crates/aetheris-game/src/entities/mobs.rs",
+    "crates/aetheris-game/src/entities/navigation.rs",
+    "crates/aetheris-game/src/entities/projectiles.rs",
+    "crates/aetheris-game/src/entities/ranged.rs",
+    "crates/aetheris-game/src/entities/riding.rs",
+    "crates/aetheris-game/src/entities/species.rs",
+    "crates/aetheris-game/src/lib.rs",
+    "crates/aetheris-game/src/realms.rs",
+    "crates/aetheris-game/src/survival.rs",
+    "crates/aetheris-game/src/tests/reconciliation.rs",
+    "crates/aetheris-plugin-api/src/block_updates.rs",
+    "crates/aetheris-protocol/src/game.rs",
+    "crates/aetheris-protocol/src/game/entities.rs",
+    "crates/aetheris-storage/src/journal.rs",
+    "crates/aetheris-storage/src/lib.rs",
+    "crates/aetheris-storage/src/mob.rs",
+    "crates/aetheris-storage/src/simulation.rs",
+    "docs/IMPLEMENTATION_STATUS.md",
+    "docs/POCKETMINE_COMPATIBILITY.md",
+    "docs/ROADMAP.md",
+    "docs/gameplay/MOBILITY_AND_COMBAT.md",
+    "docs/gameplay/MOBS.md",
+    "docs/plugin-api/ABI_V1.md",
+    "docs/validation/mobility.json",
+    "docs/validation/mobs.json",
+    "scripts/check.sh",
+    "scripts/client_transport_test.py",
+    "scripts/compatibility_capture.py",
+    "scripts/inventory_crafting_smoke.py",
+    "scripts/mcpe_smoke.py",
+    "scripts/mobility_smoke.py",
+    "scripts/mobs_smoke.py",
+    "scripts/packet_diagnostics_test.py",
+    "scripts/sdk_parser_tests.rs",
+    "scripts/update_compatibility.py",
+    "sdk/rust/README.md",
+    "sdk/rust/src/agriculture.rs"
+  ]
+}

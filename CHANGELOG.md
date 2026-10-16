@@ -2,6 +2,27 @@
 
 ## 0.1.0 — em desenvolvimento
 
+Integração com `462b5e7`: redstone, veículos e física preservados junto de criaturas, montaria e equipamento. IDs WASM 13..18 mantidos; Graze/MobExplosion usam 19/20. AESM0007 reúne as duas frentes com leitura dos snapshots anteriores e proteção contra downgrade misto. Publicação autorizada após validação integrada.
+
+Equipamento de equinos: sela e armadura com pilhas persistentes, janela ligada ao EID, quinze slots de carga para burro/mula com baú, transferências/vetos/quotas e recuperação conjunta no AESM0007. Flags de sela, armadura e tipo de janela são inferências históricas explícitas, ainda sem homologação visual no cliente84; ver [contrato](docs/gameplay/EQUINE_EQUIPMENT.md).
+
+Montaria de cavalo/burro/mula e porco, sela/temperamento no
+AESM0007, ocupação temporária, controles e colisão autoritativos e saída segura.
+Navegação A* com orçamento compartilhado, escalada/saltos/água/voo limitado.
+Ghast/blaze com carga/rajadas e bolas de fogo, rebatida com PvP, bruxa defensiva,
+mira balística e agressão/evasão de enderman. Testes e limites em
+[montaria e combate](docs/gameplay/MOBILITY_AND_COMBAT.md). controle/visuais no iPhone original ainda NOT VERIFIED.
+
+Criaturas integradas a `462b5e7`: dono persistente por UUID/domínio,
+domesticação/companhia/cura, criação ampliada, tinturas/tosa/pastagem e conversão
+de coguvaca. Fusível de creeper, retaliação neutra, defesa de companhias/golems,
+slimes divididos com cota e ataques específicos consultam os eventos existentes.
+Persistência AESM0007 lê formatos anteriores e recusa downgrade com campos novos;
+causas aditivas Graze=19/MobExplosion=20 no SDK. Somente recursos nativos da
+0.15.10: sem comércio por comandos ou substitutos de bosses. IA vanilla integral,
+certos metadados/visuais permanecem parciais; montaria foi ampliada na continuação acima; contrato em
+[docs/gameplay/MOBS.md](docs/gameplay/MOBS.md).
+
 Estações temporárias privadas por jogador, devolução/overflow persistentes e recuperação conjunta com a mochila. Bigorna passa a preview virtual e confirmação histórica (inclusive janela 255), com reparo, combinação de livros/encantamentos compatíveis e renomeação UTF-8 limitada; forja/replay/veto não cobram XP. Nomes acompanham transações, drops, snapshots e SDK; leitores preservam formatos antigos e usam novos envelopes somente para itens personalizados. Sem certificação da UI no iPhone nem conclusão de todas as mecânicas vanilla. Contrato em docs/gameplay/STATION_INTERFACES.md.
 
 Criação de seis espécies com alimentação, filhotes, cooldowns e crescimento persistentes, ordenha/ensopado e postura de ovos físicos. Eventos nativos de interação/reprodução e Animal=12 no ABI/SDK de inventário. Mesa de encantamento passa de operação automática a três ofertas legadas, escolha explícita, até 15 estantes e custo autoritativo de XP/lápis; rejeita propostas forjadas e antigas. Interface original e survival integral permanecem pendentes.

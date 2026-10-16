@@ -139,32 +139,73 @@ impl Game {
     pub(crate) fn step_mob(&mut self, e: &mut StoredEntity) {
         let d = definition(e.kind).expect("mob validado");
         self.tick_animal(e);
+        self.tick_species(e);
+        if e.health == 0 {
+            return;
+        }
+        if self.step_ridden(e) {
+            return;
+        }
+        if self.is_entity_equipment_open(e.id) {
+            e.motion[0] = 0.0;
+            e.motion[2] = 0.0;
+            let (w, h) = animals::dimensions(e).expect("equino validado");
+            self.integrate_entity(e, w, h);
+            return;
+        }
+        let neutral = self.neutral_target(e);
         let target = self
             .players
             .iter()
-            .filter(|(_, p)| {
+            .filter(|(id, p)| {
                 p.phase == Phase::Spawned
                     && p.survival
                     && p.vitals.health > 0
                     && !p.effects.iter().any(|e| e.id == 14)
+                    && (neutral.is_none() || neutral == Some(**id))
             })
             .filter_map(|(id, p)| {
                 let dist = distance(e.position, coordinates(p.position));
                 (dist < 16.0).then_some((*id, p.position, dist))
             })
             .min_by(|a, b| a.2.total_cmp(&b.2));
-        let mut direction = self.animal_direction(e);
-        if d.hostile
+        let ranged = self.ranged_attack(e, target);
+        let special = self.creeper_direction(e, target);
+        if e.health == 0 {
+            return;
+        }
+        let mut direction = special
+            .or_else(|| self.guardian_direction(e))
+            .or_else(|| self.companion_direction(e))
+            .or_else(|| self.animal_direction(e));
+        // Pigzombies/endermen are neutral until actually attacked. Spiders are neutral by daylight.
+        let hostile = d.hostile
+            && !matches!(e.kind, 36 | 38)
+            && (e.kind != 35 || self.dynamics.time >= 13000);
+        if special.is_none()
+            && e.kind != 33
+            && (hostile || neutral.is_some())
             && let Some((id, at, dist)) = target
         {
             direction = Some([at.x - e.position[0], at.z - e.position[2]]);
-            if dist < 2.0 && e.delay == 0 && self.melee_visible(position(e.position), at) {
+            if !ranged
+                && !matches!(e.kind, 41 | 45)
+                && dist < 2.0
+                && e.delay == 0
+                && self.melee_visible(position(e.position), at)
+            {
                 e.delay = 20;
                 let before = self
                     .players
                     .get(&id)
                     .map(|p| (p.vitals.health, p.absorption));
-                self.hurt(id, d.damage, DamageCause::MobAttack { attacker: e.id });
+                let damage = if matches!(e.kind, 37 | 42) {
+                    let size = e.mob.as_ref().and_then(|s| s.slime_size).unwrap_or(2);
+                    if e.kind == 37 && size == 1 { 0 } else { size }
+                } else {
+                    d.damage
+                };
+                self.hurt(id, damage, DamageCause::MobAttack { attacker: e.id });
                 if self
                     .players
                     .get(&id)
@@ -173,18 +214,56 @@ impl Game {
                     && self.players.contains_key(&id)
                 {
                     self.knockback_player(id, e.position, 0.3);
+                    if e.kind == 40 {
+                        self.apply_effect(id, 19, 140, 0);
+                    }
+                    if e.kind == 47 {
+                        self.apply_effect(id, 17, 140, 0);
+                    }
+                    if e.kind == 48 {
+                        self.apply_effect(id, 20, 140, 0);
+                    }
                 }
-                if e.kind == 40 {
-                    self.apply_effect(id, 19, 140, 0);
-                }
-                if e.kind == 47 {
-                    self.apply_effect(id, 17, 140, 0);
-                }
-                if e.kind == 48 {
-                    self.apply_effect(id, 20, 140, 0);
-                }
-                if e.kind == 33 {
-                    e.health = 0;
+            } else if !ranged
+                && e.kind == 45
+                && dist > 0.5
+                && e.delay == 0
+                && self.melee_visible(position(e.position), at)
+            {
+                let from = [e.position[0], e.position[1] + 1.4, e.position[2]];
+                let Some(motion) = ranged::ballistic(from, [at.x, at.y + 0.8, at.z], 0.55, 0.03)
+                else {
+                    e.delay = 10;
+                    return;
+                };
+                if self
+                    .new_entity(
+                        86,
+                        from,
+                        motion,
+                        ItemStack {
+                            id: 438,
+                            count: 1,
+                            data: if dist > 8.0 {
+                                17
+                            } else if self.players[&id].vitals.health >= 8
+                                && !self.players[&id].effects.iter().any(|v| v.id == 19)
+                            {
+                                25
+                            } else if dist <= 3.0
+                                && !self.players[&id].effects.iter().any(|v| v.id == 18)
+                            {
+                                34
+                            } else {
+                                23
+                            },
+                            ..Default::default()
+                        },
+                        e.id,
+                    )
+                    .is_some()
+                {
+                    e.delay = 60;
                 }
             } else if matches!(e.kind, 34 | 46)
                 && dist > 3.0
@@ -192,16 +271,12 @@ impl Game {
                 && self.melee_visible(position(e.position), at)
             {
                 e.delay = 40;
-                let mut v = [
-                    at.x - e.position[0],
-                    at.y + 1.0 - e.position[1] - 1.4,
-                    at.z - e.position[2],
-                ];
-                let len = v.iter().map(|v| v * v).sum::<f32>().sqrt().max(0.1);
-                for axis in &mut v {
-                    *axis = *axis / len * 0.8;
-                }
-                let _ = self.new_entity(
+                let from = [e.position[0], e.position[1] + 1.4, e.position[2]];
+                let Some(v) = ranged::ballistic(from, [at.x, at.y + 1.0, at.z], 0.8, 0.05) else {
+                    e.delay = 10;
+                    return;
+                };
+                let arrow = self.new_entity(
                     80,
                     [e.position[0], e.position[1] + 1.4, e.position[2]],
                     v,
@@ -214,24 +289,106 @@ impl Game {
                     },
                     e.id,
                 );
+                if let Some(id) = arrow {
+                    self.dynamics
+                        .entities
+                        .get_mut(&id)
+                        .expect("flecha criada")
+                        .health = 2;
+                    if e.kind == 46 {
+                        self.dynamics
+                            .entities
+                            .get_mut(&id)
+                            .expect("flecha criada")
+                            .effects
+                            .push(aetheris_storage::StoredEffect {
+                                id: 2,
+                                ticks: 600,
+                                amplifier: 0,
+                            });
+                    }
+                }
             }
+        }
+        if e.kind == 33
+            && special.is_none()
+            && let Some((_, at, _)) = target
+        {
+            direction = Some([at.x - e.position[0], at.z - e.position[2]]);
         }
         if direction.is_none() {
             let angle = ((e.id.wrapping_mul(31) + u64::from(e.age / 80) * 17) % 360) as f32;
             direction = Some([angle.to_radians().sin(), angle.to_radians().cos()]);
         }
-        let [dx, dz] = direction.expect("direção atribuída");
+        let desired = direction.expect("direção atribuída");
+        let mut flying_vertical = 0.04;
+        let (direction, step_up) = if d.flying {
+            let (direction, vertical) =
+                self.navigate_flying(e, desired, target.map(|(_, at, _)| at.y + 2.0));
+            flying_vertical = vertical;
+            (direction, false)
+        } else {
+            self.navigate_mob(e, desired)
+        };
+        let [dx, dz] = direction;
         let len = dx.hypot(dz).max(0.1);
-        let speed = if d.hostile { 0.07 } else { 0.035 };
+        let mut speed = if d.hostile { 0.07 } else { 0.035 };
+        if e.effects.iter().any(|v| v.id == 1) {
+            speed *= 1.2;
+        }
+        if e.effects.iter().any(|v| v.id == 2) {
+            speed *= 0.85;
+        }
+        if e.kind == 45
+            && e.mob
+                .as_ref()
+                .and_then(|m| m.attack)
+                .is_some_and(|a| a.drink != 0)
+        {
+            speed *= 0.25;
+        }
         e.motion[0] = dx / len * speed;
         e.motion[2] = dz / len * speed;
         if d.flying {
-            e.motion[1] = ((e.age as f32 * 0.04).sin()) * 0.03 + 0.04;
+            e.motion[1] = flying_vertical;
+        }
+        let swimming = e.kind == 17
+            && self
+                .world
+                .resident_block(e.position.map(|v| v.floor() as i32))
+                .is_some_and(|b| matches!(b.id, 8 | 9));
+        if swimming {
+            e.motion[1] = 0.04 + (e.age as f32 * 0.04).sin() * 0.03;
+        }
+        if step_up && e.motion[1].abs() < 0.05 {
+            e.motion[1] = 0.35;
+        }
+        if matches!(e.kind, 37 | 42)
+            && !self.entity_free(
+                [e.position[0], e.position[1] - 0.05, e.position[2]],
+                animals::dimensions(e).expect("slime").0,
+                animals::dimensions(e).expect("slime").1,
+            )
+        {
+            if e.age.is_multiple_of(if e.kind == 42 { 20 } else { 30 }) {
+                e.motion[1] = if e.kind == 42 { 0.5 } else { 0.4 };
+            } else {
+                e.motion = [0.0; 3];
+            }
         }
         let old = e.position;
         let (width, height) = animals::dimensions(e).expect("mob validado");
         let ground = self.integrate_entity(e, width, height);
-        if ground && distance(old, e.position) < speed * 0.5 {
+        if matches!(e.kind, 35 | 40)
+            && desired[0].hypot(desired[1]) > 0.01
+            && distance(old, e.position) < speed * 0.5
+        {
+            let up = [e.position[0], e.position[1] + 0.15, e.position[2]];
+            if self.entity_free(up, width, height) {
+                e.motion[1] = 0.18;
+            }
+        }
+        if ground && dx.hypot(dz) > 0.01 && !swimming && distance(old, e.position) < speed * 0.5 {
             e.motion[1] = 0.35;
         }
         if e.position[1] < 0.0 {
@@ -239,6 +396,9 @@ impl Game {
         }
     }
     pub(crate) fn attack_mob(&mut self, attacker: ConnectionId, target: u64) {
+        if self.deflect_fireball(attacker, target) {
+            return;
+        }
         let Some(e) = self.dynamics.entities.get(&target).cloned() else {
             return;
         };
@@ -274,7 +434,7 @@ impl Game {
         }
         let mut event = EntityDamageEvent {
             entity: target,
-            amount: raw,
+            amount: Self::mob_armor_damage(&e, raw),
             cause: DamageCause::PlayerAttack {
                 attacker: attacker.0,
             },
@@ -315,11 +475,14 @@ impl Game {
         }
         let armor_packet = game::armor_equipment(target, &e.armor.map(inventory::item));
         e.owner = attacker.0;
+        e.owner_key = p.identity.as_ref().map(inventory::key);
         e.hurt_ticks = 10;
         let dx = e.position[0] - from[0];
         let dz = e.position[2] - from[2];
         let len = dx.hypot(dz).max(0.01);
         e.motion = [dx / len * 0.4, 0.3, dz / len * 0.4];
+        let key = e.owner_key;
+        self.provoke_mob(target, attacker.0, key);
         self.dynamics.dirty = true;
         self.checkpoint_inventory(attacker);
         self.resync_inventory(attacker);
@@ -328,6 +491,10 @@ impl Game {
         let _ = d;
     }
     pub(crate) fn kill_mob(&mut self, mut entity: StoredEntity) {
+        if entity.kind == 33 && entity.mob.as_ref().is_some_and(|s| s.fuse_ticks == 30) {
+            self.remove_world_entity(entity.id);
+            return;
+        }
         let baby = animals::baby(&entity);
         let mut loot = if baby { Vec::new() } else { loot(entity.kind) };
         loot.extend(
@@ -338,14 +505,66 @@ impl Game {
                 .map(inventory::item)
                 .filter(|i| i.id != 0),
         );
+        if entity.kind == 13 {
+            let fleece = entity
+                .mob
+                .as_ref()
+                .and_then(|s| s.fleece)
+                .unwrap_or_default();
+            loot.retain(|i| i.id != 35 || !fleece.sheared);
+            for item in &mut loot {
+                if item.id == 35 {
+                    item.data = u16::from(fleece.color);
+                }
+            }
+        }
+        let slime_size = entity.mob.as_ref().and_then(|s| s.slime_size).unwrap_or(2);
+        let split = if matches!(entity.kind, 37 | 42) && slime_size > 1 {
+            2 + (entity.id % 3) as usize
+        } else {
+            0
+        };
+        if matches!(entity.kind, 37 | 42) && slime_size > 1 {
+            loot.clear();
+        }
+        loot.extend(Self::equine_death_items(&entity));
+        if entity.kind == 12 && entity.mob.as_ref().and_then(|m| m.saddled) == Some(true) {
+            loot.push(ItemStack {
+                id: 329,
+                count: 1,
+                ..Default::default()
+            });
+        }
         let orb_slots = if baby { 0 } else { 1 };
-        if self.dynamics.entities.len() + loot.len() + orb_slots > MAX_ENTITIES {
+        if self.dynamics.entities.len() + loot.len() + orb_slots + split > MAX_ENTITIES
+            || self
+                .dynamics
+                .next_id
+                .checked_add((loot.len() + orb_slots + split) as u64)
+                .is_none()
+        {
             entity.health = 1;
             self.dynamics.entities.insert(entity.id, entity);
             self.dynamics.dirty = true;
             return;
         }
         let at = position(entity.position);
+        for _ in 0..split {
+            if let Some(id) = self.new_entity(
+                entity.kind,
+                entity.position,
+                [0.0, 0.2, 0.0],
+                ItemStack::default(),
+                0,
+            ) {
+                let child = self.dynamics.entities.get_mut(&id).expect("slime criado");
+                child.mob = Some(aetheris_storage::MobState {
+                    slime_size: Some(slime_size / 2),
+                    ..Default::default()
+                });
+                child.health = (slime_size / 2).pow(2);
+            }
+        }
         for item in loot {
             let _ = self.spawn_item(item, at);
         }

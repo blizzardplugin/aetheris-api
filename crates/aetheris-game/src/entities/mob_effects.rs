@@ -25,7 +25,7 @@ impl Game {
                 e.health = e
                     .health
                     .saturating_add(amount)
-                    .min(mobs::definition(e.kind).expect("mob suportado").health);
+                    .min(creatures::maximum_health(e));
             } else {
                 self.effect_hurt_mob(entity, id, amount);
             }
@@ -78,13 +78,13 @@ impl Game {
         }
     }
     pub(super) fn mob_effect_tick(&mut self, e: &mut StoredEntity) {
+        if matches!(e.kind, 36 | 42 | 43 | 48) {
+            e.fire_ticks = 0;
+        }
         let effects = e.effects.clone();
         for effect in effects {
             if effect.id == 10 && e.age.is_multiple_of((50u32 >> effect.amplifier).max(1)) {
-                e.health = e
-                    .health
-                    .saturating_add(1)
-                    .min(mobs::definition(e.kind).expect("mob suportado").health);
+                e.health = e.health.saturating_add(1).min(creatures::maximum_health(e));
             }
             if matches!(effect.id, 19 | 20)
                 && e.age.is_multiple_of(

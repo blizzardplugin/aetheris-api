@@ -8,6 +8,40 @@ from mcpe_smoke import Client
 
 
 class ClientTransportTests(unittest.TestCase):
+    def test_batched_ack_uses_bounded_legacy_records_and_deduplicates(self):
+        from unittest.mock import patch
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1", 0)); server.settimeout(1)
+            with patch("mcpe_smoke.time.monotonic", return_value=1.0):
+                client=Client(server.getsockname()[1], ack_interval=0.02)
+                try:
+                    for sequence in [0, 1, 1, 2]:
+                        # Frame unreliable conectado, sem payload de aplicação.
+                        server.sendto(b"\x84"+sequence.to_bytes(3,"little")+b"\x00\x00\x08\x00",client.socket.getsockname())
+                        client.receive()
+                    self.assertEqual(client.pending_acks, {0,1,2})
+                    client.flush_acks(force=True)
+                    wire,_=server.recvfrom(2048)
+                    self.assertEqual(wire,b"\xc0\x00\x03"+b"".join(b"\x01"+n.to_bytes(3,"little") for n in [0,1,2]))
+                    self.assertFalse(client.pending_acks)
+                    for sequence in range(3,67): client.acknowledge(sequence)
+                    wire,_=server.recvfrom(2048)
+                    self.assertEqual(len(wire),259)
+                    self.assertEqual(wire[:3],b"\xc0\x00\x40")
+                    self.assertFalse(client.pending_acks)
+                finally: client.socket.close()
+
+    def test_batched_ack_is_flushed_even_when_the_socket_becomes_idle(self):
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1",0));server.settimeout(1)
+            client=Client(server.getsockname()[1],ack_interval=0.05)
+            try:
+                server.sendto(b"\x84\x00\x00\x00\x00\x00\x08\x00",client.socket.getsockname())
+                client.receive();client.receive()
+                self.assertEqual(server.recvfrom(2048)[0],b"\xc0\x00\x01\x01\x00\x00\x00")
+                self.assertFalse(client.pending_acks)
+            finally:client.socket.close()
+
     def test_lost_outbound_datagram_is_retried_and_ack_removes_it(self):
         with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as server:
             server.bind(("127.0.0.1",0));server.settimeout(1)

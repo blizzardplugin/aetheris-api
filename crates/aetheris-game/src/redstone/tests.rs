@@ -28,6 +28,57 @@ fn put(g: &mut Game, p: [i32; 3], id: u8, data: u8) {
 fn get(g: &Game, p: [i32; 3]) -> Block {
     g.rs_block(p).unwrap()
 }
+
+#[test]
+fn fire_charge_block_impact_keeps_upstream_ignition_after_mob_projectile_merge() {
+    let (_d, mut g, _s) = setup();
+    put(&mut g, [5, 4, 3], 1, 0);
+    let eid = g
+        .new_entity(
+            94,
+            [4.8, 4.2, 3.5],
+            [0.5, 0.0, 0.0],
+            ItemStack::default(),
+            0,
+        )
+        .unwrap();
+    let mut projectile = g.dynamics.entities[&eid].clone();
+    assert!(!g.step_projectile(&mut projectile));
+    assert_eq!(get(&g, [4, 4, 3]).id, 51);
+    g.remove_world_entity(eid);
+    g.shutdown().unwrap();
+}
+
+#[test]
+fn dispenser_and_mob_projectiles_share_capacity_before_inventory_commit() {
+    let (_d, mut g, _s) = setup();
+    let p = [5, 4, 5];
+    container(&mut g, p, 23, 5);
+    fill(&mut g, p, 262, 3, 0);
+    for _ in 0..63 {
+        assert!(
+            g.new_entity(85, [10.5, 8.0, 10.5], [0.0; 3], ItemStack::default(), 0)
+                .is_some()
+        );
+    }
+    assert!(
+        g.new_entity(68, [10.5, 8.0, 10.5], [0.0; 3], ItemStack::default(), 0)
+            .is_some()
+    );
+    assert!(!g.activate_dispenser(p));
+    assert_eq!(g.container_at(p).unwrap().items[0].count, 3);
+    assert_eq!(g.dynamics.entities.len(), 64);
+    assert!(
+        g.new_entity(85, [10.5, 8.0, 10.5], [0.0; 3], ItemStack::default(), 0)
+            .is_none()
+    );
+    let remove = *g.dynamics.entities.keys().next().unwrap();
+    g.remove_world_entity(remove);
+    assert!(g.activate_dispenser(p));
+    assert_eq!(g.container_at(p).unwrap().items[0].count, 2);
+    assert_eq!(g.dynamics.entities.len(), 64);
+    g.shutdown().unwrap();
+}
 fn step(g: &mut Game, n: usize) {
     for _ in 0..n {
         g.tick += 1;

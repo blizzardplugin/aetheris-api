@@ -456,6 +456,7 @@ impl Game {
             return Err("destino não residente ou sem espaço seguro".into());
         }
         self.leave_vehicle(id, true);
+        self.dismount(id);
         self.close_container(id, true);
         let p = self.players.get_mut(&id).ok_or("jogador indisponível")?;
         p.fall_peak = pos.y;

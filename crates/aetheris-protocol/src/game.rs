@@ -8,8 +8,8 @@ mod containers;
 mod crafting;
 pub use containers::{
     block_entity, block_entity_named, block_event, chest_lid, container_content, container_data,
-    container_open, entity_container_open, entity_event, food, health, moving_block, piston_arm,
-    piston_arm_motion, respawn,
+    container_open, entity_container_open, entity_event, equine_open, food, health, moving_block,
+    piston_arm, piston_arm_motion, respawn,
 };
 pub use crafting::{CraftingEvent, CraftingRecipe, crafting_data};
 
@@ -137,6 +137,17 @@ pub enum ClientPacket {
     ChunkRadius(i32),
     /// Movimento na representação de rede (y eye height).
     Move(Movement),
+    /// MoveEntity legado de veículo; a simulação valida ocupação e só utiliza intenção.
+    VehicleMove {
+        /// Entidade montada, nunca EID concedido pelo cliente.
+        entity: u64,
+        /// Posição desejada, sem autoridade de teleporte.
+        position: Position,
+        /// Rotação histórica quantizada em um octeto.
+        yaw: f32,
+    },
+    /// RiderJump 0x11 da referência histórica: sem coordenadas ou força concedida.
+    RiderJump,
     /// Texto chat; source do cliente não é confiável e não é utilizado.
     Chat(String),
     /// Pedido de remover bloco, validado novamente pela simulação.
@@ -394,6 +405,26 @@ pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
             ClientPacket::Disconnect
         }
         0x3d => ClientPacket::ChunkRadius(i32(&mut r)?),
+        0x11 => ClientPacket::RiderJump,
+        0x0f => {
+            let entity = r.be64()?;
+            let position = Position {
+                x: float(&mut r)?,
+                y: float(&mut r)?,
+                z: float(&mut r)?,
+            };
+            let _pitch = r.u8()?;
+            let yaw = f32::from(r.u8()?) * 360.0 / 256.0;
+            let _head = r.u8()?;
+            if !position.valid() {
+                return Err(DecodeError::Invalid.into());
+            }
+            ClientPacket::VehicleMove {
+                entity,
+                position,
+                yaw,
+            }
+        }
         0x10 => {
             let entity = r.be64()?;
             let position = Position {
@@ -592,6 +623,8 @@ pub fn animation(value: Animation) -> Vec<u8> {
 }
 /// Máscara histórica de agachamento em DATA_FLAGS, índice 0 de tipo byte.
 pub const ENTITY_FLAG_SNEAKING: u8 = 1 << 1;
+/// Passageiro montado no índice zero, bit 2, conforme Entity.php histórico.
+pub const ENTITY_FLAG_RIDING: u8 = 1 << 2;
 /// Máscara histórica de corrida em DATA_FLAGS, índice 0 de tipo byte.
 pub const ENTITY_FLAG_SPRINTING: u8 = 1 << 3;
 /// Atualiza somente DATA_FLAGS usando metadata legada, sem varint moderno.

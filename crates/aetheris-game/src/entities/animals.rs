@@ -9,15 +9,22 @@ const EGG_MIN_TICKS: u16 = 6000;
 const EGG_VARIATION: u64 = 6001;
 const INTERACT_RANGE: f32 = 3.5;
 
-fn food(kind: u8, item: ItemStack) -> bool {
-    item.data == 0
-        && match kind {
-            10 => matches!(item.id, 295 | 361 | 362 | 458),
-            11 | 13 | 16 => item.id == 296,
-            12 => matches!(item.id, 391 | 392 | 457),
-            18 => matches!(item.id, 37 | 391 | 396),
-            _ => false,
+pub(super) fn food(kind: u8, item: ItemStack) -> bool {
+    match kind {
+        14 => matches!(item.id,319|320|363..=366|367|411..=413|423|424) && item.data == 0,
+        22 => item.id == 349 && item.data <= 1,
+        23 | 24 => (item.id == 322 && item.data <= 1) || (item.id == 396 && item.data == 0),
+        _ => {
+            item.data == 0
+                && match kind {
+                    10 => matches!(item.id, 295 | 361 | 362 | 458),
+                    11 | 13 | 16 => item.id == 296,
+                    12 => matches!(item.id, 391 | 392 | 457),
+                    18 => matches!(item.id, 37 | 391 | 396),
+                    _ => false,
+                }
         }
+    }
 }
 fn egg_interval(e: &StoredEntity) -> u16 {
     EGG_MIN_TICKS + (e.id.wrapping_add(u64::from(e.age)) % EGG_VARIATION) as u16
@@ -33,7 +40,13 @@ pub(super) fn baby(e: &StoredEntity) -> bool {
 }
 pub(super) fn dimensions(e: &StoredEntity) -> Option<(f32, f32)> {
     let d = mobs::definition(e.kind)?;
-    let scale = if baby(e) { 0.5 } else { 1.0 };
+    let scale = if baby(e) {
+        0.5
+    } else if matches!(e.kind, 37 | 42) {
+        f32::from(e.mob.as_ref().and_then(|s| s.slime_size).unwrap_or(2)) / 2.0
+    } else {
+        1.0
+    };
     Some((d.width * scale, d.height * scale))
 }
 pub(super) fn metadata(e: &StoredEntity) -> Option<Vec<u8>> {
@@ -41,6 +54,9 @@ pub(super) fn metadata(e: &StoredEntity) -> Option<Vec<u8>> {
 }
 impl Game {
     pub(crate) fn interact_animal(&mut self, id: ConnectionId, target: u64) {
+        if self.interact_creature(id, target) {
+            return;
+        }
         let Some(mut e) = self.dynamics.entities.get(&target).cloned() else {
             return;
         };
@@ -98,10 +114,7 @@ impl Game {
                 name: [0; 32],
                 enchantments: [0; 25],
             }),
-            AnimalInteraction::Feed => None,
-            AnimalInteraction::Ride
-            | AnimalInteraction::OpenVehicle
-            | AnimalInteraction::LeaveVehicle => return,
+            _ => None,
         };
         if let Some(item) = result
             && !containers::insert(&mut next, item)
@@ -185,9 +198,6 @@ impl Game {
                 })
                 .map(|p| p.position)
         })?;
-        if !self.melee_visible(position(e.position), at) {
-            return None;
-        }
         let delta = [at.x - e.position[0], at.z - e.position[2]];
         Some(if delta[0].hypot(delta[1]) < 1.0 {
             [0.0; 2]
@@ -288,6 +298,34 @@ impl Game {
             .entities
             .get_mut(&child)
             .expect("filhote criado");
+        if let Some(companion) = e.mob.as_ref().and_then(|s| s.companion) {
+            child.mob = Some(aetheris_storage::MobState {
+                companion: Some(aetheris_storage::CompanionState {
+                    sitting: false,
+                    ..companion
+                }),
+                ..Default::default()
+            });
+            if child.kind == 14 {
+                child.health = 20;
+            }
+        }
+        if e.kind == 13 {
+            let parent = if child.id.is_multiple_of(2) {
+                &*e
+            } else {
+                &mate
+            };
+            if let Some(fleece) = parent.mob.as_ref().and_then(|s| s.fleece) {
+                child.mob = Some(aetheris_storage::MobState {
+                    fleece: Some(aetheris_storage::FleeceState {
+                        sheared: false,
+                        ..fleece
+                    }),
+                    ..Default::default()
+                });
+            }
+        }
         child.animal = Some(AnimalState {
             growth_ticks: GROWTH_TICKS,
             egg_ticks: if e.kind == 10 { egg_interval(e) } else { 0 },

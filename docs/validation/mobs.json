@@ -1,0 +1,107 @@
+{
+  "observed_at_utc": "2026-10-16T12:00:32.617766+00:00",
+  "base_revision": "d90a09cde7642c8b5c301ab9024bbb85023eda1c",
+  "publication": "LOCAL_UNCOMMITTED_UNPUBLISHED",
+  "git_index_unchanged": true,
+  "client_target": "MCPE 0.15.10 / protocolo 84; somente recursos nativos",
+  "checks": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "cargo_fmt": "PASS",
+    "cargo_clippy_workspace_all_targets_deny_warnings": "PASS",
+    "cargo_test_workspace": {
+      "result": "PASS",
+      "passed": 405,
+      "gameplay_passed": 182,
+      "new_gameplay_regressions": 22
+    },
+    "cargo_build_release": "PASS",
+    "sdk_parser_tests": {
+      "result": "PASS",
+      "passed": 8
+    },
+    "python_unittests": {
+      "result": "PASS",
+      "passed": 38
+    },
+    "wasm_guests_and_all_script_udp_scenarios": "PASS",
+    "mobs_smoke": {
+      "result": "PASS",
+      "protocol_84_interactions": "PASS",
+      "wool_color_and_physical_drop": "PASS",
+      "shears_durability": "PASS",
+      "wolves_and_cats_tamed": "PASS",
+      "mooshroom_conversion": "PASS",
+      "joint_inventory_and_species_restart": "PASS",
+      "wasm_consumption_veto": "PASS",
+      "iphone_visuals": "NOT VERIFIED",
+      "benchmark": "NOT MEASURED"
+    },
+    "mobs_smoke_default_network_quota_rate_limited_packets": 0,
+    "ack_batching_udp_unit_tests": {
+      "result": "PASS",
+      "new_tests": 2,
+      "suite_total": 5
+    }
+  },
+  "evidence": {
+    "server_binary_sha256": "0360d4c470db09295c2fc1330af9ae594bdfeb16d83cbbe9c628622015fc404f",
+    "contract_sources_sha256": "ff469cb6588061e55e84b053d3d131b78aa749560cea615c040837b48007f56a",
+    "full_check_log_sha256": "b09ada2811598f65a21cbabcd4b2fc41a46a11b3abdcab2737e606ecb13a1b01",
+    "full_check_log_local_path": "/tmp/aetheris-mobs-full-check.log"
+  },
+  "scope": {
+    "mob_milestone": "PARTIAL",
+    "not_applicable_native_client": [
+      "interface de comércio",
+      "Wither",
+      "Ender Dragon"
+    ],
+    "not_implemented": [
+      "montaria/temperamento vanilla",
+      "cruzamento cavalo/burro",
+      "navegação/escalada completas",
+      "metadados/gestos completos de companhia",
+      "ataques e ciclos completos de todas as espécies"
+    ],
+    "iphone_new_mob_visuals": "NOT VERIFIED",
+    "windows_current_revision": "NOT VERIFIED",
+    "docker_current_revision": "NOT VERIFIED",
+    "mob_performance_benchmarks": "NOT MEASURED"
+  },
+  "changed_files": [
+    "CHANGELOG.md",
+    "README.md",
+    "crates/aetheris-events/src/lib.rs",
+    "crates/aetheris-game/src/entities.rs",
+    "crates/aetheris-game/src/entities/animals.rs",
+    "crates/aetheris-game/src/entities/creatures.rs",
+    "crates/aetheris-game/src/entities/creatures/tests.rs",
+    "crates/aetheris-game/src/entities/mob_effects.rs",
+    "crates/aetheris-game/src/entities/mobs.rs",
+    "crates/aetheris-game/src/entities/projectiles.rs",
+    "crates/aetheris-game/src/entities/species.rs",
+    "crates/aetheris-game/src/survival.rs",
+    "crates/aetheris-plugin-api/src/block_updates.rs",
+    "crates/aetheris-protocol/src/game/entities.rs",
+    "crates/aetheris-storage/src/journal.rs",
+    "crates/aetheris-storage/src/lib.rs",
+    "crates/aetheris-storage/src/mob.rs",
+    "crates/aetheris-storage/src/simulation.rs",
+    "docs/IMPLEMENTATION_STATUS.md",
+    "docs/POCKETMINE_COMPATIBILITY.md",
+    "docs/ROADMAP.md",
+    "docs/gameplay/MOBS.md",
+    "docs/plugin-api/ABI_V1.md",
+    "docs/validation/mobs.json",
+    "scripts/check.sh",
+    "scripts/client_transport_test.py",
+    "scripts/inventory_crafting_smoke.py",
+    "scripts/mcpe_smoke.py",
+    "scripts/mobs_smoke.py",
+    "scripts/sdk_parser_tests.rs",
+    "scripts/update_compatibility.py",
+    "sdk/rust/README.md",
+    "sdk/rust/src/agriculture.rs"
+  ]
+}

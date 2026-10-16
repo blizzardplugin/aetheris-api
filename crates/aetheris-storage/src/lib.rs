@@ -2,12 +2,16 @@
 mod backup;
 use aetheris_world::{COLUMNS_BYTES, Chunk, ChunkPos};
 mod containers;
+mod equine;
 mod inventory;
 mod journal;
+mod mob;
+pub use equine::EquineEquipment;
 mod simulation;
 pub use containers::{BlockContainer, ContainerKind, MAX_CONTAINERS};
 pub use inventory::{InventoryKey, InventorySnapshot, StoredItem, Vitals};
 pub use journal::DurableBatch;
+pub use mob::{CompanionState, FleeceState, MobAttackState, MobState};
 use serde::{Deserialize, Serialize};
 pub use simulation::{
     AnimalState, MAX_CIRCUITS, MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StationInventory,

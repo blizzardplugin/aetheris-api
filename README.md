@@ -10,6 +10,15 @@ Inventário/armadura/hotbar agora têm snapshots persistentes, e o crafting bás
 
 [Survival e contêineres](docs/gameplay/SURVIVAL_CONTAINERS.md) compartilham transferências conservativas e journal. A [continuação de sistemas](docs/gameplay/SURVIVAL_SYSTEMS.md) acrescenta itens físicos, mobs com IA básica, XP/efeitos/poções, projéteis/knockback, funil, dropper/dispenser, alquimia, bigorna e encantamento básico. Criativo continua padrão; política de morte configurável. [Interfaces de estações](docs/gameplay/STATION_INTERFACES.md) usam custódia privada, escolha explícita de encantamento e confirmação de reparo/combinação/renomeação na bigorna. UI no iPhone, regras completas por espécie/estação e survival vanilla integral continuam pendentes.
 
+A [revisão de criaturas](docs/gameplay/MOBS.md) acrescenta dono persistente,
+domesticação e companhia, tosa/tintura/pastagem, criação ampliada e comportamentos
+limitados por espécie, com vetos e journal. Continua **PARTIAL** para IA vanilla
+integral; a [continuação de montaria/navegação/ataques](docs/gameplay/MOBILITY_AND_COMBAT.md) implementa controles autoritativos, sela persistente, caminhos limitados, carga/rajadas e poções defensivas. Metadados/controles específicos ainda precisam de validação original. Conforme a
+política de somente recursos nativos, não inclui comércio ou bosses posteriores
+à 0.15.10, nem os substitui por comandos/modelos antigos.
+
+O [equipamento de equinos](docs/gameplay/EQUINE_EQUIPMENT.md) acrescenta janela ligada à entidade, sela/armadura, carga de burros/mulas, transferências conservativas e journal AESM0007. Metadados/tipo de janela inferidos historicamente ainda exigem captura e validação visual no iPhone.
+
 A ABI WASM v1 agora oferece Chat, BlockBreak, BlockPlace, Move, Command e InventoryTransaction síncronos/canceláveis, com PlayerHandle opaco e snapshots limitados. O plugin [example-events](plugins/example-events/plugin.wat) protege a área inicial e filtra chat; é opcional e não está habilitado na configuração padrão. Callbacks não recebem referências de memória ou acesso arbitrário ao mundo. Getters Player/World possuem capacidades/contexto limitado e [SDK Rust guest](sdk/rust/README.md). [Lua opcional](docs/plugin-api/LUA.md) executa comandos/tick assíncrono em processos Linux x86_64 com sandbox, sem eventos canceláveis Lua.
 
 ## Administração integrada

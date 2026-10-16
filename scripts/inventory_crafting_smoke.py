@@ -68,8 +68,8 @@ def craft(client,recipe,output=None,inputs=None):
     return inventory(next(p for p in reversed(client.records[marker:]) if p[:2]==b'\x2e\x00'))
 
 
-def connect(port,root,name='ClienteBR',identity='00112233-4455-4677-8899-aabbccddeeff'):
-    client=Client(port,raknet_protocol=8);client.handshake();client.application(login(root,name=name,identity=identity))
+def connect(port,root,name='ClienteBR',identity='00112233-4455-4677-8899-aabbccddeeff',ack_interval=0.0):
+    client=Client(port,raknet_protocol=8,ack_interval=ack_interval);client.handshake();client.application(login(root,name=name,identity=identity))
     client.until(lambda:b'\x02\x00\x00\x00\x03' in client.records)
     return client
 

@@ -34,6 +34,53 @@ fn step(g: &mut Game, ticks: usize) {
         g.tick_entities();
     }
 }
+
+#[test]
+fn ridden_pig_cannot_be_captured_as_a_boat_passenger() {
+    let (_d, mut g, _s) = setup();
+    let id = actor(&mut g, 9001);
+    let pig = spawn(&mut g, 12);
+    g.dynamics.entities.get_mut(&pig).unwrap().mob = Some(aetheris_storage::MobState {
+        saddled: Some(true),
+        ..Default::default()
+    });
+    g.input(
+        id,
+        ClientPacket::Interact {
+            action: 1,
+            target: pig,
+        },
+    );
+    assert_eq!(g.ridden_entity(id), Some(pig));
+    let boat = spawn(&mut g, 90);
+    let mut state = g.dynamics.entities[&boat].clone();
+    g.vehicle_contacts(&mut state);
+    assert_eq!(state.vehicle.as_ref().unwrap().passenger, None);
+    assert_eq!(g.ridden_entity(id), Some(pig));
+    g.shutdown().unwrap();
+}
+
+#[test]
+fn cart_window_refuses_unreturnable_private_station_custody() {
+    let (_d, mut g, _s) = setup();
+    let id = actor(&mut g, 9001);
+    let cart = spawn(&mut g, 98);
+    let p = g.players.get_mut(&id).unwrap();
+    p.inventory.fill(item(1, 64));
+    p.station = Some(aetheris_storage::StationInventory {
+        kind: 6,
+        items: vec![
+            inventory::stored(item(264, 1)),
+            Default::default(),
+            Default::default(),
+        ],
+    });
+    g.interact_vehicle(id, cart);
+    assert!(g.players[&id].container.is_none());
+    assert_eq!(g.players[&id].station.as_ref().unwrap().items[0].id, 264);
+    assert!(g.vehicle_items(cart).unwrap().iter().all(|i| i.id == 0));
+    g.shutdown().unwrap();
+}
 #[test]
 fn boat_two_seats_promotion_links_and_removal_release_all_riders() {
     let (_d, mut g, _s) = setup();

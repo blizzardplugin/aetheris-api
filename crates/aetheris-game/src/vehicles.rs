@@ -138,6 +138,9 @@ impl Game {
         if e.kind == 97 {
             return true;
         }
+        if self.ridden_entity(id).is_some() {
+            return true;
+        }
         let cap = if e.kind == 90 { 2 } else { 1 };
         let occupied: BTreeSet<_> = self
             .players
@@ -869,6 +872,7 @@ impl Game {
                     self.dynamics.dirty = true;
                 }
             } else if matches!(e.kind, 84 | 90)
+                && !self.is_entity_ridden(id)
                 && self
                     .redstone_mob_dimensions(kind)
                     .is_some_and(|(w, _)| w < 1.0)
@@ -1013,6 +1017,9 @@ impl Game {
 impl Game {
     fn open_vehicle(&mut self, id: ConnectionId, entity: u64) {
         self.close_container(id, true);
+        if self.players.get(&id).is_none_or(|p| p.station.is_some()) {
+            return;
+        }
         let Some(e) = self.dynamics.entities.get(&entity) else {
             return;
         };
@@ -1027,6 +1034,7 @@ impl Game {
         p.next_window = if window == 99 { 2 } else { window + 1 };
         p.workbench = None;
         p.container = Some(containers::OpenContainer {
+            entity: None,
             window,
             positions: vec![],
             offers: None,

@@ -19,6 +19,16 @@ def ipv4(payload, source=12345, destination=19132):
 
 
 class PacketDiagnosticsTests(unittest.TestCase):
+    def test_riding_packet_names_never_expose_vehicle_coordinates_or_identity(self):
+        for code,name in [(0x0f,"move_entity"),(0x11,"rider_jump"),(0x24,"entity_link")]:
+            diagnostic=PacketDiagnostics()
+            secret=b"CoordenadaPrivada IdentidadeSecreta"
+            rows=diagnostic.observe(ipv4(frame(b"\xfe"+bytes([code])+secret)),19132,0)
+            self.assertEqual(rows[0]["name"],name)
+            self.assertEqual(rows[0]["bytes"],len(secret)+1)
+            self.assertNotIn("CoordenadaPrivada",json.dumps(rows))
+            self.assertNotIn("IdentidadeSecreta",json.dumps(diagnostic.summary()))
+
     def test_movement_mode_is_reported_without_position_or_rotation(self):
         from mcpe_smoke import movement
         diagnostic=PacketDiagnostics()

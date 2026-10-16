@@ -137,6 +137,9 @@ impl Game {
         if slot.window != open.window || slot.slot != 0 || slot.item.enchantments == [0; 25] {
             return false;
         }
+        if open.entity.is_some() || open.vehicle.is_some() {
+            return false;
+        }
         let position = open.positions[0];
         let Some(c) = self.station_container(id, position) else {
             return false;

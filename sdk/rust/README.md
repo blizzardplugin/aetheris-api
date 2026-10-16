@@ -27,4 +27,5 @@ O decoder Agriculture também reconhece Snow=10, Freeze=11 e Melt=12 no evento k
 
 Redstone reutiliza o lote `agriculture::Agriculture` kind 8 com causas aditivas 13/14/15 (circuito/pistão/dispenser), ator zero para ambiente e máximo 128 alterações. Eventos de slots kind 7 precedem qualquer movimento físico. Decoders anteriores limitados a 1..12 precisam atualização; formatos/causas anteriores são preservados. Veja [REDSTONE.md](../../docs/gameplay/REDSTONE.md).
 
-`VehicleTransaction`, `VehicleInteraction` e `explosion::Explosion` decodificam os eventos 10..12 sem heap, com mundo explícito. Agricultura aceita causas 1..18; `InventoryAction::Vehicle` representa origem 13. Consulte [o contrato](../../docs/gameplay/MECHANICS_CONTINUATION.md#api-e-persistência).
+`VehicleTransaction`, `VehicleInteraction` e `explosion::Explosion` decodificam os eventos 10..12 sem heap, com mundo explícito. Agricultura aceita causas 1..20; `InventoryAction::Vehicle` representa origem 13. Consulte [o contrato](../../docs/gameplay/MECHANICS_CONTINUATION.md#api-e-persistência).
+O evento kind 8 também reconhece Graze=19 e MobExplosion=20. A pastagem restaura lã somente depois do lote aprovado; explosão possui decisões de blocos e dano separadas. O decoder continua rejeitando causas desconhecidas. Consulte [MOBS.md](../../docs/gameplay/MOBS.md).

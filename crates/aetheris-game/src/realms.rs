@@ -347,6 +347,7 @@ impl Game {
                 .map(|_| "Teleporte para o spawn".into());
         }
         self.leave_vehicle(id, true);
+        self.dismount(id);
         self.close_container(id, true);
         self.checkpoint_inventory(id);
         self.checkpoint_extras();

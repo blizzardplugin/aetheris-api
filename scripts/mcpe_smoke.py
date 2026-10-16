@@ -53,7 +53,12 @@ def login(root, name="ClienteBR", identity="00112233-4455-4677-8899-aabbccddeeff
 
 
 class Client:
-    def __init__(self, port, raknet_protocol=6):
+    def __init__(self, port, raknet_protocol=6, ack_interval=0.0):
+        if not 0.0 <= ack_interval <= 0.05:
+            raise ValueError("intervalo de ACK fora de 0..50 ms")
+        self.ack_interval = ack_interval
+        self.pending_acks = set()
+        self.last_ack = time.monotonic()
         self.raknet_protocol = raknet_protocol
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.socket.bind(("127.0.0.1", 0))
@@ -137,11 +142,28 @@ class Client:
         else:
             self.retransmit(records)
 
+    def flush_acks(self, force=False):
+        if not self.pending_acks or (not force and time.monotonic()-self.last_ack < self.ack_interval):
+            return
+        records = sorted(self.pending_acks)
+        self.raw(b"\xc0" + struct.pack(">H", len(records)) + b"".join(b"\x01"+seq.to_bytes(3,"little") for seq in records))
+        self.pending_acks.clear()
+        self.last_ack = time.monotonic()
+
+    def acknowledge(self, sequence):
+        if self.ack_interval == 0:
+            self.raw(b"\xc0\x00\x01\x01" + sequence.to_bytes(3,"little"))
+            return
+        self.pending_acks.add(sequence)
+        self.flush_acks(force=len(self.pending_acks) >= 64)
+
     def receive(self):
+        self.flush_acks()
         self.retransmit()
         try:
             data, _ = self.socket.recvfrom(2048)
         except socket.timeout:
+            self.flush_acks(force=True)
             return
         if data[0] in (0xC0, 0xA0):
             self.control(data)
@@ -149,7 +171,7 @@ class Client:
         if not 0x80 <= data[0] <= 0x8F:
             return
         sequence = int.from_bytes(data[1:4], "little")
-        self.raw(b"\xc0\x00\x01\x01" + data[1:4])
+        self.acknowledge(sequence)
         if sequence in self.seen:
             return
         self.seen.add(sequence)
@@ -246,6 +268,7 @@ class Client:
         self.connected(b"\x13" + address("127.0.0.1", self.endpoint[1]) + address("0.0.0.0", 0) * 10 + bytes(16))
 
     def close(self):
+        self.flush_acks(force=True)
         self.connected(b"\x15")
         self.socket.close()
 

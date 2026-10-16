@@ -42,6 +42,10 @@ pub enum BlockUpdateCause {
     Lava = 17,
     /// Ignição, combustão e extinção de fogo.
     Fire = 18,
+    /// Pastagem de criatura que remove grama e restaura lã.
+    Graze = 19,
+    /// Blocos frágeis atingidos pela explosão limitada de creeper.
+    MobExplosion = 20,
 }
 /// Estado anterior/posterior imutável; ambos usam IDs/metadata históricos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,4 +82,29 @@ pub(crate) fn payload(
         out.extend_from_slice(&c.after);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod integration_contract_tests {
+    use super::*;
+    #[test]
+    fn published_redstone_causes_keep_their_wire_ids_when_mob_causes_are_added() {
+        let change = BlockChange {
+            position: [1, 4, 3],
+            before: [2, 0],
+            after: [3, 0],
+        };
+        for (cause, id) in [
+            (BlockUpdateCause::Redstone, 13),
+            (BlockUpdateCause::Piston, 14),
+            (BlockUpdateCause::Dispense, 15),
+            (BlockUpdateCause::Explosion, 16),
+            (BlockUpdateCause::Lava, 17),
+            (BlockUpdateCause::Fire, 18),
+            (BlockUpdateCause::Graze, 19),
+            (BlockUpdateCause::MobExplosion, 20),
+        ] {
+            assert_eq!(payload(cause, &[change]).unwrap()[0], id);
+        }
+    }
 }

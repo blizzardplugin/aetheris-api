@@ -200,7 +200,7 @@ impl Game {
                 self.dynamics.dirty = true;
             } else if let Some(e) = self.dynamics.entities.get_mut(&id) {
                 let armor = e.armor.map(inventory::item);
-                let amount = (u16::from(event.amount.min(200))
+                let amount = (u16::from(Self::mob_armor_damage(e, event.amount.min(200)))
                     * u16::from(25 - crate::survival::combat::armor_points(&armor)))
                 .div_ceil(25) as u8;
                 e.health = e.health.saturating_sub(amount);

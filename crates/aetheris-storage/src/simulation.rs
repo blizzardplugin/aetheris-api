@@ -69,9 +69,9 @@ pub struct AnimalState {
     pub egg_ticks: u16,
 }
 impl AnimalState {
-    /// Espécies históricas com criação implementada nesta revisão.
+    /// Espécies históricas com estado de crescimento/criação; mulas são estéreis.
     pub fn supports(kind: u8) -> bool {
-        matches!(kind, 10..=13 | 16 | 18)
+        matches!(kind, 10..=14 | 16 | 18 | 22..=25)
     }
     fn valid(self, kind: u8) -> bool {
         Self::supports(kind)
@@ -79,6 +79,7 @@ impl AnimalState {
             && self.love_ticks <= 600
             && self.breed_ticks <= 6000
             && self.egg_ticks <= 12000
+            && (kind != 25 || (self.love_ticks == 0 && self.breed_ticks == 0))
             && (kind == 10 || self.egg_ticks == 0)
             && (self.love_ticks == 0 || (self.growth_ticks == 0 && self.breed_ticks == 0))
     }
@@ -218,6 +219,9 @@ pub struct StoredEntity {
     /// Ausência em AESM0004 permite migrar veículos antigos sem perder sua variante.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vehicle: Option<VehicleState>,
+    /// Estado de espécie; leituras antigas são migradas, escrita usa envelope AESM0007.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mob: Option<MobState>,
 }
 fn armor_empty(armor: &[StoredItem; 4]) -> bool {
     armor.iter().all(|i| *i == StoredItem::default())
@@ -235,6 +239,7 @@ impl StoredEntity {
                         && i.count == 1
                         && i.valid())
             })
+            && self.mob.as_ref().is_none_or(|state| state.valid(self.kind))
             && self.animal.is_none_or(|state| state.valid(self.kind))
             && self.effects.len() <= 23
             && {
@@ -252,7 +257,7 @@ impl StoredEntity {
             && self.hurt_ticks <= 20
             && self.owner_key.is_none_or(|key| key[0] <= 1)
             && self.id >= (1u64 << 63)
-            && matches!(self.kind, 0 | 10..=27 | 32..=48 | 65 | 68 | 69 | 80..=82 | 84 | 86 | 90 | 94 | 96..=98)
+            && matches!(self.kind, 0 | 10..=27 | 32..=48 | 65 | 68 | 69 | 80..=82 | 84 | 85 | 86 | 90 | 94 | 96..=98)
             && self
                 .position
                 .iter()
@@ -484,6 +489,40 @@ impl SimulationSnapshot {
                     || matches!(e.kind, 65 | 68 | 84 | 90 | 94 | 96..=98)
             })
     }
+    // As duas frentes antigas usaram 4/5 com extensões distintas. O leitor
+    // identifica requisitos pelo payload; combinações novas são exclusivas de 7.
+    fn mob_version(&self) -> u8 {
+        if self
+            .entities
+            .iter()
+            .any(|e| e.mob.as_ref().is_some_and(|m| m.equipment.is_some()))
+        {
+            6
+        } else if self.entities.iter().any(|e| {
+            e.kind == 85
+                || e.mob
+                    .as_ref()
+                    .is_some_and(|m| m.saddled.is_some() || m.attack.is_some() || m.temper > 0)
+        }) {
+            5
+        } else if self.entities.iter().any(|e| e.mob.is_some()) {
+            4
+        } else {
+            0
+        }
+    }
+    fn mixed_extensions(&self) -> bool {
+        // SmallFireball 94 existia nas duas frentes: sua presença sozinha não
+        // identifica redstone nem pode invalidar um mundo local antigo com blaze.
+        self.mob_version() > 0
+            && (self.requires_v5()
+                || !self.circuits.is_empty()
+                || self.entities.iter().any(|e| {
+                    e.flags & 2 != 0
+                        || !armor_empty(&e.armor)
+                        || matches!(e.kind, 65 | 68 | 84 | 90 | 96..=98)
+                }))
+    }
     fn requires_v2(&self) -> bool {
         self.entities.iter().any(|e| e.item.name != [0; 32])
             || self.players.iter().any(|p| p.station.is_some())
@@ -497,7 +536,9 @@ impl SimulationSnapshot {
             return Err(StorageError::Simulation);
         }
         // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
-        let mut bytes = if self.requires_v5() {
+        let mut bytes = if self.mob_version() > 0 {
+            b"AESM0007".to_vec()
+        } else if self.requires_v5() {
             b"AESM0005".to_vec()
         } else if self.requires_v4() {
             b"AESM0004".to_vec()
@@ -520,7 +561,9 @@ impl SimulationSnapshot {
                 && &bytes[..8] != b"AESM0002"
                 && &bytes[..8] != b"AESM0003"
                 && &bytes[..8] != b"AESM0004"
-                && &bytes[..8] != b"AESM0005")
+                && &bytes[..8] != b"AESM0005"
+                && &bytes[..8] != b"AESM0006"
+                && &bytes[..8] != b"AESM0007")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -530,15 +573,14 @@ impl SimulationSnapshot {
         }
         let state: Self = serde_json::from_slice(&bytes[12..bytes.len() - 4])
             .map_err(|_| StorageError::Simulation)?;
-        if !state.valid()
-            || (state.requires_v5() && &bytes[..8] != b"AESM0005")
-            || (state.requires_v4() && &bytes[..8] != b"AESM0004" && &bytes[..8] != b"AESM0005")
-            || (state.requires_v2() && &bytes[..8] == b"AESM0001")
-            || (state.weather.is_some()
-                && &bytes[..8] != b"AESM0003"
-                && &bytes[..8] != b"AESM0004"
-                && &bytes[..8] != b"AESM0005")
-        {
+        let version = bytes[7] - b'0';
+        let minimum = state
+            .mob_version()
+            .max(if state.requires_v5() { 5 } else { 0 })
+            .max(if state.requires_v4() { 4 } else { 0 })
+            .max(if state.weather.is_some() { 3 } else { 0 })
+            .max(if state.requires_v2() { 2 } else { 1 });
+        if !state.valid() || version < minimum || (state.mixed_extensions() && version < 7) {
             return Err(StorageError::Simulation);
         }
         Ok(state)
@@ -693,6 +735,7 @@ mod tests {
             animal: None,
             armor: Default::default(),
             vehicle: None,
+            mob: None,
         };
         let mut state = SimulationSnapshot {
             block_updates: Vec::new(),
@@ -708,6 +751,68 @@ mod tests {
         let bytes = state.encode().unwrap();
         assert_eq!(SimulationSnapshot::decode(&bytes).unwrap(), state);
         assert!(!String::from_utf8_lossy(&bytes).contains("\"animal\""));
+        let mut with_mob = state.clone();
+        with_mob.entities[0].kind = 14;
+        with_mob.entities[0].mob = Some(MobState {
+            companion: Some(CompanionState {
+                owner: [0; 17],
+                sitting: true,
+                collar: 14,
+                cat_type: 0,
+            }),
+            ..Default::default()
+        });
+        with_mob.weather = Some(StoredWeather {
+            kind: 0,
+            remaining_ticks: 100,
+        });
+        let mob_bytes = with_mob.encode().unwrap();
+        assert_eq!(&mob_bytes[..8], b"AESM0007");
+        assert_eq!(SimulationSnapshot::decode(&mob_bytes).unwrap(), with_mob);
+        for version in [b"AESM0001", b"AESM0002", b"AESM0003"] {
+            let mut bad = mob_bytes.clone();
+            bad[..8].copy_from_slice(version);
+            let len = bad.len() - 4;
+            let crc = crc32fast::hash(&bad[..len]);
+            bad[len..].copy_from_slice(&crc.to_be_bytes());
+            assert!(SimulationSnapshot::decode(&bad).is_err());
+        }
+        for kind in [12, 43, 85, 94] {
+            let mut v5 = state.clone();
+            v5.entities[0].kind = kind;
+            v5.entities[0].item = StoredItem::default();
+            if kind == 12 {
+                v5.entities[0].mob = Some(MobState {
+                    saddled: Some(true),
+                    ..Default::default()
+                });
+            }
+            if kind == 43 {
+                v5.entities[0].mob = Some(MobState {
+                    attack: Some(MobAttackState { phase: 3, drink: 0 }),
+                    ..Default::default()
+                });
+            }
+            let bytes = v5.encode().unwrap();
+            assert_eq!(
+                &bytes[..8],
+                if kind == 94 { b"AESM0004" } else { b"AESM0007" }
+            );
+            assert_eq!(SimulationSnapshot::decode(&bytes).unwrap(), v5);
+            for version in [b"AESM0001", b"AESM0002", b"AESM0003", b"AESM0004"] {
+                let mut downgraded = bytes.clone();
+                downgraded[..8].copy_from_slice(version);
+                let end = downgraded.len() - 4;
+                let crc = crc32fast::hash(&downgraded[..end]);
+                downgraded[end..].copy_from_slice(&crc.to_be_bytes());
+                if kind == 94 && version == b"AESM0004" {
+                    // Fire-charge sem MobState já existia em 462b5e7/v4.
+                    assert_eq!(SimulationSnapshot::decode(&downgraded).unwrap(), v5);
+                } else {
+                    assert!(SimulationSnapshot::decode(&downgraded).is_err());
+                }
+            }
+        }
         let mut with_animal = state.clone();
         with_animal.entities[0].kind = 11;
         with_animal.entities[0].health = 10;

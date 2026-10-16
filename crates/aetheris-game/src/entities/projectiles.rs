@@ -143,7 +143,7 @@ impl Game {
             }
             return true;
         }
-        if e.age > 1200 {
+        if e.age > if matches!(e.kind, 85 | 94) { 200 } else { 1200 } {
             return false;
         }
         let steps = (e.motion.iter().map(|v| v * v).sum::<f32>().sqrt() / 0.1)
@@ -162,6 +162,13 @@ impl Game {
                 return true;
             }
             if !self.entity_free(point, 0.1, 0.1) {
+                if matches!(e.kind, 85 | 94) {
+                    self.fireball_impact(e, None, None);
+                    if e.kind == 94 {
+                        let _ = self.rs_projectile_impact(e);
+                    }
+                    return false;
+                }
                 if let Some(alive) = self.rs_projectile_impact(e) {
                     return alive;
                 }
@@ -203,18 +210,17 @@ impl Game {
                 if e.kind == 68 {
                     return self.rs_projectile_impact(e).unwrap_or(false);
                 }
-                if e.kind == 94 {
-                    if let Some(damage) = self.prepare_damage(target, 5, DamageCause::Fire) {
-                        self.commit_damage(target, damage);
-                        if let Some(p) = self.players.get_mut(&target) {
-                            p.fire_ticks = 100;
-                        }
-                    }
+                if matches!(e.kind, 85 | 94) {
+                    self.fireball_impact(e, Some(target), None);
                     return false;
                 }
                 if e.kind == 86 {
                     self.splash_potion(e);
                 } else if e.kind == 80 {
+                    let before = self
+                        .players
+                        .get(&target)
+                        .map(|p| (p.vitals.health, p.absorption));
                     self.projectile_damage_player(
                         target,
                         e.health.max(1),
@@ -222,6 +228,17 @@ impl Game {
                         e.owner_key,
                         e.position,
                     );
+                    if self
+                        .players
+                        .get(&target)
+                        .map(|p| (p.vitals.health, p.absorption))
+                        != before
+                        && self.players.contains_key(&target)
+                    {
+                        for effect in &e.effects {
+                            self.apply_effect(target, effect.id, effect.ticks, effect.amplifier);
+                        }
+                    }
                 }
                 return false;
             }
@@ -244,19 +261,38 @@ impl Game {
                 if e.kind == 68 {
                     return self.rs_projectile_impact(e).unwrap_or(false);
                 }
+                if self.dynamics.entities[&target].kind == 38 {
+                    let mut enderman = self.dynamics.entities[&target].clone();
+                    if self.enderman_evade(&mut enderman) {
+                        self.entity_packet(
+                            target,
+                            game::move_entity(target, position(enderman.position), 0.0),
+                        );
+                        self.dynamics.entities.insert(target, enderman);
+                        self.dynamics.dirty = true;
+                        return false;
+                    }
+                }
+                if matches!(e.kind, 85 | 94) {
+                    self.fireball_impact(e, None, Some(target));
+                    return false;
+                }
                 if e.kind == 86 {
                     self.splash_potion(e);
                 } else {
                     let damage = if e.kind == 80 {
                         e.health.max(1)
-                    } else if e.kind == 94 {
-                        5
+                    } else if e.kind == 81 && self.dynamics.entities[&target].kind == 43 {
+                        3
                     } else {
                         0
                     };
+                    if self.dynamics.entities[&target].hurt_ticks > 0 {
+                        return false;
+                    }
                     let mut event = EntityDamageEvent {
                         entity: target,
-                        amount: damage,
+                        amount: Self::mob_armor_damage(&self.dynamics.entities[&target], damage),
                         cause: DamageCause::Projectile { attacker: e.owner },
                         cancelled: false,
                     };
@@ -264,6 +300,7 @@ impl Game {
                     event.cancelled |= !report.failures.is_empty();
                     self.report(report);
                     if !event.cancelled
+                        && event.amount > 0
                         && let Some(mob) = self.dynamics.entities.get_mut(&target)
                     {
                         let armor = mob.armor.map(inventory::item);
@@ -288,10 +325,22 @@ impl Game {
                         self.dynamics.dirty = true;
                         self.entity_packet(target, game::entity_event(target, 2));
                         self.entity_packet(target, equipment);
+                        self.provoke_mob(target, e.owner, e.owner_key);
+                        for effect in &e.effects {
+                            self.apply_mob_effect(
+                                target,
+                                effect.id,
+                                effect.ticks,
+                                effect.amplifier,
+                            );
+                        }
                     }
                 }
                 return false;
             }
+        }
+        if matches!(e.kind, 85 | 94) {
+            return true;
         }
         for v in &mut e.motion {
             *v *= 0.99;
@@ -408,11 +457,13 @@ impl Game {
         }
         self.players.get_mut(&target).expect("jogador existe").armor = armor;
         self.commit_damage(target, amount);
+        self.remember_mob_threat(target, owner);
         self.knockback_player(target, from, 0.4);
         self.send_checked(target, game::armor_equipment(0, &armor));
         self.broadcast_others(target, game::armor_equipment(target.0, &armor));
     }
     pub(crate) fn knockback_player(&mut self, id: ConnectionId, from: [f32; 3], strength: f32) {
+        self.dismount(id);
         let Some(p) = self.players.get_mut(&id) else {
             return;
         };

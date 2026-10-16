@@ -12,3 +12,7 @@
 Metas experimentais de fundação: 20 TPS alvo; p99 de execução abaixo de 50 ms no cenário definido; zero filas ilimitadas. RSS idle, throughput, carga de chunks, join latency, overhead de eventos de gameplay e densidade de instâncias precisam de medição própria; não são compromissos comerciais até aceitação.
 
 Continuação atual: loaders Anvil/LevelDB limitados, getters Player/World e SDK Rust guest, Lua Linux isolado e cliente de ativação HTTPS implementados. Aceitação iOS original, banco histórico real, API completa PocketMine/SDK (Entity/Inventory/Task/CommandSender), política comercial e release continuam com portas de aceitação próprias. Consulte IMPLEMENTATION_STATUS.md para resultados medidos, sem confundir roadmap com funcionalidades prontas.
+
+Continuação de criaturas: [MOBS.md](gameplay/MOBS.md) registra dono/tosa/criação e IA implementados, limites ainda parciais e a decisão de não introduzir comércio/bosses posteriores ao cliente 0.15.10. A próxima porta específica é confirmar metadados/gestos nativos de companhia e validar no cliente original a [continuação de montaria/navegação/ataques](gameplay/MOBILITY_AND_COMBAT.md), implementada localmente. Permanecem interfaces/equipamentos específicos e paridade integral de IA, sem misturar versões do protocolo.
+
+Equipamento de equinos implementado localmente em [EQUINE_EQUIPMENT.md](gameplay/EQUINE_EQUIPMENT.md): janela/custódia/transferências e persistência. Próxima porta: validar os índices/flags/tipo inferidos e gestos no cliente84 original, sem tratar goldens sintéticos como homologação.

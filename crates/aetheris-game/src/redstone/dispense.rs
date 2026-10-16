@@ -32,12 +32,12 @@ impl Game {
             return false;
         }
         if let Some((kind, point, _, it)) = spawn {
-            if matches!(kind, 68 | 80..=82 | 86 | 94)
+            if entities::projectile_kind(kind)
                 && self
                     .dynamics
                     .entities
                     .values()
-                    .filter(|e| matches!(e.kind, 68 | 80..=82 | 86 | 94))
+                    .filter(|e| entities::projectile_kind(e.kind))
                     .count()
                     >= 64
             {

@@ -171,7 +171,10 @@ fn world_metrics_include_secondary_state_and_remove_it_after_unload() {
         let _ = game.unload_realm("extra");
         !game.realm_names().iter().any(|n| n == "extra")
     });
-    game.tick(game.tick + 1).unwrap();
+    wait_until("persistência do inventário no mundo principal", || {
+        game.tick(game.tick + 1).unwrap();
+        game.metrics.inventory_pending.get() == 0
+    });
     assert_eq!(game.metrics.loaded_chunks.get(), primary_chunks as i64);
     assert!(game.water.pending() > 0); // the primary lava source remains scheduled
     assert_eq!(
@@ -332,6 +335,14 @@ fn difficulty_and_time_commands_control_the_survival_simulator() {
 fn save_off_pauses_standalone_autosave_but_save_all_forces_the_complete_batch() {
     let (_dir, mut game, _side) = setup();
     invoke(&mut game, None, "save-off").unwrap();
+    // save-off não cancela um journal que o boot já enviou ao worker.
+    wait_until(
+        "confirmação do salvamento inicial antes de testar save-off",
+        || {
+            game.results().unwrap();
+            !game.persisting
+        },
+    );
     game.world
         .set_block(2, 4, 2, Block { id: 1, data: 0 })
         .unwrap();

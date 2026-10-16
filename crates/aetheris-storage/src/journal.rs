@@ -560,6 +560,7 @@ mod dynamic_recovery_tests {
             animal: None,
             armor: Default::default(),
             vehicle: None,
+            mob: None,
         }
     }
     fn inventory() -> InventorySnapshot {
@@ -570,6 +571,217 @@ mod dynamic_recovery_tests {
             selected: 0,
             vitals: Some(Vitals::default()),
         }
+    }
+    fn envelope(state: &SimulationSnapshot, version: &[u8; 8]) -> Vec<u8> {
+        let mut bytes = state.encode().unwrap();
+        bytes[..8].copy_from_slice(version);
+        let n = bytes.len() - 4;
+        let crc = crc32fast::hash(&bytes[..n]);
+        bytes[n..].copy_from_slice(&crc.to_be_bytes());
+        bytes
+    }
+    fn equipped_horse() -> StoredEntity {
+        let mut horse = entity();
+        horse.kind = 23;
+        horse.health = 30;
+        horse.item = StoredItem::default();
+        horse.mob = Some(MobState {
+            equipment: Some(EquineEquipment {
+                armor: StoredItem {
+                    id: 419,
+                    count: 1,
+                    ..Default::default()
+                },
+                ..Default::default()
+            }),
+            companion: Some(CompanionState {
+                owner: [0; 17],
+                sitting: false,
+                collar: 14,
+                cat_type: 0,
+            }),
+            ..Default::default()
+        });
+        horse
+    }
+    fn loaded_cart() -> StoredEntity {
+        let mut cart = entity();
+        cart.id += 1;
+        cart.kind = 98;
+        cart.item = StoredItem::default();
+        cart.vehicle = VehicleState::new(98);
+        cart.vehicle.as_mut().unwrap().items[0] = StoredItem {
+            id: 264,
+            count: 11,
+            ..Default::default()
+        };
+        cart
+    }
+
+    #[test]
+    fn reads_both_historical_snapshot_branches_and_refuses_mixed_downgrades() {
+        let mut state = SimulationSnapshot {
+            entities: vec![equipped_horse()],
+            ..Default::default()
+        };
+        let mut fireball = entity();
+        fireball.id += 2;
+        fireball.kind = 94;
+        fireball.item = Default::default();
+        fireball.health = 1;
+        state.entities.push(fireball);
+        assert_eq!(
+            SimulationSnapshot::decode(&envelope(&state, b"AESM0006")).unwrap(),
+            state
+        );
+        state.entities[0].mob.as_mut().unwrap().equipment = None;
+        state.entities[0].mob.as_mut().unwrap().saddled = Some(true);
+        assert_eq!(
+            SimulationSnapshot::decode(&envelope(&state, b"AESM0005")).unwrap(),
+            state
+        );
+        state.entities[0].mob.as_mut().unwrap().saddled = None;
+        assert_eq!(
+            SimulationSnapshot::decode(&envelope(&state, b"AESM0004")).unwrap(),
+            state
+        );
+        let published = SimulationSnapshot {
+            entities: vec![loaded_cart()],
+            fluid_random: Some(123),
+            ..Default::default()
+        };
+        assert_eq!(&published.encode().unwrap()[..8], b"AESM0005");
+        assert_eq!(
+            SimulationSnapshot::decode(&published.encode().unwrap()).unwrap(),
+            published
+        );
+        state.entities[0] = equipped_horse();
+        state.entities.push(loaded_cart());
+        state.fluid_random = Some(123);
+        let encoded = state.encode().unwrap();
+        assert_eq!(&encoded[..8], b"AESM0007");
+        assert_eq!(SimulationSnapshot::decode(&encoded).unwrap(), state);
+        for version in [
+            b"AESM0001",
+            b"AESM0002",
+            b"AESM0003",
+            b"AESM0004",
+            b"AESM0005",
+            b"AESM0006",
+            b"AESM0008",
+        ] {
+            assert!(
+                SimulationSnapshot::decode(&envelope(&state, version)).is_err(),
+                "{version:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn mixed_equipment_cart_and_circuit_recover_together_after_partial_apply() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        let state = SimulationSnapshot {
+            entities: vec![equipped_horse(), loaded_cart()],
+            circuits: vec![StoredCircuit {
+                position: [2, 4, 3],
+                family: 93,
+                output: 15,
+                ticks: 7,
+                ..Default::default()
+            }],
+            fluid_random: Some(123),
+            fluid_ticks: vec![StoredFluidTick {
+                kind: 1,
+                position: [3, 4, 3],
+                ticks: 12,
+            }],
+            ..Default::default()
+        };
+        let mut inv = inventory();
+        inv.slots[0] = StoredItem {
+            id: 329,
+            count: 1,
+            ..Default::default()
+        };
+        let batch = DurableBatch {
+            inventories: vec![([0; 17], inv.clone())],
+            simulation: Some(state.clone()),
+            ..Default::default()
+        };
+        std::fs::write(dir.path().join("pending.aetx"), batch.encode().unwrap()).unwrap();
+        store.save_inventory([0; 17], &inv).unwrap();
+        drop(store);
+        for _ in 0..2 {
+            let store = ChunkStore::open(dir.path(), 0).unwrap();
+            assert_eq!(store.load_simulation().unwrap(), state);
+            assert_eq!(store.load_inventory([0; 17]).unwrap(), Some(inv.clone()));
+            assert!(!dir.path().join("pending.aetx").exists());
+        }
+    }
+    #[test]
+    fn equine_equipment_and_backpack_recover_atomically_after_partial_apply() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        let mut horse = entity();
+        horse.kind = 23;
+        horse.health = 30;
+        horse.item = StoredItem::default();
+        let mut armor = StoredItem {
+            id: 419,
+            count: 1,
+            ..Default::default()
+        };
+        armor.name[..4].copy_from_slice(b"Azul");
+        horse.mob = Some(MobState {
+            equipment: Some(EquineEquipment {
+                armor,
+                ..Default::default()
+            }),
+            companion: Some(CompanionState {
+                owner: [0; 17],
+                sitting: false,
+                collar: 14,
+                cat_type: 0,
+            }),
+            ..Default::default()
+        });
+        let state = SimulationSnapshot {
+            entities: vec![horse],
+            ..Default::default()
+        };
+        let inv = inventory();
+        let batch = DurableBatch {
+            inventories: vec![([0; 17], inv.clone())],
+            simulation: Some(state.clone()),
+            ..Default::default()
+        };
+        let encoded = state.encode().unwrap();
+        assert_eq!(&encoded[..8], b"AESM0007");
+        for version in [
+            b"AESM0001",
+            b"AESM0002",
+            b"AESM0003",
+            b"AESM0004",
+            b"AESM0005",
+        ] {
+            let mut downgraded = encoded.clone();
+            downgraded[..8].copy_from_slice(version);
+            let end = downgraded.len() - 4;
+            let crc = crc32fast::hash(&downgraded[..end]);
+            downgraded[end..].copy_from_slice(&crc.to_be_bytes());
+            assert!(SimulationSnapshot::decode(&downgraded).is_err());
+        }
+        std::fs::write(dir.path().join("pending.aetx"), batch.encode().unwrap()).unwrap();
+        store.save_inventory([0; 17], &inv).unwrap();
+        drop(store);
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        assert_eq!(store.load_simulation().unwrap(), state);
+        assert_eq!(store.load_inventory([0; 17]).unwrap(), Some(inv));
+        assert!(!dir.path().join("pending.aetx").exists());
+        drop(store);
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        assert_eq!(store.load_simulation().unwrap(), state);
     }
     #[test]
     fn enchanted_inventory_journal_without_dynamic_snapshot_cannot_erase_entities() {

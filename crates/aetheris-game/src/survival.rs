@@ -572,6 +572,9 @@ impl Game {
         }
 
         self.commit_damage(id, damage);
+        if let DamageCause::MobAttack { attacker } = cause {
+            self.remember_mob_threat(id, attacker);
+        }
     }
     pub(crate) fn wear_damage_armor(&mut self, id: ConnectionId, amount: u8) -> bool {
         let old = self.players[&id].armor;
@@ -620,6 +623,7 @@ impl Game {
         self.broadcast_others(id, game::entity_event(id.0, if died { 3 } else { 2 }));
         if died {
             self.leave_vehicle(id, true);
+            self.dismount(id);
             self.close_container(id, true);
             if let Some(p) = self.players.get_mut(&id) {
                 p.fire_ticks = 0;

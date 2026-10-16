@@ -754,6 +754,7 @@ impl Game {
     }
     fn cleanup(&mut self, id: ConnectionId) {
         self.leave_vehicle(id, true);
+        self.dismount(id);
         self.close_container(id, false);
         self.checkpoint_inventory(id);
         self.checkpoint_extras();
@@ -1274,11 +1275,23 @@ impl Game {
             ClientPacket::Move(movement) if phase == Phase::Spawned => {
                 self.move_player(id, movement)
             }
+            ClientPacket::RiderJump if phase == Phase::Spawned => self.riding_jump(id),
+            ClientPacket::VehicleMove {
+                entity,
+                position,
+                yaw,
+            } if phase == Phase::Spawned => {
+                self.riding_vehicle_input(id, entity, position, yaw);
+            }
             ClientPacket::Chat(text) if phase == Phase::Spawned => self.chat(id, text),
             ClientPacket::Interact { action: 1, target } if phase == Phase::Spawned => {
                 if !self.interact_vehicle(id, target) {
                     self.interact_animal(id, target);
                 }
+            }
+            ClientPacket::Interact { action: 3, .. } if phase == Phase::Spawned => {
+                self.leave_vehicle(id, false);
+                self.dismount(id);
             }
             ClientPacket::Interact { action: 2, target } if phase == Phase::Spawned => {
                 if self.attack_vehicle(id, target) {
@@ -1287,9 +1300,6 @@ impl Game {
                 } else {
                     self.attack_player(id, ConnectionId(target));
                 }
-            }
-            ClientPacket::Interact { action: 3, .. } if phase == Phase::Spawned => {
-                self.leave_vehicle(id, false);
             }
             ClientPacket::DropItem(item) if phase == Phase::Spawned => {
                 self.drop_held_item(id, item)
@@ -1322,6 +1332,11 @@ impl Game {
             }
             ClientPacket::UseItem(use_item) if phase == Phase::Spawned => {
                 self.place_block(id, use_item)
+            }
+            ClientPacket::Equipment { entity, .. } if phase == Phase::Spawned && entity != 0 => {
+                if !self.equine_equipment_advisory(id, entity) {
+                    self.kick(id, "invalid_packet");
+                }
             }
             ClientPacket::Equipment {
                 entity,
@@ -1368,7 +1383,9 @@ impl Game {
                 if matches!(phase, Phase::Streaming | Phase::Spawned) =>
             {
                 if entity != 0 {
-                    self.kick(id, "invalid_packet");
+                    if !self.equine_equipment_advisory(id, entity) {
+                        self.kick(id, "invalid_packet");
+                    }
                 } else if slots != self.players[&id].armor {
                     self.metrics.packets_rejected.inc();
                     if !self.send(id, game::armor_equipment(0, &self.players[&id].armor)) {
@@ -1393,6 +1410,7 @@ impl Game {
                     }
                     StartSneak if phase == Phase::Spawned => {
                         self.leave_vehicle(id, false);
+                        self.dismount(id);
                         self.flag(id, game::ENTITY_FLAG_SNEAKING, true)
                     }
                     StopSneak if phase == Phase::Spawned => {
@@ -1404,6 +1422,9 @@ impl Game {
                         self.respawn_player(id)
                     }
                     SpawnSameDimension | Jump => {
+                        if action.action == Jump {
+                            self.riding_jump(id);
+                        }
                         // Avisos não concedem respawn, posição ou velocidade; o owner controla o spawn.
                         tracing::trace!(action = action.action.code(), "player_action_advisory");
                     }
@@ -1436,6 +1457,8 @@ impl Game {
                 } else {
                     self.vehicle_input(id, input);
                     // Fora de veículos o pacote continua apenas auxiliar.
+                    self.riding_input(id, input);
+                    // Fora de montaria, PlayerInput não concede deslocamento.
                     tracing::trace!(
                         jumping = input.jumping,
                         sneaking = input.sneaking,
@@ -1870,6 +1893,9 @@ impl Game {
         )
     }
     fn move_player(&mut self, id: ConnectionId, m: Movement) {
+        if self.riding_movement(id, m) {
+            return;
+        }
         if self.players[&id].riding.is_some() {
             if m.entity != 0 || !matches!(m.mode, 0..=2) {
                 self.correction(id);

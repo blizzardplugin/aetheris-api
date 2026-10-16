@@ -3,6 +3,9 @@ use super::*;
 use aetheris_plugin_api::{InventoryAction, InventoryArea, InventoryChange};
 use aetheris_storage::{BlockContainer, ContainerKind, MAX_CONTAINERS};
 mod enchanting;
+mod equines;
+#[cfg(test)]
+mod equines_tests;
 mod furnace;
 mod machines;
 pub(crate) mod stations;
@@ -11,6 +14,7 @@ mod temporary;
 const TRANSFER_TIMEOUT: Duration = Duration::from_secs(1);
 const MAX_TRANSFERS: usize = 16;
 pub(super) struct OpenContainer {
+    pub entity: Option<u64>,
     pub window: u8,
     pub positions: Vec<[i32; 3]>,
     pub offers: Option<enchanting::Offers>,
@@ -234,6 +238,13 @@ impl Game {
                     && e.vehicle.as_ref().is_some_and(|v| !v.items.is_empty())
             });
         }
+        if let Some(entity) = open.entity {
+            return self
+                .dynamics
+                .entities
+                .get(&entity)
+                .is_some_and(|e| self.equine_access(id, e));
+        }
         let positions = open.positions.clone();
         positions.into_iter().all(|p| {
             let kind = self.container_at(p).map(|c| c.kind);
@@ -317,6 +328,7 @@ impl Game {
         player.next_window = if window == 99 { 2 } else { window + 1 };
         player.workbench = None;
         player.container = Some(OpenContainer {
+            entity: None,
             window,
             positions: positions.clone(),
             offers: None,
@@ -374,6 +386,14 @@ impl Game {
     }
     fn session_items(&self, id: ConnectionId) -> Option<(u8, Vec<ItemStack>)> {
         let open = self.players.get(&id)?.container.as_ref()?;
+        if let Some(entity) = open.entity {
+            let items = equines::equipment(self.dynamics.entities.get(&entity)?)
+                .items()
+                .into_iter()
+                .map(inventory::item)
+                .collect();
+            return Some((open.window, items));
+        }
         if let Some(station) = &self.players.get(&id)?.station {
             return Some((
                 open.window,
@@ -513,54 +533,55 @@ impl Game {
             return true;
         }
         let before = self.read_address(id, address).expect("endereço validado");
-        if self.players[&id]
-            .container
-            .as_ref()
-            .is_none_or(|o| o.vehicle.is_none())
-            && let Address::Container(index) = address
+        let vehicle = self.players[&id].container.as_ref().and_then(|o| o.vehicle);
+        let equine = self.players[&id].container.as_ref().and_then(|o| o.entity);
+        if let Address::Container(index) = address
+            && equine.is_some()
+            && !self.equine_slot_allowed(id, index as usize, slot.item)
         {
-            let open = self.players[&id]
-                .container
-                .as_ref()
-                .expect("janela validada");
-            let c = self
-                .container_at(open.positions[0])
-                .expect("recipiente residente");
-            if c.kind == ContainerKind::Furnace
-                && slot.item.id != 0
-                && match index {
-                    0 => furnace::smelt(slot.item).is_none(),
-                    1 => furnace::fuel(slot.item).is_none(),
-                    2 => {
-                        slot.item.id != before.id
-                            || slot.item.data != before.data
-                            || slot.item.count > before.count
-                    }
-                    _ => true,
-                }
-            {
-                self.reject_transfer(id);
-                return true;
-            }
+            self.reject_transfer(id);
+            return true;
         }
-        if self.players[&id]
-            .container
-            .as_ref()
-            .is_none_or(|o| o.vehicle.is_none())
-            && let Address::Container(index) = address
-        {
-            let c = self
-                .container_at(
-                    self.players[&id]
-                        .container
-                        .as_ref()
-                        .expect("janela válida")
-                        .positions[0],
-                )
-                .expect("tile residente");
-            if !machines::accepts(c.kind, index as usize, slot.item, before) {
-                self.reject_transfer(id);
-                return true;
+        if equine.is_none() && vehicle.is_none() {
+            if let Address::Container(index) = address {
+                let open = self.players[&id]
+                    .container
+                    .as_ref()
+                    .expect("janela validada");
+                let c = self
+                    .container_at(open.positions[0])
+                    .expect("recipiente residente");
+                if c.kind == ContainerKind::Furnace
+                    && slot.item.id != 0
+                    && match index {
+                        0 => furnace::smelt(slot.item).is_none(),
+                        1 => furnace::fuel(slot.item).is_none(),
+                        2 => {
+                            slot.item.id != before.id
+                                || slot.item.data != before.data
+                                || slot.item.count > before.count
+                        }
+                        _ => true,
+                    }
+                {
+                    self.reject_transfer(id);
+                    return true;
+                }
+            }
+            if let Address::Container(index) = address {
+                let c = self
+                    .container_at(
+                        self.players[&id]
+                            .container
+                            .as_ref()
+                            .expect("janela válida")
+                            .positions[0],
+                    )
+                    .expect("tile residente");
+                if !machines::accepts(c.kind, index as usize, slot.item, before) {
+                    self.reject_transfer(id);
+                    return true;
+                }
             }
         }
         let player = self.players.get_mut(&id).expect("jogador existe");
@@ -663,6 +684,10 @@ impl Game {
                         self.dynamics.dirty = true;
                         continue;
                     }
+                    if let Some(entity) = equine {
+                        self.commit_equine_slot(entity, i as usize, after);
+                        continue;
+                    }
                     let index = i as usize;
                     let (part, slot) = if positions.len() == 2 {
                         (index / 27, index % 27)
@@ -694,6 +719,11 @@ impl Game {
         self.checkpoint_extras();
         if let Some(entity) = vehicle {
             self.notify_vehicle(entity);
+        }
+        if let Some(entity) = equine {
+            let e = self.dynamics.entities[&entity].clone();
+            self.publish_equine_equipment(&e);
+            self.sync_container(id);
         }
         for position in positions {
             self.notify_container(position);

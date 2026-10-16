@@ -143,3 +143,21 @@ Causas 13=Redstone, 14=Piston e 15=Dispense acrescentadas, preservando 1..12. O 
 ## Veículos e explosões — extensão local aditiva
 
 Kinds 10=VehicleInventory, 11=VehicleInteract e 12=Explosion usam os payloads e atores descritos em [MECHANICS_CONTINUATION.md](../gameplay/MECHANICS_CONTINUATION.md#api-e-persistência). Todos incluem handle do mundo. Kind 10 prefixa mundo/EID à transação existente, origem Transfer, somente área Container e slots 0..26. Kind 11 tem 17 bytes; kind 12, 24. Nenhum concede setter, privilégio de console ou novo import. Falha ou veto impede a decisão correspondente. As causas do lote kind 8 acrescentam 16=Explosion, 17=Lava, 18=Fire; inventário kind 6 acrescenta origem 13=Vehicle.
+
+## Criaturas e lotes de mundo
+
+Guests da entrega local anterior que codificaram Graze=13/MobExplosion=14 precisam migrar para 19/20 e ser recompilados. Os valores publicados 13/14 permanecem Redstone/Piston; a integração não altera esse contrato.
+
+O kind 8 aceita também Graze=19 e MobExplosion=20, preservando o layout e os
+IDs anteriores. Graze restaura lã somente após aprovação do lote grama→terra;
+MobExplosion descreve os blocos frágeis propostos pelo creeper/bola de fogo de ghast. Dano às
+entidades permanece uma decisão separada. O decoder SDK rejeita causas acima de
+20. Interações de domesticação/tosa/tintura com diferenças de slots passam por
+InventoryTransaction (kind 6), ação Animal=12. Mão vazia/criativo sem diferenças
+não emite uma transação fictícia; há veto nativo EntityInteractEvent, ainda sem
+um ABI WASM dedicado a todas as decisões de criatura. Contrato e limitações em
+[MOBS.md](../gameplay/MOBS.md).
+
+## Equipamento de equinos
+
+Sela/armadura/carga usam o mesmo InventoryTransaction kind6, ação Transfer=4 e área Container nos índices reais (0=sela, 1=armadura, 2..16=carga). O veto precede qualquer alteração conjunta de mochila/entidade; mirrors de equipamento não concedem itens. Consumo direto usa Animal=12. O enum nativo de interação ganhou Equipment/Chest, sem novos discriminantes no ABI binário de inventário. Compatibilidade visual original e campos inferidos constam em [EQUINE_EQUIPMENT.md](../gameplay/EQUINE_EQUIPMENT.md).

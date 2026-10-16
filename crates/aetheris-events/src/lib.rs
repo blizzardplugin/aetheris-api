@@ -51,6 +51,24 @@ pub enum EntityInteraction {
     OpenVehicle,
     /// Desembarque voluntário.
     LeaveVehicle,
+    /// Tentativa de domesticação; só o host escolhe o resultado.
+    Tame,
+    /// Recuperação de vida por alimento.
+    Heal,
+    /// Alternância entre sentado e seguindo o proprietário.
+    Sit,
+    /// Coloração de lã ou coleira.
+    Dye,
+    /// Tosa de ovelha/coguvaca adulta.
+    Shear,
+    /// Equipar sela com custódia persistente.
+    Saddle,
+    /// Montar animal adulto disponível.
+    Mount,
+    /// Abrir interface ou alterar equipamento de equino.
+    Equipment,
+    /// Fixar baú de carga em burro/mula adulto.
+    Chest,
 }
 /// Nome legado preservado para plugins nativos existentes.
 pub type AnimalInteraction = EntityInteraction;

@@ -35,6 +35,9 @@ python3 scripts/containers_survival_smoke.py
 python3 scripts/survival_progress_smoke.py
 python3 scripts/survival_systems_smoke.py
 python3 scripts/animals_smoke.py
+python3 scripts/mobs_smoke.py
+python3 scripts/mobility_smoke.py
+python3 scripts/equine_equipment_smoke.py
 python3 scripts/agriculture_smoke.py
 python3 scripts/weather_smoke.py
 python3 scripts/snow_biomes_smoke.py

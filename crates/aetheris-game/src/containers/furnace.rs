@@ -29,6 +29,7 @@ pub(super) fn smelt(input: ItemStack) -> Option<ItemStack> {
         _ => return None,
     };
     Some(ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id,
         count: 1,
@@ -65,6 +66,7 @@ fn step(container: &mut BlockContainer) -> bool {
         let slot = &mut container.items[1];
         if slot.id == 325 {
             *slot = aetheris_storage::StoredItem {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 325,
                 count: 1,
@@ -169,12 +171,14 @@ mod tests {
     fn container() -> BlockContainer {
         let mut c = BlockContainer::empty([2, 4, 2], ContainerKind::Furnace);
         c.items[0] = inventory::stored(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 15,
             count: 2,
             data: 0,
         });
         c.items[1] = inventory::stored(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 263,
             count: 1,
@@ -196,6 +200,7 @@ mod tests {
         assert_eq!(
             c.items[2],
             inventory::stored(ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 265,
                 count: 1,
@@ -212,6 +217,7 @@ mod tests {
     fn blocked_output_never_consumes_new_fuel_and_lava_leaves_bucket() {
         let mut c = container();
         c.items[2] = inventory::stored(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 265,
             count: 64,
@@ -221,6 +227,7 @@ mod tests {
         assert_eq!(c.items[1].count, 1);
         c.items[2] = Default::default();
         c.items[1] = inventory::stored(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 325,
             count: 1,
@@ -230,6 +237,7 @@ mod tests {
         assert_eq!(
             c.items[1],
             inventory::stored(ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 325,
                 count: 1,

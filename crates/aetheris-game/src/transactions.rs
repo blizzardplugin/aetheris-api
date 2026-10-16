@@ -3,6 +3,7 @@ use super::*;
 use aetheris_plugin_api::{InventoryAction, InventoryArea, InventoryChange, ItemSnapshot};
 pub(super) fn item(value: ItemStack) -> ItemSnapshot {
     ItemSnapshot {
+        name: value.name,
         enchantments: value.enchantments,
         id: value.id,
         count: value.count,

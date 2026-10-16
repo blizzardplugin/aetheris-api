@@ -67,6 +67,7 @@ class Client:
         self.incoming_order = 0
         self.ordered_payloads = {}
         self.nacks_sent = 0
+        self.unacked = {}
 
     def raw(self, data):
         self.socket.sendto(data, self.endpoint)
@@ -81,7 +82,11 @@ class Client:
             packet += self.message.to_bytes(3, "little") + self.order.to_bytes(3, "little") + b"\x00"
             if len(parts) > 1:
                 packet += struct.pack(">IHI", len(parts), split_id, index)
-            self.raw(packet + part)
+            wire = packet + part
+            if len(self.unacked) >= 256:
+                raise AssertionError("fila confiável do cliente sintético excedeu 256 datagramas")
+            self.unacked[self.sequence] = (time.monotonic(), 0, wire)
+            self.raw(wire)
             self.sequence += 1
             self.message += 1
         self.order += 1
@@ -89,12 +94,57 @@ class Client:
     def application(self, packet):
         self.connected(b"\xfe" + packet)
 
+    def retransmit(self, requested=None):
+        now = time.monotonic()
+        for seq, (sent, retries, wire) in list(self.unacked.items()):
+            due = now - sent >= (0.05 if requested is not None and seq in requested else 0.3)
+            if not due:
+                continue
+            if retries >= 16:
+                raise AssertionError("ACK ausente após retransmissões limitadas do cliente sintético")
+            self.unacked[seq] = (now, retries + 1, wire)
+            self.raw(wire)
+
+    def control(self, data):
+        if len(data) < 3:
+            return
+        count = struct.unpack_from(">H", data, 1)[0]
+        if count > 256:
+            return
+        at = 3
+        records = set()
+        for _ in range(count):
+            if at >= len(data) or data[at] not in (0, 1):
+                return
+            single = data[at] == 1
+            at += 1
+            size = 3 if single else 6
+            if at + size > len(data):
+                return
+            first = int.from_bytes(data[at:at + 3], "little")
+            last = first if single else int.from_bytes(data[at + 3:at + 6], "little")
+            at += size
+            if last < first or last - first >= 256:
+                return
+            records.update(range(first, last + 1))
+            if len(records) > 256:
+                return
+        if at != len(data):
+            return
+        if data[0] == 0xc0:
+            for seq in records:
+                self.unacked.pop(seq, None)
+        else:
+            self.retransmit(records)
+
     def receive(self):
+        self.retransmit()
         try:
             data, _ = self.socket.recvfrom(2048)
         except socket.timeout:
             return
         if data[0] in (0xC0, 0xA0):
+            self.control(data)
             return
         if not 0x80 <= data[0] <= 0x8F:
             return

@@ -1,0 +1,61 @@
+{
+  "product_milestone": "interfaces vanilla completas e demais mecânicas documentadas",
+  "product_milestone_status": "PARTIAL",
+  "implemented_scope": [
+    "estações temporárias privadas por jogador",
+    "devolução e custódia persistente com mochila cheia",
+    "migração conservativa de estações antigas",
+    "preview virtual e confirmação de bigorna pela janela atual/255",
+    "reparo, combinação de livros/encantamentos compatíveis e renomeação UTF-8 até 32 bytes",
+    "nomes preservados na identidade, drops, persistência e ABI/SDK",
+    "cliente sintético retransmite datagramas limitados/perdidos sem relaxar limites do servidor"
+  ],
+  "base_commit": "51bbaa9ba75100eac5914972d53bf97df45e7b1e",
+  "recorded_at_utc": "2026-10-16T04:02:59.752644+00:00",
+  "native": {
+    "result": "PASS",
+    "command": "source scripts/dev-env.sh && bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_workspace_tests": 327,
+    "actual_sdk_parser_tests": 5,
+    "python_unit_tests": 36,
+    "fmt": "PASS",
+    "clippy_workspace_all_targets_deny_warnings": "PASS",
+    "release_build": "PASS",
+    "wasm_sdk_examples": "PASS",
+    "udp_suites": "PASS",
+    "binary_sha256": "847104dcc2365b12b53ab7b5efc19781025983f0d6323e04c5a0d226800b8e9b",
+    "local_log": "/tmp/aetheris-stations-final-check.log"
+  },
+  "station_udp": {
+    "result": "PASS",
+    "wasm_system_actor_zero_and_owned_station_veto_xp_conservation": "PASS",
+    "legacy_enchantment_offers_choice_and_veto": "PASS",
+    "two_clients_private_station_isolation": "PASS",
+    "private_stations_anvil_preview_rename_window_255_and_restart": "PASS",
+    "physical_drop_pickup_and_joint_restart": "PASS",
+    "spawn_egg_mob_combat_loot_xp": "PASS",
+    "charged_bow_authoritative_hit_and_ammo_consumption": "PASS",
+    "poison_potion_and_milk_residue": "PASS",
+    "brewing_400_ticks_and_progress": "PASS",
+    "hopper_chest_item_conservation": "PASS",
+    "dispenser_and_dropper_lever_activation": "PASS",
+    "original_iphone_ui": "NOT VERIFIED",
+    "vanilla_gameplay_parity": "NOT CERTIFIED"
+  },
+  "docker": {
+    "result": "NOT VERIFIED",
+    "reason": "Rodada desta revisão será registrada após o build da imagem."
+  },
+  "original_iphone_ui": "NOT VERIFIED",
+  "hosting_density_p95_p99": "NOT MEASURED",
+  "limitations": [
+    "sem certificação de todos os gestos/interfaces do cliente original",
+    "cálculo próprio da bigorna, sem penalidade cumulativa/desgaste vanilla completo",
+    "distribuição própria de encantamentos; sem todos os poderes/receitas vanilla",
+    "comércio, livros/mapas completos, domesticação, bosses, veículos/pesca e agricultura/redstone integral continuam pendentes",
+    "ACK de rede não equivale a fsync; falha anterior ao journal pode reverter o lote inteiro",
+    "custódia cujo retorno falha na morte permanece com o jogador; não vira drop de morte"
+  ],
+  "upgrade": "Backup parado obrigatório para rollback; preservar configurações ativas. Novos dados usam AEIN0004/AECT0003/AETX0004/AESM0002 quando necessário."
+}

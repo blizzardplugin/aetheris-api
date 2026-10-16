@@ -78,6 +78,28 @@ def choose_enchantment(client,window,index=0,success=True):
         assert content(client,window)[0]==current
     return proposed
 
+def confirm_anvil(client,window):
+    # Historical anvil clients may send window 255 rather than the open window.
+    output=content(client,window)[2]
+    assert output[0]!=0
+    client.application(b'\x30\xff'+struct.pack('>I',0)+bytes(16)+struct.pack('>II',0,1)+raw(output))
+    client.until(lambda:output in content(client) and content(client,window)[2]==AIR)
+    barrier(client)
+    return output
+
+def rename_anvil(client,window,text):
+    original=content(client,window)[0]
+    value=text.encode('utf-8');assert len(value)<=32
+    tags=original[3][:-1] if original[3] else bytes([10,0,0])
+    tags+=bytes([10,7,0])+b'display'+bytes([8,4,0])+b'Name'+struct.pack('<H',len(value))+value+bytes(2)
+    named=(*original[:3],tags)
+    # A forged zero RepairCost is advisory; the authoritative cost still reduces XP.
+    proposal=tags[:-1]+bytes([3,10,0])+b'RepairCost'+bytes(5)
+    client.application(b'\x30\xff'+struct.pack('>I',0)+bytes(16)+struct.pack('>II',0,1)+raw((*original[:3],proposal)))
+    client.until(lambda:named in content(client) and content(client,window)[0]==AIR)
+    barrier(client)
+    return named
+
 def slot(client,window,index,item):client.application(b'\x2c'+bytes([window])+struct.pack('>HH',index,65535)+raw(item))
 def barrier(client):
     marker=len(client.records);slot(client,0x7a,65535,AIR);client.until(lambda:any(p[:2]==b'\x2e\x00' for p in client.records[marker:]))
@@ -153,7 +175,7 @@ def run(binary):
                 state=json.loads(data[12:-4]);assert len(state['players'])==1;state['players'][0]['experience']=100
                 payload=json.dumps(state,separators=(',',':')).encode();data=b'AESM0001'+struct.pack('>I',len(payload))+payload;statefile.write_bytes(data+struct.pack('>I',zlib.crc32(data)))
                 manifest=path/'guard.toml';manifest.write_text('name="WorldGuard"\nversion="1"\nauthor="Aetheris tests"\ndescription="Cancela automação sem falso jogador"\napi_version=1\nruntime="wasm"\n[permissions]\nevents=true\n[limits]\nmemory_mb=2\nexecution_fuel=100000\n')
-                module=path/'guard.wat';module.write_text('(module (import "aetheris" "subscribe_event" (func $sub (param i32 i32) (result i32))) (memory (export "memory") 1) (func (export "on_load")) (func (export "on_enable") i32.const 7 i32.const 0 call $sub drop) (func (export "on_event") (param $kind i32) (param $actor i64) (result i32) local.get $actor i64.eqz if (result i32) i32.const 1 else unreachable end) (func (export "on_disable")) (func (export "on_unload")) (func (export "on_error")))')
+                module=path/'guard.wat';module.write_text('(module (import "aetheris" "subscribe_event" (func $sub (param i32 i32) (result i32))) (import "aetheris" "event_read" (func $read (param i32 i32) (result i32))) (memory (export "memory") 1) (func (export "on_load")) (func (export "on_enable") i32.const 6 i32.const 0 call $sub drop i32.const 7 i32.const 0 call $sub drop) (func (export "on_event") (param $kind i32) (param $actor i64) (result i32) local.get $kind i32.const 7 i32.eq if (result i32) local.get $actor i64.eqz if (result i32) i32.const 1 else unreachable end else local.get $actor i64.eqz if unreachable end i32.const 0 i32.const 1024 call $read drop i32.const 0 i32.load8_u i32.const 2 i32.eq end) (func (export "on_disable")) (func (export "on_unload")) (func (export "on_error")))')
                 launch(survival+f'\n[[plugins]]\nmanifest="{manifest}"\nmodule="{module}"\n')
                 window=open_window(client,(2,4,2),3,2);move_item(client,0,0,window,0,1);move_item(client,0,1,window,1,1);drain(client,.2)
                 assert level(content(client,window)[0][3],9)==0
@@ -161,14 +183,26 @@ def run(binary):
                 assert b'aetheris_plugin_errors_total 0' in http(admin,'/metrics')[1]
                 close(client,window);shutdown();state=json.loads(statefile.read_bytes()[12:-4]);assert state['players'][0]['experience']==100
                 launch(survival);window=open_window(client,(2,4,2),3,2)
+                assert content(client,window)==[AIR,AIR]
+                move_item(client,0,0,window,0,1);move_item(client,0,1,window,1,1)
+                other=connect(udp,root,name='ObservadorBR',identity='00112233-4455-4677-8899-aabbccddef00')
+                try:
+                    other_window=open_window(other,(2,4,2),3,2)
+                    assert content(other,other_window)==[AIR,AIR]
+                    close(other,other_window);barrier(client)
+                    assert content(client,window)[0][0]==267 and content(client,window)[1][0]==351
+                finally:other.close()
                 choose_enchantment(client,window)
                 enchanted=move_item(client,window,0,0,0,1);assert level(enchanted[3],9)==1;close(client,window)
                 window=open_window(client,(4,4,2),5,3);move_item(client,0,0,window,0,1);move_item(client,0,10,window,1,2)
                 client.until(lambda:content(client,window)[2][0]==267)
-                repaired=move_item(client,window,2,0,0,1);assert repaired[2]==0 and level(repaired[3],9)==1;close(client,window)
+                repaired=confirm_anvil(client,window);assert repaired[2]==0 and level(repaired[3],9)==1
+                move_item(client,0,0,window,0,1);renamed=rename_anvil(client,window,'Espada brasileira');close(client,window)
+                assert renamed in content(client)
                 equip(client,4);marker=len(client.records);client.application(b'\x29\x00'+raw(stack(264,2)))
                 client.until(lambda:any(p[:1]==b'\x0d' for p in client.records[marker:]) and content(client)[4][1]==3)
                 drop=next(p for p in client.records[marker:] if p[0]==0x0d);drop_id=entity_id(drop);shutdown();launch(survival)
+                assert renamed in content(client)
                 client.until(lambda:any(p[:1]==b'\x0d' and entity_id(p)==drop_id for p in client.records))
                 packet=next(p for p in reversed(client.records) if p[0]==0x0d and entity_id(p)==drop_id);_,at=read(packet,9);x,y,z=struct.unpack_from('>fff',packet,at)
                 pose(client,x,4,z);client.until(lambda:content(client)[4][1]==5,seconds=5);pose(client,.5,4,.5);barrier(client)
@@ -207,7 +241,7 @@ def run(binary):
                 expected=content(client)[0];shutdown();launch(survival);assert content(client)[0]==expected and level(expected[3],9)==1
                 shutdown();state=json.loads(statefile.read_bytes()[12:-4]);assert any(e['id']==cow and 0<e['health']<10 for e in state['entities']);assert not state['players'][0]['effects'];assert not (path/'world/pending.aetx').exists()
                 log.flush();text=Path(log.name).read_text();assert 'SDK inventory enchantments parsed' in text and 'SDK world transaction parsed, actor zero' in text
-                return {'result':'PASS','wasm_system_actor_zero_veto_and_xp_conservation':'PASS','legacy_enchantment_offers_choice_and_veto':'PASS','enchantments_anvil_repair_transfer_and_restart':'PASS','physical_drop_pickup_and_joint_restart':'PASS','spawn_egg_mob_combat_loot_xp':'PASS','charged_bow_authoritative_hit_and_ammo_consumption':'PASS','poison_potion_and_milk_residue':'PASS','brewing_400_ticks_and_progress':'PASS','hopper_chest_item_conservation':'PASS','dispenser_and_dropper_lever_activation':'PASS','original_iphone_ui':'NOT VERIFIED','vanilla_gameplay_parity':'NOT CERTIFIED'}
+                return {'result':'PASS','wasm_system_actor_zero_and_owned_station_veto_xp_conservation':'PASS','legacy_enchantment_offers_choice_and_veto':'PASS','two_clients_private_station_isolation':'PASS','private_stations_anvil_preview_rename_window_255_and_restart':'PASS','physical_drop_pickup_and_joint_restart':'PASS','spawn_egg_mob_combat_loot_xp':'PASS','charged_bow_authoritative_hit_and_ammo_consumption':'PASS','poison_potion_and_milk_residue':'PASS','brewing_400_ticks_and_progress':'PASS','hopper_chest_item_conservation':'PASS','dispenser_and_dropper_lever_activation':'PASS','original_iphone_ui':'NOT VERIFIED','vanilla_gameplay_parity':'NOT CERTIFIED'}
             except Exception:
                 log.seek(0);print(log.read());raise
             finally:

@@ -94,7 +94,7 @@ impl Game {
         else {
             return;
         };
-        let Some(c) = self.container_at(position) else {
+        let Some(c) = self.station_container(id, position) else {
             return;
         };
         if c.kind != ContainerKind::Enchanting {
@@ -138,7 +138,7 @@ impl Game {
             return false;
         }
         let position = open.positions[0];
-        let Some(c) = self.container_at(position).cloned() else {
+        let Some(c) = self.station_container(id, position) else {
             return false;
         };
         let input = inventory::item(c.items[0]);
@@ -196,7 +196,7 @@ impl Game {
             })
             .collect();
         if !self.authorize_inventory(id, InventoryAction::Crafting, &changes)
-            || !self.commit_machine_items(&[(position, next)])
+            || !self.commit_station_items(id, next)
         {
             self.reject_transfer(id);
             return true;

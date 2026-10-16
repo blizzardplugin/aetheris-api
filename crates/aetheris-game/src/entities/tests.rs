@@ -3,6 +3,7 @@ use crate::tests::{joined, setup};
 use aetheris_plugin_api::PluginId;
 fn item(id: u16, count: u8) -> ItemStack {
     ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id,
         count,

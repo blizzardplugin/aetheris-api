@@ -34,6 +34,7 @@ fn clear_cancelled_in_second_batch_never_partially_commits() {
     let id = ConnectionId(601);
     joined(&mut game, id);
     game.players.get_mut(&id).unwrap().inventory = [ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id: 1,
         count: 64,
@@ -89,6 +90,7 @@ fn cross_world_profiles_are_journaled_in_their_own_world_without_state_leak() {
             id: 264,
             count: 2,
             data: 0,
+            name: [0; 32],
             enchantments: [0; 25],
         },
         Position {

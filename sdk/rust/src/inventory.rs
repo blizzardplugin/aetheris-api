@@ -1,4 +1,11 @@
 //! Decodificação sem alocador do snapshot síncrono de inventário.
+
+fn valid_name(name: &[u8; 32]) -> bool {
+    let end = name.iter().position(|b| *b == 0).unwrap_or(name.len());
+    name[end..].iter().all(|b| *b == 0)
+        && core::str::from_utf8(&name[..end]).is_ok_and(|s| !s.chars().any(char::is_control))
+}
+
 use crate::HostError;
 /// Origem do lote, estabelecida pelo servidor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,9 +45,11 @@ pub enum InventoryArea {
     /// Recipiente aberto, até 54 slots.
     Container,
 }
-/// Item do snapshot, sem NBT.
+/// Item do snapshot, com nome e encantamentos tipados.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InventoryItem {
+    /// Nome UTF-8 de até 32 bytes, preenchido com zeros; vazio usa o nome padrão.
+    pub name: [u8; 32],
     /// Níveis dos encantamentos legados 0..24; zero indica ausência.
     pub enchantments: [u8; 25],
     /// ID legado.
@@ -64,7 +73,12 @@ pub struct InventoryChange {
 }
 pub(crate) fn item(bytes: &[u8]) -> InventoryItem {
     InventoryItem {
-        enchantments: if bytes.len() == 30 {
+        name: if bytes.len() == 62 {
+            bytes[30..62].try_into().expect("name")
+        } else {
+            [0; 32]
+        },
+        enchantments: if bytes.len() >= 30 {
             bytes[5..30].try_into().expect("25 levels")
         } else {
             [0; 25]
@@ -91,6 +105,7 @@ pub(crate) fn valid(item: InventoryItem) -> bool {
         item == InventoryItem::default()
     } else {
         item.id <= 511
+            && valid_name(&item.name)
             && (1..=64).contains(&item.count)
             && item.enchantments.iter().all(|level| *level <= 5)
     }
@@ -104,14 +119,20 @@ pub struct InventoryTransaction<'a> {
 impl<'a> InventoryTransaction<'a> {
     /// Confere tamanho, origem, áreas, slots exclusivos e itens canônicos.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
-        let stride = if bytes.get(1).is_some_and(|b| b & 128 != 0) {
+        let named = bytes.get(1).is_some_and(|b| b & 64 != 0);
+        if named && bytes[1] & 128 == 0 {
+            return Err(HostError);
+        }
+        let stride = if named {
+            126
+        } else if bytes.get(1).is_some_and(|b| b & 128 != 0) {
             62
         } else {
             12
         };
         if bytes.len() < 2
-            || !(1..=16).contains(&(bytes[1] & 127))
-            || bytes.len() != 2 + usize::from(bytes[1] & 127) * stride
+            || !(1..=16).contains(&(bytes[1] & 63))
+            || bytes.len() != 2 + usize::from(bytes[1] & 63) * stride
         {
             return Err(HostError);
         }

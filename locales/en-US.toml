@@ -36,5 +36,7 @@ craft_rejected = "Crafting rejected: check the recipe, materials, workbench and 
 
 water_deferred = "Water updates deferred by quota; incremental recovery in resident chunks."
 
-anvil_rule = "Anvil: deposit two tools or a tool and repair material. Levels are spent when the inputs are confirmed."
+anvil_rule = "Anvil: the output is a preview; confirm to consume materials and XP."
 enchant_rule = "Enchanting: deposit an item and lapis lazuli, then choose one of three offers; check the required level."
+
+station_inventory_full = "Free backpack space to recover items from the previous station."

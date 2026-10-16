@@ -80,7 +80,7 @@ fn text(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Option<String
 }
 
 fn write_snapshot(c: &mut Caller<'_, HostState>, ptr: i32, capacity: i32, bytes: &[u8]) -> i32 {
-    if ptr < 0 || !(0..=1024).contains(&capacity) || bytes.len() > capacity as usize {
+    if ptr < 0 || !(0..=4096).contains(&capacity) || bytes.len() > capacity as usize {
         return -1;
     }
     let Some(memory) = c.get_export("memory").and_then(|e| e.into_memory()) else {
@@ -280,7 +280,7 @@ impl Plugin {
                     "aetheris",
                     "event_read",
                     |mut c: Caller<'_, HostState>, ptr: i32, capacity: i32| -> i32 {
-                        if ptr < 0 || !(0..=1024).contains(&capacity) {
+                        if ptr < 0 || !(0..=4096).contains(&capacity) {
                             return -1;
                         }
                         let Some(memory) = c.get_export("memory").and_then(|e| e.into_memory())
@@ -1115,12 +1115,14 @@ mod tests {
             area: InventoryArea::Backpack,
             slot: 0,
             before: ItemSnapshot {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 1,
                 count: 64,
                 data: 0,
             },
             after: ItemSnapshot {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 264,
                 count: 23,

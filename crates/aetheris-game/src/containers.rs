@@ -6,6 +6,7 @@ mod enchanting;
 mod furnace;
 mod machines;
 pub(crate) mod stations;
+mod temporary;
 
 const TRANSFER_TIMEOUT: Duration = Duration::from_secs(1);
 const MAX_TRANSFERS: usize = 16;
@@ -272,6 +273,18 @@ impl Game {
             return true;
         }
         self.close_container(id, true);
+        if !self.return_station_items(id) {
+            let message = self.locale.get("station_inventory_full").to_owned();
+            self.reply(id, &message);
+            return true;
+        }
+        if matches!(kind, ContainerKind::Anvil | ContainerKind::Enchanting)
+            && !self.begin_station(id, position, kind)
+        {
+            let message = self.locale.get("station_inventory_full").to_owned();
+            self.reply(id, &message);
+            return true;
+        }
         let player = self.players.get_mut(&id).expect("jogador existe");
         let window = player.next_window;
         player.next_window = if window == 99 { 2 } else { window + 1 };
@@ -329,9 +342,16 @@ impl Game {
                 self.publish_lid(position);
             }
         }
+        self.return_station_items(id);
     }
     fn session_items(&self, id: ConnectionId) -> Option<(u8, Vec<ItemStack>)> {
         let open = self.players.get(&id)?.container.as_ref()?;
+        if let Some(station) = &self.players.get(&id)?.station {
+            return Some((
+                open.window,
+                station.items.iter().copied().map(inventory::item).collect(),
+            ));
+        }
         let mut items = Vec::new();
         for position in &open.positions {
             items.extend(
@@ -345,9 +365,10 @@ impl Game {
         Some((open.window, items))
     }
     fn sync_container(&mut self, id: ConnectionId) {
-        let Some((window, items)) = self.session_items(id) else {
+        let Some((window, mut items)) = self.session_items(id) else {
             return;
         };
+        self.anvil_preview(id, &mut items);
         let mut packets = vec![game::container_content(window, &items).expect("conteúdo limitado")];
         if let Some(position) = self.players[&id]
             .container
@@ -516,7 +537,7 @@ impl Game {
             .and_modify(|v| v.1 = slot.item)
             .or_insert((before, slot.item));
         transfer.changes.retain(|_, (a, b)| a != b);
-        let mut balance: BTreeMap<(u16, u16, [u8; 25]), i32> = BTreeMap::new();
+        let mut balance: BTreeMap<_, i32> = BTreeMap::new();
         for (before, after) in transfer.changes.values() {
             for (item, sign) in [(*before, -1), (*after, 1)] {
                 if item.id != 0 {
@@ -577,6 +598,12 @@ impl Game {
                         (0, index)
                     };
                     let position = positions[part];
+                    if let Some(station) =
+                        self.players.get_mut(&id).and_then(|p| p.station.as_mut())
+                    {
+                        station.items[slot] = inventory::stored(after);
+                        continue;
+                    }
                     let c = self
                         .container_at_mut(position)
                         .expect("recipiente residente");
@@ -592,6 +619,7 @@ impl Game {
             }
         }
         self.checkpoint_inventory(id);
+        self.checkpoint_extras();
         for position in positions {
             self.notify_container(position);
         }
@@ -665,6 +693,9 @@ impl Game {
     pub(super) fn tick_containers(&mut self) {
         let ids: Vec<_> = self.players.keys().copied().collect();
         for id in ids {
+            if self.players[&id].phase == Phase::Spawned && self.players[&id].container.is_none() {
+                self.return_station_items(id);
+            }
             if self.players[&id].container.is_some() && !self.container_valid(id) {
                 self.close_container(id, true);
                 self.reject_transfer(id);

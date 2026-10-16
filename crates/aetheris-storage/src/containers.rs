@@ -115,7 +115,12 @@ pub(super) fn encode(
     if containers.len() > MAX_CONTAINERS {
         return Err(StorageError::Container);
     }
-    let mut bytes = if containers
+    let named = containers
+        .iter()
+        .any(|c| c.items.iter().any(|i| i.name != [0; 32]));
+    let mut bytes = if named {
+        b"AECT0003".to_vec()
+    } else if containers
         .iter()
         .any(|c| c.kind as u8 > 1 || c.items.iter().any(|i| i.enchantments != [0; 25]))
     {
@@ -123,7 +128,7 @@ pub(super) fn encode(
     } else {
         b"AECT0001".to_vec()
     };
-    let extended = &bytes[..8] == b"AECT0002";
+    let extended = named || &bytes[..8] == b"AECT0002";
     bytes.extend(pos.x.to_be_bytes());
     bytes.extend(pos.z.to_be_bytes());
     bytes.push(containers.len() as u8);
@@ -172,6 +177,9 @@ pub(super) fn encode(
             if extended {
                 bytes.extend(item.enchantments);
             }
+            if named {
+                bytes.extend(item.name);
+            }
         }
     }
     bytes.extend(crc32fast::hash(&bytes).to_be_bytes());
@@ -179,8 +187,8 @@ pub(super) fn encode(
 }
 pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>, StorageError> {
     if bytes.len() < 21
-        || bytes.len() > 32768
-        || (&bytes[..8] != b"AECT0001" && &bytes[..8] != b"AECT0002")
+        || bytes.len() > 131072
+        || (&bytes[..8] != b"AECT0001" && &bytes[..8] != b"AECT0002" && &bytes[..8] != b"AECT0003")
         || bytes[8..12] != pos.x.to_be_bytes()
         || bytes[12..16] != pos.z.to_be_bytes()
         || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -189,8 +197,15 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
     {
         return Err(StorageError::Container);
     }
-    let extended = &bytes[..8] == b"AECT0002";
-    let stride = if extended { 30 } else { 5 };
+    let named = &bytes[..8] == b"AECT0003";
+    let extended = named || &bytes[..8] == b"AECT0002";
+    let stride = if named {
+        62
+    } else if extended {
+        30
+    } else {
+        5
+    };
     let mut at = 17;
     let mut result = Vec::new();
     for _ in 0..bytes[16] {
@@ -217,6 +232,11 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
             .ok_or(StorageError::Container)?
             .chunks_exact(stride)
             .map(|i| StoredItem {
+                name: if named {
+                    i[30..62].try_into().expect("nome")
+                } else {
+                    [0; 32]
+                },
                 id: u16::from_be_bytes([i[0], i[1]]),
                 count: i[2],
                 data: u16::from_be_bytes([i[3], i[4]]),
@@ -254,7 +274,7 @@ impl ChunkStore {
             Err(e) => return Err(e.into()),
         };
         let mut bytes = Vec::new();
-        file.take(32769).read_to_end(&mut bytes)?;
+        file.take(131073).read_to_end(&mut bytes)?;
         decode(pos, &bytes)
     }
     pub(super) fn save_containers(

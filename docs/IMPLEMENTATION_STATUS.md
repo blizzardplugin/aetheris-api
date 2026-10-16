@@ -1,5 +1,14 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Estações privadas e confirmação de bigorna — 16/10/2026 UTC
+
+**Base:** `51bbaa9`, conferida em origin/main. **Implementação:** custódia privada por jogador para bigorna/encantamento, devolução integral ou custódia durável quando falta espaço, migração conservativa dos slots antigos e isolamento de automações. Preview de bigorna virtual; CraftingEvent atual/255 confirma reparo, combinação de livros/encantamentos compatíveis e renomeação UTF-8 até 32 bytes, com XP derivado pelo host e veto antes da mutação. Nome preservado na identidade, drops, persistência e ABI/SDK. Formatos antigos continuam legíveis; nomes usam AEIN0004/AECT0003/AETX0004/AESM0002. Contrato e regras de backup em [STATION_INTERFACES.md](gameplay/STATION_INTERFACES.md).
+
+**Validação nativa VERIFIED:** `scripts/check.sh` completo, exit 0; 327 testes Rust, 5 parsers reais do SDK, 36 testes Python, fmt, Clippy estrito, release, exemplos WASM e todas as suítes UDP PASS. Docker desta revisão ainda NOT VERIFIED neste registro; resultados em `docs/validation/station-interfaces.json`. Não confundir testes de revisões anteriores com esta implementação. **Marco amplo interfaces vanilla completas/todas as mecânicas: PARTIAL.** UI original no iPhone: NOT VERIFIED; benchmarks: NOT MEASURED. Persistem livro completo de receitas, tabelas/poderes completos de encantamentos, penalidade prévia/desgaste vanilla da bigorna, livros/mapas/comércio, domesticação, bosses, veículos/pesca, agricultura/redstone integral, lava e iluminação lateral. Esses itens não são anunciados como concluídos.
+
+**Próximo passo exato:** validar o fluxo integrado de bigorna/encantamento no cliente original e ampliar tabelas de receitas/encantamentos e mecânicas da lista acima usando a custódia e o journal existentes. Não reintroduzir inventário compartilhado de estações nem confiar em RepairCost do cliente. Testes/registro desta seção substituem o próximo marco antigo abaixo.
+
+
 ## Continuação: animais e interface de encantamento — 15/10/2026 (PT-BR)
 
 **BASE:** `371f766` (`att4`), última atualização do GitHub consultada. Código publicado em `9f57f8f`; esta continuação mantém a evidência Docker separada. A base foi integrada por fast-forward. O trabalho local anterior de baús foi preservado em stash e não reaplicado, conforme pedido do operador. Os módulos oficiais/comercial/PHP da versão publicada permanecem integrados.

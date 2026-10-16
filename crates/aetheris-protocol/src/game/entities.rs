@@ -186,6 +186,7 @@ mod tests {
             z: -2.0,
         };
         let item = ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 264,
             count: 1,

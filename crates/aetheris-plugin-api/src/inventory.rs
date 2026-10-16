@@ -1,6 +1,6 @@
 //! Snapshots de inventário independentes dos IDs de janela do protocolo de rede.
 use crate::GameplayEventError;
-/// Mantém o evento inteiro dentro do teto ABI de 256 bytes.
+/// Máximo de diferenças por lote, dentro do teto ABI de 4096 bytes.
 pub const MAX_INVENTORY_CHANGES: usize = 16;
 /// Origem da transação; não é uma capacidade que permita ao guest criar itens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,9 +42,11 @@ pub enum InventoryArea {
     /// Recipiente aberto, até 54 slots.
     Container = 2,
 }
-/// Item somente leitura, sem NBT nesta revisão do contrato.
+/// Item somente leitura, com nome e encantamentos tipados.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ItemSnapshot {
+    /// Nome UTF-8 de até 32 bytes, preenchido com zeros; vazio usa o nome padrão.
+    pub name: [u8; 32],
     /// Níveis dos encantamentos legados 0..24; zero indica ausência.
     pub enchantments: [u8; 25],
     /// ID legado.
@@ -55,21 +57,25 @@ pub struct ItemSnapshot {
     pub data: u16,
 }
 impl ItemSnapshot {
-    fn valid(self) -> bool {
+    pub(super) fn valid(self) -> bool {
         if self.id == 0 {
             self == Self::default()
         } else {
             self.id <= 511
+                && valid_name(&self.name)
                 && (1..=64).contains(&self.count)
                 && self.enchantments.iter().all(|level| *level <= 5)
         }
     }
-    fn write(self, bytes: &mut Vec<u8>, extended: bool) {
+    fn write(self, bytes: &mut Vec<u8>, extended: bool, named: bool) {
         bytes.extend(self.id.to_le_bytes());
         bytes.push(self.count);
         bytes.extend(self.data.to_le_bytes());
         if extended {
             bytes.extend(self.enchantments);
+        }
+        if named {
+            bytes.extend(self.name);
         }
     }
 }
@@ -92,14 +98,18 @@ pub(super) fn payload(
     if changes.is_empty() || changes.len() > MAX_INVENTORY_CHANGES {
         return Err(GameplayEventError);
     }
-    let extended = changes
+    let named = changes
         .iter()
-        .any(|c| c.before.enchantments != [0; 25] || c.after.enchantments != [0; 25]);
+        .any(|c| c.before.name != [0; 32] || c.after.name != [0; 32]);
+    let extended = named
+        || changes
+            .iter()
+            .any(|c| c.before.enchantments != [0; 25] || c.after.enchantments != [0; 25]);
     let mut seen = [[false; 54]; 3];
     let mut bytes = Vec::with_capacity(2 + changes.len() * 12);
     bytes.extend([
         action as u8,
-        changes.len() as u8 | if extended { 128 } else { 0 },
+        changes.len() as u8 | if extended { 128 } else { 0 } | if named { 64 } else { 0 },
     ]);
     for change in changes {
         let limit = match change.area {
@@ -116,11 +126,18 @@ pub(super) fn payload(
             return Err(GameplayEventError);
         }
         bytes.extend([change.area as u8, change.slot]);
-        change.before.write(&mut bytes, extended);
-        change.after.write(&mut bytes, extended);
+        change.before.write(&mut bytes, extended, named);
+        change.after.write(&mut bytes, extended, named);
     }
     Ok(bytes)
 }
+
+fn valid_name(name: &[u8; 32]) -> bool {
+    let end = name.iter().position(|b| *b == 0).unwrap_or(name.len());
+    name[end..].iter().all(|b| *b == 0)
+        && core::str::from_utf8(&name[..end]).is_ok_and(|s| !s.chars().any(char::is_control))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,6 +148,7 @@ mod tests {
             slot: 53,
             before: ItemSnapshot::default(),
             after: ItemSnapshot {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 264,
                 count: 1,
@@ -156,12 +174,14 @@ mod tests {
             area: InventoryArea::Backpack,
             slot: 2,
             before: ItemSnapshot {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 17,
                 count: 1,
                 data: 0,
             },
             after: ItemSnapshot {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 5,
                 count: 4,
@@ -197,6 +217,7 @@ mod tests {
                 InventoryAction::Crafting,
                 &[InventoryChange {
                     after: ItemSnapshot {
+                        name: [0; 32],
                         enchantments: [0; 25],
                         id: 0,
                         count: 1,

@@ -29,6 +29,31 @@ pub struct PlayerExtras {
     /// Fogo restante em ticks.
     #[serde(default)]
     pub fire_ticks: u16,
+    /// Itens temporários ainda sob custódia do jogador, inclusive após desconexão.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub station: Option<StationInventory>,
+}
+/// Custódia privada de estação, preservada no mesmo journal do inventário do dono.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StationInventory {
+    /// Discriminante persistente: 6 = bigorna, 7 = encantamento.
+    pub kind: u8,
+    /// Somente itens reais; o preview da bigorna nunca é armazenado aqui.
+    pub items: Vec<StoredItem>,
+}
+impl StationInventory {
+    /// Layout limitado, sem resultado virtual persistido ou itens não canônicos.
+    pub fn valid(&self) -> bool {
+        let slots = match self.kind {
+            6 => 3,
+            7 => 2,
+            _ => return false,
+        };
+        self.items.len() == slots
+            && self.items.iter().all(|item| item.valid())
+            && (self.kind != 6 || self.items[2] == StoredItem::default())
+    }
 }
 /// Progresso de criação; somente ticks em chunks residentes fazem o tempo avançar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -167,6 +192,7 @@ impl SimulationSnapshot {
             && self.players.iter().all(|p| {
                 let mut effects = std::collections::BTreeSet::new();
                 p.key[0] <= 1
+                    && p.station.as_ref().is_none_or(StationInventory::valid)
                     && keys.insert(p.key)
                     && p.experience <= 1_000_000
                     && p.absorption <= 20
@@ -180,6 +206,10 @@ impl SimulationSnapshot {
                     })
             })
     }
+    fn requires_v2(&self) -> bool {
+        self.entities.iter().any(|e| e.item.name != [0; 32])
+            || self.players.iter().any(|p| p.station.is_some())
+    }
     pub(super) fn encode(&self) -> Result<Vec<u8>, StorageError> {
         if !self.valid() {
             return Err(StorageError::Simulation);
@@ -188,7 +218,12 @@ impl SimulationSnapshot {
         if payload.len() > MAX_BYTES {
             return Err(StorageError::Simulation);
         }
-        let mut bytes = b"AESM0001".to_vec();
+        // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
+        let mut bytes = if self.requires_v2() {
+            b"AESM0002".to_vec()
+        } else {
+            b"AESM0001".to_vec()
+        };
         bytes.extend((payload.len() as u32).to_be_bytes());
         bytes.extend(payload);
         bytes.extend(crc32fast::hash(&bytes).to_be_bytes());
@@ -197,7 +232,7 @@ impl SimulationSnapshot {
     pub(super) fn decode(bytes: &[u8]) -> Result<Self, StorageError> {
         if bytes.len() < 16
             || bytes.len() > MAX_BYTES + 16
-            || &bytes[..8] != b"AESM0001"
+            || (&bytes[..8] != b"AESM0001" && &bytes[..8] != b"AESM0002")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -207,7 +242,7 @@ impl SimulationSnapshot {
         }
         let state: Self = serde_json::from_slice(&bytes[12..bytes.len() - 4])
             .map_err(|_| StorageError::Simulation)?;
-        if !state.valid() {
+        if !state.valid() || (state.requires_v2() && &bytes[..8] != b"AESM0002") {
             return Err(StorageError::Simulation);
         }
         Ok(state)
@@ -262,6 +297,37 @@ mod tests {
         );
     }
     #[test]
+    fn private_station_layout_is_bounded_and_old_snapshots_omit_empty_custody() {
+        let mut station = StationInventory {
+            kind: 7,
+            items: vec![StoredItem::default(); 2],
+        };
+        assert!(station.valid());
+        station.kind = 6;
+        assert!(!station.valid());
+        station.items.push(StoredItem::default());
+        assert!(station.valid());
+        station.items[2] = StoredItem {
+            id: 267,
+            count: 1,
+            ..Default::default()
+        };
+        assert!(!station.valid());
+        station.kind = 9;
+        assert!(!station.valid());
+        let player = PlayerExtras {
+            key: [0; 17],
+            effects: Vec::new(),
+            experience: 0,
+            absorption: 0,
+            fire_ticks: 0,
+            station: None,
+        };
+        let old = serde_json::to_string(&player).unwrap();
+        assert!(!old.contains("station"));
+        assert_eq!(serde_json::from_str::<PlayerExtras>(&old).unwrap(), player);
+    }
+    #[test]
     fn dynamic_state_bounds_crc_uniqueness_and_effect_limits() {
         let entity = StoredEntity {
             id: 1 << 63,
@@ -271,6 +337,7 @@ mod tests {
             health: 0,
             age: 0,
             item: StoredItem {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 264,
                 count: 1,
@@ -325,6 +392,7 @@ mod tests {
             experience: 0,
             absorption: 0,
             fire_ticks: 0,
+            station: None,
         });
         assert!(state.valid());
         let duplicate = state.players[0].effects[0];

@@ -55,6 +55,7 @@ pub(super) fn brew(bottle: ItemStack, ingredient: ItemStack) -> Option<ItemStack
     let meta = bottle.data;
     if ingredient.id == 289 && meta >= 5 {
         return Some(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 438,
             count: 1,
@@ -184,7 +185,10 @@ impl Game {
         let Some(b) = self.container_at(target).cloned() else {
             return false;
         };
-        if source == target {
+        if source == target
+            || matches!(a.kind, ContainerKind::Anvil | ContainerKind::Enchanting)
+            || matches!(b.kind, ContainerKind::Anvil | ContainerKind::Enchanting)
+        {
             return false;
         }
         for (from, stored) in a.items.iter().copied().enumerate() {

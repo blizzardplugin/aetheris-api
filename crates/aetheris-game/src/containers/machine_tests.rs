@@ -3,6 +3,7 @@ use crate::tests::{joined, setup};
 use aetheris_plugin_api::PluginId;
 fn item(id: u16, count: u8, data: u16) -> aetheris_storage::StoredItem {
     aetheris_storage::StoredItem {
+        name: [0; 32],
         enchantments: [0; 25],
         id,
         count,
@@ -149,7 +150,7 @@ fn enchant_and_anvil_charge_xp_only_after_all_listeners_allow_the_operation() {
         .unwrap();
     game.tick_containers();
     let window = game.players[&id].container.as_ref().unwrap().window;
-    let mut proposed = inventory::item(game.container_at(at).unwrap().items[0]);
+    let mut proposed = inventory::item(game.players[&id].station.as_ref().unwrap().items[0]);
     proposed.enchantments[9] = 1;
     let choice = game::ContainerSlot {
         window,
@@ -159,24 +160,40 @@ fn enchant_and_anvil_charge_xp_only_after_all_listeners_allow_the_operation() {
     };
     game.select_enchantment(id, choice);
     assert_eq!(
-        game.container_at(at).unwrap().items[0].enchantments,
+        game.players[&id].station.as_ref().unwrap().items[0].enchantments,
         [0; 25]
     );
     assert_eq!(game.players[&id].experience, 100);
     game.events.inventory.remove_owner(PluginId(92));
     game.tick_containers();
     game.select_enchantment(id, choice);
-    assert_eq!(game.container_at(at).unwrap().items[0].enchantments[9], 1);
-    assert_eq!(game.container_at(at).unwrap().items[1].count, 1);
+    assert_eq!(
+        game.players[&id].station.as_ref().unwrap().items[0].enchantments[9],
+        1
+    );
+    assert_eq!(
+        game.players[&id].station.as_ref().unwrap().items[1].count,
+        1
+    );
     assert!(game.players[&id].experience < 100);
     let charged = game.players[&id].experience;
     game.tick_containers();
     assert_eq!(game.players[&id].experience, charged);
+    let key = inventory::key(game.players[&id].identity.as_ref().unwrap());
+    game.close_container(id, false);
     game.shutdown().unwrap();
     drop(game);
     let store = ChunkStore::open(&dir.path().join("world"), 0).unwrap();
     assert_eq!(
-        store.load_containers(ChunkPos { x: 0, z: 0 }).unwrap()[0].items[0].enchantments[9],
+        store
+            .load_inventory(key)
+            .unwrap()
+            .unwrap()
+            .slots
+            .iter()
+            .find(|i| i.id == 267)
+            .unwrap()
+            .enchantments[9],
         1
     );
     assert_eq!(

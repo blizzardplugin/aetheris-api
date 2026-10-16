@@ -30,16 +30,23 @@ impl DurableBatch {
         {
             return Err(StorageError::Journal);
         }
-        let extended = self.inventories.iter().any(|(_, s)| {
-            if s.vitals.is_some_and(|v| v.health > 20) {
-                return true;
-            }
-            s.slots
-                .iter()
-                .chain(&s.armor)
-                .any(|i| i.enchantments != [0; 25])
-        });
-        let mut bytes = if extended {
+        let named = self
+            .inventories
+            .iter()
+            .any(|(_, s)| s.slots.iter().chain(&s.armor).any(|i| i.name != [0; 32]));
+        let extended = named
+            || self.inventories.iter().any(|(_, s)| {
+                if s.vitals.is_some_and(|v| v.health > 20) {
+                    return true;
+                }
+                s.slots
+                    .iter()
+                    .chain(&s.armor)
+                    .any(|i| i.enchantments != [0; 25])
+            });
+        let mut bytes = if named {
+            b"AETX0004".to_vec()
+        } else if extended {
             b"AETX0003".to_vec()
         } else if self.simulation.is_some() {
             b"AETX0002".to_vec()
@@ -70,6 +77,9 @@ impl DurableBatch {
                 bytes.extend(item.data.to_be_bytes());
                 if extended {
                     bytes.extend(item.enchantments);
+                }
+                if named {
+                    bytes.extend(item.name);
                 }
             }
             bytes.extend(state.hotbar.map(|i| i.unwrap_or(255)));
@@ -110,14 +120,22 @@ impl DurableBatch {
             || bytes.len() > MAX_BYTES
             || (&bytes[..8] != b"AETX0001"
                 && &bytes[..8] != b"AETX0002"
-                && &bytes[..8] != b"AETX0003")
+                && &bytes[..8] != b"AETX0003"
+                && &bytes[..8] != b"AETX0004")
             || crc32fast::hash(&bytes[..bytes.len() - 4])
                 != u32::from_be_bytes(bytes[bytes.len() - 4..].try_into().expect("CRC"))
         {
             return Err(StorageError::Journal);
         }
-        let extended = &bytes[..8] == b"AETX0003";
-        let stride = if extended { 30 } else { 5 };
+        let named = &bytes[..8] == b"AETX0004";
+        let extended = named || &bytes[..8] == b"AETX0003";
+        let stride = if named {
+            62
+        } else if extended {
+            30
+        } else {
+            5
+        };
         let mut reader = Reader {
             bytes: &bytes[8..bytes.len() - 4],
             at: 0,
@@ -136,6 +154,11 @@ impl DurableBatch {
                 .take(40 * stride)?
                 .chunks_exact(stride)
                 .map(|i| StoredItem {
+                    name: if named {
+                        i[30..62].try_into().expect("nome")
+                    } else {
+                        [0; 32]
+                    },
                     id: u16::from_be_bytes([i[0], i[1]]),
                     count: i[2],
                     data: u16::from_be_bytes([i[3], i[4]]),
@@ -173,7 +196,7 @@ impl DurableBatch {
         }
         for _ in 0..reader.count(2048)? {
             let pos = reader.position()?;
-            let len = reader.count(32768)? as usize;
+            let len = reader.count(131072)? as usize;
             result
                 .containers
                 .push((pos, containers::decode(pos, reader.take(len)?)?));
@@ -276,6 +299,7 @@ mod tests {
             .unwrap();
         let mut container = BlockContainer::empty([2, 4, 2], ContainerKind::Chest);
         container.items[0] = StoredItem {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 264,
             count: 3,
@@ -322,6 +346,109 @@ mod tests {
         );
         assert!(!dir.path().join(JOURNAL).exists());
         store.commit(&batch).unwrap();
+    }
+    #[test]
+    fn named_inventory_and_container_recover_together_and_keep_old_formats_readable() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut batch = fixture();
+        let mut name = [0; 32];
+        name[..6].copy_from_slice(b"Brasil");
+        batch.inventories[0].1.slots[0] = StoredItem {
+            id: 267,
+            count: 1,
+            name,
+            ..Default::default()
+        };
+        batch.containers[0].1[0].items[0].name = name;
+        let encoded = batch.encode().unwrap();
+        assert_eq!(&encoded[..8], b"AETX0004");
+        assert_eq!(
+            DurableBatch::decode(&encoded).unwrap().inventories,
+            batch.inventories
+        );
+        {
+            let store = ChunkStore::open(dir.path(), 1).unwrap();
+            atomic_write(dir.path(), &dir.path().join(JOURNAL), &encoded).unwrap();
+            store
+                .save_inventory([0; 17], &batch.inventories[0].1)
+                .unwrap();
+        }
+        let store = ChunkStore::open(dir.path(), 1).unwrap();
+        assert_eq!(
+            store.load_inventory([0; 17]).unwrap().unwrap(),
+            batch.inventories[0].1
+        );
+        assert_eq!(
+            store.load_containers(ChunkPos { x: 0, z: 0 }).unwrap(),
+            batch.containers[0].1
+        );
+        let old = fixture().encode().unwrap();
+        assert_eq!(&old[..8], b"AETX0001");
+        assert!(DurableBatch::decode(&old).is_ok());
+        let mut corrupt = batch.inventories[0].1.clone();
+        corrupt.slots[0].name[0] = 0xff;
+        assert!(!corrupt.valid());
+        corrupt = batch.inventories[0].1.clone();
+        corrupt.slots[0].name[0] = 0;
+        assert!(!corrupt.valid());
+    }
+    #[test]
+    fn interrupted_station_transfer_recovers_inventory_and_private_custody_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut batch = fixture();
+        batch.containers.clear();
+        batch.chunks.clear();
+        let station = StationInventory {
+            kind: 7,
+            items: vec![
+                StoredItem {
+                    id: 267,
+                    count: 1,
+                    ..Default::default()
+                },
+                StoredItem::default(),
+            ],
+        };
+        let player = PlayerExtras {
+            key: [0; 17],
+            effects: Vec::new(),
+            experience: 250,
+            absorption: 0,
+            fire_ticks: 0,
+            station: Some(station),
+        };
+        batch.simulation = Some(SimulationSnapshot {
+            players: vec![player.clone()],
+            ..Default::default()
+        });
+        let encoded = batch.simulation.as_ref().unwrap().encode().unwrap();
+        assert_eq!(&encoded[..8], b"AESM0002");
+        let mut wrong = encoded.clone();
+        wrong[..8].copy_from_slice(b"AESM0001");
+        let len = wrong.len();
+        let crc = crc32fast::hash(&wrong[..len - 4]);
+        wrong[len - 4..].copy_from_slice(&crc.to_be_bytes());
+        assert!(SimulationSnapshot::decode(&wrong).is_err());
+        {
+            let store = ChunkStore::open(dir.path(), 1).unwrap();
+            atomic_write(
+                dir.path(),
+                &dir.path().join(JOURNAL),
+                &batch.encode().unwrap(),
+            )
+            .unwrap();
+            // Injeção de interrupção após somente a metade inventário ter sido aplicada.
+            store
+                .save_inventory([0; 17], &batch.inventories[0].1)
+                .unwrap();
+        }
+        let store = ChunkStore::open(dir.path(), 1).unwrap();
+        assert_eq!(
+            store.load_inventory([0; 17]).unwrap(),
+            Some(batch.inventories[0].1.clone())
+        );
+        assert_eq!(store.load_simulation().unwrap().players, vec![player]);
+        assert!(!dir.path().join(JOURNAL).exists());
     }
     #[test]
     fn corrupt_or_incomplete_journal_blocks_startup_without_overwriting_files() {
@@ -384,6 +511,7 @@ mod dynamic_recovery_tests {
             health: 0,
             age: 0,
             item: StoredItem {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 264,
                 count: 1,
@@ -425,6 +553,7 @@ mod dynamic_recovery_tests {
             .unwrap();
         let mut inv = inventory();
         inv.slots[0] = StoredItem {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 267,
             count: 1,
@@ -518,6 +647,7 @@ mod dynamic_recovery_tests {
         let store = ChunkStore::open(dir.path(), 0).unwrap();
         let mut inv = inventory();
         inv.slots[0] = StoredItem {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 276,
             count: 1,

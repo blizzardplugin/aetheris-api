@@ -70,6 +70,7 @@ fn loot(kind: u8) -> Vec<ItemStack> {
     };
     ids.iter()
         .map(|(id, count)| ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: *id,
             count: *count,
@@ -205,6 +206,7 @@ impl Game {
                     [e.position[0], e.position[1] + 1.4, e.position[2]],
                     v,
                     ItemStack {
+                        name: [0; 32],
                         enchantments: [0; 25],
                         id: 262,
                         count: 1,

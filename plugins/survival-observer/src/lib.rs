@@ -10,7 +10,7 @@ pub extern "C" fn on_enable() {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn on_event(kind: i32, actor: i64) -> i32 {
-    let mut bytes = [0u8; 1024];
+    let mut bytes = [0u8; 4096];
     let Ok(data) = Event::read(&mut bytes) else {
         return 1;
     };

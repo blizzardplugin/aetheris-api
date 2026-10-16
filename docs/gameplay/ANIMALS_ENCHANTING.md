@@ -33,7 +33,7 @@ Até 15 estantes são contadas no anel de raio dois, em duas alturas, com os blo
 
 Há três famílias por tipo: proteção/fogo/explosão em armadura; afiação/julgamento/ruína dos artrópodes em espada/livro; eficiência/inquebrável/fortuna em ferramentas básicas; força/impacto/chama em arco. Cada oferta aplica **um** encantamento. Os níveis/custos são uma distribuição própria e determinística, não o RNG nem toda a tabela vanilla. Estantes ampliam potência e requisito; a terceira opção chega a exigir nível 30. Selecionar opção 1/2/3 consome 1/2/3 lápis e níveis, respeitando o requisito de nível anunciado. Criativo não paga XP, mas usa o lápis real. Os poderes efetivos continuam limitados ao sistema de encantamentos já documentado.
 
-Inventário, custo e recipiente passam pelos vetos Crafting/WorldTransaction existentes e são confirmados na mesma fronteira do journal. Cancelamento não cobra XP ou lápis. A bigorna **continua automática**, sem renomeação/preview vanilla. Como na base atual, o inventário da estação é persistente e compartilhado por bloco; não reproduz ainda o inventário temporário privado por jogador da interface vanilla.
+Inventário, custo e custódia privada passam pelo veto InventoryTransaction/Crafting do dono e são confirmados na mesma fronteira do journal. Cancelamento não cobra XP ou lápis. A continuação [STATION_INTERFACES.md](STATION_INTERFACES.md) substitui os slots compartilhados por custódia privada e acrescenta preview/confirmação/renomeação da bigorna. WorldTransaction permanece para automações reais de blocos.
 
 ## Referências e validação
 

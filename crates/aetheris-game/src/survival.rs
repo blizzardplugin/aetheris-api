@@ -96,6 +96,7 @@ fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
 fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
     if held.enchantments[16] > 0 && !matches!(block.id, 0 | 7 | 8..=11 | 54 | 61 | 62) {
         let item = ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: u16::from(block.id),
             count: 1,
@@ -146,6 +147,7 @@ fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         _ => (u16::from(block.id), u16::from(block.data)),
     };
     let item = ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id,
         count: match block.id {
@@ -773,6 +775,7 @@ mod tests {
         p.survival = true;
         p.vitals.food = 10;
         p.inventory[0] = ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 297,
             count: 2,
@@ -815,6 +818,7 @@ mod tests {
             drop_for(
                 Block { id: 49, data: 0 },
                 ItemStack {
+                    name: [0; 32],
                     enchantments: [0; 25],
                     id: 270,
                     count: 1,
@@ -827,6 +831,7 @@ mod tests {
             drop_for(
                 Block { id: 1, data: 3 },
                 ItemStack {
+                    name: [0; 32],
                     enchantments: [0; 25],
                     id: 270,
                     count: 1,
@@ -834,6 +839,7 @@ mod tests {
                 }
             ),
             Some(ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 1,
                 count: 1,
@@ -892,6 +898,7 @@ mod tests {
         game.hurt(id, 20, DamageCause::Fall);
         assert_eq!(game.players[&id].vitals.health, 20);
         let full = ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 325,
             count: 1,
@@ -913,6 +920,7 @@ mod tests {
         assert_eq!(
             game.players[&id].inventory[0],
             ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 325,
                 count: 1,

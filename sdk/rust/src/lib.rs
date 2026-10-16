@@ -128,11 +128,11 @@ impl EventManager {
 /// Contexto atual expira ao retornar on_event; getters fora dele são rejeitados.
 pub struct Event;
 impl Event {
-    /// Copia payload de até 1024 bytes para buffer guest.
+    /// Copia payload de até 4096 bytes para buffer guest.
     pub fn read(buffer: &mut [u8]) -> Result<&[u8], HostError> {
         // Consulta escalar e buffer exclusivo válido durante a chamada; limites reaplicados no host.
         let len = accepted(unsafe { event_len() })? as usize;
-        if len > 1024 || buffer.len() < len {
+        if len > 4096 || buffer.len() < len {
             return Err(HostError);
         }
         let got = accepted(unsafe { event_read(buffer.as_mut_ptr() as i32, len as i32) })? as usize;

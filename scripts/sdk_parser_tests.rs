@@ -55,3 +55,40 @@ fn animal_action_is_distinct_and_unknown_values_still_fail_closed() {
     bytes[0] = 13;
     assert!(InventoryTransaction::parse(&bytes).is_err());
 }
+
+#[test]
+fn named_inventory_and_world_records_preserve_names_and_reject_noncanonical_padding() {
+    let mut bytes = [0u8; 128];
+    bytes[0] = 2;
+    bytes[1] = 193;
+    bytes[66] = 11;
+    bytes[67] = 1;
+    bytes[68] = 1;
+    bytes[96..102].copy_from_slice(b"Brasil");
+    let tx = InventoryTransaction::parse(&bytes).unwrap();
+    assert_eq!(&tx.changes().next().unwrap().after.name[..6], b"Brasil");
+    bytes[96] = 0;
+    assert!(InventoryTransaction::parse(&bytes).is_err());
+    bytes[96] = b'B';
+    bytes[1] = 65;
+    assert!(InventoryTransaction::parse(&bytes).is_err());
+    let mut world = [0u8; 138];
+    world[0] = 193;
+    world[5] = 4;
+    world[76] = 11;
+    world[77] = 1;
+    world[78] = 1;
+    world[106..112].copy_from_slice(b"Brasil");
+    assert_eq!(
+        &WorldTransaction::parse(&world)
+            .unwrap()
+            .changes()
+            .next()
+            .unwrap()
+            .after
+            .name[..6],
+        b"Brasil"
+    );
+    world[106] = 0xff;
+    assert!(WorldTransaction::parse(&world).is_err());
+}

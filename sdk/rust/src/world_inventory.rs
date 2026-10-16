@@ -34,9 +34,18 @@ impl<'a> WorldTransaction<'a> {
         let Some(header) = bytes.first() else {
             return Err(HostError);
         };
-        let count = usize::from(header & 127);
-        let stride = if header & 128 != 0 { 73 } else { 23 };
-        if !(1..=16).contains(&count) || bytes.len() != 1 + count * stride || bytes.len() > 1024 {
+        let count = usize::from(header & 63);
+        if header & 64 != 0 && header & 128 == 0 {
+            return Err(HostError);
+        }
+        let stride = if header & 64 != 0 {
+            137
+        } else if header & 128 != 0 {
+            73
+        } else {
+            23
+        };
+        if !(1..=16).contains(&count) || bytes.len() != 1 + count * stride || bytes.len() > 4096 {
             return Err(HostError);
         }
         let mut seen = [([0; 3], 0u8); 16];

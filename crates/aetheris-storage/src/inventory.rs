@@ -7,9 +7,12 @@ pub type InventoryKey = [u8; 17];
 const MAGIC: &[u8; 8] = b"AEIN0001";
 const SIZE: usize = 8 + 17 + 40 * 5 + 9 + 1 + 4;
 
-/// Item persistente sem NBT; a simulação verifica o catálogo ao carregar.
+/// Item persistente com tags tipadas; a simulação verifica o catálogo ao carregar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StoredItem {
+    /// Nome UTF-8 de até 32 bytes, preenchido com zeros; vazio usa o nome padrão.
+    #[serde(default, skip_serializing_if = "empty_name")]
+    pub name: [u8; 32],
     /// Níveis dos encantamentos legados 0..24; zero indica ausência.
     #[serde(default)]
     pub enchantments: [u8; 25],
@@ -20,6 +23,9 @@ pub struct StoredItem {
     /// Metadata/damage.
     pub data: u16,
 }
+fn empty_name(name: &[u8; 32]) -> bool {
+    *name == [0; 32]
+}
 impl StoredItem {
     /// Forma canônica independente do catálogo, para limites de persistência.
     pub fn valid(self) -> bool {
@@ -27,6 +33,7 @@ impl StoredItem {
             self == Self::default()
         } else {
             self.id <= 511
+                && valid_name(&self.name)
                 && (1..=64).contains(&self.count)
                 && self.enchantments.iter().all(|level| *level <= 5)
         }
@@ -93,15 +100,11 @@ impl InventorySnapshot {
         let mut seen = [false; 36];
         self.vitals.is_none_or(Vitals::valid)
             && self.selected < 9
-            && self.slots.iter().chain(&self.armor).all(|item| {
-                if item.id == 0 {
-                    *item == StoredItem::default()
-                } else {
-                    item.id <= 511
-                        && (1..=64).contains(&item.count)
-                        && item.enchantments.iter().all(|level| *level <= 5)
-                }
-            })
+            && self
+                .slots
+                .iter()
+                .chain(&self.armor)
+                .all(|item| item.valid())
             && self.hotbar.iter().all(|entry| match entry {
                 None => true,
                 Some(index) => {
@@ -153,12 +156,19 @@ impl ChunkStore {
             Err(error) => return Err(error.into()),
         };
         let mut bytes = Vec::new();
-        file.take((SIZE + 1008) as u64).read_to_end(&mut bytes)?;
+        file.take((SIZE + 2288) as u64).read_to_end(&mut bytes)?;
         if bytes.len() < SIZE || key[0] > 1 {
             return Err(StorageError::Inventory);
         }
-        let extended = &bytes[..8] == b"AEIN0003";
-        let stride = if extended { 30 } else { 5 };
+        let named = &bytes[..8] == b"AEIN0004";
+        let extended = named || &bytes[..8] == b"AEIN0003";
+        let stride = if named {
+            62
+        } else if extended {
+            30
+        } else {
+            5
+        };
         let item_end = 25 + 40 * stride;
         let has_vitals = if extended {
             bytes
@@ -173,7 +183,7 @@ impl ChunkStore {
             return Err(StorageError::Inventory);
         }
         let size = if extended {
-            SIZE + 1000 + 1 + usize::from(has_vitals) * 6
+            SIZE + 40 * (stride - 5) + 1 + usize::from(has_vitals) * 6
         } else {
             SIZE + usize::from(has_vitals) * 6
         };
@@ -188,6 +198,11 @@ impl ChunkStore {
         let items: Vec<_> = bytes[25..item_end]
             .chunks_exact(stride)
             .map(|item| StoredItem {
+                name: if named {
+                    item[30..62].try_into().expect("nome")
+                } else {
+                    [0; 32]
+                },
                 id: u16::from_be_bytes([item[0], item[1]]),
                 count: item[2],
                 data: u16::from_be_bytes([item[3], item[4]]),
@@ -229,13 +244,21 @@ impl ChunkStore {
         #[cfg(unix)]
         File::open(&self.root)?.sync_all()?;
         let mut bytes = Vec::with_capacity(SIZE);
-        let extended = snapshot.vitals.is_some_and(|v| v.health > 20)
+        let named = snapshot
+            .slots
+            .iter()
+            .chain(&snapshot.armor)
+            .any(|i| i.name != [0; 32]);
+        let extended = named
+            || snapshot.vitals.is_some_and(|v| v.health > 20)
             || snapshot
                 .slots
                 .iter()
                 .chain(&snapshot.armor)
                 .any(|i| i.enchantments != [0; 25]);
-        bytes.extend(if extended {
+        bytes.extend(if named {
+            b"AEIN0004"
+        } else if extended {
             b"AEIN0003"
         } else if snapshot.vitals.is_some() {
             b"AEIN0002"
@@ -249,6 +272,9 @@ impl ChunkStore {
             bytes.extend(item.data.to_be_bytes());
             if extended {
                 bytes.extend(item.enchantments);
+            }
+            if named {
+                bytes.extend(item.name);
             }
         }
         bytes.extend(snapshot.hotbar.map(|entry| entry.unwrap_or(255)));
@@ -264,12 +290,19 @@ impl ChunkStore {
     }
 }
 
+fn valid_name(name: &[u8; 32]) -> bool {
+    let end = name.iter().position(|b| *b == 0).unwrap_or(name.len());
+    name[end..].iter().all(|b| *b == 0)
+        && core::str::from_utf8(&name[..end]).is_ok_and(|s| !s.chars().any(char::is_control))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     fn snapshot() -> InventorySnapshot {
         InventorySnapshot {
             slots: [StoredItem {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 1,
                 count: 64,

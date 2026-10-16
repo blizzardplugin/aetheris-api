@@ -1,6 +1,6 @@
 # Entidades, efeitos, estações e combate — MCPE 0.15.10
 
-Continuação local sobre e6fe55f e a etapa de física/alimentação. Sem commit/push nesta sessão. Implementação independente em Rust; referências históricas consultadas para IDs, campos e regras, sem incorporar/executar PHP. Protocolo 84 permanece o alvo. Esta etapa implementa sistemas funcionais, mas não certifica paridade integral com survival vanilla nem UI no iPhone.
+Histórico iniciado sobre e6fe55f e ampliado nas revisões publicadas. Implementação independente em Rust; referências históricas consultadas para IDs, campos e regras, sem incorporar/executar PHP. Protocolo 84 permanece o alvo. Esta etapa implementa sistemas funcionais, mas não certifica paridade integral com survival vanilla nem UI no iPhone.
 
 ## Ativação e persistência
 
@@ -31,10 +31,10 @@ O tick calcula estados em memória. Codificação, escrita, fsync e recuperaçã
 | Funil | cinco slots, puxar de cima, empurrar pela face, coletar item físico, conservação e bloqueio por sinal adjacente | processamento limitado; sem rede completa de redstone/comparadores |
 | Dropper/dispenser | nove slots, borda de sinal adjacente, recipiente vizinho/drop físico; dispenser dispara flecha/ovo/bola de neve/poção | outros comportamentos especiais de itens não implementados |
 | Alquimia | quatro slots históricos, receitas de poções, ingrediente para até três frascos, 400 ticks, progresso e restart | sem combustível moderno; cadeia limitada ao catálogo/receitas implementados |
-| Bigorna | três slots, reparar por material/item, combinar encantamentos, custo real de XP e saída conservativa | operação automática ao depositar entradas; sem renomear/preview vanilla |
+| Bigorna | três slots, reparar por material/item, combinar encantamentos, custo real de XP e saída conservativa | preview virtual, confirmação explícita e nome limitado; cálculo próprio, sem penalidade vanilla completa |
 | Encantamento | dois slots, três ofertas históricas, escolha explícita, até 15 estantes, requisito de XP e custo de 1/2/3 níveis/lápis | distribuição própria de um encantamento por oferta, sem toda a tabela vanilla; UI original NOT VERIFIED |
 
-A bigorna permanece automática; a mesa de encantamento agora aguarda escolha explícita. A mensagem de cada estação explica seu contrato. O servidor não aceita NBT arbitrário: somente lista `ench` tipada e limitada, com IDs 0..24 e níveis limitados. Pilhas/transações com tags diferentes não são equivalentes. Nem todo encantamento desse catálogo possui efeito de gameplay: o suporte de transporte/persistência não implica implementação de todos os poderes.
+Bigorna e mesa de encantamento usam custódia privada e confirmação explícita; contrato atualizado em [STATION_INTERFACES.md](STATION_INTERFACES.md). A mensagem de cada estação explica seu contrato. O servidor não aceita NBT arbitrário: lista `ench` e `display.Name` tipadas e limitadas, com IDs 0..24 e níveis limitados. Pilhas/transações com tags diferentes não são equivalentes. Nem todo encantamento desse catálogo possui efeito de gameplay: o suporte de transporte/persistência não implica implementação de todos os poderes.
 
 Há 141 receitas anunciadas, incluindo máquinas, ferramentas básicas, armaduras e ingredientes. Isso não representa todo o livro vanilla. As 101 posições anteriores preservam seus identificadores; novas receitas são acrescentadas.
 

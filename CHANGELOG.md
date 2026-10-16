@@ -2,6 +2,8 @@
 
 ## 0.1.0 — em desenvolvimento
 
+Estações temporárias privadas por jogador, devolução/overflow persistentes e recuperação conjunta com a mochila. Bigorna passa a preview virtual e confirmação histórica (inclusive janela 255), com reparo, combinação de livros/encantamentos compatíveis e renomeação UTF-8 limitada; forja/replay/veto não cobram XP. Nomes acompanham transações, drops, snapshots e SDK; leitores preservam formatos antigos e usam novos envelopes somente para itens personalizados. Sem certificação da UI no iPhone nem conclusão de todas as mecânicas vanilla. Contrato em docs/gameplay/STATION_INTERFACES.md.
+
 Criação de seis espécies com alimentação, filhotes, cooldowns e crescimento persistentes, ordenha/ensopado e postura de ovos físicos. Eventos nativos de interação/reprodução e Animal=12 no ABI/SDK de inventário. Mesa de encantamento passa de operação automática a três ofertas legadas, escolha explícita, até 15 estantes e custo autoritativo de XP/lápis; rejeita propostas forjadas e antigas. Interface original e survival integral permanecem pendentes.
 
 Integração de 16/10/2026: comandos administrativos essenciais e sete módulos oficiais incorporados, com registro/permissões/dependências compartilhados por WASM/Lua. YAML opcional controla os módulos; perfis e journals isolados por mundo preservam survival. Backups v3 incluem contêineres/simulação e esperam a barreira de gravação; save-all confirma o ACK. Administrative=11 preserva ações de inventário existentes. Unload aguarda operações de manutenção.

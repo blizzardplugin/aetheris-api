@@ -18,6 +18,13 @@ pub(super) struct Dynamics {
 impl Dynamics {
     pub fn load(state: SimulationSnapshot) -> Result<Self, String> {
         if !state.valid()
+            || state.players.iter().any(|p| {
+                p.station.as_ref().is_some_and(|s| {
+                    s.items
+                        .iter()
+                        .any(|i| !catalog::allowed(inventory::item(*i)))
+                })
+            })
             || state.entities.iter().any(|e| {
                 (e.item.id != 0 && !catalog::allowed(inventory::item(e.item))) || !supported(e.kind)
             })
@@ -140,7 +147,7 @@ impl Game {
             let Some(identity) = &p.identity else {
                 continue;
             };
-            if p.phase != Phase::Spawned {
+            if !matches!(p.phase, Phase::Streaming | Phase::Spawned) {
                 continue;
             }
             let key = inventory::key(identity);
@@ -153,6 +160,7 @@ impl Game {
                 experience: p.experience,
                 absorption: p.absorption,
                 fire_ticks: p.fire_ticks,
+                station: p.station.clone(),
             };
             if self.dynamics.players.get(&key) != Some(&state) {
                 self.dynamics.players.insert(key, state);
@@ -526,7 +534,7 @@ impl Game {
             .map(|e| e.id)
             .collect();
         // Local bucket lookup keeps merging bounded even at the entity cap.
-        type Bucket = (i32, i32, i32, u16, u16, [u8; 25]);
+        type Bucket = (i32, i32, i32, u16, u16, [u8; 25], [u8; 32]);
         let mut buckets: BTreeMap<Bucket, u64> = BTreeMap::new();
         for id in ids {
             let Some(e) = self.dynamics.entities.get(&id).cloned() else {
@@ -539,6 +547,7 @@ impl Game {
                 e.item.id,
                 e.item.data,
                 e.item.enchantments,
+                e.item.name,
             );
             if let Some(other) = buckets.get(&cell).copied() {
                 let a = &self.dynamics.entities[&other];

@@ -4,6 +4,7 @@ use game::{CraftingEvent, CraftingRecipe};
 
 fn stack(id: u16, count: u8, data: u16) -> ItemStack {
     ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id,
         count,
@@ -369,7 +370,7 @@ fn apply(
     for ingredient in recipe.input.iter().filter(|i| i.id != 0) {
         let slot = next
             .iter_mut()
-            .find(|i| i.id == ingredient.id && i.data == ingredient.data && i.count > 0)?;
+            .find(|i| i.identity() == ingredient.identity() && i.count > 0)?;
         slot.count -= 1;
         if slot.count == 0 {
             *slot = ItemStack::default();
@@ -403,6 +404,9 @@ fn apply(
 }
 impl Game {
     pub(super) fn craft(&mut self, id: ConnectionId, request: CraftingEvent) {
+        if self.craft_anvil(id, &request) {
+            return;
+        }
         let player = self.players.get_mut(&id).expect("jogador existe");
         player.actions.refill(self.now);
         let mut next = None;

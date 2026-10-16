@@ -17,6 +17,7 @@ pub(super) fn key(identity: &Identity) -> InventoryKey {
 }
 pub(super) fn stored(item: ItemStack) -> StoredItem {
     StoredItem {
+        name: item.name,
         enchantments: item.enchantments,
         id: item.id,
         count: item.count,
@@ -25,6 +26,7 @@ pub(super) fn stored(item: ItemStack) -> StoredItem {
 }
 pub(super) fn item(stored: StoredItem) -> ItemStack {
     ItemStack {
+        name: stored.name,
         enchantments: stored.enchantments,
         id: stored.id,
         count: stored.count,
@@ -205,6 +207,7 @@ impl Game {
             player.absorption = extra.absorption;
             player.fire_ticks = extra.fire_ticks;
             player.experience = extra.experience;
+            player.station = extra.station.clone();
         } else if self.dynamics.players.len() >= 8192 {
             self.kick(id, "world_busy");
             return;

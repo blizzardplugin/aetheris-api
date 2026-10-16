@@ -815,6 +815,7 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                     .map_or(Ok(1), |s| s.parse::<u8>())
                     .map_err(|_| "quantidade inválida")?;
                 let stack = ItemStack {
+                    name: [0; 32],
                     enchantments: [0; 25],
                     id: item_id,
                     data,
@@ -854,6 +855,7 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                         let present = if slot.id == 0 { 0 } else { slot.count };
                         let add = remaining.min(max - present);
                         *slot = ItemStack {
+                            name: [0; 32],
                             enchantments: [0; 25],
                             id: item_id,
                             data,

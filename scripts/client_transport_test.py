@@ -3,10 +3,45 @@
 import socket
 import struct
 import unittest
+import time
 from mcpe_smoke import Client
 
 
 class ClientTransportTests(unittest.TestCase):
+    def test_lost_outbound_datagram_is_retried_and_ack_removes_it(self):
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1",0));server.settimeout(1)
+            client=Client(server.getsockname()[1])
+            try:
+                client.application(b"\x10fixture")
+                original,peer=server.recvfrom(2048)
+                _,retries,wire=client.unacked[0]
+                client.unacked[0]=(time.monotonic()-1,retries,wire)
+                client.receive()
+                repeated,_=server.recvfrom(2048)
+                self.assertEqual(repeated,original)
+                self.assertEqual(client.unacked[0][1],1)
+                server.sendto(b"\xc0\x00\x01\x01\x00\x00\x00",peer);client.receive()
+                self.assertFalse(client.unacked)
+            finally:client.socket.close()
+
+    def test_nack_retries_original_sequence_and_truncated_ack_cannot_clear_it(self):
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1",0));server.settimeout(1)
+            client=Client(server.getsockname()[1])
+            try:
+                client.application(b"\x10fixture")
+                original,peer=server.recvfrom(2048)
+                _,retries,wire=client.unacked[0]
+                client.unacked[0]=(time.monotonic()-.1,retries,wire)
+                server.sendto(b"\xa0\x00\x01\x01\x00\x00\x00",peer);client.receive()
+                self.assertEqual(server.recvfrom(2048)[0],original)
+                server.sendto(b"\xc0\x00\x01\x01\x00",peer);client.receive()
+                self.assertIn(0,client.unacked)
+                server.sendto(b"\xc0\x00\x01\x01\x00\x00\x00",peer);client.receive()
+                self.assertFalse(client.unacked)
+            finally:client.socket.close()
+
     def test_missing_datagram_emits_nack_and_defers_later_ordered_packets(self):
         with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as server:
             server.bind(("127.0.0.1",0));server.settimeout(1)

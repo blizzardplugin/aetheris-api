@@ -10,7 +10,8 @@ pub use inventory::{InventoryKey, InventorySnapshot, StoredItem, Vitals};
 pub use journal::DurableBatch;
 use serde::{Deserialize, Serialize};
 pub use simulation::{
-    AnimalState, MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StoredEffect, StoredEntity,
+    AnimalState, MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StationInventory, StoredEffect,
+    StoredEntity,
 };
 use std::{
     fs::{File, OpenOptions},

@@ -279,6 +279,8 @@ impl Game {
                 .map(|_| "Teleporte para o spawn".into());
         }
         self.close_container(id, true);
+        self.checkpoint_inventory(id);
+        self.checkpoint_extras();
         // Retira entidades visíveis da origem antes de trocar de mundo.
         for entity in self.players[&id].seen_entities.clone() {
             self.send_checked(id, game::remove_entity(entity));
@@ -319,6 +321,7 @@ impl Game {
         p.experience = 0;
         p.absorption = 0;
         p.fire_ticks = 0;
+        p.station = None;
         p.impulse = [0.0; 3];
         p.using_item = None;
         p.transfer = None;

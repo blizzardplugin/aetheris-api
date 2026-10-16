@@ -353,6 +353,7 @@ mod tests {
             id: 264,
             count: 3,
             data: 0,
+            name: [0; 32],
             enchantments: [0; 25],
         };
         store.save_containers(pos, &[container]).unwrap();

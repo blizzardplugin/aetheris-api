@@ -17,6 +17,7 @@ fn duel(game: &mut Game) -> (ConnectionId, ConnectionId) {
     };
     p.inventory = [ItemStack::default(); 36];
     p.inventory[0] = ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id: 268,
         count: 1,
@@ -96,6 +97,7 @@ fn native_damage_and_second_inventory_veto_leave_both_inventories_and_health_unc
     let (_dir, mut game, _side) = setup();
     let (a, t) = duel(&mut game);
     game.players.get_mut(&t).unwrap().armor[0] = ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id: 310,
         count: 1,
@@ -135,6 +137,7 @@ fn armor_reduces_damage_before_break_and_all_combat_changes_survive_joint_shutdo
     let (dir, mut game, _side) = setup();
     let (a, t) = duel(&mut game);
     game.players.get_mut(&a).unwrap().inventory[0] = ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id: 276,
         count: 1,
@@ -142,24 +145,28 @@ fn armor_reduces_damage_before_break_and_all_combat_changes_survive_joint_shutdo
     };
     game.players.get_mut(&t).unwrap().armor = [
         ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 310,
             count: 1,
             data: 363,
         },
         ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 311,
             count: 1,
             data: 528,
         },
         ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 312,
             count: 1,
             data: 495,
         },
         ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 313,
             count: 1,

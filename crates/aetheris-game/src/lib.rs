@@ -137,6 +137,7 @@ struct Player {
     selected: usize,
     workbench: Option<[i32; 3]>,
     container: Option<containers::OpenContainer>,
+    station: Option<aetheris_storage::StationInventory>,
     next_window: u8,
     transfer: Option<containers::PendingTransfer>,
     survival: bool,
@@ -178,6 +179,7 @@ impl Player {
                 break;
             }
             inventory[slot] = ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: id as u16,
                 count: 64,
@@ -205,6 +207,7 @@ impl Player {
             selected: 0,
             workbench: None,
             container: None,
+            station: None,
             next_window: 2,
             transfer: None,
             survival: config.game_mode == aetheris_core::config::GameMode::Survival,

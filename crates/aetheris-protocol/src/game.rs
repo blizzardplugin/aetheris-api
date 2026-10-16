@@ -37,9 +37,11 @@ impl Position {
         (self.x - other.x).powi(2) + (self.y - other.y).powi(2) + (self.z - other.z).powi(2)
     }
 }
-/// Item histórico sem NBT; validade do catálogo pertence à simulação.
+/// Item histórico com tags tipadas; validade do catálogo pertence à simulação.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ItemStack {
+    /// Nome UTF-8 de até 32 bytes, preenchido com zeros; vazio usa o nome padrão.
+    pub name: [u8; 32],
     /// Níveis dos encantamentos legados 0..24; zero indica ausência.
     pub enchantments: [u8; 25],
     /// ID de item legado.
@@ -51,8 +53,8 @@ pub struct ItemStack {
 }
 impl ItemStack {
     /// Identidade completa da pilha; quantidade não participa da comparação.
-    pub fn identity(self) -> (u16, u16, [u8; 25]) {
-        (self.id, self.data, self.enchantments)
+    pub fn identity(self) -> (u16, u16, [u8; 25], [u8; 32]) {
+        (self.id, self.data, self.enchantments, self.name)
     }
 }
 fn i32(r: &mut Reader<'_>) -> Result<i32, ProtocolError> {
@@ -102,7 +104,7 @@ fn read_item(r: &mut Reader<'_>) -> Result<ItemStack, ProtocolError> {
     if length > 512 {
         return Err(DecodeError::Limit.into());
     }
-    let enchantments = enchantments::decode(r.take(usize::from(length))?)?;
+    let (enchantments, name) = enchantments::decode(r.take(usize::from(length))?)?;
     if count == 0 || count > 64 {
         return Err(DecodeError::Invalid.into());
     }
@@ -111,6 +113,7 @@ fn read_item(r: &mut Reader<'_>) -> Result<ItemStack, ProtocolError> {
         count,
         data,
         enchantments,
+        name,
     })
 }
 fn put_item(out: &mut Vec<u8>, item: ItemStack) {
@@ -118,7 +121,7 @@ fn put_item(out: &mut Vec<u8>, item: ItemStack) {
     if item.id != 0 {
         out.push(item.count);
         out.extend(item.data.to_be_bytes());
-        let tags = enchantments::encode(item.enchantments);
+        let tags = enchantments::encode(item.enchantments, item.name);
         out.extend((tags.len() as u16).to_le_bytes());
         out.extend(tags);
     }
@@ -866,6 +869,7 @@ mod tests {
             slot: 10,
             hotbar_hint: 1,
             item: ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 3,
                 count: 64,

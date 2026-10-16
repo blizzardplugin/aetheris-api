@@ -70,6 +70,16 @@ pub(crate) fn allowed(item: ItemStack) -> bool {
     if item.id == 0 {
         return item == ItemStack::default();
     }
+    let end = item
+        .name
+        .iter()
+        .position(|b| *b == 0)
+        .unwrap_or(item.name.len());
+    if item.name[end..].iter().any(|b| *b != 0)
+        || !std::str::from_utf8(&item.name[..end]).is_ok_and(|s| !s.chars().any(char::is_control))
+    {
+        return false;
+    }
     if item.enchantments.iter().any(|level| *level > 5)
         || (item.enchantments != [0; 25]
             && durability(item.id).is_none()
@@ -93,6 +103,7 @@ pub(crate) fn creative() -> Vec<ItemStack> {
         for data in 0..64 {
             if mask & (1u64 << data) != 0 {
                 items.push(ItemStack {
+                    name: [0; 32],
                     enchantments: [0; 25],
                     id,
                     data,
@@ -154,6 +165,7 @@ mod tests {
         assert_eq!(max_stack(325), 1);
         assert!(
             block(ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 264,
                 count: 64,
@@ -162,30 +174,35 @@ mod tests {
             .is_none()
         );
         assert!(allowed(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 264,
             count: 64,
             data: 0
         }));
         assert!(!allowed(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 276,
             count: 64,
             data: 0
         }));
         assert!(!allowed(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 510,
             count: 1,
             data: 0
         }));
         assert!(!allowed(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 35,
             count: 1,
             data: 16
         }));
         assert!(!allowed(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 1,
             count: 1,

@@ -6,12 +6,14 @@ fn soup(game: &mut Game, id: ConnectionId, kind: u16) {
     let p = game.players.get_mut(&id).unwrap();
     p.survival = true;
     p.inventory = [ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id: 1,
         count: 64,
         data: 0,
     }; 36];
     p.inventory[0] = ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id: kind,
         count: 1,
@@ -33,6 +35,7 @@ fn all_soups_return_one_bowl_even_with_no_other_free_inventory_space() {
         assert_eq!(
             p.inventory[0],
             ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 281,
                 count: 1,
@@ -82,18 +85,21 @@ fn consume_cancellation_time_selection_and_effectful_foods_do_not_grant_nutritio
     assert_eq!(game.players[&id].inventory[0].id, 282);
     for item in [
         ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 349,
             count: 1,
             data: 3,
         },
         ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 322,
             count: 1,
             data: 0,
         },
         ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id: 375,
             count: 1,
@@ -117,6 +123,7 @@ fn fish_variants_and_new_plain_food_have_distinct_validated_nutrition() {
         (319, 0, 3, 60),
     ] {
         let food = food::value(ItemStack {
+            name: [0; 32],
             enchantments: [0; 25],
             id,
             count: 1,
@@ -143,6 +150,7 @@ fn corrected_drops_and_tool_wear_are_staged_without_damaging_held_armor() {
         assert_eq!((drop.id, drop.count), (item, count));
     }
     let helmet = ItemStack {
+        name: [0; 32],
         enchantments: [0; 25],
         id: 310,
         count: 1,
@@ -173,6 +181,7 @@ fn changing_equipment_away_and_back_cannot_keep_food_or_mining_progress() {
         ClientPacket::Equipment {
             entity: 0,
             item: ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 1,
                 count: 64,
@@ -189,6 +198,7 @@ fn changing_equipment_away_and_back_cannot_keep_food_or_mining_progress() {
         ClientPacket::Equipment {
             entity: 0,
             item: ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 282,
                 count: 1,

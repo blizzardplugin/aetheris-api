@@ -91,6 +91,7 @@ impl Game {
         let at = [p.position.x, p.position.y + EYE_HEIGHT - 0.1, p.position.z];
         let item = if kind == 80 {
             ItemStack {
+                name: [0; 32],
                 enchantments: [0; 25],
                 id: 262,
                 count: 1,
@@ -143,6 +144,7 @@ impl Game {
                 if e.kind == 80 && e.flags & 1 == 0 {
                     let _ = self.spawn_item(
                         ItemStack {
+                            name: [0; 32],
                             enchantments: [0; 25],
                             id: 262,
                             count: 1,

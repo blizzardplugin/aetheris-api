@@ -19,10 +19,15 @@ pub(crate) fn world_inventory_payload(
         return Err(GameplayEventError);
     }
     let mut seen = std::collections::BTreeSet::new();
-    let extended = changes
+    let named = changes
         .iter()
-        .any(|c| c.before.enchantments != [0; 25] || c.after.enchantments != [0; 25]);
-    let mut out = vec![changes.len() as u8 | if extended { 128 } else { 0 }];
+        .any(|c| c.before.name != [0; 32] || c.after.name != [0; 32]);
+    let extended = named
+        || changes
+            .iter()
+            .any(|c| c.before.enchantments != [0; 25] || c.after.enchantments != [0; 25]);
+    let mut out =
+        vec![changes.len() as u8 | if extended { 128 } else { 0 } | if named { 64 } else { 0 }];
     for c in changes {
         if !(1..128).contains(&c.position[1])
             || c.slot >= 54
@@ -36,11 +41,7 @@ pub(crate) fn world_inventory_payload(
         }
         out.push(c.slot);
         for i in [c.before, c.after] {
-            if (i.id == 0 && i != ItemSnapshot::default())
-                || i.enchantments.iter().any(|level| *level > 5)
-                || i.id > 511
-                || (i.id != 0 && !(1..=64).contains(&i.count))
-            {
+            if !i.valid() {
                 return Err(GameplayEventError);
             }
             out.extend(i.id.to_le_bytes());
@@ -49,9 +50,12 @@ pub(crate) fn world_inventory_payload(
             if extended {
                 out.extend(i.enchantments);
             }
+            if named {
+                out.extend(i.name);
+            }
         }
     }
-    if out.len() > 1024 {
+    if out.len() > 4096 {
         return Err(GameplayEventError);
     }
     Ok(out)

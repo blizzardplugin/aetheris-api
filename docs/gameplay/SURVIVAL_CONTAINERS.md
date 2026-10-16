@@ -13,7 +13,7 @@ O padrão continua `creative`. No arquivo TOML que sua instalação já utiliza,
 game_mode = "survival"
 ```
 
-Não crie uma segunda seção `[gameplay]`. Preserve suas outras opções, autenticação, caminhos e volume. Reinicie ordenadamente depois da atualização do executável/imagem. Não existe comando de jogador que altere o modo ou conceda recursos.
+Não crie uma segunda seção `[gameplay]`. Preserve suas outras opções, autenticação, caminhos e volume. Reinicie ordenadamente depois da atualização do executável/imagem. Não existe comando de jogador que altere o modo ou conceda recursos nesta base. O novo `pvp` é opcional e desativado por padrão; [continuação de física/alimentos/melee](SURVIVAL_PROGRESS.md).
 
 Um mundo já usado no criativo conserva os itens fornecidos anteriormente. Para uma experiência survival nova, use OUTRO diretório de mundo, mantendo o antigo. `config/survival.toml` é uma configuração de referência com landscape-v1, seed 12345, spawn na superfície e diretório separado; autenticação padrão continua `trusted`. Não substitua seu TOML `legacy_local` do iPhone por esse exemplo inteiro. Alterar administrativamente para criativo reinicia necessidades básicas e mantém o inventário; voltar ao survival migra essas necessidades para os valores iniciais.
 
@@ -32,7 +32,7 @@ Um mundo já usado no criativo conserva os itens fornecidos anteriormente. Para 
 | Respawn | Posição configurada e colisão revalidadas; restaura saúde/fome. Não confia nas coordenadas do pedido do cliente |
 | Movimento | Sem permissão de voo survival; limite de subida por arco de salto, colisores/crédito temporal existentes. Gravidade/hover/anti-cheat completos continuam pendentes |
 
-A simulação não reproduz integralmente as fórmulas vanilla de dureza, fome, drops ou efeitos. Tempos básicos de grama (0,9 s à mão), terra (0,75 s), madeira (3 s) e pedra sem ferramenta (7,5 s) têm regressão explícita; outros casos ainda precisam de auditoria completa no cliente. Drops variáveis de lápis-lazúli/redstone usam o mínimo determinístico de quatro. Não há mobs, combate/PvP, criação de animais, agricultura, XP, encantamentos, redstone ou progressão completa. Armadura é transferível/equipável, mas defesa e desgaste em combate ainda não estão implementados. Posição não é persistida: reconexão utiliza o spawn configurado, sem prometer conservação de dano pendente em uma queda desconectada.
+A simulação não reproduz integralmente as fórmulas vanilla de dureza, fome, drops ou efeitos. Tempos básicos de grama (0,9 s à mão), terra (0,75 s), madeira (3 s) e pedra sem ferramenta (7,5 s) têm regressão explícita; outros casos ainda precisam de auditoria completa no cliente. Drops variáveis de lápis-lazúli/redstone usam o mínimo determinístico de quatro. Não há mobs, combate avançado, criação de animais, agricultura, XP, encantamentos, redstone ou progressão completa. Melee entre jogadores survival foi acrescentado na continuação, sem alterar o padrão pvp=false. Armadura é transferível/equipável; defesa/desgaste em melee foram acrescentados na continuação, opt-in por pvp. Posição não é persistida: reconexão utiliza o spawn configurado, sem prometer conservação de dano pendente em uma queda desconectada.
 
 ## Baús e fornalhas
 
@@ -44,7 +44,7 @@ Receitas básicas incluem pedra a partir de pedregulho, vidro, lingotes/minério
 
 Ao quebrar um recipiente, seus itens precisam caber integralmente na mochila e passar pelos listeners. Se não houver espaço ou o lote ultrapassar 16 diferenças de slots, a quebra é recusada sem perda parcial. No survival, o bloco recuperável também entra nessa verificação. No criativo, o bloco não é concedido, mas o conteúdo é recuperado. Não há destruição silenciosa de um baú cheio.
 
-**Física do baú ainda parcial:** o colisor atual usa a aproximação de cubo do catálogo. A referência histórica consultada usa altura 0,9475 e bordas recuadas; esse valor não foi confirmado no cliente original. Subir/pular em baús precisa de fixture e ajuste de geometria antes de aprovar compatibilidade completa; a validação de transferências não cobre esse comportamento.
+**Física do baú implementada conforme a referência:** colisor recuado de 0,0625 a 0,9375 em X/Z e altura 0,9475. Startup, colocação e movimento usam o mesmo limite geométrico, com tolerância de contato de 0,001. Regressões cobrem tampa fracionária, pares, colocação e detecção de penetração. O cliente UDP sintético sobe no baú sem correção do servidor; altura/gestos do iPhone original continuam NOT VERIFIED.
 
 **Outros recipientes não implementados:** funil, dispenser/dropper e automação, suporte de poções/alquimia, bigorna, mesa de encantamento, contêineres de veículos e funcionalidades com NBT. Bancada e crafting de 101 receitas continuam disponíveis pelo contrato anterior. Criar/selecionar esses outros itens no catálogo não os torna funcionais.
 
@@ -54,7 +54,7 @@ A janela 0x2c antiga fornece propostas de slots, sem ID transacional moderno. O 
 
 Operação incompleta, slot/tipo inválido, timeout, fechamento, afastamento, estado alterado por outro jogador, cancelamento de plugin ou cota insuficiente não modifica o estado autoritativo: descarta as propostas e corrige a interface. Revalida distância, existência do bloco, janela e slots antes de confirmar. Duas sessões podem observar o mesmo baú; alterações são serializadas pelo único proprietário da simulação e notificadas aos demais observadores. Uma GUI cliente muito antiga ainda pode mostrar correções temporárias e precisa de aceitação no aparelho original.
 
-`InventoryTransactionEvent` nativo/WASM recebe ações Transfer (4), Block (5) e Consume (6), além das anteriores; área Container (2) tem até 54 slots. Todos os callbacks do lote executam antes da mutação. Um trap cancela a decisão corrente e desativa o módulo conforme o contrato existente; isso não mantém a política para futuras decisões. Eventos Damage/Death desta etapa são nativos, sem equivalência WASM dedicada ainda.
+`InventoryTransactionEvent` nativo/WASM recebe ações Transfer (4), Block (5), Consume (6) e Combat (7), além das anteriores; área Container (2) tem até 54 slots. Todos os callbacks do lote executam antes da mutação. Um trap cancela a decisão corrente e desativa o módulo conforme o contrato existente; isso não mantém a política para futuras decisões. Eventos Damage/Death desta etapa são nativos, sem equivalência WASM dedicada ainda.
 
 ## Journal e recuperação
 

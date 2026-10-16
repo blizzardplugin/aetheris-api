@@ -91,6 +91,7 @@ fn inventory_proposals_reject_unknown_variants_stacks_and_wrong_armor_slots() {
         (
             0,
             ItemStack {
+                enchantments: [0; 25],
                 id: 510,
                 count: 64,
                 data: 0,
@@ -99,6 +100,7 @@ fn inventory_proposals_reject_unknown_variants_stacks_and_wrong_armor_slots() {
         (
             0,
             ItemStack {
+                enchantments: [0; 25],
                 id: 1,
                 count: 65,
                 data: 0,
@@ -107,6 +109,7 @@ fn inventory_proposals_reject_unknown_variants_stacks_and_wrong_armor_slots() {
         (
             0,
             ItemStack {
+                enchantments: [0; 25],
                 id: 1,
                 count: 1,
                 data: 15,
@@ -115,6 +118,7 @@ fn inventory_proposals_reject_unknown_variants_stacks_and_wrong_armor_slots() {
         (
             0x78,
             ItemStack {
+                enchantments: [0; 25],
                 id: 311,
                 count: 1,
                 data: 0,
@@ -142,6 +146,7 @@ fn catalog_items_variants_and_armor_work_without_truncating_non_block_ids() {
     let id = ConnectionId(1);
     joined(&mut game, id);
     let diamond = ItemStack {
+        enchantments: [0; 25],
         id: 264,
         count: 64,
         data: 0,
@@ -171,6 +176,7 @@ fn catalog_items_variants_and_armor_work_without_truncating_non_block_ids() {
     assert_eq!(game.world.block(2, 4, 0).unwrap().id, 0);
     assert!(game.players[&id].phase == Phase::Spawned);
     let variant = ItemStack {
+        enchantments: [0; 25],
         id: 1,
         count: 64,
         data: 6,
@@ -214,6 +220,7 @@ fn catalog_items_variants_and_armor_work_without_truncating_non_block_ids() {
     assert_eq!(game.world.block(3, 4, 0).unwrap(), Block { id: 1, data: 6 });
     assert_eq!(game.world.block(3, 5, 0).unwrap().id, 0);
     let helmet = ItemStack {
+        enchantments: [0; 25],
         id: 310,
         count: 1,
         data: 0,
@@ -369,6 +376,7 @@ fn hotbar_window_cannot_inject_items_change_links_or_index_out_of_bounds() {
             10,
             1,
             ItemStack {
+                enchantments: [0; 25],
                 id: 510,
                 count: 64,
                 data: 0,
@@ -912,11 +920,13 @@ fn inventory_reconnect_waits_for_confirmed_snapshot() {
     let id = ConnectionId(101);
     joined(&mut game, id);
     game.players.get_mut(&id).unwrap().inventory[0] = ItemStack {
+        enchantments: [0; 25],
         id: 35,
         count: 12,
         data: 14,
     };
     game.players.get_mut(&id).unwrap().armor[0] = ItemStack {
+        enchantments: [0; 25],
         id: 310,
         count: 1,
         data: 0,
@@ -942,6 +952,7 @@ fn inventory_reconnect_waits_for_confirmed_snapshot() {
     assert_eq!(
         game.players[&ConnectionId(102)].inventory[0],
         ItemStack {
+            enchantments: [0; 25],
             id: 35,
             count: 12,
             data: 14
@@ -986,6 +997,7 @@ fn water_bucket_respects_cancellable_block_events_and_creative_inventory() {
     let id = ConnectionId(401);
     joined(&mut game, id);
     let bucket = ItemStack {
+        enchantments: [0; 25],
         id: 325,
         count: 1,
         data: 8,
@@ -1096,6 +1108,7 @@ fn inventory_listener_cancels_slots_and_whole_crafting_and_contains_failure() {
             slot: 0,
             hotbar_hint: 65535,
             item: ItemStack {
+                enchantments: [0; 25],
                 id: 264,
                 count: 23,
                 data: 0,
@@ -1111,6 +1124,7 @@ fn inventory_listener_cancels_slots_and_whole_crafting_and_contains_failure() {
             slot: 0,
             hotbar_hint: 65535,
             item: ItemStack {
+                enchantments: [0; 25],
                 id: 310,
                 count: 1,
                 data: 0,
@@ -1122,6 +1136,7 @@ fn inventory_listener_cancels_slots_and_whole_crafting_and_contains_failure() {
     game.events.inventory.remove_owner(PluginId(1));
     game.players.get_mut(&id).unwrap().inventory = [ItemStack::default(); 36];
     game.players.get_mut(&id).unwrap().inventory[0] = ItemStack {
+        enchantments: [0; 25],
         id: 17,
         count: 2,
         data: 0,
@@ -1161,6 +1176,7 @@ fn cancelled_bucket_inventory_keeps_both_source_and_empty_bucket() {
         .set_block(2, 4, 0, Block { id: 8, data: 0 })
         .unwrap();
     let empty = ItemStack {
+        enchantments: [0; 25],
         id: 325,
         count: 1,
         data: 0,
@@ -1201,6 +1217,7 @@ fn cancelled_bucket_inventory_keeps_both_source_and_empty_bucket() {
             slot: 0,
             hotbar_hint: 65535,
             item: ItemStack {
+                enchantments: [0; 25],
                 id: 310,
                 count: 1,
                 data: 0,
@@ -1213,3 +1230,6 @@ fn cancelled_bucket_inventory_keeps_both_source_and_empty_bucket() {
 }
 
 mod containers;
+
+#[path = "tests/chest_physics.rs"]
+mod chest_physics;

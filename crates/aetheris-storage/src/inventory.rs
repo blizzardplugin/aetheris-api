@@ -8,8 +8,11 @@ const MAGIC: &[u8; 8] = b"AEIN0001";
 const SIZE: usize = 8 + 17 + 40 * 5 + 9 + 1 + 4;
 
 /// Item persistente sem NBT; a simulação verifica o catálogo ao carregar.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StoredItem {
+    /// Níveis dos encantamentos legados 0..24; zero indica ausência.
+    #[serde(default)]
+    pub enchantments: [u8; 25],
     /// ID legado.
     pub id: u16,
     /// Quantidade, zero exclusivamente para air.
@@ -23,7 +26,9 @@ impl StoredItem {
         if self.id == 0 {
             self == Self::default()
         } else {
-            self.id <= 511 && (1..=64).contains(&self.count)
+            self.id <= 511
+                && (1..=64).contains(&self.count)
+                && self.enchantments.iter().all(|level| *level <= 5)
         }
     }
 }
@@ -52,7 +57,7 @@ impl Default for Vitals {
 impl Vitals {
     /// Contrato binário independente da simulação.
     pub fn valid(self) -> bool {
-        self.health <= 20 && self.food <= 20 && self.saturation <= 2000 && self.exhaustion < 400
+        self.health <= 40 && self.food <= 20 && self.saturation <= 2000 && self.exhaustion < 400
     }
     pub(super) fn bytes(self) -> [u8; 6] {
         let s = self.saturation.to_be_bytes();
@@ -92,7 +97,9 @@ impl InventorySnapshot {
                 if item.id == 0 {
                     *item == StoredItem::default()
                 } else {
-                    item.id <= 511 && (1..=64).contains(&item.count)
+                    item.id <= 511
+                        && (1..=64).contains(&item.count)
+                        && item.enchantments.iter().all(|level| *level <= 5)
                 }
             })
             && self.hotbar.iter().all(|entry| match entry {
@@ -130,38 +137,64 @@ impl ChunkStore {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error.into()),
         };
-        let mut bytes = Vec::with_capacity(SIZE + 1);
-        file.take((SIZE + 7) as u64).read_to_end(&mut bytes)?;
-        if !((bytes.len() == SIZE && &bytes[..8] == MAGIC)
-            || (bytes.len() == SIZE + 6 && &bytes[..8] == b"AEIN0002"))
+        let mut bytes = Vec::new();
+        file.take((SIZE + 1008) as u64).read_to_end(&mut bytes)?;
+        if bytes.len() < SIZE || key[0] > 1 {
+            return Err(StorageError::Inventory);
+        }
+        let extended = &bytes[..8] == b"AEIN0003";
+        let stride = if extended { 30 } else { 5 };
+        let item_end = 25 + 40 * stride;
+        let has_vitals = if extended {
+            bytes
+                .get(item_end + 10)
+                .copied()
+                .ok_or(StorageError::Inventory)?
+                != 0
+        } else {
+            &bytes[..8] == b"AEIN0002"
+        };
+        if extended && bytes[item_end + 10] > 1 {
+            return Err(StorageError::Inventory);
+        }
+        let size = if extended {
+            SIZE + 1000 + 1 + usize::from(has_vitals) * 6
+        } else {
+            SIZE + usize::from(has_vitals) * 6
+        };
+        if bytes.len() != size
+            || (!extended && &bytes[..8] != MAGIC && &bytes[..8] != b"AEIN0002")
             || bytes[8..25] != key
-            || key[0] > 1
             || crc32fast::hash(&bytes[..bytes.len() - 4])
-                != u32::from_be_bytes(bytes[bytes.len() - 4..].try_into().expect("CRC32"))
+                != u32::from_be_bytes(bytes[bytes.len() - 4..].try_into().expect("CRC"))
         {
             return Err(StorageError::Inventory);
         }
-        let items: Vec<_> = bytes[25..225]
-            .as_chunks::<5>()
-            .0
-            .iter()
+        let items: Vec<_> = bytes[25..item_end]
+            .chunks_exact(stride)
             .map(|item| StoredItem {
                 id: u16::from_be_bytes([item[0], item[1]]),
                 count: item[2],
                 data: u16::from_be_bytes([item[3], item[4]]),
+                enchantments: if extended {
+                    item[5..30].try_into().expect("25 níveis")
+                } else {
+                    [0; 25]
+                },
             })
             .collect();
+        let vitals_at = item_end + 10 + usize::from(extended);
         let snapshot = InventorySnapshot {
-            slots: items[..36].try_into().expect("36 slots"),
-            armor: items[36..].try_into().expect("4 peças"),
-            hotbar: std::array::from_fn(|i| match bytes[225 + i] {
+            slots: items[..36].try_into().expect("slots"),
+            armor: items[36..].try_into().expect("armadura"),
+            hotbar: std::array::from_fn(|i| match bytes[item_end + i] {
                 255 => None,
                 value => Some(value),
             }),
-            selected: bytes[234],
-            vitals: (bytes.len() == SIZE + 6).then(|| Vitals::read(&bytes[235..241])),
+            selected: bytes[item_end + 9],
+            vitals: has_vitals.then(|| Vitals::read(&bytes[vitals_at..vitals_at + 6])),
         };
-        if !snapshot.valid() {
+        if !snapshot.valid() || (!extended && snapshot.vitals.is_some_and(|v| v.health > 20)) {
             return Err(StorageError::Inventory);
         }
         Ok(Some(snapshot))
@@ -181,7 +214,15 @@ impl ChunkStore {
         #[cfg(unix)]
         File::open(&self.root)?.sync_all()?;
         let mut bytes = Vec::with_capacity(SIZE);
-        bytes.extend(if snapshot.vitals.is_some() {
+        let extended = snapshot.vitals.is_some_and(|v| v.health > 20)
+            || snapshot
+                .slots
+                .iter()
+                .chain(&snapshot.armor)
+                .any(|i| i.enchantments != [0; 25]);
+        bytes.extend(if extended {
+            b"AEIN0003"
+        } else if snapshot.vitals.is_some() {
             b"AEIN0002"
         } else {
             MAGIC
@@ -191,9 +232,15 @@ impl ChunkStore {
             bytes.extend(item.id.to_be_bytes());
             bytes.push(item.count);
             bytes.extend(item.data.to_be_bytes());
+            if extended {
+                bytes.extend(item.enchantments);
+            }
         }
         bytes.extend(snapshot.hotbar.map(|entry| entry.unwrap_or(255)));
         bytes.push(snapshot.selected);
+        if extended {
+            bytes.push(u8::from(snapshot.vitals.is_some()));
+        }
         if let Some(vitals) = snapshot.vitals {
             bytes.extend(vitals.bytes());
         }
@@ -208,6 +255,7 @@ mod tests {
     fn snapshot() -> InventorySnapshot {
         InventorySnapshot {
             slots: [StoredItem {
+                enchantments: [0; 25],
                 id: 1,
                 count: 64,
                 data: 0,

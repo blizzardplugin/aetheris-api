@@ -54,6 +54,14 @@ pub enum GameMode {
 pub struct GameplayConfig {
     /// Modo global, criativo por padrão para preservar instalações existentes.
     pub game_mode: GameMode,
+    /// PvP survival opt-in; criativo permanece imune e sem ataques de jogador.
+    pub pvp: bool,
+    /// População passiva limitada em chunks carregados de jogadores survival.
+    pub mob_spawning: bool,
+    /// Avança e preserva o ciclo de dia/noite quando há jogadores.
+    pub daylight_cycle: bool,
+    /// Preserva inventário ao morrer; falso derruba as pilhas atomicamente.
+    pub keep_inventory: bool,
     /// Velocidade horizontal máxima sustentada em blocos/s, incluindo voo criativo.
     pub horizontal_speed: f64,
     /// Velocidade vertical máxima sustentada, incluindo queda.
@@ -69,6 +77,10 @@ impl Default for GameplayConfig {
     fn default() -> Self {
         Self {
             game_mode: GameMode::Creative,
+            pvp: false,
+            mob_spawning: true,
+            daylight_cycle: true,
+            keep_inventory: false,
             horizontal_speed: 24.0,
             vertical_speed: 80.0,
             movement_burst_ms: 250,
@@ -384,6 +396,10 @@ mod tests {
             toml::from_str(include_str!("../../../config/terrain.toml")).unwrap();
         config.validate().unwrap();
         assert_eq!(config.world.generator, WorldGenerator::Terrain);
+        assert!(!config.gameplay.pvp);
+        let enabled: GameplayConfig = toml::from_str("pvp = true").unwrap();
+        assert!(enabled.pvp);
+        assert!(toml::from_str::<GameplayConfig>("pvp = 1").is_err());
         config.gameplay.horizontal_speed = f64::NAN;
         assert!(config.validate().is_err());
         config.gameplay = GameplayConfig::default();

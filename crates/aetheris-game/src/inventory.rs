@@ -17,6 +17,7 @@ pub(super) fn key(identity: &Identity) -> InventoryKey {
 }
 pub(super) fn stored(item: ItemStack) -> StoredItem {
     StoredItem {
+        enchantments: item.enchantments,
         id: item.id,
         count: item.count,
         data: item.data,
@@ -24,6 +25,7 @@ pub(super) fn stored(item: ItemStack) -> StoredItem {
 }
 pub(super) fn item(stored: StoredItem) -> ItemStack {
     ItemStack {
+        enchantments: stored.enchantments,
         id: stored.id,
         count: stored.count,
         data: stored.data,
@@ -178,6 +180,15 @@ impl Game {
             };
             player.checkpoint = Some(*snapshot);
         }
+        if let Some(extra) = self.dynamics.players.get(&expected_key) {
+            player.effects = extra.effects.clone();
+            player.absorption = extra.absorption;
+            player.fire_ticks = extra.fire_ticks;
+            player.experience = extra.experience;
+        } else if self.dynamics.players.len() >= 8192 {
+            self.kick(id, "world_busy");
+            return;
+        }
         player.phase = Phase::Streaming;
         player.since = self.tick;
         player.refresh_view();
@@ -192,7 +203,18 @@ impl Game {
             .expect("spawn validado"),
         ];
         packets.extend(game::initial_state_mode(position, !player.survival));
-        packets.push(game::health(player.vitals.health));
+        packets.push(game::dynamic_attribute(
+            "generic.health",
+            0.0,
+            f32::from(effects::max_health(&player.effects)),
+            f32::from(player.vitals.health),
+        ));
+        packets.extend(
+            player
+                .effects
+                .iter()
+                .map(|e| game::mob_effect(0, 1, e.id, e.amplifier, e.ticks)),
+        );
         if player.survival {
             packets.push(game::food(player.vitals.food));
         }

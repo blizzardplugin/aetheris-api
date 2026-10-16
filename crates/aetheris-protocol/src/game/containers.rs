@@ -8,7 +8,10 @@ pub fn container_open(
     position: [i32; 3],
 ) -> Result<Vec<u8>, ProtocolError> {
     if !(2..=99).contains(&window)
-        || !matches!((kind, slots), (0, 27) | (0, 54) | (2, 3))
+        || !matches!(
+            (kind, slots),
+            (0, 27) | (0, 54) | (2, 3) | (3, 2) | (4, 4) | (5, 3) | (6 | 7, 9) | (8, 5)
+        )
         || !(1..128).contains(&position[1])
     {
         return Err(DecodeError::Invalid.into());
@@ -23,7 +26,7 @@ pub fn container_open(
 }
 /// Conteúdo de um recipiente, sem links de hotbar.
 pub fn container_content(window: u8, items: &[ItemStack]) -> Result<Vec<u8>, ProtocolError> {
-    if !(2..=99).contains(&window) || ![3, 27, 54].contains(&items.len()) {
+    if !(2..=99).contains(&window) || ![2, 3, 4, 5, 9, 27, 54].contains(&items.len()) {
         return Err(DecodeError::Invalid.into());
     }
     let mut out = vec![0x2e, window];
@@ -43,6 +46,10 @@ pub fn container_data(window: u8, property: u16, value: u16) -> Vec<u8> {
 }
 /// NBT little-endian mínimo de block entity, sem itens ou texto controlado pelo cliente.
 pub fn block_entity(position: [i32; 3], furnace: bool, pair: Option<[i32; 2]>) -> Vec<u8> {
+    block_entity_named(position, if furnace { "Furnace" } else { "Chest" }, pair)
+}
+/// Tile com nome interno validado pelo engine, sem NBT vindo do cliente.
+pub fn block_entity_named(position: [i32; 3], kind: &str, pair: Option<[i32; 2]>) -> Vec<u8> {
     fn name(out: &mut Vec<u8>, name: &str) {
         out.extend((name.len() as u16).to_le_bytes());
         out.extend(name.as_bytes());
@@ -54,7 +61,7 @@ pub fn block_entity(position: [i32; 3], furnace: bool, pair: Option<[i32; 2]>) -
     out.extend([10, 0, 0]);
     out.push(8);
     name(&mut out, "id");
-    name(&mut out, if furnace { "Furnace" } else { "Chest" });
+    name(&mut out, kind);
     for (name_, value) in ["x", "y", "z"].into_iter().zip(position) {
         out.push(3);
         name(&mut out, name_);

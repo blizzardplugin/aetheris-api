@@ -28,7 +28,12 @@ pub(super) fn smelt(input: ItemStack) -> Option<ItemStack> {
         (337, 0) => (336, 0),
         _ => return None,
     };
-    Some(ItemStack { id, count: 1, data })
+    Some(ItemStack {
+        enchantments: [0; 25],
+        id,
+        count: 1,
+        data,
+    })
 }
 pub(super) fn fuel(item: ItemStack) -> Option<u16> {
     match (item.id, item.data) {
@@ -49,9 +54,7 @@ fn step(container: &mut BlockContainer) -> bool {
     let result = smelt(input);
     let can_smelt = result.is_some_and(|r| {
         output.id == 0
-            || (output.id == r.id
-                && output.data == r.data
-                && output.count < catalog::max_stack(r.id))
+            || (output.identity() == r.identity() && output.count < catalog::max_stack(r.id))
     });
     if container.burn == 0
         && can_smelt
@@ -62,6 +65,7 @@ fn step(container: &mut BlockContainer) -> bool {
         let slot = &mut container.items[1];
         if slot.id == 325 {
             *slot = aetheris_storage::StoredItem {
+                enchantments: [0; 25],
                 id: 325,
                 count: 1,
                 data: 0,
@@ -165,11 +169,13 @@ mod tests {
     fn container() -> BlockContainer {
         let mut c = BlockContainer::empty([2, 4, 2], ContainerKind::Furnace);
         c.items[0] = inventory::stored(ItemStack {
+            enchantments: [0; 25],
             id: 15,
             count: 2,
             data: 0,
         });
         c.items[1] = inventory::stored(ItemStack {
+            enchantments: [0; 25],
             id: 263,
             count: 1,
             data: 0,
@@ -190,6 +196,7 @@ mod tests {
         assert_eq!(
             c.items[2],
             inventory::stored(ItemStack {
+                enchantments: [0; 25],
                 id: 265,
                 count: 1,
                 data: 0
@@ -205,6 +212,7 @@ mod tests {
     fn blocked_output_never_consumes_new_fuel_and_lava_leaves_bucket() {
         let mut c = container();
         c.items[2] = inventory::stored(ItemStack {
+            enchantments: [0; 25],
             id: 265,
             count: 64,
             data: 0,
@@ -213,6 +221,7 @@ mod tests {
         assert_eq!(c.items[1].count, 1);
         c.items[2] = Default::default();
         c.items[1] = inventory::stored(ItemStack {
+            enchantments: [0; 25],
             id: 325,
             count: 1,
             data: 10,
@@ -221,6 +230,7 @@ mod tests {
         assert_eq!(
             c.items[1],
             inventory::stored(ItemStack {
+                enchantments: [0; 25],
                 id: 325,
                 count: 1,
                 data: 0

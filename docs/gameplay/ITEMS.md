@@ -6,7 +6,7 @@ O objetivo solicitado inclui catálogo **e funcionamento** de todos os itens. Es
 
 Fatos numéricos consultados no snapshot histórico `65274c89ccbe3708e364b063b8c178c6a2ae452d` da referência fornecida pelo operador: `resources/creativeitems.json`, `item/ItemIds.php` e `block/BlockIds.php`. Os arquivos PHP têm cabeçalhos GPL; nenhum código PHP, algoritmo ou organização de categorias foi incorporado. O catálogo próprio ordena pares numéricos únicos de ID/metadata. Nomes exibidos e texturas pertencem ao cliente.
 
-A lista JSON contém 566 pares. Há sete IDs adicionais definidos fora dela (336, 358, 395, 403, 405, 415, 459): total de 573 pares e 304 IDs. A câmera técnica 498 não entra no catálogo jogável. O snapshot não substitui aceitação no cliente original; variantes/NBT e comportamento visual precisam de teste específico. Não incluir IDs modernos por suposição.
+A lista JSON contém 566 pares. Há sete IDs adicionais definidos fora dela (336, 358, 395, 403, 405, 415, 459): contrato inicial de 573 pares e 304 IDs. A continuação sobre e6fe55f acrescenta quatro variantes históricas de peixe (cru 1..3 e cozido 1), definidas nas classes Fish/CookedFish: total atual de 577 pares, mantendo 304 IDs. A câmera técnica 498 não entra no catálogo jogável. O snapshot não substitui aceitação no cliente original; variantes/NBT e comportamento visual precisam de teste específico. Não incluir IDs modernos por suposição.
 
 ## Contratos implementados
 
@@ -20,14 +20,14 @@ Somente itens de bloco com ID <=255 e colocação implementada podem alterar o m
 
 | Recurso | Estado |
 | --- | --- |
-| Anúncio/seleção dos 573 pares numéricos | IMPLEMENTED; aceitação original NOT VERIFIED |
+| Anúncio/seleção dos 577 pares numéricos | IMPLEMENTED; aceitação original NOT VERIFIED |
 | Validação de pilhas/variantes e ID não truncado | IMPLEMENTED |
 | Colocação/quebra de blocos simples, variantes e troncos | IMPLEMENTED |
 | Colisores básicos de lajes/escadas/carpete/neve | IMPLEMENTED, sem todas as conexões/orientações |
 | Vegetação atravessável e folhas com atenuação vertical | IMPLEMENTED |
-| Equipar/remover/espelhar armadura criativa | IMPLEMENTED; defesa/durabilidade pendentes |
+| Equipar/remover/espelhar armadura criativa | IMPLEMENTED; defesa/desgaste em melee survival opt-in; encantamentos pendentes |
 | Ferramentas: tempo, desgaste e coleta | PARTIAL; mineração temporizada, tiers/drops básicos e desgaste; sem encantamentos ou tabela vanilla integral |
-| Survival: saúde, fome e consumo | PARTIAL; queda, afogamento, fome, alimentação/regen e respawn com inventário mantido; efeitos especiais/combate/mobs pendentes |
+| Survival: saúde, fome e consumo | PARTIAL; queda, afogamento, fome, alimentação/regen e respawn com inventário mantido; efeitos especiais/mobs e combate completo pendentes; melee/PvP básico opt-in implementado |
 | Crafting | PARTIAL; 101 receitas básicas, bancada e commit atômico; UI iOS NOT VERIFIED |
 | Fundição | PARTIAL; entrada/combustível/saída, receitas básicas, 200 ticks, progresso e restart; sem XP/todas as receitas |
 | Bigorna e encantamento | NOT IMPLEMENTED |
@@ -43,4 +43,4 @@ Somente itens de bloco com ID <=255 e colocação implementada podem alterar o m
 | NBT de livros/mapas/encantamentos/personalização | NOT IMPLEMENTED; payload NBT não suportado é rejeitado |
 | Persistência de inventário/armadura/hotbar | IMPLEMENTED; snapshots/revisões, reconexão, restart e corrupção preservada |
 
-A matriz registra os itens que ainda impedem concluir a solicitação de **todas as mecânicas**. Implementá-las exige fases de gameplay e protocolo além da geração de mundo. Não desativar validações para simular suporte. Inventário, receitas básicas e água foram ampliados em [INVENTORY.md](INVENTORY.md) e [LANDSCAPE.md](../world/LANDSCAPE.md). Baús/fornalhas e survival básico são detalhados em [SURVIVAL_CONTAINERS.md](SURVIVAL_CONTAINERS.md). Prioridade restante: demais interfaces/receitas, drops como entidades, combate/mobs, física, luz/lava, efeitos, agricultura e automação, com aceitação por recurso.
+A matriz registra os itens que ainda impedem concluir a solicitação de **todas as mecânicas**. Implementá-las exige fases de gameplay e protocolo além da geração de mundo. Não desativar validações para simular suporte. Inventário, receitas básicas e água foram ampliados em [INVENTORY.md](INVENTORY.md) e [LANDSCAPE.md](../world/LANDSCAPE.md). Baús/fornalhas e survival básico são detalhados em [SURVIVAL_CONTAINERS.md](SURVIVAL_CONTAINERS.md). Prioridade restante: demais interfaces/receitas, drops como entidades, combate avançado/mobs, física, luz/lava, efeitos, agricultura e automação, com aceitação por recurso.

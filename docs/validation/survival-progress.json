@@ -1,0 +1,387 @@
+{
+  "result": "PARTIAL",
+  "implemented_scope_validation": "PASS",
+  "observed_at_utc": "2026-10-15T20:20:53.792512+00:00",
+  "base_commit": "e6fe55f5595c02865789986b0623bd1aa91796a4",
+  "local_delivery": {
+    "git_commit_push_pr": "NOT PERFORMED",
+    "original_checkout_files_preserved": 277,
+    "original_checkout_head_preserved": "a83b59da26522168445c826fe4d43f4791a323e7",
+    "isolated_plain_source_copy": true,
+    "separate_commercial_and_php_work_preserved": true
+  },
+  "native": {
+    "result": "PASS",
+    "command": "source scripts/dev-env.sh && bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_tests_passed": 239,
+    "python_tests_passed": 34,
+    "rust_tests_failed": 0,
+    "fmt": "PASS",
+    "strict_workspace_clippy": "PASS",
+    "release_build": "PASS",
+    "wasm_sdk_fmt_clippy_build": "PASS",
+    "compatibility_report_check": "PASS",
+    "all_script_smokes": "PASS",
+    "final_change_retest": "After full suite, a cancellation correction was added to native melee: strict workspace Clippy, all 67 game tests, release and survival_progress_smoke.py passed again. Final Docker image and all Docker scenarios also include it.",
+    "server_sha256": "192a7888f31658a4122972c657d5a9d91378d2ce49ee9f1d1d3dcdcc64586bee",
+    "compiled_sdk_plugin_sha256": "4e4afca9c3a1d6e9319dc3e669b032ceb4599a156cfb49f9d1c8a38fbdbe281e"
+  },
+  "native_udp": {
+    "result": "PASS",
+    "fractional_chest_top_without_server_correction": "PASS",
+    "historical_interact_fixed_be64": "PASS",
+    "wasm_second_participant_veto_preserves_health_and_both_inventories": "PASS",
+    "melee_damage_weapon_and_armor_wear": "PASS",
+    "attack_burst_rate_limited": "PASS",
+    "soup_consumed_and_bowl_returned": "PASS",
+    "joint_restart_health_armor_weapon_food": "PASS",
+    "original_iphone_ui": "NOT VERIFIED",
+    "full_survival": "PARTIAL"
+  },
+  "docker": {
+    "image": "aetheris-enterprise:survival-progress-final",
+    "image_id": "sha256:57b9c8bfb219c0156bbc566ea9e7ff9da48cc5255d41e2b8a117482d876bec75",
+    "checks": [
+      {
+        "container": "Docker default",
+        "mode": "trusted",
+        "generator": "flat",
+        "world_generation_golden": "N/A",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "crafting_atomic": "PASS",
+        "water_bucket_flow": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "mode": "trusted",
+        "generator": "flat",
+        "world_generation_golden": "N/A",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "crafting_atomic": "PASS",
+        "water_bucket_flow": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      },
+      {
+        "container": "Pterodactyl launcher",
+        "mode": "legacy_local",
+        "generator": "flat",
+        "world_generation_golden": "N/A",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "crafting_atomic": "PASS",
+        "water_bucket_flow": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "terrain",
+        "world_generation_golden": "PASS",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "crafting_atomic": "PASS",
+        "water_bucket_flow": "N/A",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "biomes",
+        "world_generation_golden": "PASS",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "crafting_atomic": "PASS",
+        "water_bucket_flow": "N/A",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "underground",
+        "world_generation_golden": "PASS",
+        "underground_content": {
+          "cave_blocks": 25082,
+          "ore_counts": {
+            "56": 151,
+            "21": 332,
+            "14": 564,
+            "73": 448,
+            "15": 3454,
+            "16": 4666
+          }
+        },
+        "underground_mining": {
+          "ore_block_id": 16,
+          "position": [
+            4,
+            70,
+            1
+          ],
+          "shaft_xz": [
+            3,
+            1
+          ],
+          "shaft_min_y": 70,
+          "shaft_max_y": 81,
+          "break_effect": "PASS",
+          "movement_without_correction": "PASS"
+        },
+        "result": "PASS",
+        "crafting_atomic": "PASS",
+        "water_bucket_flow": "N/A",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "nature",
+        "world_generation_golden": "PASS",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "crafting_atomic": "PASS",
+        "water_bucket_flow": "N/A",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "container": "Docker default",
+        "mode": "legacy_local",
+        "generator": "landscape",
+        "world_generation_golden": "PASS",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "crafting_atomic": "PASS",
+        "water_bucket_flow": "N/A",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "PASS",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "result": "PASS",
+        "container": "Docker default",
+        "generator": "landscape",
+        "fixture": "lake",
+        "chunks": 25,
+        "world_generation_golden": "PASS",
+        "recipes_announced": 101,
+        "graceful_shutdown": "PASS"
+      },
+      {
+        "result": "PASS",
+        "container": "Docker default",
+        "generator": "landscape",
+        "fixture": "ruin",
+        "chunks": 25,
+        "world_generation_golden": "PASS",
+        "recipes_announced": 101,
+        "graceful_shutdown": "PASS"
+      },
+      {
+        "result": "PASS",
+        "container": "Docker default",
+        "generator": "flat",
+        "compiled_sdk_inventory_guard": "PASS",
+        "slot_craft_bucket_cancelled_before_commit": "PASS",
+        "graceful_shutdown": "PASS"
+      },
+      {
+        "result": "PASS",
+        "container": "Docker default",
+        "generator": "flat",
+        "double_chest_conservative_transfer": "PASS",
+        "furnace_fuel_progress_smelt": "PASS",
+        "survival_restart_and_consumption": "PASS",
+        "survival_forged_creation_denied": "PASS",
+        "survival_hand_mining_timing": "PASS",
+        "compiled_sdk_new_actions_and_container_area": "PASS",
+        "graceful_shutdown": "PASS"
+      }
+    ],
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "panel_wings": "NOT VERIFIED",
+    "real_mcpe_client": "NOT VERIFIED"
+  },
+  "docker_new_survival_udp": {
+    "adapter": "docker-server-runner.py in local delivery archive",
+    "command": "AETHERIS_VALIDATION_IMAGE=aetheris-enterprise:survival-progress-final python3 scripts/survival_progress_smoke.py --binary ../docker-server-runner.py",
+    "image_id": "sha256:57b9c8bfb219c0156bbc566ea9e7ff9da48cc5255d41e2b8a117482d876bec75",
+    "mapped_nonroot_uid_gid": true,
+    "memory_limit_bytes": 536870912,
+    "cpu_limit_cores": 2,
+    "result": {
+      "result": "PASS",
+      "fractional_chest_top_without_server_correction": "PASS",
+      "historical_interact_fixed_be64": "PASS",
+      "wasm_second_participant_veto_preserves_health_and_both_inventories": "PASS",
+      "melee_damage_weapon_and_armor_wear": "PASS",
+      "attack_burst_rate_limited": "PASS",
+      "soup_consumed_and_bowl_returned": "PASS",
+      "joint_restart_health_armor_weapon_food": "PASS",
+      "original_iphone_ui": "NOT VERIFIED",
+      "full_survival": "PARTIAL"
+    },
+    "fixture_setup_correction": "Initial adapter setup using UID 10001 could not read 0700 host fixture/plugin directories; mapped host UID/GID fixed test mounts without changing product or image default permissions."
+  },
+  "unchanged_against_published_base": {
+    "crates/aetheris-storage/": {
+      "files": 5,
+      "all_identical": true
+    },
+    "crates/aetheris-world/src/landscape.rs": {
+      "files": 1,
+      "all_identical": true
+    },
+    "crates/aetheris-world/src/terrain.rs": {
+      "files": 1,
+      "all_identical": true
+    },
+    "crates/aetheris-world/src/biomes.rs": {
+      "files": 1,
+      "all_identical": true
+    },
+    "crates/aetheris-world/src/underground.rs": {
+      "files": 1,
+      "all_identical": true
+    },
+    "crates/aetheris-world/src/nature.rs": {
+      "files": 1,
+      "all_identical": true
+    },
+    "crates/aetheris-auth/": {
+      "files": 2,
+      "all_identical": true
+    },
+    "crates/aetheris-network/": {
+      "files": 3,
+      "all_identical": true
+    }
+  },
+  "contracts": {
+    "protocol": 84,
+    "client_version": "MCPE 0.15.10",
+    "interact": "0x21 u8 action + BE64 EID, strict 10 bytes",
+    "inventory_actions_1_to_6": "UNCHANGED",
+    "new_inventory_action": {
+      "Combat": 7
+    },
+    "inventory_areas_0_to_2": "UNCHANGED",
+    "journal": "AETX0001 UNCHANGED",
+    "player_snapshots": "AEIN0001/AEIN0002 UNCHANGED",
+    "pvp_default": false,
+    "catalog_variants": 577,
+    "catalog_unique_ids": 304,
+    "native_damage_event": "PlayerAttack with attacker EID",
+    "wasm_damage_death_event": "NOT IMPLEMENTED"
+  },
+  "not_verified": [
+    "Original iPhone UI, gestures and chest collision agreement",
+    "Real Pterodactyl Wings panel",
+    "New performance/load measurements and physical power cut"
+  ],
+  "pending": [
+    "Remaining containers and interfaces",
+    "Full survival, mobs and physical item entities",
+    "XP, effects including hunger chance from raw chicken",
+    "Advanced combat, knockback and projectiles",
+    "Vanilla drop randomization and all recipes",
+    "Agriculture/redstone/lava/lateral lighting",
+    "Full gravity, anti-cheat and lag compensation"
+  ],
+  "behavior_limits": [
+    "Death keeps inventory as in base",
+    "Variable drops use deterministic minima",
+    "Armor damage reduction rounds upward to integer health",
+    "Melee vision uses bounded sampling, not complete ray tracing",
+    "Client confirmation may precede fsync under existing journal contract",
+    "Old WASM guests may reject new Combat=7; review/recompile SDK for intended behavior"
+  ]
+}

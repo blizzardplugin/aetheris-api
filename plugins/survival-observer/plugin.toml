@@ -1,0 +1,11 @@
+name = "SurvivalObserver"
+version = "0.1.0"
+author = "Aetheris Brasil"
+description = "Exemplo real: transações com encantamentos e automação sem ator jogador"
+api_version = 1
+runtime = "wasm"
+[permissions]
+events = true
+[limits]
+memory_mb = 2
+execution_fuel = 100000

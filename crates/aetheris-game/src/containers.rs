@@ -3,6 +3,8 @@ use super::*;
 use aetheris_plugin_api::{InventoryAction, InventoryArea, InventoryChange};
 use aetheris_storage::{BlockContainer, ContainerKind, MAX_CONTAINERS};
 mod furnace;
+mod machines;
+pub(crate) mod stations;
 
 const TRANSFER_TIMEOUT: Duration = Duration::from_secs(1);
 const MAX_TRANSFERS: usize = 16;
@@ -24,7 +26,7 @@ pub(super) fn validate_chunk(world: &mut World, pos: ChunkPos, entries: &[BlockC
     world.chunk(pos).is_ok_and(|chunk| {
         chunk.columns()[..aetheris_world::BLOCKS]
             .iter()
-            .filter(|id| matches!(id, 54 | 61 | 62))
+            .filter(|id| ContainerKind::from_block(**id).is_some())
             .count()
             == entries.len()
     }) && entries.len() <= MAX_CONTAINERS
@@ -32,10 +34,9 @@ pub(super) fn validate_chunk(world: &mut World, pos: ChunkPos, entries: &[BlockC
             let [x, y, z] = entry.position;
             ChunkPos::from_block(x, z) == pos
                 && (1..128).contains(&y)
-                && world.block(x, y as u8, z).is_ok_and(|b| match entry.kind {
-                    ContainerKind::Chest => b.id == 54,
-                    ContainerKind::Furnace => matches!(b.id, 61 | 62),
-                })
+                && world
+                    .block(x, y as u8, z)
+                    .is_ok_and(|b| ContainerKind::from_block(b.id) == Some(entry.kind))
                 && entry
                     .items
                     .iter()
@@ -51,7 +52,7 @@ pub(super) fn insert(slots: &mut [ItemStack], item: ItemStack) -> bool {
     }
     let mut remaining = item.count;
     for slot in slots.iter_mut() {
-        if slot.id == item.id && slot.data == item.data {
+        if slot.identity() == item.identity() {
             let take = remaining.min(catalog::max_stack(item.id).saturating_sub(slot.count));
             slot.count += take;
             remaining -= take;
@@ -166,11 +167,7 @@ impl Game {
             .then(|| self.chest_pair(position))
             .flatten()
             .map(|p| [p[0], p[2]]);
-        Some(game::block_entity(
-            position,
-            c.kind == ContainerKind::Furnace,
-            pair,
-        ))
+        Some(game::block_entity_named(position, c.kind.tile(), pair))
     }
     fn publish_container_tile(&mut self, position: [i32; 3]) {
         let Some(packet) = self.tile_packet(position) else {
@@ -215,11 +212,7 @@ impl Game {
                 && self
                     .world
                     .block(p[0], p[1] as u8, p[2])
-                    .is_ok_and(|b| match kind {
-                        Some(ContainerKind::Chest) => b.id == 54,
-                        Some(ContainerKind::Furnace) => matches!(b.id, 61 | 62),
-                        None => false,
-                    })
+                    .is_ok_and(|b| kind.is_some() && ContainerKind::from_block(b.id) == kind)
         })
     }
     fn publish_lid(&mut self, position: [i32; 3]) {
@@ -288,26 +281,32 @@ impl Game {
         let slots = if kind == ContainerKind::Chest {
             27 * positions.len()
         } else {
-            3
+            kind.slots()
         };
         let mut packets: Vec<_> = positions
             .iter()
             .filter_map(|p| self.tile_packet(*p))
             .collect();
         packets.push(
-            game::container_open(
-                window,
-                if kind == ContainerKind::Furnace { 2 } else { 0 },
-                slots as u16,
-                positions[0],
-            )
-            .expect("interface validada"),
+            game::container_open(window, kind.window(), slots as u16, positions[0])
+                .expect("interface validada"),
         );
         if !self.send_many(id, packets) {
             self.kick(id, "overloaded");
             return true;
         }
         self.sync_container(id);
+        if matches!(kind, ContainerKind::Anvil | ContainerKind::Enchanting) {
+            self.send(
+                id,
+                game::text(self.locale.get(if kind == ContainerKind::Anvil {
+                    "anvil_rule"
+                } else {
+                    "enchant_rule"
+                }))
+                .expect("mensagem interna"),
+            );
+        }
         for position in positions {
             self.publish_lid(position);
         }
@@ -363,6 +362,15 @@ impl Game {
                     (u32::from(c.burn) * 200 / u32::from(c.burn_total)) as u16
                 },
             ));
+        }
+        if let Some(c) = self.players[&id]
+            .container
+            .as_ref()
+            .and_then(|open| open.positions.first())
+            .and_then(|p| self.container_at(*p))
+            && c.kind == ContainerKind::Brewing
+        {
+            packets.push(game::container_data(window, 0, 400 - c.cook));
         }
         if !self.send_many(id, packets) {
             self.pending_kicks.insert(id);
@@ -470,6 +478,21 @@ impl Game {
                 return true;
             }
         }
+        if let Address::Container(index) = address {
+            let c = self
+                .container_at(
+                    self.players[&id]
+                        .container
+                        .as_ref()
+                        .expect("janela válida")
+                        .positions[0],
+                )
+                .expect("tile residente");
+            if !machines::accepts(c.kind, index as usize, slot.item, before) {
+                self.reject_transfer(id);
+                return true;
+            }
+        }
         let player = self.players.get_mut(&id).expect("jogador existe");
         let transfer = player.transfer.get_or_insert_with(|| PendingTransfer {
             since: self.now,
@@ -485,12 +508,11 @@ impl Game {
             .and_modify(|v| v.1 = slot.item)
             .or_insert((before, slot.item));
         transfer.changes.retain(|_, (a, b)| a != b);
-        let mut balance: BTreeMap<(u16, u16), i32> = BTreeMap::new();
+        let mut balance: BTreeMap<(u16, u16, [u8; 25]), i32> = BTreeMap::new();
         for (before, after) in transfer.changes.values() {
             for (item, sign) in [(*before, -1), (*after, 1)] {
                 if item.id != 0 {
-                    *balance.entry((item.id, item.data)).or_default() +=
-                        sign * i32::from(item.count);
+                    *balance.entry(item.identity()).or_default() += sign * i32::from(item.count);
                 }
             }
         }
@@ -648,5 +670,10 @@ impl Game {
             }
         }
         self.tick_furnaces();
+        self.tick_machines();
+        self.tick_stations();
     }
 }
+
+#[cfg(test)]
+mod machine_tests;

@@ -3,8 +3,11 @@ mod catalog;
 mod catalog_data;
 mod containers;
 mod crafting;
+mod effects;
+mod entities;
 mod input;
 mod inventory;
+mod random;
 mod source;
 mod survival;
 #[cfg(test)]
@@ -76,6 +79,8 @@ pub struct GameEvents {
     pub command: EventManager<PlayerCommandEvent>,
     /// Lote de inventário antes de qualquer alteração de slots.
     pub inventory: EventManager<InventoryTransactionEvent>,
+    /// Automação de recipientes sem jogador, antes do commit inteiro.
+    pub world_inventory: EventManager<WorldInventoryEvent>,
     /// Dano ambiental antes de confirmar saúde.
     pub damage: EventManager<EntityDamageEvent>,
     /// Morte confirmada do jogador.
@@ -92,6 +97,7 @@ impl Default for GameEvents {
             block_place: EventManager::new(1024, 64),
             command: EventManager::new(1024, 64),
             inventory: EventManager::new(1024, 64),
+            world_inventory: EventManager::new(1024, 64),
             damage: EventManager::new(1024, 64),
             death: EventManager::new(1024, 64),
         }
@@ -132,6 +138,14 @@ struct Player {
     jump_base: f32,
     last_ground: bool,
     last_hurt: u64,
+    last_attack: Option<Instant>,
+    seen_entities: BTreeSet<u64>,
+    effects: Vec<aetheris_storage::StoredEffect>,
+    absorption: u8,
+    fire_ticks: u16,
+    experience: u32,
+    using_item: Option<(ItemStack, Instant)>,
+    impulse: [f32; 3],
     air: u16,
     flags: u8,
     input_tick: u64,
@@ -155,6 +169,7 @@ impl Player {
                 break;
             }
             inventory[slot] = ItemStack {
+                enchantments: [0; 25],
                 id: id as u16,
                 count: 64,
                 data: 0,
@@ -191,6 +206,14 @@ impl Player {
             jump_base: 4.0,
             last_ground: true,
             last_hurt: 0,
+            last_attack: None,
+            seen_entities: BTreeSet::new(),
+            effects: Vec::new(),
+            absorption: 0,
+            fire_ticks: 0,
+            experience: 0,
+            using_item: None,
+            impulse: [0.0; 3],
             air: 300,
             flags: 0,
             input_tick: tick,
@@ -247,11 +270,13 @@ pub struct Game {
     world: World,
     workers: Workers,
     inventory_io: inventory::InventoryIo,
+    dynamics: entities::Dynamics,
     persisting: bool,
     containers: BTreeMap<ChunkPos, Vec<aetheris_storage::BlockContainer>>,
     furnace_clock: BTreeMap<[i32; 3], u64>,
     furnace_positions: BTreeSet<[i32; 3]>,
     furnace_cursor: Option<[i32; 3]>,
+    machine_cursor: Option<[i32; 3]>,
     recipes: Vec<game::CraftingRecipe>,
     water: aetheris_world::water::WaterSimulation,
     loading: BTreeSet<ChunkPos>,
@@ -289,6 +314,7 @@ fn command_bytes(command: &NetworkCommand) -> usize {
 impl Game {
     /// Abre store exclusivo e workers. I/O inicial ocorre antes do início da simulação.
     pub fn new(mut config: Config, side: GameSide, metrics: Metrics) -> Result<Self, GameError> {
+        let _ = random::next();
         let auth = Authenticator::new(&config.authentication)?;
         let lua = if config.lua_plugins.is_empty() {
             None
@@ -327,12 +353,12 @@ impl Game {
             config.world.spawn = spawn;
         }
         for x in [
-            (spawn[0] - 0.3).floor() as i32,
-            (spawn[0] + 0.3).floor() as i32,
+            (spawn[0] - 0.3 + COLLISION_EPSILON).floor() as i32,
+            (spawn[0] + 0.3 - COLLISION_EPSILON).floor() as i32,
         ] {
             for z in [
-                (spawn[2] - 0.3).floor() as i32,
-                (spawn[2] + 0.3).floor() as i32,
+                (spawn[2] - 0.3 + COLLISION_EPSILON).floor() as i32,
+                (spawn[2] + 0.3 - COLLISION_EPSILON).floor() as i32,
             ] {
                 let pos = ChunkPos::from_block(x, z);
                 let adjacent;
@@ -345,19 +371,21 @@ impl Game {
                     };
                     &adjacent
                 };
-                for y in spawn[1].floor() as u8..=(spawn[1] + 1.79).floor() as u8 {
+                for y in (spawn[1] + COLLISION_EPSILON).floor() as u8
+                    ..=(spawn[1] + 1.8 - COLLISION_EPSILON).floor() as u8
+                {
                     let block = terrain.block(x.rem_euclid(16) as u8, y, z.rem_euclid(16) as u8)?;
                     if aetheris_world::blocks::collides(
                         block,
                         [
-                            spawn[0] - 0.3 - x as f32,
-                            spawn[1] - f32::from(y),
-                            spawn[2] - 0.3 - z as f32,
+                            spawn[0] - 0.3 + COLLISION_EPSILON - x as f32,
+                            spawn[1] + COLLISION_EPSILON - f32::from(y),
+                            spawn[2] - 0.3 + COLLISION_EPSILON - z as f32,
                         ],
                         [
-                            spawn[0] + 0.3 - x as f32,
-                            spawn[1] + 1.8 - f32::from(y),
-                            spawn[2] + 0.3 - z as f32,
+                            spawn[0] + 0.3 - COLLISION_EPSILON - x as f32,
+                            spawn[1] + 1.8 - COLLISION_EPSILON - f32::from(y),
+                            spawn[2] + 0.3 - COLLISION_EPSILON - z as f32,
                         ],
                     ) {
                         return Err(GameError::Service(
@@ -367,6 +395,8 @@ impl Game {
                 }
             }
         }
+        let dynamics =
+            entities::Dynamics::load(store.load_simulation()?).map_err(GameError::Service)?;
         let workers = Workers::start(auth, store, source);
         let world = World::new(config.world.cache_mb * 1024 * 1024)?;
         let locale = Catalog::new(&config.language);
@@ -376,11 +406,13 @@ impl Game {
             world,
             workers,
             inventory_io: inventory::InventoryIo::default(),
+            dynamics,
             persisting: false,
             containers: BTreeMap::new(),
             furnace_clock: BTreeMap::new(),
             furnace_positions: BTreeSet::new(),
             furnace_cursor: None,
+            machine_cursor: None,
             recipes: crafting::recipes(),
             water: aetheris_world::water::WaterSimulation::default(),
             loading: BTreeSet::new(),
@@ -495,17 +527,16 @@ impl Game {
         if self.plugins.is_none() {
             return cancelled;
         }
-        let snapshot = self
-            .players
-            .get(&ConnectionId(event.player().get()))
-            .and_then(|p| {
+        let snapshot = event.player().and_then(|handle| {
+            self.players.get(&ConnectionId(handle.get())).and_then(|p| {
                 p.identity.as_ref().map(|identity| PlayerSnapshot {
-                    handle: event.player(),
+                    handle,
                     name: identity.name.clone(),
                     position: [p.position.x, p.position.y, p.position.z],
                     world: WorldHandle(std::num::NonZeroU64::new(1).expect("mundo da instância")),
                 })
-            });
+            })
+        });
         let mut blocks = Vec::with_capacity(2);
         if let Some(player) = &snapshot {
             let feet = [
@@ -580,6 +611,13 @@ impl Game {
         self.output.push_back(NetworkCommand::Send { id, packet });
         true
     }
+    fn send_checked(&mut self, id: ConnectionId, packet: Vec<u8>) -> bool {
+        let accepted = self.send(id, packet);
+        if !accepted && self.players.contains_key(&id) {
+            self.pending_kicks.insert(id);
+        }
+        accepted
+    }
     fn send(&mut self, id: ConnectionId, packet: Vec<u8>) -> bool {
         self.queue(id, Arc::from(packet))
     }
@@ -613,6 +651,7 @@ impl Game {
     fn cleanup(&mut self, id: ConnectionId) {
         self.close_container(id, false);
         self.checkpoint_inventory(id);
+        self.checkpoint_extras();
         self.commands.retain(|c| c.sender != id);
         self.output.retain(|c| command_id(c) != id);
         self.output_bytes = self.output.iter().map(command_bytes).sum();
@@ -701,7 +740,17 @@ impl Game {
         for id in self.players.keys().copied().collect::<Vec<_>>() {
             self.checkpoint_inventory(id);
         }
+        self.checkpoint_extras();
         let mut batch = aetheris_storage::DurableBatch::default();
+        if self.dynamics.dirty
+            && (self.tick.is_multiple_of(20)
+                || !self.inventory_io.pending.is_empty()
+                || !self.world.dirty().is_empty()
+                || self.players.is_empty())
+        {
+            batch.simulation = Some(self.dynamics.snapshot());
+            self.dynamics.dirty = false;
+        }
         let mut chunks = Vec::new();
         for pos in self.world.dirty() {
             if self.blocked.contains(&pos) {
@@ -727,6 +776,7 @@ impl Game {
         if batch.is_empty() {
             return;
         }
+        let batch_had_simulation = batch.simulation.is_some();
         if self
             .workers
             .world
@@ -740,6 +790,8 @@ impl Game {
             self.persisting = true;
             self.saving.extend(chunks);
             self.inventory_io.saving.extend(inventories);
+        } else if batch_had_simulation {
+            self.dynamics.dirty = true;
         }
     }
     fn results(&mut self) -> Result<(), GameError> {
@@ -950,6 +1002,9 @@ impl Game {
         }
     }
     fn input(&mut self, id: ConnectionId, packet: ClientPacket) {
+        if self.pending_kicks.contains(&id) {
+            return;
+        }
         let Some(p) = self.players.get(&id) else {
             return;
         };
@@ -1005,6 +1060,16 @@ impl Game {
                 self.move_player(id, movement)
             }
             ClientPacket::Chat(text) if phase == Phase::Spawned => self.chat(id, text),
+            ClientPacket::Interact { action: 2, target } if phase == Phase::Spawned => {
+                if target >= (1 << 63) {
+                    self.attack_mob(id, target);
+                } else {
+                    self.attack_player(id, ConnectionId(target));
+                }
+            }
+            ClientPacket::DropItem(item) if phase == Phase::Spawned => {
+                self.drop_held_item(id, item)
+            }
             ClientPacket::EntityEvent {
                 entity: 0,
                 event: 9,
@@ -1054,6 +1119,11 @@ impl Game {
                     return;
                 }
                 let selected = selected as usize;
+                if selected != p.selected || mapped != p.hotbar[p.selected] {
+                    p.eating = None;
+                    p.mining = None;
+                    p.using_item = None;
+                }
                 if let Some(other) = p
                     .hotbar
                     .iter()
@@ -1126,7 +1196,8 @@ impl Game {
                     AbortBreak if phase == Phase::Spawned => {
                         self.players.get_mut(&id).expect("jogador existe").mining = None;
                     }
-                    StopBreak | ReleaseItem | StopSleeping if phase == Phase::Spawned => {
+                    ReleaseItem if phase == Phase::Spawned => self.release_projectile(id),
+                    StopBreak | StopSleeping if phase == Phase::Spawned => {
                         tracing::trace!(action = action.action.code(), "player_action_advisory");
                     }
                     _ => {
@@ -1404,6 +1475,12 @@ impl Game {
             self.queue(recipient, packet);
         }
         self.players.get_mut(&id).expect("jogador existe").phase = Phase::Spawned;
+        self.sync_effect_properties(id);
+        self.sync_experience(id);
+        self.send_checked(
+            id,
+            game::world_time(self.dynamics.time, self.config.gameplay.daylight_cycle),
+        );
         let report = self.events.join.dispatch(&mut PlayerJoinEvent {
             player: id.0,
             name: identity.name,
@@ -1450,6 +1527,13 @@ impl Game {
             return;
         }
         p.flags = flags;
+        let flags = flags
+            | if p.effects.iter().any(|e| e.id == 14) {
+                1 << 5
+            } else {
+                0
+            }
+            | u8::from(p.fire_ticks > 0);
         self.broadcast_others(id, game::entity_flags(id.0, flags));
         if !self.send(id, game::entity_flags(0, flags)) {
             self.kick(id, "overloaded");
@@ -1840,10 +1924,21 @@ impl Game {
             return;
         };
         let inventory_changed = self.players[&id].inventory != next;
+        let drops = self.break_drops(id, [x, i32::from(y), z], block);
         if self.world.set_block(x, y, z, Block::default()).is_ok() {
             self.players.get_mut(&id).expect("jogador existe").inventory = next;
             self.players.get_mut(&id).expect("jogador existe").mining = None;
             self.remove_container([x, i32::from(y), z]);
+            for drop in drops {
+                let _ = self.spawn_item(
+                    drop,
+                    Position {
+                        x: x as f32 + 0.5,
+                        y: y as f32 + 0.25,
+                        z: z as f32 + 0.5,
+                    },
+                );
+            }
             if inventory_changed {
                 self.checkpoint_inventory(id);
                 self.resync_inventory(id);
@@ -1859,20 +1954,39 @@ impl Game {
         let p = self.players.get(&id).expect("jogador existe");
         let expected = p.held_item();
         let placement_yaw = p.rotation[0];
-        if use_item.item.id != expected.id
-            || use_item.item.data != expected.data
-            || use_item.slot != p.selected as i32
-        {
+        if use_item.item.identity() != expected.identity() || use_item.slot != p.selected as i32 {
             self.kick(id, "invalid_packet");
             return;
         }
         let sneaking = p.flags & game::ENTITY_FLAG_SNEAKING != 0;
+        if expected.id == 383
+            && use_item.face <= 5
+            && self.use_spawn_egg(
+                id,
+                Position {
+                    x: use_item.x as f32 + 0.5,
+                    y: use_item.y as f32 + 1.0,
+                    z: use_item.z as f32 + 0.5,
+                },
+            )
+        {
+            return;
+        }
+        if use_item.face == 255 && self.start_projectile(id) {
+            return;
+        }
         if use_item.face == 255 && self.start_eating(id) {
             return;
         }
         if use_item.face <= 5
             && !sneaking
             && self.open_container(id, [use_item.x, use_item.y, use_item.z])
+        {
+            return;
+        }
+        if use_item.face <= 5
+            && !sneaking
+            && self.toggle_lever(id, [use_item.x, use_item.y, use_item.z])
         {
             return;
         }
@@ -1892,9 +2006,11 @@ impl Game {
             self.water_bucket(id, use_item, expected);
             return;
         }
-        let Some(mut placed) = catalog::block(expected)
-            .filter(|b| aetheris_world::blocks::simple_placement(b.id) || matches!(b.id, 54 | 61))
-        else {
+        let Some(mut placed) = catalog::block(expected).filter(|b| {
+            aetheris_world::blocks::simple_placement(b.id)
+                || b.id == 69
+                || aetheris_storage::ContainerKind::from_block(b.id).is_some()
+        }) else {
             let p = self.players.get_mut(&id).expect("jogador existe");
             p.actions.refill(self.now);
             if p.actions.spend(1.0) {
@@ -1931,9 +2047,41 @@ impl Game {
         if use_item.face == 255 {
             return;
         }
-        if matches!(placed.id, 54 | 61) {
+        if matches!(placed.id, 23 | 54 | 61 | 125 | 154) {
             let direction = ((placement_yaw.rem_euclid(360.0) / 90.0 + 0.5).floor() as usize) % 4;
             placed.data = [2, 5, 3, 4][direction];
+        }
+        if placed.id == 69 {
+            placed.data = match use_item.face {
+                0 => 0,
+                1 => 5,
+                2 => 4,
+                3 => 3,
+                4 => 2,
+                5 => 1,
+                _ => 0,
+            };
+        }
+        if placed.id == 145 {
+            placed.data = (expected.data as u8 & 12)
+                | ((placement_yaw.rem_euclid(360.0) / 90.0).round() as u8 & 3);
+        }
+        if placed.id == 154 {
+            placed.data = match use_item.face {
+                2 => 3,
+                3 => 2,
+                4 => 5,
+                5 => 4,
+                _ => 0,
+            };
+        }
+        if matches!(placed.id, 23 | 125) {
+            let pitch = self.players[&id].rotation[2];
+            if pitch > 60.0 {
+                placed.data = 1;
+            } else if pitch < -60.0 {
+                placed.data = 0;
+            }
         }
         if matches!(placed.id, 17 | 162) {
             placed.data |= match use_item.face {
@@ -1996,17 +2144,24 @@ impl Game {
         }
         if self.players.values().any(|p| {
             p.phase == Phase::Spawned
-                && (x as f32 + 1.0) > p.position.x - 0.3 + COLLISION_EPSILON
-                && (x as f32) < p.position.x + 0.3 - COLLISION_EPSILON
-                && (z as f32 + 1.0) > p.position.z - 0.3 + COLLISION_EPSILON
-                && (z as f32) < p.position.z + 0.3 - COLLISION_EPSILON
-                && y as f32 + 1.0 > p.position.y + COLLISION_EPSILON
-                && (y as f32) < p.position.y + 1.8 - COLLISION_EPSILON
+                && aetheris_world::blocks::collides(
+                    placed,
+                    [
+                        p.position.x - 0.3 + COLLISION_EPSILON - x as f32,
+                        p.position.y + COLLISION_EPSILON - y as f32,
+                        p.position.z - 0.3 + COLLISION_EPSILON - z as f32,
+                    ],
+                    [
+                        p.position.x + 0.3 - COLLISION_EPSILON - x as f32,
+                        p.position.y + 1.8 - COLLISION_EPSILON - y as f32,
+                        p.position.z + 0.3 - COLLISION_EPSILON - z as f32,
+                    ],
+                )
         }) {
             self.restore_block(id, x, y as u8, z);
             return;
         }
-        if matches!(placed.id, 54 | 61)
+        if aetheris_storage::ContainerKind::from_block(placed.id).is_some()
             && (!self.container_capacity([x, y, z])
                 || (placed.id == 54 && !self.chest_placement_valid([x, y, z])))
         {
@@ -2047,14 +2202,10 @@ impl Game {
             }
             self.wire.remove(&ChunkPos::from_block(x, z));
             self.publish_block(x, y as u8, z, placed, None);
-            if matches!(placed.id, 54 | 61) {
+            if aetheris_storage::ContainerKind::from_block(placed.id).is_some() {
                 self.add_container(
                     [x, y, z],
-                    if placed.id == 54 {
-                        aetheris_storage::ContainerKind::Chest
-                    } else {
-                        aetheris_storage::ContainerKind::Furnace
-                    },
+                    aetheris_storage::ContainerKind::from_block(placed.id).expect("tipo validado"),
                 );
             }
         }
@@ -2117,6 +2268,9 @@ impl Game {
         self.stream();
         self.tick_containers();
         self.tick_survival();
+        self.tick_effects();
+        self.tick_entities();
+        self.tick_impulses();
         for ((x, y, z), block) in self.water.step(&mut self.world, tick) {
             self.metrics.water_updates.inc();
             self.wire.remove(&ChunkPos::from_block(x, z));
@@ -2159,7 +2313,9 @@ impl Game {
         let deadline = Instant::now() + Duration::from_secs(10);
         while (!self.world.dirty().is_empty()
             || !self.saving.is_empty()
-            || self.inventory_pending())
+            || self.inventory_pending()
+            || self.dynamics.dirty
+            || self.persisting)
             && Instant::now() < deadline
         {
             self.results()?;
@@ -2172,8 +2328,11 @@ impl Game {
             }
             std::thread::sleep(Duration::from_millis(2));
         }
-        let incomplete =
-            !self.world.dirty().is_empty() || !self.saving.is_empty() || self.inventory_pending();
+        let incomplete = !self.world.dirty().is_empty()
+            || !self.saving.is_empty()
+            || self.inventory_pending()
+            || self.dynamics.dirty
+            || self.persisting;
         if let Some(lua) = &mut self.lua {
             lua.shutdown();
         }

@@ -60,7 +60,14 @@ def mine(client, x, y, z, delay):
     while time.monotonic() < deadline: client.receive()
     marker = len(client.records); client.application(remove(x, y, z))
     client.until(lambda: any(update(p, x, y, z, 0) for p in client.records[marker:]))
-    client.until(lambda: any(p[:2] == b'\x2e\x00' for p in client.records[marker:]))
+    client.until(lambda: any(p[:1] == b'\x0d' for p in client.records[marker:]))
+
+def collect_drop(client,x,y,z,item_id,total):
+    from mcpe_smoke import movement
+    # These fixtures mine near the login spawn; step through the same valid corridor.
+    client.application(movement(x+0.5,y+1.62,z+0.5))
+    client.until(lambda:sum(n for i,n,d in last_inventory(client) if i==item_id)==total,seconds=4)
+    client.application(movement(0.5,y+1.62,0.5))
 
 def run(binary):
     root = ec.generate_private_key(ec.SECP384R1())
@@ -125,6 +132,7 @@ def run(binary):
                 client.application(b'\x1b' + bytes(8) + item_bytes((270, 1, 59)) + bytes([22, 0]))
                 mine(client, 2, 4, 0, 1.4)
                 assert last_inventory(client)[13] == AIR  # Durabilidade esgotada.
+                collect_drop(client,2,4,0,4,65)
                 assert sum(n for i, n, d in last_inventory(client) if (i, d) == (4, 0)) == 65
                 # Volta à mão de madeira e verifica ambos recipientes após restart.
                 client.application(b'\x1b' + bytes(8) + item_bytes((5, 1, 0)) + bytes([9, 0]))
@@ -173,6 +181,7 @@ def run_landscape(binary):
                 x = 3; y = terrain[81920 + x]
                 assert terrain[(x << 11) | y] == 2
                 mine(client, x, y, 0, 0.95)
+                collect_drop(client,x,y+1,0,3,1)
                 assert last_inventory(client)[0] == (3, 1, 0)
                 client.close(); client = None; stop(process); process = None
                 return {'result': 'PASS', 'landscape_surface_spawn': 'PASS', 'first_resource_from_empty_inventory': 'PASS', 'original_ios': 'NOT VERIFIED'}

@@ -14,18 +14,38 @@ pub struct DurableBatch {
     pub inventories: Vec<(InventoryKey, InventorySnapshot)>,
     /// Estado inteiro de block entities por chunk; lista vazia é tombstone.
     pub containers: Vec<(ChunkPos, Vec<BlockContainer>)>,
+    /// Estado dinâmico capturado na mesma fronteira dos inventários e blocos.
+    pub simulation: Option<SimulationSnapshot>,
 }
 impl DurableBatch {
     /// Não há trabalho persistente nesta fronteira.
     pub fn is_empty(&self) -> bool {
-        self.chunks.is_empty() && self.inventories.is_empty() && self.containers.is_empty()
+        self.chunks.is_empty()
+            && self.inventories.is_empty()
+            && self.containers.is_empty()
+            && self.simulation.is_none()
     }
     fn encode(&self) -> Result<Vec<u8>, StorageError> {
         if self.chunks.len() > 2048 || self.inventories.len() > 8192 || self.containers.len() > 2048
         {
             return Err(StorageError::Journal);
         }
-        let mut bytes = b"AETX0001".to_vec();
+        let extended = self.inventories.iter().any(|(_, s)| {
+            if s.vitals.is_some_and(|v| v.health > 20) {
+                return true;
+            }
+            s.slots
+                .iter()
+                .chain(&s.armor)
+                .any(|i| i.enchantments != [0; 25])
+        });
+        let mut bytes = if extended {
+            b"AETX0003".to_vec()
+        } else if self.simulation.is_some() {
+            b"AETX0002".to_vec()
+        } else {
+            b"AETX0001".to_vec()
+        };
         let mut seen = BTreeSet::new();
         bytes.extend((self.chunks.len() as u32).to_be_bytes());
         for chunk in &self.chunks {
@@ -48,6 +68,9 @@ impl DurableBatch {
                 bytes.extend(item.id.to_be_bytes());
                 bytes.push(item.count);
                 bytes.extend(item.data.to_be_bytes());
+                if extended {
+                    bytes.extend(item.enchantments);
+                }
             }
             bytes.extend(state.hotbar.map(|i| i.unwrap_or(255)));
             bytes.push(state.selected);
@@ -68,6 +91,14 @@ impl DurableBatch {
             bytes.extend((data.len() as u32).to_be_bytes());
             bytes.extend(data);
         }
+        if extended {
+            bytes.push(u8::from(self.simulation.is_some()));
+        }
+        if let Some(state) = &self.simulation {
+            let data = state.encode()?;
+            bytes.extend((data.len() as u32).to_be_bytes());
+            bytes.extend(data);
+        }
         if bytes.len() + 4 > MAX_BYTES {
             return Err(StorageError::Journal);
         }
@@ -77,12 +108,16 @@ impl DurableBatch {
     fn decode(bytes: &[u8]) -> Result<Self, StorageError> {
         if bytes.len() < 24
             || bytes.len() > MAX_BYTES
-            || &bytes[..8] != b"AETX0001"
+            || (&bytes[..8] != b"AETX0001"
+                && &bytes[..8] != b"AETX0002"
+                && &bytes[..8] != b"AETX0003")
             || crc32fast::hash(&bytes[..bytes.len() - 4])
                 != u32::from_be_bytes(bytes[bytes.len() - 4..].try_into().expect("CRC"))
         {
             return Err(StorageError::Journal);
         }
+        let extended = &bytes[..8] == b"AETX0003";
+        let stride = if extended { 30 } else { 5 };
         let mut reader = Reader {
             bytes: &bytes[8..bytes.len() - 4],
             at: 0,
@@ -98,14 +133,17 @@ impl DurableBatch {
         for _ in 0..reader.count(8192)? {
             let key = reader.take(17)?.try_into().expect("chave");
             let items: Vec<_> = reader
-                .take(200)?
-                .as_chunks::<5>()
-                .0
-                .iter()
+                .take(40 * stride)?
+                .chunks_exact(stride)
                 .map(|i| StoredItem {
                     id: u16::from_be_bytes([i[0], i[1]]),
                     count: i[2],
                     data: u16::from_be_bytes([i[3], i[4]]),
+                    enchantments: if extended {
+                        i[5..30].try_into().expect("níveis")
+                    } else {
+                        [0; 25]
+                    },
                 })
                 .collect();
             let links = reader.take(9)?;
@@ -135,10 +173,23 @@ impl DurableBatch {
         }
         for _ in 0..reader.count(2048)? {
             let pos = reader.position()?;
-            let len = reader.count(6000)? as usize;
+            let len = reader.count(32768)? as usize;
             result
                 .containers
                 .push((pos, containers::decode(pos, reader.take(len)?)?));
+        }
+        let has_simulation = if extended {
+            match reader.take(1)?[0] {
+                0 => false,
+                1 => true,
+                _ => return Err(StorageError::Journal),
+            }
+        } else {
+            &bytes[..8] == b"AETX0002"
+        };
+        if has_simulation {
+            let len = reader.count(16 * 1024 * 1024 + 16)?;
+            result.simulation = Some(SimulationSnapshot::decode(reader.take(len as usize)?)?);
         }
         if reader.at != reader.bytes.len() || result.encode()? != bytes {
             return Err(StorageError::Journal);
@@ -186,6 +237,9 @@ impl ChunkStore {
         for (key, state) in &batch.inventories {
             self.save_inventory(*key, state)?;
         }
+        if let Some(state) = &batch.simulation {
+            self.save_simulation(state)?;
+        }
         std::fs::remove_file(self.root.join(JOURNAL))?;
         #[cfg(unix)]
         File::open(&self.root)?.sync_all()?;
@@ -222,6 +276,7 @@ mod tests {
             .unwrap();
         let mut container = BlockContainer::empty([2, 4, 2], ContainerKind::Chest);
         container.items[0] = StoredItem {
+            enchantments: [0; 25],
             id: 264,
             count: 3,
             data: 0,
@@ -239,6 +294,7 @@ mod tests {
                 },
             )],
             containers: vec![(ChunkPos { x: 0, z: 0 }, vec![container])],
+            simulation: None,
         }
     }
     #[test]
@@ -313,5 +369,167 @@ mod tests {
         let mut batch = fixture();
         batch.inventories.push(batch.inventories[0].clone());
         assert!(store.commit(&batch).is_err());
+    }
+}
+
+#[cfg(test)]
+mod dynamic_recovery_tests {
+    use super::*;
+    fn entity() -> StoredEntity {
+        StoredEntity {
+            id: 1 << 63,
+            kind: 0,
+            position: [0.5, 4.0, 0.5],
+            motion: [0.0; 3],
+            health: 0,
+            age: 0,
+            item: StoredItem {
+                enchantments: [0; 25],
+                id: 264,
+                count: 1,
+                data: 0,
+            },
+            owner: 0,
+            owner_key: None,
+            delay: 10,
+            hurt_ticks: 0,
+            effects: vec![],
+            fire_ticks: 0,
+            flags: 0,
+        }
+    }
+    fn inventory() -> InventorySnapshot {
+        InventorySnapshot {
+            slots: [StoredItem::default(); 36],
+            armor: [StoredItem::default(); 4],
+            hotbar: [None; 9],
+            selected: 0,
+            vitals: Some(Vitals::default()),
+        }
+    }
+    #[test]
+    fn enchanted_inventory_journal_without_dynamic_snapshot_cannot_erase_entities() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        let state = SimulationSnapshot {
+            time: 6000,
+            entities: vec![entity()],
+            players: vec![],
+        };
+        store
+            .commit(&DurableBatch {
+                simulation: Some(state.clone()),
+                ..Default::default()
+            })
+            .unwrap();
+        let mut inv = inventory();
+        inv.slots[0] = StoredItem {
+            enchantments: [0; 25],
+            id: 267,
+            count: 1,
+            data: 5,
+        };
+        inv.slots[0].enchantments[9] = 2;
+        let batch = DurableBatch {
+            inventories: vec![([0; 17], inv.clone())],
+            ..Default::default()
+        };
+        let bytes = batch.encode().unwrap();
+        assert_eq!(&bytes[..8], b"AETX0003");
+        std::fs::write(dir.path().join("pending.aetx"), bytes).unwrap();
+        store.save_inventory([0; 17], &inv).unwrap();
+        drop(store);
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        assert_eq!(store.load_simulation().unwrap(), state);
+        assert_eq!(store.load_inventory([0; 17]).unwrap(), Some(inv));
+    }
+    #[test]
+    fn item_pickup_replay_restores_item_removal_and_inventory_as_one_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        store
+            .commit(&DurableBatch {
+                simulation: Some(SimulationSnapshot {
+                    time: 6000,
+                    entities: vec![entity()],
+                    players: vec![],
+                }),
+                ..Default::default()
+            })
+            .unwrap();
+        let mut inv = inventory();
+        inv.slots[0] = entity().item;
+        let batch = DurableBatch {
+            simulation: Some(SimulationSnapshot::default()),
+            inventories: vec![([0; 17], inv.clone())],
+            ..Default::default()
+        };
+        std::fs::write(dir.path().join("pending.aetx"), batch.encode().unwrap()).unwrap();
+        store.save_inventory([0; 17], &inv).unwrap();
+        drop(store);
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        assert!(store.load_simulation().unwrap().entities.is_empty());
+        assert_eq!(store.load_inventory([0; 17]).unwrap(), Some(inv));
+        assert!(!dir.path().join("pending.aetx").exists());
+    }
+    #[test]
+    fn invalid_dynamic_payload_with_valid_outer_crc_preserves_existing_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        let state = SimulationSnapshot {
+            time: 6000,
+            entities: vec![entity()],
+            players: vec![],
+        };
+        store
+            .commit(&DurableBatch {
+                simulation: Some(state.clone()),
+                ..Default::default()
+            })
+            .unwrap();
+        let before = std::fs::read(dir.path().join("simulation.aesm")).unwrap();
+        let mut bytes = DurableBatch {
+            simulation: Some(SimulationSnapshot::default()),
+            ..Default::default()
+        }
+        .encode()
+        .unwrap();
+        let at = bytes.windows(8).position(|b| b == b"AESM0001").unwrap();
+        bytes[at + 12] ^= 1;
+        let end = bytes.len() - 4;
+        let crc = crc32fast::hash(&bytes[..end]);
+        bytes[end..].copy_from_slice(&crc.to_be_bytes());
+        std::fs::write(dir.path().join("pending.aetx"), &bytes).unwrap();
+        drop(store);
+        assert!(ChunkStore::open(dir.path(), 0).is_err());
+        assert_eq!(
+            std::fs::read(dir.path().join("simulation.aesm")).unwrap(),
+            before
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("pending.aetx")).unwrap(),
+            bytes
+        );
+    }
+    #[test]
+    fn new_inventory_layout_persists_enchantments_and_health_boost_and_rejects_truncation() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        let mut inv = inventory();
+        inv.slots[0] = StoredItem {
+            enchantments: [0; 25],
+            id: 276,
+            count: 1,
+            data: 100,
+        };
+        inv.slots[0].enchantments[9] = 5;
+        inv.vitals.as_mut().unwrap().health = 28;
+        store.save_inventory([0; 17], &inv).unwrap();
+        assert_eq!(store.load_inventory([0; 17]).unwrap(), Some(inv));
+        let file = dir.path().join("players").join("00".repeat(17) + ".aein");
+        let bytes = std::fs::read(&file).unwrap();
+        assert_eq!(&bytes[..8], b"AEIN0003");
+        std::fs::write(&file, &bytes[..bytes.len() - 1]).unwrap();
+        assert!(store.load_inventory([0; 17]).is_err());
     }
 }

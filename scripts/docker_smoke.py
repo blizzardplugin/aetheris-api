@@ -20,7 +20,7 @@ from inventory_crafting_smoke import book,craft
 from catalog_smoke import confirmed,propose,item_bytes
 from inventory_events_smoke import barrier,snapshot
 from gameplay_latency import place,update
-from containers_survival_smoke import use as container_use, open_window, close_window, deposit, last_inventory, last_contents, slot as conservative_slot, mine as survival_mine
+from containers_survival_smoke import use as container_use, open_window, close_window, deposit, last_inventory, last_contents, slot as conservative_slot, mine as survival_mine, collect_drop
 
 
 def docker(*args, environment=None):
@@ -135,6 +135,7 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
                 client.until(lambda:any(p[:2]==b"\x2e\x00" for p in client.records[marker:]),seconds=4)
                 assert last_inventory(client)[0]==(5,1,0)
                 survival_mine(client,2,3,0,.95)
+                collect_drop(client,2,4,0,3,65)
                 assert sum(n for i,n,d in last_inventory(client) if (i,d)==(3,0))==65
                 window=open_window(client,2,4,2,(5,1,0),0,54);assert last_contents(client,window)[53]==(388,6,0);close_window(client,window)
                 window=open_window(client,4,4,2,(5,1,0),2,3);assert last_contents(client,window)[2]==(265,1,0);close_window(client,window)
@@ -142,8 +143,8 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
                 assert docker("inspect","--format","{{.State.ExitCode}}",name)=="0"
                 return {"result":"PASS","container":"Docker default","generator":"flat","double_chest_conservative_transfer":"PASS","furnace_fuel_progress_smelt":"PASS","survival_restart_and_consumption":"PASS","survival_forged_creation_denied":"PASS","survival_hand_mining_timing":"PASS","compiled_sdk_new_actions_and_container_area":"PASS","graceful_shutdown":"PASS"}
             creative=next(p for p in client.records if p[:2]==b"\x2e\x79")
-            assert struct.unpack_from('>H',creative,2)[0]==573
-            recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==101
+            assert struct.unpack_from('>H',creative,2)[0]==577
+            recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==141
             if inventory_guard:
                 marker=len(client.records);propose(client,(264,23,0));barrier(client,(1,64,0),marker)
                 confirmed(client,(17,2,0));before=snapshot(client);assert craft(client,recipes[0])==before
@@ -163,7 +164,7 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
                 assert hashlib.sha256(b"".join(generated[pos] for pos in sorted(generated))).hexdigest()==LANDSCAPE_GOLDENS[kind]
                 client.close();client=None;docker("stop","--time","20",name)
                 assert docker("inspect","--format","{{.State.ExitCode}}",name)=="0"
-                return {"result":"PASS","container":"Docker default","generator":"landscape","fixture":kind,"chunks":25,"world_generation_golden":"PASS","recipes_announced":101,"graceful_shutdown":"PASS"}
+                return {"result":"PASS","container":"Docker default","generator":"landscape","fixture":kind,"chunks":25,"world_generation_golden":"PASS","recipes_announced":141,"graceful_shutdown":"PASS"}
             if generator!="flat":
                 assert standing_y==generated[(0,0)][81920]+1
                 assert hashlib.sha256(b"".join(generated[pos] for pos in sorted(generated))).hexdigest()==(LANDSCAPE_GOLDENS["spawn"] if generator=="landscape" else GOLDEN_COLUMNS[generator])

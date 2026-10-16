@@ -33,12 +33,12 @@ def run(binary):
                 client=Client(udp,raknet_protocol=8);client.handshake();client.application(login(root))
                 client.until(lambda:b"\x02\x00\x00\x00\x03" in client.records)
                 packet=next(p for p in client.records if p[:2]==b"\x2e\x79")
-                count=struct.unpack_from('>H',packet,2)[0];assert count==573
+                count=struct.unpack_from('>H',packet,2)[0];assert count==577
                 items=[];offset=4
                 for _ in range(count):
                     item=struct.unpack_from('>HBH',packet,offset);assert packet[offset+5:offset+7]==bytes(2)
                     items.append(item);offset+=7
-                assert packet[offset:]==bytes(2) and len(set((i,d) for i,n,d in items))==573
+                assert packet[offset:]==bytes(2) and len(set((i,d) for i,n,d in items))==577
                 for item in items:confirmed(client,item)
                 confirmed(client,(35,64,14));marker=len(client.records)
                 use=place(2,3,0);use=use[:-7]+item_bytes((35,64,14));client.application(use)
@@ -61,7 +61,7 @@ def run(binary):
                 marker=len(client.records);client.application(chat('/status'))
                 client.until(lambda:any(p[0]==7 for p in client.records[marker:]))
                 client.close();client=None;stop(process)
-                return {'result':'PASS','announced_and_accepted_variants':573,'catalog_sha256':hashlib.sha256(packet).hexdigest(),'wool_metadata_place':'PASS','plant_replacement_same_cell':'PASS','non_block_not_truncated_or_placed':'PASS','pending_mechanic_explicit':'PASS','armor_equip_mirror_remove':'PASS','all_item_mechanics':'PARTIAL','real_ios':'NOT VERIFIED'}
+                return {'result':'PASS','announced_and_accepted_variants':577,'catalog_sha256':hashlib.sha256(packet).hexdigest(),'wool_metadata_place':'PASS','plant_replacement_same_cell':'PASS','non_block_not_truncated_or_placed':'PASS','pending_mechanic_explicit':'PASS','armor_equip_mirror_remove':'PASS','all_item_mechanics':'PARTIAL','real_ios':'NOT VERIFIED'}
             except Exception:
                 output.seek(0);print(output.read());raise
             finally:

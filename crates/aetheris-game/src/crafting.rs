@@ -3,7 +3,12 @@ use super::*;
 use game::{CraftingEvent, CraftingRecipe};
 
 fn stack(id: u16, count: u8, data: u16) -> ItemStack {
-    ItemStack { id, count, data }
+    ItemStack {
+        enchantments: [0; 25],
+        id,
+        count,
+        data,
+    }
 }
 pub(super) fn recipes() -> Vec<CraftingRecipe> {
     let mut result = Vec::new();
@@ -84,6 +89,209 @@ pub(super) fn recipes() -> Vec<CraftingRecipe> {
         vec![stick, air, stick, stick, stick, stick, stick, air, stick],
         stack(65, 3, 0),
     );
+    let iron = stack(265, 1, 0);
+    let redstone = stack(331, 1, 0);
+    let string = stack(287, 1, 0);
+    let gold_nugget = stack(371, 1, 0);
+    add(
+        3,
+        3,
+        vec![iron, air, iron, iron, stack(54, 1, 0), iron, air, iron, air],
+        stack(410, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![
+            cobble, cobble, cobble, cobble, air, cobble, cobble, redstone, cobble,
+        ],
+        stack(125, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![
+            cobble,
+            cobble,
+            cobble,
+            cobble,
+            stack(261, 1, 0),
+            cobble,
+            cobble,
+            redstone,
+            cobble,
+        ],
+        stack(23, 1, 0),
+    );
+    add(
+        3,
+        2,
+        vec![air, stack(369, 1, 0), air, cobble, cobble, cobble],
+        stack(379, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![
+            air,
+            stack(340, 1, 0),
+            air,
+            stack(264, 1, 0),
+            stack(49, 1, 0),
+            stack(264, 1, 0),
+            stack(49, 1, 0),
+            stack(49, 1, 0),
+            stack(49, 1, 0),
+        ],
+        stack(116, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![
+            stack(42, 1, 0),
+            stack(42, 1, 0),
+            stack(42, 1, 0),
+            air,
+            iron,
+            air,
+            iron,
+            iron,
+            iron,
+        ],
+        stack(145, 1, 0),
+    );
+    add(1, 2, vec![stick, cobble], stack(69, 1, 0));
+    add(
+        3,
+        3,
+        vec![air, stick, string, stick, air, string, air, stick, string],
+        stack(261, 1, 0),
+    );
+    add(
+        1,
+        3,
+        vec![stack(318, 1, 0), stick, stack(288, 1, 0)],
+        stack(262, 4, 0),
+    );
+    add(3, 1, vec![stack(338, 1, 0); 3], stack(339, 3, 0));
+    add(
+        0,
+        0,
+        vec![
+            stack(339, 1, 0),
+            stack(339, 1, 0),
+            stack(339, 1, 0),
+            stack(334, 1, 0),
+        ],
+        stack(340, 1, 0),
+    );
+    add(
+        3,
+        2,
+        vec![
+            stack(20, 1, 0),
+            air,
+            stack(20, 1, 0),
+            air,
+            stack(20, 1, 0),
+            air,
+        ],
+        stack(374, 3, 0),
+    );
+    add(
+        3,
+        2,
+        vec![iron, air, iron, air, iron, air],
+        stack(325, 1, 0),
+    );
+    add(3, 3, vec![iron; 9], stack(42, 1, 0));
+    add(0, 0, vec![stack(42, 1, 0)], stack(265, 9, 0));
+    add(
+        0,
+        0,
+        vec![stack(375, 1, 0), stack(39, 1, 0), stack(353, 1, 0)],
+        stack(376, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![
+            gold_nugget,
+            gold_nugget,
+            gold_nugget,
+            gold_nugget,
+            stack(360, 1, 0),
+            gold_nugget,
+            gold_nugget,
+            gold_nugget,
+            gold_nugget,
+        ],
+        stack(382, 1, 0),
+    );
+    add(
+        3,
+        3,
+        vec![
+            gold_nugget,
+            gold_nugget,
+            gold_nugget,
+            gold_nugget,
+            stack(391, 1, 0),
+            gold_nugget,
+            gold_nugget,
+            gold_nugget,
+            gold_nugget,
+        ],
+        stack(396, 1, 0),
+    );
+    add(
+        0,
+        0,
+        vec![stack(341, 1, 0), stack(377, 1, 0)],
+        stack(378, 1, 0),
+    );
+    add(0, 0, vec![stack(369, 1, 0)], stack(377, 2, 0));
+    add(
+        0,
+        0,
+        vec![stack(281, 1, 0), stack(39, 1, 0), stack(40, 1, 0)],
+        stack(282, 1, 0),
+    );
+    let mut beets = vec![stack(457, 1, 0); 6];
+    beets.push(stack(281, 1, 0));
+    add(0, 0, beets, stack(459, 1, 0));
+    for mushroom in [39, 40] {
+        add(
+            0,
+            0,
+            vec![
+                stack(281, 1, 0),
+                stack(393, 1, 0),
+                stack(412, 1, 0),
+                stack(391, 1, 0),
+                stack(mushroom, 1, 0),
+            ],
+            stack(413, 1, 0),
+        );
+    }
+    for (material, first) in [(334, 298), (265, 306), (264, 310), (266, 314)] {
+        let m = stack(material, 1, 0);
+        add(3, 2, vec![m, m, m, m, air, m], stack(first, 1, 0));
+        add(
+            3,
+            3,
+            vec![m, air, m, m, m, m, m, m, m],
+            stack(first + 1, 1, 0),
+        );
+        add(
+            3,
+            3,
+            vec![m, m, m, m, air, m, m, air, m],
+            stack(first + 2, 1, 0),
+        );
+        add(3, 2, vec![m, air, m, m, air, m], stack(first + 3, 1, 0));
+    }
     result
 }
 fn tool_patterns(m: ItemStack, ids: [u16; 5]) -> Vec<(u8, u8, Vec<ItemStack>, u16)> {
@@ -169,7 +377,7 @@ fn apply(
     }
     let mut remaining = recipe.output.count;
     for slot in &mut next {
-        if slot.id == recipe.output.id && slot.data == recipe.output.data {
+        if slot.identity() == recipe.output.identity() {
             let amount = remaining.min(catalog::max_stack(slot.id) - slot.count);
             slot.count += amount;
             remaining -= amount;

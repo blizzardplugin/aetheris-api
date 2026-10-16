@@ -7,18 +7,75 @@ use std::{fs::File, io::Read};
 pub const MAX_CONTAINERS: usize = 32;
 /// Recipiente suportado pelo engine, distinto do tipo numérico da interface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
 pub enum ContainerKind {
     /// Baú individual com 27 slots.
     Chest,
     /// Fornalha com entrada, combustível e saída.
     Furnace,
+    /// Funil, cinco slots.
+    Hopper,
+    /// Dropper, nove slots.
+    Dropper,
+    /// Dispenser, nove slots.
+    Dispenser,
+    /// Alquimia histórica: três frascos e ingrediente, sem combustível moderno.
+    Brewing,
+    /// Bigorna com duas entradas e resultado.
+    Anvil,
+    /// Encantamento com item e lápis.
+    Enchanting,
 }
 impl ContainerKind {
+    /// Tipo de bloco legado para layouts persistentes.
+    pub fn from_block(id: u8) -> Option<Self> {
+        Some(match id {
+            54 => Self::Chest,
+            61 | 62 => Self::Furnace,
+            154 => Self::Hopper,
+            125 => Self::Dropper,
+            23 => Self::Dispenser,
+            117 => Self::Brewing,
+            145 => Self::Anvil,
+            116 => Self::Enchanting,
+            _ => return None,
+        })
+    }
+    /// Tipo de janela do protocolo 84.
+    pub fn window(self) -> u8 {
+        match self {
+            Self::Chest => 0,
+            Self::Furnace => 2,
+            Self::Enchanting => 3,
+            Self::Brewing => 4,
+            Self::Anvil => 5,
+            Self::Dispenser => 6,
+            Self::Dropper => 7,
+            Self::Hopper => 8,
+        }
+    }
+    /// Nome NBT histórico da tile.
+    pub fn tile(self) -> &'static str {
+        match self {
+            Self::Chest => "Chest",
+            Self::Furnace => "Furnace",
+            Self::Hopper => "Hopper",
+            Self::Dropper => "Dropper",
+            Self::Dispenser => "Dispenser",
+            Self::Brewing => "BrewingStand",
+            Self::Anvil => "Anvil",
+            Self::Enchanting => "EnchantTable",
+        }
+    }
     /// Quantidade autoritativa de slots.
     pub fn slots(self) -> usize {
         match self {
             Self::Chest => 27,
-            Self::Furnace => 3,
+            Self::Furnace | Self::Anvil => 3,
+            Self::Hopper => 5,
+            Self::Dropper | Self::Dispenser => 9,
+            Self::Brewing => 4,
+            Self::Enchanting => 2,
         }
     }
 }
@@ -58,7 +115,15 @@ pub(super) fn encode(
     if containers.len() > MAX_CONTAINERS {
         return Err(StorageError::Container);
     }
-    let mut bytes = b"AECT0001".to_vec();
+    let mut bytes = if containers
+        .iter()
+        .any(|c| c.kind as u8 > 1 || c.items.iter().any(|i| i.enchantments != [0; 25]))
+    {
+        b"AECT0002".to_vec()
+    } else {
+        b"AECT0001".to_vec()
+    };
+    let extended = &bytes[..8] == b"AECT0002";
     bytes.extend(pos.x.to_be_bytes());
     bytes.extend(pos.z.to_be_bytes());
     bytes.push(containers.len() as u8);
@@ -69,11 +134,26 @@ pub(super) fn encode(
             || ChunkPos::from_block(x, z) != pos
             || !seen.insert(container.position)
             || container.items.len() != container.kind.slots()
-            || container.cook >= 200
-            || container.burn > container.burn_total
+            || container.cook
+                >= if container.kind == ContainerKind::Brewing {
+                    400
+                } else {
+                    200
+                }
+            || (container.kind == ContainerKind::Furnace && container.burn > container.burn_total)
             || container.burn_total > 20000
-            || (container.kind == ContainerKind::Chest
-                && (container.burn != 0 || container.burn_total != 0 || container.cook != 0))
+            || (matches!(
+                container.kind,
+                ContainerKind::Hopper | ContainerKind::Dropper | ContainerKind::Dispenser
+            ) && container.burn > 20)
+            || (!matches!(
+                container.kind,
+                ContainerKind::Furnace
+                    | ContainerKind::Brewing
+                    | ContainerKind::Hopper
+                    | ContainerKind::Dispenser
+                    | ContainerKind::Dropper
+            ) && (container.burn != 0 || container.burn_total != 0 || container.cook != 0))
             || !container.items.iter().all(|i| i.valid())
         {
             return Err(StorageError::Container);
@@ -81,7 +161,7 @@ pub(super) fn encode(
         for coordinate in [x, y, z] {
             bytes.extend(coordinate.to_be_bytes());
         }
-        bytes.push(u8::from(container.kind == ContainerKind::Furnace));
+        bytes.push(container.kind as u8);
         for counter in [container.burn, container.burn_total, container.cook] {
             bytes.extend(counter.to_be_bytes());
         }
@@ -89,6 +169,9 @@ pub(super) fn encode(
             bytes.extend(item.id.to_be_bytes());
             bytes.push(item.count);
             bytes.extend(item.data.to_be_bytes());
+            if extended {
+                bytes.extend(item.enchantments);
+            }
         }
     }
     bytes.extend(crc32fast::hash(&bytes).to_be_bytes());
@@ -96,8 +179,8 @@ pub(super) fn encode(
 }
 pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>, StorageError> {
     if bytes.len() < 21
-        || bytes.len() > 6000
-        || &bytes[..8] != b"AECT0001"
+        || bytes.len() > 32768
+        || (&bytes[..8] != b"AECT0001" && &bytes[..8] != b"AECT0002")
         || bytes[8..12] != pos.x.to_be_bytes()
         || bytes[12..16] != pos.z.to_be_bytes()
         || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -106,6 +189,8 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
     {
         return Err(StorageError::Container);
     }
+    let extended = &bytes[..8] == b"AECT0002";
+    let stride = if extended { 30 } else { 5 };
     let mut at = 17;
     let mut result = Vec::new();
     for _ in 0..bytes[16] {
@@ -114,6 +199,12 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
         let kind = match header[12] {
             0 => ContainerKind::Chest,
             1 => ContainerKind::Furnace,
+            2 => ContainerKind::Hopper,
+            3 => ContainerKind::Dropper,
+            4 => ContainerKind::Dispenser,
+            5 => ContainerKind::Brewing,
+            6 => ContainerKind::Anvil,
+            7 => ContainerKind::Enchanting,
             _ => return Err(StorageError::Container),
         };
         let position = std::array::from_fn(|i| {
@@ -122,18 +213,21 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
         let fields: [u16; 3] =
             std::array::from_fn(|i| u16::from_be_bytes([header[13 + i * 2], header[14 + i * 2]]));
         let items = bytes
-            .get(at..at + kind.slots() * 5)
+            .get(at..at + kind.slots() * stride)
             .ok_or(StorageError::Container)?
-            .as_chunks::<5>()
-            .0
-            .iter()
+            .chunks_exact(stride)
             .map(|i| StoredItem {
                 id: u16::from_be_bytes([i[0], i[1]]),
                 count: i[2],
                 data: u16::from_be_bytes([i[3], i[4]]),
+                enchantments: if extended {
+                    i[5..30].try_into().expect("níveis")
+                } else {
+                    [0; 25]
+                },
             })
             .collect();
-        at += kind.slots() * 5;
+        at += kind.slots() * stride;
         result.push(BlockContainer {
             position,
             kind,
@@ -160,7 +254,7 @@ impl ChunkStore {
             Err(e) => return Err(e.into()),
         };
         let mut bytes = Vec::new();
-        file.take(6001).read_to_end(&mut bytes)?;
+        file.take(32769).read_to_end(&mut bytes)?;
         decode(pos, &bytes)
     }
     pub(super) fn save_containers(

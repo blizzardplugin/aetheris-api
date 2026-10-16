@@ -7,6 +7,14 @@ cargo fmt --manifest-path plugins/sdk-example/Cargo.toml -- --check
 cargo clippy --manifest-path sdk/rust/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
 cargo clippy --locked --manifest-path plugins/sdk-example/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
 cargo build --locked --manifest-path plugins/sdk-example/Cargo.toml --target wasm32-unknown-unknown --release
+cargo fmt --manifest-path plugins/survival-observer/Cargo.toml -- --check
+cargo clippy --locked --manifest-path plugins/survival-observer/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
+cargo build --locked --manifest-path plugins/survival-observer/Cargo.toml --target wasm32-unknown-unknown --release
+rustfmt --check scripts/sdk_parser_tests.rs
+sdk_test_binary="$(mktemp /tmp/aetheris-sdk-parser.XXXXXX)"
+trap 'rm -f "$sdk_test_binary"' EXIT
+rustc --edition=2024 --test scripts/sdk_parser_tests.rs -o "$sdk_test_binary"
+"$sdk_test_binary"
 python3 scripts/update_compatibility.py --check
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -22,6 +30,8 @@ python3 scripts/catalog_smoke.py
 python3 scripts/inventory_crafting_smoke.py
 python3 scripts/inventory_events_smoke.py
 python3 scripts/containers_survival_smoke.py
+python3 scripts/survival_progress_smoke.py
+python3 scripts/survival_systems_smoke.py
 python3 scripts/water_smoke.py
 python3 scripts/landscape_smoke.py
 python3 scripts/plugin_gameplay_smoke.py

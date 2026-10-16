@@ -15,6 +15,14 @@ pub enum InventoryAction {
     Block,
     /// Consumo de alimento.
     Consume,
+    /// Desgaste de equipamentos no combate.
+    Combat,
+    /// Descarte de item.
+    Drop,
+    /// Coleta de entidade de item.
+    Pickup,
+    /// Uso de projétil/ovo.
+    Projectile,
 }
 /// Área lógica que não depende das janelas do protocolo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +37,8 @@ pub enum InventoryArea {
 /// Item do snapshot, sem NBT.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InventoryItem {
+    /// Níveis dos encantamentos legados 0..24; zero indica ausência.
+    pub enchantments: [u8; 25],
     /// ID legado.
     pub id: u16,
     /// Quantidade, zero exclusivamente para ar.
@@ -48,8 +58,13 @@ pub struct InventoryChange {
     /// Estado proposto.
     pub after: InventoryItem,
 }
-fn item(bytes: &[u8]) -> InventoryItem {
+pub(crate) fn item(bytes: &[u8]) -> InventoryItem {
     InventoryItem {
+        enchantments: if bytes.len() == 30 {
+            bytes[5..30].try_into().expect("25 levels")
+        } else {
+            [0; 25]
+        },
         id: u16::from_le_bytes([bytes[0], bytes[1]]),
         count: bytes[2],
         data: u16::from_le_bytes([bytes[3], bytes[4]]),
@@ -63,28 +78,36 @@ fn change(bytes: &[u8]) -> InventoryChange {
             _ => InventoryArea::Container,
         },
         slot: bytes[1],
-        before: item(&bytes[2..7]),
-        after: item(&bytes[7..12]),
+        before: item(&bytes[2..2 + (bytes.len() - 2) / 2]),
+        after: item(&bytes[2 + (bytes.len() - 2) / 2..]),
     }
 }
-fn valid(item: InventoryItem) -> bool {
+pub(crate) fn valid(item: InventoryItem) -> bool {
     if item.id == 0 {
         item == InventoryItem::default()
     } else {
-        item.id <= 511 && (1..=64).contains(&item.count)
+        item.id <= 511
+            && (1..=64).contains(&item.count)
+            && item.enchantments.iter().all(|level| *level <= 5)
     }
 }
 /// Visão emprestada do buffer guest durante on_event; máximo dezesseis mudanças.
 pub struct InventoryTransaction<'a> {
     bytes: &'a [u8],
     action: InventoryAction,
+    stride: usize,
 }
 impl<'a> InventoryTransaction<'a> {
     /// Confere tamanho, origem, áreas, slots exclusivos e itens canônicos.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
+        let stride = if bytes.get(1).is_some_and(|b| b & 128 != 0) {
+            62
+        } else {
+            12
+        };
         if bytes.len() < 2
-            || !(1..=16).contains(&bytes[1])
-            || bytes.len() != 2 + usize::from(bytes[1]) * 12
+            || !(1..=16).contains(&(bytes[1] & 127))
+            || bytes.len() != 2 + usize::from(bytes[1] & 127) * stride
         {
             return Err(HostError);
         }
@@ -95,10 +118,14 @@ impl<'a> InventoryTransaction<'a> {
             4 => InventoryAction::Transfer,
             5 => InventoryAction::Block,
             6 => InventoryAction::Consume,
+            7 => InventoryAction::Combat,
+            8 => InventoryAction::Drop,
+            9 => InventoryAction::Pickup,
+            10 => InventoryAction::Projectile,
             _ => return Err(HostError),
         };
         let mut seen = [[false; 54]; 3];
-        for record in bytes[2..].as_chunks::<12>().0 {
+        for record in bytes[2..].chunks_exact(stride) {
             if record[0] > 2
                 || record[1]
                     >= match record[0] {
@@ -118,7 +145,11 @@ impl<'a> InventoryTransaction<'a> {
                 return Err(HostError);
             }
         }
-        Ok(Self { bytes, action })
+        Ok(Self {
+            bytes,
+            action,
+            stride,
+        })
     }
     /// Origem autoritativa desta operação.
     pub fn action(&self) -> InventoryAction {
@@ -126,10 +157,6 @@ impl<'a> InventoryTransaction<'a> {
     }
     /// Itera as diferenças sem heap e sem imports adicionais.
     pub fn changes(&self) -> impl Iterator<Item = InventoryChange> + '_ {
-        self.bytes[2..]
-            .as_chunks::<12>()
-            .0
-            .iter()
-            .map(|record| change(record))
+        self.bytes[2..].chunks_exact(self.stride).map(change)
     }
 }

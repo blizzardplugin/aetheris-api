@@ -9,8 +9,7 @@ RUN --mount=type=secret,id=build_ca,required=false \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/aetheris/target,sharing=locked \
     if [ -f /run/secrets/build_ca ]; then \
-      cp /run/secrets/build_ca /usr/local/share/ca-certificates/aetheris-build-ca.crt; \
-      update-ca-certificates; \
+      export CARGO_HTTP_CAINFO=/run/secrets/build_ca; \
     fi \
     && \
     # Verifica a toolchain existente sem baixar novamente pelo alias stable.

@@ -2,7 +2,12 @@
 use super::*;
 use aetheris_storage::{ContainerKind, StoredItem};
 fn item(id: u16, count: u8) -> ItemStack {
-    ItemStack { id, count, data: 0 }
+    ItemStack {
+        enchantments: [0; 25],
+        id,
+        count,
+        data: 0,
+    }
 }
 fn add(game: &mut Game, position: [i32; 3], kind: ContainerKind) {
     game.world
@@ -132,12 +137,17 @@ fn double_chest_maps_second_half_and_breaking_one_half_closes_both_viewers() {
     assert_eq!(chest_item(&game, right, 26), original);
     game.break_block(id, 3, 4, 2);
     assert!(game.players[&id].container.is_none());
-    assert_eq!(game.players[&id].inventory[0], original);
+    assert_eq!(game.players[&id].inventory[0], ItemStack::default());
+    assert!(
+        game.entity_snapshots()
+            .iter()
+            .any(|e| e.kind == 0 && inventory::item(e.item) == original)
+    );
     assert_eq!(game.containers[&ChunkPos { x: 0, z: 0 }].len(), 1);
     game.shutdown().unwrap();
 }
 #[test]
-fn furnace_output_rejects_insertion_and_inventory_full_refuses_container_break() {
+fn furnace_output_rejects_insertion_and_full_inventory_keeps_contents_as_world_items() {
     let (_dir, mut game, _side) = setup();
     let id = ConnectionId(731);
     joined(&mut game, id);
@@ -148,14 +158,20 @@ fn furnace_output_rejects_insertion_and_inventory_full_refuses_container_break()
     proposal(&mut game, id, window, 2, item(1, 64));
     assert_eq!(chest_item(&game, pos, 2), ItemStack::default());
     game.containers.get_mut(&ChunkPos { x: 0, z: 0 }).unwrap()[0].items[0] = StoredItem {
+        enchantments: [0; 25],
         id: 15,
         count: 1,
         data: 0,
     };
     game.players.get_mut(&id).unwrap().inventory = [item(264, 64); 36];
     game.break_block(id, 2, 4, 2);
-    assert_eq!(game.world.block(2, 4, 2).unwrap().id, 61);
-    assert_eq!(chest_item(&game, pos, 0), item(15, 1));
+    assert_eq!(game.world.block(2, 4, 2).unwrap().id, 0);
+    assert!(
+        game.entity_snapshots()
+            .iter()
+            .any(|e| e.kind == 0 && inventory::item(e.item) == item(15, 1))
+    );
+    assert_eq!(game.players[&id].inventory, [item(264, 64); 36]);
     game.shutdown().unwrap();
 }
 #[test]
@@ -183,12 +199,18 @@ fn survival_mining_consumption_durability_and_denied_creative_proposals() {
     assert_eq!(
         game.players[&id].inventory[0],
         ItemStack {
+            enchantments: [0; 25],
             id: 270,
             count: 1,
             data: 1
         }
     );
-    assert_eq!(game.players[&id].inventory[1], item(4, 1));
+    assert_eq!(game.players[&id].inventory[1], ItemStack::default());
+    assert!(
+        game.entity_snapshots()
+            .iter()
+            .any(|e| inventory::item(e.item) == item(4, 1))
+    );
     game.players.get_mut(&id).unwrap().inventory[0] = item(5, 2);
     game.place_block(
         id,
@@ -224,6 +246,7 @@ fn survival_armor_transfer_preserves_items_and_cannot_duplicate_damage_values() 
         0,
         0,
         ItemStack {
+            enchantments: [0; 25],
             id: 310,
             count: 1,
             data: 1,

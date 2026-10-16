@@ -19,8 +19,8 @@ def read_item(packet,at):
     ident=struct.unpack_from('>H',packet,at)[0]
     if ident==0:return (0,0,0),at+2
     ident,count,data=struct.unpack_from('>HBH',packet,at)
-    assert packet[at+5:at+7]==bytes(2)
-    return (ident,count,data),at+7
+    length=struct.unpack_from("<H",packet,at+5)[0];assert length<=512 and at+7+length<=len(packet)
+    return (ident,count,data),at+7+length
 
 
 def inventory(packet):
@@ -86,7 +86,7 @@ def run(binary):
             try:
                 process=start(binary,config,path,log);wait_ready(process,port)
                 client=connect(udp,root)
-                recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==101
+                recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==141
                 recipe=recipes[0];assert recipe[2]==[(17,1,0)] and recipe[3]==(5,4,0)
                 confirmed(client,(17,2,0))
                 before=craft(client,recipe,output=(5,64,0))

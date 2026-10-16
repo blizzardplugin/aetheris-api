@@ -35,3 +35,6 @@ inventory_load_failed = "Could not load inventory; existing file preserved. Cont
 craft_rejected = "Crafting rejected: check the recipe, materials, workbench and inventory space."
 
 water_deferred = "Water updates deferred by quota; incremental recovery in resident chunks."
+
+anvil_rule = "Anvil: deposit two tools or a tool and repair material. Levels are spent when the inputs are confirmed."
+enchant_rule = "Enchanting: an item and lapis produce one basic enchantment and spend one level when inputs are confirmed."

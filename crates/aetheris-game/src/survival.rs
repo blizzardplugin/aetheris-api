@@ -2,6 +2,9 @@
 use super::*;
 use aetheris_plugin_api::InventoryAction;
 
+pub(crate) mod combat;
+mod food;
+
 const EAT_TIME: Duration = Duration::from_millis(1600);
 const MINING_TOLERANCE: Duration = Duration::from_millis(100);
 pub(super) struct Mining {
@@ -25,7 +28,28 @@ fn required_pick_tier(id: u8) -> u8 {
         49 => 4,
         14 | 56 | 73 | 74 | 129 => 3,
         15 | 21 => 2,
-        1 | 4 | 16 | 24 | 43..=45 | 48 | 61 | 62 | 67 | 87 | 98 | 112 | 121 | 153 | 155 => 1,
+        23
+        | 116
+        | 117
+        | 125
+        | 145
+        | 154
+        | 42
+        | 1
+        | 4
+        | 16
+        | 24
+        | 43..=45
+        | 48
+        | 61
+        | 62
+        | 67
+        | 87
+        | 98
+        | 112
+        | 121
+        | 153
+        | 155 => 1,
         _ => 0,
     }
 }
@@ -70,6 +94,21 @@ fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
     Some(hardness * if harvest { 1.5 } else { 5.0 } / speed)
 }
 fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
+    if held.enchantments[16] > 0 && !matches!(block.id, 0 | 7 | 8..=11 | 54 | 61 | 62) {
+        let item = ItemStack {
+            enchantments: [0; 25],
+            id: u16::from(block.id),
+            count: 1,
+            data: u16::from(if matches!(block.id, 17 | 18 | 161 | 162) {
+                block.data & 3
+            } else {
+                block.data
+            }),
+        };
+        if catalog::allowed(item) {
+            return Some(item);
+        }
+    }
     let tier = pick_tier(held.id);
     if tier < required_pick_tier(block.id) {
         return None;
@@ -78,7 +117,11 @@ fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         1 if tier > 0 && block.data != 0 => (1, u16::from(block.data)),
         1 if tier > 0 => (4, 0),
         1 => return None,
-        2 => (3, 0),
+        2 | 60 | 110 | 198 => (3, 0),
+        47 => (340, 0),
+        82 => (337, 0),
+        89 => (348, 0),
+        103 => (360, 0),
         21 => (351, 4),
         153 => (406, 0),
         16 if tier > 0 => (263, 0),
@@ -96,42 +139,35 @@ fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         61 | 62 => return None,
         20 | 31 | 32 | 18 | 161 => return None,
         17 | 162 => (u16::from(block.id), u16::from(block.data & 3)),
-        54 | 58 => (u16::from(block.id), 0),
+        117 => (379, 0),
+        154 => (410, 0),
+        145 => (145, u16::from(block.data & 12)),
+        23 | 125 | 116 | 54 | 58 => (u16::from(block.id), 0),
         _ => (u16::from(block.id), u16::from(block.data)),
     };
     let item = ItemStack {
+        enchantments: [0; 25],
         id,
-        count: if matches!(block.id, 21 | 73 | 74) {
-            4
-        } else {
-            1
+        count: match block.id {
+            21 | 73 | 74 | 82 => 4,
+            47 | 103 => 3,
+            89 => 2,
+            _ => 1,
         },
         data,
     };
+    let item = if matches!(block.id, 16 | 21 | 56 | 73 | 74 | 89 | 103 | 129 | 153) {
+        ItemStack {
+            count: item
+                .count
+                .saturating_mul(held.enchantments[18] + 1)
+                .min(catalog::max_stack(item.id)),
+            ..item
+        }
+    } else {
+        item
+    };
     catalog::allowed(item).then_some(item)
-}
-fn food_value(id: u16) -> Option<(u8, u16)> {
-    Some(match id {
-        260 => (4, 240),
-        297 => (5, 600),
-        319 | 363 => (3, 180),
-        320 | 364 => (8, 1280),
-        365 => (2, 120),
-        366 => (6, 720),
-        349 => (2, 40),
-        350 => (5, 600),
-        391 => (3, 360),
-        392 => (1, 60),
-        393 => (5, 600),
-        400 => (8, 480),
-        411 => (3, 180),
-        412 => (5, 600),
-        423 => (2, 120),
-        424 => (6, 960),
-        357 => (2, 40),
-        360 => (2, 120),
-        _ => return None,
-    })
 }
 impl Game {
     pub(super) fn start_mining(&mut self, id: ConnectionId, position: [i32; 3]) {
@@ -151,6 +187,10 @@ impl Game {
         let Some(seconds) = mining_seconds(block, held) else {
             return;
         };
+        let efficiency = held.enchantments[15];
+        let speed = (1.0 + 0.2 * f32::from(self.effect_level(id, 3)))
+            * 0.3f32.powi(i32::from(self.effect_level(id, 4)));
+        let seconds = seconds / (speed * (1.0 + f32::from(efficiency).powi(2))).max(0.001);
         let p = self.players.get_mut(&id).expect("jogador existe");
         if p.mining
             .as_ref()
@@ -165,6 +205,20 @@ impl Game {
             since: self.now,
             duration: Duration::from_secs_f32(seconds),
         });
+    }
+    pub(super) fn break_drops(
+        &self,
+        id: ConnectionId,
+        position: [i32; 3],
+        block: Block,
+    ) -> Vec<ItemStack> {
+        let mut drops = self.container_break_items(position);
+        if self.players[&id].survival
+            && let Some(drop) = drop_for(block, self.players[&id].held_item())
+        {
+            drops.push(drop);
+        }
+        drops
     }
     pub(super) fn prepare_break(
         &mut self,
@@ -185,25 +239,30 @@ impl Game {
             if !valid && mining_seconds(block, held) != Some(0.0) {
                 return None;
             }
-            if let Some(drop) = drop_for(block, held)
-                && !containers::insert(&mut next, drop)
-            {
+            let drops = self.break_drops(id, position, block);
+            if self.dynamics.entities.len() + drops.len() > aetheris_storage::MAX_ENTITIES {
                 return None;
             }
-            if let Some(limit) = catalog::durability(held.id)
+            let wear = if mining_seconds(block, held) == Some(0.0) {
+                0
+            } else if matches!(held.id, 267 | 268 | 272 | 276 | 283) {
+                2
+            } else if matches!(held.id, 256..=258 | 269..=271 | 273..=275 | 277..=279 | 284..=286 | 290..=294)
+            {
+                1
+            } else {
+                0
+            };
+            if wear > 0
                 && let Some(slot) = p.hotbar[p.selected]
             {
-                let tool = &mut next[slot as usize];
-                tool.data += 1;
-                if tool.data >= limit {
-                    *tool = ItemStack::default();
-                }
+                combat::wear(&mut next[slot as usize], wear);
             }
         }
-        for item in self.container_break_items(position) {
-            if !containers::insert(&mut next, item) {
-                return None;
-            }
+        if self.dynamics.entities.len() + self.break_drops(id, position, block).len()
+            > aetheris_storage::MAX_ENTITIES
+        {
+            return None;
         }
         let changes = transactions::differences(&p.inventory, &next);
         self.authorize_inventory(id, InventoryAction::Block, &changes)
@@ -280,7 +339,17 @@ impl Game {
         if grounded || water {
             p.jump_base = from.y;
         }
-        water || to.y <= p.jump_base + 1.35
+        water
+            || to.y
+                <= p.jump_base
+                    + 1.35
+                    + 0.5
+                        * f32::from(
+                            p.effects
+                                .iter()
+                                .find(|e| e.id == 8)
+                                .map_or(0, |e| e.amplifier + 1),
+                        )
     }
     pub(super) fn survival_moved(&mut self, id: ConnectionId, from: Position, to: Position) {
         if !self.players[&id].survival {
@@ -313,7 +382,7 @@ impl Game {
             self.hurt(id, fall, DamageCause::Fall);
         }
     }
-    fn exhaust_player(&mut self, id: ConnectionId, amount: u16) {
+    pub(crate) fn exhaust_player(&mut self, id: ConnectionId, amount: u16) {
         let p = self.players.get_mut(&id).expect("jogador existe");
         let mut exhaustion = u32::from(p.vitals.exhaustion) + u32::from(amount);
         while exhaustion >= 400 {
@@ -327,11 +396,52 @@ impl Game {
         }
         p.vitals.exhaustion = exhaustion as u16;
     }
-    fn hurt(&mut self, id: ConnectionId, amount: u8, cause: DamageCause) {
+    pub(crate) fn prepare_damage(
+        &mut self,
+        id: ConnectionId,
+        amount: u8,
+        cause: DamageCause,
+    ) -> Option<u8> {
         let p = &self.players[&id];
-        if p.vitals.health == 0 || self.tick.saturating_sub(p.last_hurt) < 10 {
-            return;
+        if !p.survival || p.vitals.health == 0 || self.tick.saturating_sub(p.last_hurt) < 10 {
+            return None;
         }
+        let physical = matches!(
+            cause,
+            DamageCause::PlayerAttack { .. }
+                | DamageCause::MobAttack { .. }
+                | DamageCause::Projectile { .. }
+        );
+        let amount = if physical {
+            (u16::from(amount) * u16::from(25 - crate::survival::combat::armor_points(&p.armor)))
+                .div_ceil(25) as u8
+        } else {
+            amount
+        };
+        let protection = p
+            .armor
+            .iter()
+            .map(|item| {
+                u16::from(item.enchantments[0])
+                    + match cause {
+                        DamageCause::Fall => u16::from(item.enchantments[2]) * 3,
+                        DamageCause::Fire => u16::from(item.enchantments[1]) * 2,
+                        DamageCause::Projectile { .. } => u16::from(item.enchantments[4]) * 2,
+                        _ => 0,
+                    }
+            })
+            .sum::<u16>()
+            .min(20);
+        let amount = if matches!(
+            cause,
+            DamageCause::Starvation
+                | DamageCause::Drowning
+                | DamageCause::Effect { effect: 19 | 20 }
+        ) {
+            amount
+        } else {
+            (u16::from(amount) * (25 - protection)).div_ceil(25) as u8
+        };
         let mut event = EntityDamageEvent {
             entity: id.0,
             amount,
@@ -342,17 +452,60 @@ impl Game {
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
         if event.cancelled || event.amount == 0 {
-            return;
+            return None;
         }
+        let resistance = self.effect_level(id, 11);
+        let amount =
+            (u16::from(event.amount.min(20)) * u16::from(5 - resistance.min(5))).div_ceil(5) as u8;
+        if amount == 0 {
+            return None;
+        }
+        Some(amount)
+    }
+    pub(crate) fn hurt(&mut self, id: ConnectionId, amount: u8, cause: DamageCause) {
+        let Some(damage) = self.prepare_damage(id, amount, cause) else {
+            return;
+        };
+        if matches!(cause, DamageCause::MobAttack { .. }) {
+            let old = self.players[&id].armor;
+            let mut armor = old;
+            for item in &mut armor {
+                combat::wear(item, u16::from((amount / 4).max(1)));
+            }
+            let changes: Vec<_> = old
+                .iter()
+                .zip(armor)
+                .enumerate()
+                .filter(|(_, (a, b))| **a != *b)
+                .map(|(slot, (a, b))| aetheris_plugin_api::InventoryChange {
+                    area: aetheris_plugin_api::InventoryArea::Armor,
+                    slot: slot as u8,
+                    before: transactions::item(*a),
+                    after: transactions::item(b),
+                })
+                .collect();
+            if !self.authorize_inventory(id, InventoryAction::Combat, &changes) {
+                self.send(id, game::armor_equipment(0, &old));
+                return;
+            }
+            self.players.get_mut(&id).expect("jogador existe").armor = armor;
+            self.send(id, game::armor_equipment(0, &armor));
+            self.broadcast_others(id, game::armor_equipment(id.0, &armor));
+        }
+        self.commit_damage(id, damage);
+    }
+    pub(crate) fn commit_damage(&mut self, id: ConnectionId, damage: u8) {
         let p = self.players.get_mut(&id).expect("jogador existe");
         p.last_hurt = self.tick;
-        p.vitals.health = p.vitals.health.saturating_sub(event.amount.min(20));
+        let absorbed = damage.min(p.absorption);
+        p.absorption -= absorbed;
+        p.vitals.health = p.vitals.health.saturating_sub(damage - absorbed);
         let health = p.vitals.health;
         let died = health == 0;
         if !self.send_many(
             id,
             vec![
-                game::health(health),
+                self.health_packet(id),
                 game::entity_event(0, if died { 3 } else { 2 }),
             ],
         ) {
@@ -361,19 +514,22 @@ impl Game {
         self.broadcast_others(id, game::entity_event(id.0, if died { 3 } else { 2 }));
         if died {
             self.close_container(id, true);
-            let p = self.players.get_mut(&id).expect("jogador existe");
-            p.mining = None;
-            p.eating = None;
-            let [x, y, z] = self.config.world.spawn;
-            let position = Position { x, y, z };
-            if !self.send(id, game::respawn(position)) {
-                self.pending_kicks.insert(id);
+            if let Some(p) = self.players.get_mut(&id) {
+                p.fire_ticks = 0;
+                p.mining = None;
+                p.eating = None;
+                p.using_item = None;
+                p.impulse = [0.0; 3];
             }
+            self.clear_effects(id);
+            let [x, y, z] = self.config.world.spawn;
+            self.send_checked(id, game::respawn(Position { x, y, z }));
             let report = self
                 .events
                 .death
                 .dispatch(&mut PlayerDeathEvent { player: id.0 });
             self.report(report);
+            self.drop_death_inventory(id);
         }
         self.checkpoint_inventory(id);
     }
@@ -423,10 +579,10 @@ impl Game {
     pub(super) fn start_eating(&mut self, id: ConnectionId) -> bool {
         let p = self.players.get_mut(&id).expect("jogador existe");
         let held = p.held_item();
-        if !p.survival || food_value(held.id).is_none() {
+        if !p.survival || food::value(held).is_none() {
             return false;
         }
-        if p.vitals.food < 20 && p.eating.is_none() {
+        if (p.vitals.food < 20 || matches!(held.id, 373 | 325 | 322 | 466)) && p.eating.is_none() {
             p.eating = Some((held, self.now));
         }
         true
@@ -438,12 +594,12 @@ impl Game {
         };
         if self.now.saturating_duration_since(since) < EAT_TIME
             || p.held_item() != held
-            || p.vitals.food >= 20
+            || (p.vitals.food >= 20 && !matches!(held.id, 373 | 325 | 322 | 466))
         {
             self.resync_inventory(id);
             return;
         }
-        let Some((food, saturation)) = food_value(held.id) else {
+        let Some(food) = food::value(held) else {
             return;
         };
         let Some(slot) = p.hotbar[p.selected] else {
@@ -453,6 +609,12 @@ impl Game {
         next[slot as usize].count -= 1;
         if next[slot as usize].count == 0 {
             next[slot as usize] = ItemStack::default();
+        }
+        if let Some(residue) = food.residue
+            && !containers::insert(&mut next, residue)
+        {
+            self.resync_inventory(id);
+            return;
         }
         if !self.authorize_inventory(
             id,
@@ -464,14 +626,15 @@ impl Game {
         }
         let p = self.players.get_mut(&id).expect("jogador existe");
         p.inventory = next;
-        p.vitals.food = (p.vitals.food + food).min(20);
+        p.vitals.food = (p.vitals.food + food.hunger).min(20);
         p.vitals.saturation =
-            (p.vitals.saturation + saturation).min(u16::from(p.vitals.food) * 100);
+            (p.vitals.saturation + food.saturation).min(u16::from(p.vitals.food) * 100);
         let food = p.vitals.food;
         if !self.send_many(id, vec![game::food(food), game::entity_event(0, 9)]) {
             self.pending_kicks.insert(id);
         }
         self.broadcast_others(id, game::entity_event(id.0, 9));
+        self.consumed_effects(id, held);
         self.resync_inventory(id);
         self.checkpoint_inventory(id);
     }
@@ -494,7 +657,7 @@ impl Game {
                 )
                 .is_ok_and(aetheris_world::water::is_water);
             let p = self.players.get_mut(&id).expect("jogador existe");
-            if submerged {
+            if submerged && !p.effects.iter().any(|e| e.id == 13) {
                 p.air = p.air.saturating_sub(1);
             } else {
                 p.air = 300;
@@ -502,8 +665,9 @@ impl Game {
             let drowning = p.air == 0 && self.tick.is_multiple_of(20);
             let starvation =
                 p.vitals.food == 0 && p.vitals.health > 1 && self.tick.is_multiple_of(80);
-            let regenerate =
-                p.vitals.food >= 18 && p.vitals.health < 20 && self.tick.is_multiple_of(80);
+            let regenerate = p.vitals.food >= 18
+                && p.vitals.health < effects::max_health(&p.effects)
+                && self.tick.is_multiple_of(80);
             if drowning {
                 self.hurt(id, 2, DamageCause::Drowning);
             } else if starvation {
@@ -511,9 +675,8 @@ impl Game {
             } else if regenerate {
                 let p = self.players.get_mut(&id).expect("jogador existe");
                 p.vitals.health += 1;
-                let health = p.vitals.health;
                 self.exhaust_player(id, 600);
-                if !self.send(id, game::health(health)) {
+                if !self.send(id, self.health_packet(id)) {
                     self.pending_kicks.insert(id);
                 }
             }
@@ -588,6 +751,7 @@ mod tests {
         p.survival = true;
         p.vitals.food = 10;
         p.inventory[0] = ItemStack {
+            enchantments: [0; 25],
             id: 297,
             count: 2,
             data: 0,
@@ -629,6 +793,7 @@ mod tests {
             drop_for(
                 Block { id: 49, data: 0 },
                 ItemStack {
+                    enchantments: [0; 25],
                     id: 270,
                     count: 1,
                     data: 0
@@ -640,12 +805,14 @@ mod tests {
             drop_for(
                 Block { id: 1, data: 3 },
                 ItemStack {
+                    enchantments: [0; 25],
                     id: 270,
                     count: 1,
                     data: 0
                 }
             ),
             Some(ItemStack {
+                enchantments: [0; 25],
                 id: 1,
                 count: 1,
                 data: 3
@@ -703,6 +870,7 @@ mod tests {
         game.hurt(id, 20, DamageCause::Fall);
         assert_eq!(game.players[&id].vitals.health, 20);
         let full = ItemStack {
+            enchantments: [0; 25],
             id: 325,
             count: 1,
             data: 8,
@@ -723,6 +891,7 @@ mod tests {
         assert_eq!(
             game.players[&id].inventory[0],
             ItemStack {
+                enchantments: [0; 25],
                 id: 325,
                 count: 1,
                 data: 0
@@ -732,3 +901,8 @@ mod tests {
         game.shutdown().unwrap();
     }
 }
+
+#[cfg(test)]
+mod combat_tests;
+#[cfg(test)]
+mod food_tests;

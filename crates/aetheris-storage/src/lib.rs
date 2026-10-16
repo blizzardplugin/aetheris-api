@@ -3,10 +3,12 @@ use aetheris_world::{COLUMNS_BYTES, Chunk, ChunkPos};
 mod containers;
 mod inventory;
 mod journal;
+mod simulation;
 pub use containers::{BlockContainer, ContainerKind, MAX_CONTAINERS};
 pub use inventory::{InventoryKey, InventorySnapshot, StoredItem, Vitals};
 pub use journal::DurableBatch;
 use serde::{Deserialize, Serialize};
+pub use simulation::{MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StoredEffect, StoredEntity};
 use std::{
     fs::{File, OpenOptions},
     io::{Read, Write},
@@ -39,6 +41,9 @@ pub enum StorageError {
     /// Journal incompleto/corrompido; não aplicar parcialmente nem regenerar dados.
     #[error("journal transacional inválido; recuperação manual necessária")]
     Journal,
+    /// Entidades ou necessidades adicionais inválidas; arquivo preservado.
+    #[error("estado dinâmico inválido; arquivo preservado")]
+    Simulation,
 }
 #[derive(Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]

@@ -1,11 +1,14 @@
 //! Formatos fixos MCPE 84. Nenhum varint, subchunk ou resource-pack moderno.
+mod enchantments;
+mod entities;
 use crate::ProtocolError;
 use aetheris_raknet::{DecodeError, Reader};
+pub use entities::*;
 mod containers;
 mod crafting;
 pub use containers::{
-    block_entity, chest_lid, container_content, container_data, container_open, entity_event, food,
-    health, respawn,
+    block_entity, block_entity_named, chest_lid, container_content, container_data, container_open,
+    entity_event, food, health, respawn,
 };
 pub use crafting::{CraftingEvent, CraftingRecipe, crafting_data};
 
@@ -37,12 +40,20 @@ impl Position {
 /// Item histórico sem NBT; validade do catálogo pertence à simulação.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ItemStack {
+    /// Níveis dos encantamentos legados 0..24; zero indica ausência.
+    pub enchantments: [u8; 25],
     /// ID de item legado.
     pub id: u16,
     /// Quantidade (0 para air).
     pub count: u8,
     /// Metadata/damage legado.
     pub data: u16,
+}
+impl ItemStack {
+    /// Identidade completa da pilha; quantidade não participa da comparação.
+    pub fn identity(self) -> (u16, u16, [u8; 25]) {
+        (self.id, self.data, self.enchantments)
+    }
 }
 fn i32(r: &mut Reader<'_>) -> Result<i32, ProtocolError> {
     Ok(r.be32()? as i32)
@@ -88,20 +99,28 @@ fn read_item(r: &mut Reader<'_>) -> Result<ItemStack, ProtocolError> {
     let data = r.be16()?;
     let nbt = r.take(2)?;
     let length = u16::from_le_bytes(nbt.try_into().expect("2 bytes"));
-    if length != 0 {
-        return Err(DecodeError::Unsupported(0x1f).into());
+    if length > 512 {
+        return Err(DecodeError::Limit.into());
     }
+    let enchantments = enchantments::decode(r.take(usize::from(length))?)?;
     if count == 0 || count > 64 {
         return Err(DecodeError::Invalid.into());
     }
-    Ok(ItemStack { id, count, data })
+    Ok(ItemStack {
+        id,
+        count,
+        data,
+        enchantments,
+    })
 }
 fn put_item(out: &mut Vec<u8>, item: ItemStack) {
     out.extend(item.id.to_be_bytes());
     if item.id != 0 {
         out.push(item.count);
         out.extend(item.data.to_be_bytes());
-        out.extend([0, 0]);
+        let tags = enchantments::encode(item.enchantments);
+        out.extend((tags.len() as u16).to_le_bytes());
+        out.extend(tags);
     }
 }
 
@@ -127,6 +146,15 @@ pub enum ClientPacket {
         /// Coordenada z.
         z: i32,
     },
+    /// Interação histórica 0x21: ação u8 e alvo BE64, sem dano fornecido pelo cliente.
+    Interact {
+        /// 1=interagir, 2=atacar, 3=sair de veículo.
+        action: u8,
+        /// EID de rede do alvo.
+        target: u64,
+    },
+    /// Pedido de descarte; o servidor deriva a pilha do slot selecionado.
+    DropItem(ItemStack),
     /// Uso de item/bloco numa face.
     UseItem(BlockUse),
     /// Seleção de slot, sem alterar inventário de sobrevivência.
@@ -496,6 +524,22 @@ pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
             }
             ClientPacket::PlayerInput(input)
         }
+        0x21 => {
+            let action = r.u8()?;
+            if !(1..=3).contains(&action) {
+                return Err(DecodeError::Invalid.into());
+            }
+            ClientPacket::Interact {
+                action,
+                target: r.be64()?,
+            }
+        }
+        0x29 => {
+            if r.u8()? != 0 {
+                return Err(DecodeError::Invalid.into());
+            }
+            ClientPacket::DropItem(read_item(&mut r)?)
+        }
         0x27 => ClientPacket::Animate(Animation {
             action: r.u8()?,
             entity: r.be64()?,
@@ -822,6 +866,7 @@ mod tests {
             slot: 10,
             hotbar_hint: 1,
             item: ItemStack {
+                enchantments: [0; 25],
                 id: 3,
                 count: 64,
                 data: 0,
@@ -1150,5 +1195,32 @@ mod tests {
             packets.last().unwrap(),
             &[0x31, 0, 0, 0, 0xee, 0, 0, 0, 2, 0, 0, 0, 2]
         );
+    }
+}
+
+#[cfg(test)]
+mod interaction_tests {
+    use super::*;
+    #[test]
+    fn historical_interact_uses_fixed_be64_and_consumes_all_bytes() {
+        let fixture = [0x21, 2, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88];
+        assert_eq!(
+            decode(&fixture).unwrap(),
+            ClientPacket::Interact {
+                action: 2,
+                target: 0x1122334455667788
+            }
+        );
+        for size in 0..fixture.len() {
+            assert!(decode(&fixture[..size]).is_err());
+        }
+        let mut extra = fixture.to_vec();
+        extra.push(0);
+        assert!(decode(&extra).is_err());
+        for action in [0, 4, 255] {
+            let mut invalid = fixture;
+            invalid[1] = action;
+            assert!(decode(&invalid).is_err());
+        }
     }
 }

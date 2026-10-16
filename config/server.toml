@@ -30,6 +30,14 @@ mode = "trusted"
 clock_skew_seconds = 30
 
 [gameplay]
+# Combate melee entre jogadores survival, desativado por padrão.
+pvp = false
+# Geração básica limitada: animais de dia, hostis à noite, em áreas carregadas.
+mob_spawning = true
+# Relógio persistente; pausa quando não há jogadores ativos.
+daylight_cycle = true
+# false derruba inventário e XP na morte; true conserva os recursos.
+keep_inventory = false
 # Padrão creative preservado. Para survival básico, adicione game_mode = "survival".
 # Crédito por tempo real monotônico; tolera agrupamento de pacotes sem orçamento ilimitado.
 horizontal_speed = 24.0 # Blocos/s, incluindo voo criativo.

@@ -18,6 +18,14 @@ pub enum InventoryAction {
     Block = 5,
     /// Consumo de alimento.
     Consume = 6,
+    /// Desgaste de arma/armadura durante ataque melee confirmado.
+    Combat = 7,
+    /// Descarte de pilha autoritativa para uma entidade persistente.
+    Drop = 8,
+    /// Coleta de entidade de item, antes do commit.
+    Pickup = 9,
+    /// Consumo de projétil ou ovo validado.
+    Projectile = 10,
 }
 /// Área lógica, sem acoplar plugins às janelas 0x78/0x7a da rede.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +41,8 @@ pub enum InventoryArea {
 /// Item somente leitura, sem NBT nesta revisão do contrato.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ItemSnapshot {
+    /// Níveis dos encantamentos legados 0..24; zero indica ausência.
+    pub enchantments: [u8; 25],
     /// ID legado.
     pub id: u16,
     /// Quantidade; air exige zero.
@@ -45,13 +55,18 @@ impl ItemSnapshot {
         if self.id == 0 {
             self == Self::default()
         } else {
-            self.id <= 511 && (1..=64).contains(&self.count)
+            self.id <= 511
+                && (1..=64).contains(&self.count)
+                && self.enchantments.iter().all(|level| *level <= 5)
         }
     }
-    fn write(self, bytes: &mut Vec<u8>) {
+    fn write(self, bytes: &mut Vec<u8>, extended: bool) {
         bytes.extend(self.id.to_le_bytes());
         bytes.push(self.count);
         bytes.extend(self.data.to_le_bytes());
+        if extended {
+            bytes.extend(self.enchantments);
+        }
     }
 }
 /// Uma diferença confirmável de slot; modificar o snapshot guest não altera o engine.
@@ -73,9 +88,15 @@ pub(super) fn payload(
     if changes.is_empty() || changes.len() > MAX_INVENTORY_CHANGES {
         return Err(GameplayEventError);
     }
+    let extended = changes
+        .iter()
+        .any(|c| c.before.enchantments != [0; 25] || c.after.enchantments != [0; 25]);
     let mut seen = [[false; 54]; 3];
     let mut bytes = Vec::with_capacity(2 + changes.len() * 12);
-    bytes.extend([action as u8, changes.len() as u8]);
+    bytes.extend([
+        action as u8,
+        changes.len() as u8 | if extended { 128 } else { 0 },
+    ]);
     for change in changes {
         let limit = match change.area {
             InventoryArea::Backpack => 36,
@@ -91,8 +112,8 @@ pub(super) fn payload(
             return Err(GameplayEventError);
         }
         bytes.extend([change.area as u8, change.slot]);
-        change.before.write(&mut bytes);
-        change.after.write(&mut bytes);
+        change.before.write(&mut bytes, extended);
+        change.after.write(&mut bytes, extended);
     }
     Ok(bytes)
 }
@@ -106,6 +127,7 @@ mod tests {
             slot: 53,
             before: ItemSnapshot::default(),
             after: ItemSnapshot {
+                enchantments: [0; 25],
                 id: 264,
                 count: 1,
                 data: 0,
@@ -130,11 +152,13 @@ mod tests {
             area: InventoryArea::Backpack,
             slot: 2,
             before: ItemSnapshot {
+                enchantments: [0; 25],
                 id: 17,
                 count: 1,
                 data: 0,
             },
             after: ItemSnapshot {
+                enchantments: [0; 25],
                 id: 5,
                 count: 4,
                 data: 0,
@@ -169,6 +193,7 @@ mod tests {
                 InventoryAction::Crafting,
                 &[InventoryChange {
                     after: ItemSnapshot {
+                        enchantments: [0; 25],
                         id: 0,
                         count: 1,
                         data: 0

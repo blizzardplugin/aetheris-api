@@ -116,6 +116,7 @@ mod tests {
         put_item(
             &mut event,
             ItemStack {
+                enchantments: [0; 25],
                 id: 17,
                 count: 1,
                 data: 0,
@@ -125,6 +126,7 @@ mod tests {
         put_item(
             &mut event,
             ItemStack {
+                enchantments: [0; 25],
                 id: 5,
                 count: 4,
                 data: 0,
@@ -151,11 +153,13 @@ mod tests {
             width: 0,
             height: 0,
             input: vec![ItemStack {
+                enchantments: [0; 25],
                 id: 17,
                 count: 1,
                 data: 0,
             }],
             output: ItemStack {
+                enchantments: [0; 25],
                 id: 5,
                 count: 4,
                 data: 0,

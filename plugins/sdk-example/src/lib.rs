@@ -37,7 +37,7 @@ pub extern "C" fn on_command(_: i32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn on_event(kind: i32, handle: i64) -> i32 {
     if kind == EventKind::InventoryTransaction as i32 {
-        let mut buffer = [0; 256];
+        let mut buffer = [0; 1024];
         let Ok(bytes) = Event::read(&mut buffer) else {
             return 1;
         };
@@ -59,7 +59,11 @@ pub extern "C" fn on_event(kind: i32, handle: i64) -> i32 {
                         InventoryAction::Bucket => true,
                         InventoryAction::Transfer
                         | InventoryAction::Block
-                        | InventoryAction::Consume => false,
+                        | InventoryAction::Consume
+                        | InventoryAction::Combat
+                        | InventoryAction::Drop
+                        | InventoryAction::Pickup
+                        | InventoryAction::Projectile => false,
                     }),
         );
     }

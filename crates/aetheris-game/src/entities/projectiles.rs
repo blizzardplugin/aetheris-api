@@ -1,0 +1,429 @@
+//! Projéteis são percorridos em segmentos finitos; não existe hit concedido pelo cliente.
+use super::*;
+impl Game {
+    pub(crate) fn start_projectile(&mut self, id: ConnectionId) -> bool {
+        let held = self.players[&id].held_item();
+        if !matches!(held.id, 261 | 332 | 344 | 438) {
+            return false;
+        }
+        if self.players[&id].using_item.is_none() {
+            self.players
+                .get_mut(&id)
+                .expect("jogador existe")
+                .using_item = Some((held, self.now));
+        }
+        if held.id != 261 {
+            self.release_projectile(id);
+        }
+        true
+    }
+    pub(crate) fn release_projectile(&mut self, id: ConnectionId) {
+        let p = self.players.get_mut(&id).expect("jogador existe");
+        let Some((held, since)) = p.using_item.take() else {
+            return;
+        };
+        if p.held_item() != held
+            || p.phase != Phase::Spawned
+            || p.vitals.health == 0
+            || self.dynamics.entities.len() >= MAX_ENTITIES
+            || self
+                .dynamics
+                .entities
+                .values()
+                .filter(|e| matches!(e.kind, 80..=82 | 86))
+                .count()
+                >= 64
+        {
+            self.resync_inventory(id);
+            return;
+        }
+        let p = &self.players[&id];
+        let mut next = p.inventory;
+        let slot = p.hotbar[p.selected];
+        let (kind, speed) = if held.id == 261 {
+            let charge = self.now.saturating_duration_since(since).as_secs_f32();
+            let power = ((charge * charge + 2.0 * charge) / 3.0).min(1.0);
+            if power < 0.1 {
+                return;
+            }
+            if p.survival {
+                let Some(ammo) = next.iter().position(|i| i.id == 262 && i.data == 0) else {
+                    self.resync_inventory(id);
+                    return;
+                };
+                if held.enchantments[22] == 0 {
+                    next[ammo].count -= 1;
+                }
+                if next[ammo].count == 0 {
+                    next[ammo] = ItemStack::default();
+                }
+                if let Some(slot) = slot {
+                    crate::survival::combat::wear(&mut next[slot as usize], 1);
+                }
+            }
+            (80, 3.0 * power)
+        } else {
+            if p.survival
+                && let Some(slot) = slot
+            {
+                next[slot as usize].count -= 1;
+                if next[slot as usize].count == 0 {
+                    next[slot as usize] = ItemStack::default();
+                }
+            }
+            (
+                match held.id {
+                    332 => 81,
+                    344 => 82,
+                    438 => 86,
+                    _ => return,
+                },
+                if held.id == 438 { 0.5 } else { 1.5 },
+            )
+        };
+        let yaw = p.rotation[0].to_radians();
+        let pitch = p.rotation[2].to_radians();
+        let motion = [
+            -yaw.sin() * pitch.cos() * speed,
+            -pitch.sin() * speed,
+            yaw.cos() * pitch.cos() * speed,
+        ];
+        let at = [p.position.x, p.position.y + EYE_HEIGHT - 0.1, p.position.z];
+        let item = if kind == 80 {
+            ItemStack {
+                enchantments: [0; 25],
+                id: 262,
+                count: 1,
+                data: 0,
+            }
+        } else {
+            ItemStack { count: 1, ..held }
+        };
+        if !self.authorize_inventory(
+            id,
+            InventoryAction::Projectile,
+            &transactions::differences(&self.players[&id].inventory, &next),
+        ) {
+            self.resync_inventory(id);
+            return;
+        }
+        if let Some(entity) = self.new_entity(kind, at, motion, item, id.0) {
+            self.players.get_mut(&id).expect("jogador existe").inventory = next;
+            let e = self
+                .dynamics
+                .entities
+                .get_mut(&entity)
+                .expect("projétil criado");
+            e.health = if kind == 80 {
+                ((speed * 2.0).ceil() as u8).saturating_add(held.enchantments[19] * 2)
+            } else {
+                0
+            };
+            e.flags = u8::from(!self.players[&id].survival || held.enchantments[22] > 0);
+            if held.enchantments[21] > 0 {
+                e.fire_ticks = 100;
+            }
+            self.checkpoint_inventory(id);
+        }
+        self.resync_inventory(id);
+    }
+    pub(crate) fn step_projectile(&mut self, e: &mut StoredEntity) -> bool {
+        if e.age > 1200 {
+            return false;
+        }
+        let steps = (e.motion.iter().map(|v| v * v).sum::<f32>().sqrt() / 0.1)
+            .ceil()
+            .max(1.0) as usize;
+        for _ in 0..steps {
+            let point = std::array::from_fn(|i| e.position[i] + e.motion[i] / steps as f32);
+            if point[1] < 0.0 || point[1] > 127.0 {
+                return false;
+            }
+            if !self.entity_free(point, 0.1, 0.1) {
+                if e.kind == 80 && e.flags & 1 == 0 {
+                    let _ = self.spawn_item(
+                        ItemStack {
+                            enchantments: [0; 25],
+                            id: 262,
+                            count: 1,
+                            data: 0,
+                        },
+                        position(e.position),
+                    );
+                }
+                if e.kind == 86 {
+                    self.splash_potion(e);
+                }
+                if e.kind == 82 && (e.id ^ u64::from(e.age)).is_multiple_of(8) {
+                    let _ = self.spawn_mob(10, position(e.position));
+                }
+                return false;
+            }
+            e.position = point;
+            let target = self
+                .players
+                .iter()
+                .find(|(id, p)| {
+                    p.phase == Phase::Spawned
+                        && p.survival
+                        && p.vitals.health > 0
+                        && (id.0 != e.owner || e.age > 5)
+                        && (point[0] - p.position.x).abs() < 0.4
+                        && (point[2] - p.position.z).abs() < 0.4
+                        && (p.position.y..=p.position.y + 1.8).contains(&point[1])
+                })
+                .map(|(id, _)| *id);
+            if let Some(target) = target {
+                if e.kind == 86 {
+                    self.splash_potion(e);
+                } else if e.kind == 80 {
+                    self.projectile_damage_player(
+                        target,
+                        e.health.max(1),
+                        e.owner,
+                        e.owner_key,
+                        e.position,
+                    );
+                }
+                return false;
+            }
+            let target = self
+                .dynamics
+                .entities
+                .values()
+                .find(|target| {
+                    target.id != e.id
+                        && target.id != e.owner
+                        && mobs::definition(target.kind).is_some_and(|d| {
+                            (point[0] - target.position[0]).abs() < d.width / 2.0 + 0.1
+                                && (point[2] - target.position[2]).abs() < d.width / 2.0 + 0.1
+                                && (target.position[1]..=target.position[1] + d.height)
+                                    .contains(&point[1])
+                        })
+                })
+                .map(|target| target.id);
+            if let Some(target) = target {
+                if e.kind == 86 {
+                    self.splash_potion(e);
+                } else {
+                    let damage = if e.kind == 80 { e.health.max(1) } else { 0 };
+                    let mut event = EntityDamageEvent {
+                        entity: target,
+                        amount: damage,
+                        cause: DamageCause::Projectile { attacker: e.owner },
+                        cancelled: false,
+                    };
+                    let report = self.events.damage.dispatch(&mut event);
+                    event.cancelled |= !report.failures.is_empty();
+                    self.report(report);
+                    if !event.cancelled
+                        && let Some(mob) = self.dynamics.entities.get_mut(&target)
+                    {
+                        mob.health = mob.health.saturating_sub(event.amount);
+                        mob.hurt_ticks = 10;
+                        if e.fire_ticks > 0 {
+                            mob.fire_ticks = 100;
+                        }
+                        self.dynamics.dirty = true;
+                        self.entity_packet(target, game::entity_event(target, 2));
+                    }
+                }
+                return false;
+            }
+        }
+        for v in &mut e.motion {
+            *v *= 0.99;
+        }
+        e.motion[1] = (e.motion[1] - if e.kind == 80 { 0.05 } else { 0.03 }).max(-3.0);
+        true
+    }
+    fn splash_potion(&mut self, e: &StoredEntity) {
+        let Some((effect, ticks, amp)) = crate::effects::potion(e.item.data) else {
+            return;
+        };
+        let targets: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| p.phase == Phase::Spawned && p.vitals.health > 0)
+            .map(|(id, p)| (*id, distance(coordinates(p.position), e.position)))
+            .filter(|(_, d)| *d < 4.0)
+            .collect();
+        for (id, d) in targets {
+            if matches!(effect, 7 | 19 | 18 | 2)
+                && e.owner != 0
+                && e.owner < (1 << 63)
+                && (e.owner_key.is_none()
+                    || self
+                        .players
+                        .get(&ConnectionId(e.owner))
+                        .and_then(|p| p.identity.as_ref())
+                        .map(inventory::key)
+                        != e.owner_key
+                    || (id.0 != e.owner && !self.config.gameplay.pvp))
+            {
+                continue;
+            }
+            let duration = ((ticks as f32) * (1.0 - d / 4.0)).round().max(1.0) as u32;
+            self.apply_effect(id, effect, duration, amp);
+        }
+        let mobs: Vec<_> = self
+            .dynamics
+            .entities
+            .values()
+            .filter(|mob| {
+                mobs::definition(mob.kind).is_some() && distance(mob.position, e.position) < 4.0
+            })
+            .map(|mob| (mob.id, distance(mob.position, e.position)))
+            .collect();
+        for (id, d) in mobs {
+            self.apply_mob_effect(
+                id,
+                effect,
+                ((ticks as f32) * (1.0 - d / 4.0)).max(1.0) as u32,
+                amp,
+            );
+        }
+        self.broadcast(game::level_event(
+            2002,
+            position(e.position),
+            i32::from(e.item.data),
+        ));
+    }
+    pub(crate) fn projectile_damage_player(
+        &mut self,
+        target: ConnectionId,
+        raw: u8,
+        owner: u64,
+        owner_key: Option<aetheris_storage::InventoryKey>,
+        from: [f32; 3],
+    ) {
+        if owner != 0
+            && owner < (1 << 63)
+            && (!self.config.gameplay.pvp
+                || owner_key.is_none()
+                || self
+                    .players
+                    .get(&ConnectionId(owner))
+                    .and_then(|p| p.identity.as_ref())
+                    .map(inventory::key)
+                    != owner_key)
+        {
+            return;
+        }
+        let mut armor = self.players[&target].armor;
+        let reduced = raw;
+        for item in &mut armor {
+            crate::survival::combat::wear(item, u16::from((raw / 4).max(1)));
+        }
+        let changes: Vec<_> = self.players[&target]
+            .armor
+            .iter()
+            .zip(armor)
+            .enumerate()
+            .filter(|(_, (a, b))| **a != *b)
+            .map(|(slot, (a, b))| aetheris_plugin_api::InventoryChange {
+                area: aetheris_plugin_api::InventoryArea::Armor,
+                slot: slot as u8,
+                before: transactions::item(*a),
+                after: transactions::item(b),
+            })
+            .collect();
+        let Some(amount) =
+            self.prepare_damage(target, reduced, DamageCause::Projectile { attacker: owner })
+        else {
+            return;
+        };
+        if !self.authorize_inventory(target, InventoryAction::Combat, &changes) {
+            return;
+        }
+        self.players.get_mut(&target).expect("jogador existe").armor = armor;
+        self.commit_damage(target, amount);
+        self.knockback_player(target, from, 0.4);
+        self.send_checked(target, game::armor_equipment(0, &armor));
+        self.broadcast_others(target, game::armor_equipment(target.0, &armor));
+    }
+    pub(crate) fn knockback_player(&mut self, id: ConnectionId, from: [f32; 3], strength: f32) {
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        if !p.survival || p.vitals.health == 0 {
+            return;
+        }
+        let dx = p.position.x - from[0];
+        let dz = p.position.z - from[2];
+        let length = dx.hypot(dz).max(0.01);
+        p.impulse = [dx / length * strength, 0.3, dz / length * strength];
+        p.jump_base = p.position.y;
+        let motion = p.impulse;
+        self.send_checked(id, game::entity_motion(0, motion));
+        self.broadcast_others(id, game::entity_motion(id.0, motion));
+    }
+    pub(crate) fn tick_impulses(&mut self) {
+        let ids: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| {
+                p.phase == Phase::Spawned
+                    && p.vitals.health > 0
+                    && p.impulse.iter().any(|v| v.abs() > 0.01)
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            let from = self.players[&id].position;
+            let mut at = from;
+            let mut impulse = self.players[&id].impulse;
+            for (axis, component) in impulse.iter_mut().enumerate() {
+                let mut to = at;
+                match axis {
+                    0 => to.x += *component,
+                    1 => to.y += *component,
+                    _ => to.z += *component,
+                };
+                if self.collision_free(to) {
+                    at = to;
+                } else {
+                    *component = 0.0;
+                }
+            }
+            let p = self.players.get_mut(&id).expect("jogador existe");
+            p.position = at;
+            p.impulse = [
+                impulse[0] * 0.6,
+                (impulse[1] - 0.08) * 0.98,
+                impulse[2] * 0.6,
+            ];
+            if (at.y - from.y).abs() < 0.001 {
+                p.impulse[1] = 0.0;
+            }
+            let packet = game::movement(Movement {
+                entity: 0,
+                position: Position {
+                    y: at.y + EYE_HEIGHT,
+                    ..at
+                },
+                yaw: p.rotation[0],
+                body_yaw: p.rotation[0],
+                pitch: p.rotation[2],
+                mode: 1,
+                on_ground: false,
+            });
+            self.send_checked(id, packet);
+            self.broadcast_others(
+                id,
+                game::movement(Movement {
+                    entity: id.0,
+                    position: Position {
+                        y: at.y + EYE_HEIGHT,
+                        ..at
+                    },
+                    yaw: 0.0,
+                    body_yaw: 0.0,
+                    pitch: 0.0,
+                    mode: 0,
+                    on_ground: false,
+                }),
+            );
+        }
+    }
+}

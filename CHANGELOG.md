@@ -32,3 +32,10 @@ Entrada original confirmada pelo operador: coloca e quebra blocos no iPhone/Wind
 Modo explícito legacy_local para certificado local expirado observado no iPhone: apenas um certificado, assinatura e vínculo da skin obrigatórios, nbf/intervalo preservados, skin com tempos ainda validada e autoridade sempre SelfSigned. Trusted/self_signed/default inalterados, sem fallback. Aviso de startup PT-BR/en-US e documentação de replay/nomes autodeclarados. Testes com os mesmos bytes de login expirado em novas conexões e após restart; reteste da política no iPhone ainda pendente.
 
 Correções de gameplay: crédito monotônico horizontal/vertical para input agrupado e voo, tolerância de contato AABB, percurso por segmentos/eixos, ack sem ciclo e espaçamento de correções; colocação com AABB simétrica e restauração após recusa. StartBreak não duplica gasto da cota. Bloco/partículas compartilham batch e só alcançam observadores do chunk. NACK tem duas recuperações rápidas espaçadas; loop UDP usa seleção justa. Novas métricas de correções/limite de taxa, cliente sintético com NACK/ordenação e ensaio comparativo de perda. Próxima etapa: gerador opcional terrain-v1 por seed, spawn na superfície e persistência/identidade preservadas, sem vanilla completo.
+
+## Continuação local não publicada — 15/10/2026
+
+- Entidades físicas persistentes, mobs/XP/efeitos/projéteis e combate autoritativo básico.
+- Funis, dropper/dispenser, alquimia, bigorna e encantamento com custos/conservação reais e 141 receitas.
+- Journal conjunto ampliado, leitura de formatos anteriores e eventos WASM de automação sem jogador fictício.
+- SDK e exemplo externo de survival; limites de IA, interfaces vanilla e aceitação no iPhone em docs/gameplay/SURVIVAL_SYSTEMS.md.

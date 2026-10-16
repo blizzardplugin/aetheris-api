@@ -1,0 +1,58 @@
+//! Transações de recipientes sem ator jogador: automação usa on_event com actor=0.
+use super::*;
+/// Diferença em um slot de recipiente do mundo.
+#[derive(Clone, Copy, Debug)]
+pub struct WorldInventoryChange {
+    /// Posição global do recipiente.
+    pub position: [i32; 3],
+    /// Slot autoritativo, menor que 54.
+    pub slot: u8,
+    /// Estado anterior.
+    pub before: ItemSnapshot,
+    /// Estado proposto.
+    pub after: ItemSnapshot,
+}
+pub(crate) fn world_inventory_payload(
+    changes: &[WorldInventoryChange],
+) -> Result<Vec<u8>, GameplayEventError> {
+    if changes.is_empty() || changes.len() > 16 {
+        return Err(GameplayEventError);
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let extended = changes
+        .iter()
+        .any(|c| c.before.enchantments != [0; 25] || c.after.enchantments != [0; 25]);
+    let mut out = vec![changes.len() as u8 | if extended { 128 } else { 0 }];
+    for c in changes {
+        if !(1..128).contains(&c.position[1])
+            || c.slot >= 54
+            || c.before == c.after
+            || !seen.insert((c.position, c.slot))
+        {
+            return Err(GameplayEventError);
+        }
+        for p in c.position {
+            out.extend(p.to_le_bytes());
+        }
+        out.push(c.slot);
+        for i in [c.before, c.after] {
+            if (i.id == 0 && i != ItemSnapshot::default())
+                || i.enchantments.iter().any(|level| *level > 5)
+                || i.id > 511
+                || (i.id != 0 && !(1..=64).contains(&i.count))
+            {
+                return Err(GameplayEventError);
+            }
+            out.extend(i.id.to_le_bytes());
+            out.push(i.count);
+            out.extend(i.data.to_le_bytes());
+            if extended {
+                out.extend(i.enchantments);
+            }
+        }
+    }
+    if out.len() > 1024 {
+        return Err(GameplayEventError);
+    }
+    Ok(out)
+}

@@ -49,7 +49,7 @@ pub trait Event {
     }
 }
 
-/// Causas ambientais já simuladas pelo servidor.
+/// Causas ambientais e ataques melee já simulados pelo servidor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DamageCause {
     /// Queda confirmada contra colisores residentes.
@@ -58,6 +58,28 @@ pub enum DamageCause {
     Starvation,
     /// Cabeça submersa após esgotar o oxigênio.
     Drowning,
+    /// Efeito de veneno, wither ou dano instantâneo.
+    Effect {
+        /// ID histórico do efeito.
+        effect: u8,
+    },
+    /// Ataque por mob persistente.
+    MobAttack {
+        /// EID do mob.
+        attacker: u64,
+    },
+    /// Impacto de projétil validado pelo servidor.
+    Projectile {
+        /// EID do lançador, zero para ambiente.
+        attacker: u64,
+    },
+    /// Contato com fogo ou lava.
+    Fire,
+    /// Ataque melee validado; o handle identifica o agressor na conexão corrente.
+    PlayerAttack {
+        /// Handle da conexão do agressor, nunca uma referência de memória.
+        attacker: u64,
+    },
 }
 /// Dano antes de alterar saúde; falha de listener impede o dano.
 #[derive(Debug)]
@@ -333,5 +355,19 @@ mod tests {
         assert_eq!(result.failures.len(), 1);
         bus.remove_owner(PluginId(2));
         assert_eq!(bus.dispatch(&mut event).executed, 1);
+    }
+}
+
+/// Lote de automação antes de alterar qualquer recipiente; falhas impedem o lote inteiro.
+#[derive(Debug)]
+pub struct WorldInventoryEvent {
+    /// Diferenças imutáveis de slots.
+    pub changes: Vec<aetheris_plugin_api::WorldInventoryChange>,
+    /// Cancelamento monotônico.
+    pub cancelled: bool,
+}
+impl Event for WorldInventoryEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
     }
 }

@@ -95,6 +95,10 @@ pub fn collides(block: Block, min: [f32; 3], max: [f32; 3]) -> bool {
         171 => intersects([0.0; 3], [1.0, 1.0 / 16.0, 1.0]),
         60 | 198 => intersects([0.0; 3], [1.0, 15.0 / 16.0, 1.0]),
         88 => intersects([0.0; 3], [1.0, 0.875, 1.0]),
+        // Contrato histórico consultado: pés no y local 0, tampa em 0.9475.
+        // Baús simples e metades de pares compartilham a forma; não são cubos cheios.
+        116 => intersects([0.0; 3], [1.0, 0.75, 1.0]),
+        54 => intersects([0.0625, 0.0, 0.0625], [0.9375, 0.9475, 0.9375]),
         81 => intersects([0.0625, 0.0, 0.0625], [0.9375, 1.0, 0.9375]),
         _ => intersects([0.0; 3], [1.0; 3]),
     }
@@ -135,3 +139,7 @@ mod tests {
         assert!(simple_placement(44));
     }
 }
+
+#[cfg(test)]
+#[path = "blocks/tests_chest.rs"]
+mod tests_chest;

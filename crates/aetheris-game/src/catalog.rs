@@ -39,6 +39,9 @@ pub(crate) fn max_stack(id: u16) -> u8 {
 /// Durabilidade nominal dos equipamentos legados implementados, exclusiva do limite de quebra.
 pub(crate) fn durability(id: u16) -> Option<u16> {
     Some(match id {
+        259 => 65,
+        261 => 385,
+        359 => 239,
         268..=271 | 290 => 60,
         272..=275 | 291 => 132,
         256..=258 | 267 | 292 => 251,
@@ -67,6 +70,13 @@ pub(crate) fn allowed(item: ItemStack) -> bool {
     if item.id == 0 {
         return item == ItemStack::default();
     }
+    if item.enchantments.iter().any(|level| *level > 5)
+        || (item.enchantments != [0; 25]
+            && durability(item.id).is_none()
+            && !matches!(item.id, 261 | 346 | 359 | 403))
+    {
+        return false;
+    }
     if let Some(limit) = durability(item.id) {
         return item.count == 1 && item.data < limit;
     }
@@ -83,6 +93,7 @@ pub(crate) fn creative() -> Vec<ItemStack> {
         for data in 0..64 {
             if mask & (1u64 << data) != 0 {
                 items.push(ItemStack {
+                    enchantments: [0; 25],
                     id,
                     data,
                     count: max_stack(id),
@@ -94,6 +105,16 @@ pub(crate) fn creative() -> Vec<ItemStack> {
 }
 /// Só blocos de oito bits passam ao mundo; itens não podem sofrer truncamento de ID.
 pub(crate) fn block(item: ItemStack) -> Option<aetheris_world::Block> {
+    if allowed(item)
+        && item.data == 0
+        && let Some(id) = match item.id {
+            379 => Some(117),
+            410 => Some(154),
+            _ => None,
+        }
+    {
+        return Some(aetheris_world::Block { id, data: 0 });
+    }
     if !allowed(item) || item.id == 0 || item.id > 255 || item.data > 15 {
         return None;
     }
@@ -111,7 +132,7 @@ mod tests {
     #[test]
     fn historical_catalog_variants_are_unique_bounded_and_serializable() {
         let items = creative();
-        assert_eq!(items.len(), 573);
+        assert_eq!(items.len(), 577);
         assert!(items.iter().all(|&item| allowed(item)));
         assert!(
             items
@@ -133,6 +154,7 @@ mod tests {
         assert_eq!(max_stack(325), 1);
         assert!(
             block(ItemStack {
+                enchantments: [0; 25],
                 id: 264,
                 count: 64,
                 data: 0
@@ -140,26 +162,31 @@ mod tests {
             .is_none()
         );
         assert!(allowed(ItemStack {
+            enchantments: [0; 25],
             id: 264,
             count: 64,
             data: 0
         }));
         assert!(!allowed(ItemStack {
+            enchantments: [0; 25],
             id: 276,
             count: 64,
             data: 0
         }));
         assert!(!allowed(ItemStack {
+            enchantments: [0; 25],
             id: 510,
             count: 1,
             data: 0
         }));
         assert!(!allowed(ItemStack {
+            enchantments: [0; 25],
             id: 35,
             count: 1,
             data: 16
         }));
         assert!(!allowed(ItemStack {
+            enchantments: [0; 25],
             id: 1,
             count: 1,
             data: u16::MAX

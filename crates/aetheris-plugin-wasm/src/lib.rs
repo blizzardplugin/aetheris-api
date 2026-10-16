@@ -78,7 +78,7 @@ fn text(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Option<String
 }
 
 fn write_snapshot(c: &mut Caller<'_, HostState>, ptr: i32, capacity: i32, bytes: &[u8]) -> i32 {
-    if ptr < 0 || !(0..=256).contains(&capacity) || bytes.len() > capacity as usize {
+    if ptr < 0 || !(0..=1024).contains(&capacity) || bytes.len() > capacity as usize {
         return -1;
     }
     let Some(memory) = c.get_export("memory").and_then(|e| e.into_memory()) else {
@@ -220,7 +220,7 @@ impl Plugin {
                     "aetheris",
                     "event_read",
                     |mut c: Caller<'_, HostState>, ptr: i32, capacity: i32| -> i32 {
-                        if ptr < 0 || !(0..=256).contains(&capacity) {
+                        if ptr < 0 || !(0..=1024).contains(&capacity) {
                             return -1;
                         }
                         let Some(memory) = c.get_export("memory").and_then(|e| e.into_memory())
@@ -486,7 +486,7 @@ impl Plugin {
     fn gameplay(
         &mut self,
         kind: GameplayEventKind,
-        player: PlayerHandle,
+        player: Option<PlayerHandle>,
         payload: &[u8],
         snapshot: Option<&EngineSnapshot>,
         cancelled: bool,
@@ -503,7 +503,10 @@ impl Plugin {
             .map_err(runtime)
             .and_then(|callback| {
                 callback
-                    .call(&mut self.store, (kind as i32, player.get() as i64))
+                    .call(
+                        &mut self.store,
+                        (kind as i32, player.map_or(0, |p| p.get()) as i64),
+                    )
                     .map_err(runtime)
             })
             .and_then(|decision| match decision {
@@ -653,7 +656,7 @@ impl PluginManager {
         already_cancelled: bool,
     ) -> EventDispatch {
         if snapshot.is_some_and(|s| {
-            s.player.handle != event.player()
+            Some(s.player.handle) != event.player()
                 || s.blocks.len() > 32
                 || s.player.name.len() > 64
                 || s.player.name.chars().any(char::is_control)
@@ -891,7 +894,7 @@ mod tests {
         assert!(manager.install(metadata, wasm.as_bytes()).is_err());
         manager.install(manifest(), wasm.as_bytes()).unwrap();
         assert!(manager.dispatch_gameplay(&chat(), false).errors.is_empty());
-        let invalid = event_module(7, 0, "i32.const 0");
+        let invalid = event_module(8, 0, "i32.const 0");
         assert!(manager.install(manifest(), invalid.as_bytes()).is_err());
         let priority = event_module(1, 1001, "i32.const 0");
         assert!(manager.install(manifest(), priority.as_bytes()).is_err());
@@ -941,11 +944,13 @@ mod tests {
             area: InventoryArea::Backpack,
             slot: 0,
             before: ItemSnapshot {
+                enchantments: [0; 25],
                 id: 1,
                 count: 64,
                 data: 0,
             },
             after: ItemSnapshot {
+                enchantments: [0; 25],
                 id: 264,
                 count: 23,
                 data: 0,

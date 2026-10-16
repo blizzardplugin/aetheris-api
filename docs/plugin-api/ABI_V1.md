@@ -9,7 +9,7 @@ Contrato experimental versionado, sem WASI, rede ou filesystem. Manifestos desco
 | subscribe_tick | `() -> i32` | capacidade events; retorno 0 ou -1 |
 | subscribe_event | `(i32 kind, i32 priority) -> i32` | capacidade events; prioridade -1000..1000; uma assinatura por kind; 0 ou -1 |
 | event_len | `() -> i32` | bytes do snapshot corrente; -1 fora de on_event |
-| event_read | `(i32 ptr, i32 capacity) -> i32` | copia snapshot inteiro para a memória do módulo; capacity 0..256; bytes copiados ou -1 |
+| event_read | `(i32 ptr, i32 capacity) -> i32` | copia snapshot inteiro para a memória do módulo; capacity 0..1024; bytes copiados ou -1 |
 | event_cancelled | `() -> i32` | 0/1 durante on_event; -1 fora dele |
 
 Imports que exigem capacidade não são vinculados quando ela está ausente; tentativa de importá-los impede a instalação. Registros são aceitos apenas durante inicialização, antes de fechar `on_enable`.
@@ -25,9 +25,10 @@ Os hooks `on_load`, `on_enable`, `on_disable`, `on_unload`, `on_error` são expo
 | 3 | BlockPlaceEvent | x/y/z como três i32 little-endian, seguido de ID u8 legado, 13 bytes |
 | 4 | PlayerMoveEvent | Posição candidata dos pés x/y/z como três f32 little-endian finitos, 12 bytes |
 | 5 | PlayerCommandEvent | Nome sem barra/argumentos, 1..32 bytes ASCII minúsculos ou `_` |
-| 6 | InventoryTransactionEvent | Origem u8, contagem u8 e até 16 diferenças de 12 bytes; máximo 194 bytes |
+| 6 | InventoryTransactionEvent | Origem u8, contagem sinalizada u8; até 16 diferenças (12 ou 62 bytes), máximo 994 bytes |
+| 7 | WorldTransaction | Ator zero; contagem sinalizada u8, coordenadas xyz e diferenças (23 ou 73 bytes), máximo 1024 bytes |
 
-A extensão de inventário é aditiva no ABI v1: kinds 1..5 e suas codificações permanecem iguais. Kind 6 usa origem 1=proposta criativa, 2=crafting, 3=balde, 4=transferência conservativa, 5=mineração/colocação, 6=consumo de alimento. Cada diferença contém área u8 (0 mochila/1 armadura/2 recipiente aberto), slot u8 e dois itens de cinco bytes: ID u16 LE, quantidade u8, metadata u16 LE. Slots são reais, 0..35/0..3/0..53; não são índices de janela/hotbar de rede. Air é integralmente zero. Slots repetidos, lote vazio, mais de 16 diferenças, valores estruturais inválidos ou estados iguais são rejeitados antes de executar guest. Não há NBT, pointers ou snapshot do inventário inteiro.
+A extensão de inventário é aditiva no ABI v1: kinds 1..5 e suas codificações permanecem iguais. Kind 6 usa origem 1=proposta criativa, 2=crafting, 3=balde, 4=transferência conservativa, 5=mineração/colocação, 6=consumo de alimento, 7=desgaste de arma/armadura em combate. Cada diferença contém área u8 (0 mochila/1 armadura/2 recipiente aberto), slot u8 e dois itens de cinco bytes: ID u16 LE, quantidade u8, metadata u16 LE. Slots são reais, 0..35/0..3/0..53; não são índices de janela/hotbar de rede. Air é integralmente zero. Slots repetidos, lote vazio, mais de 16 diferenças, valores estruturais inválidos ou estados iguais são rejeitados antes de executar guest. Não há NBT, pointers ou snapshot do inventário inteiro.
 
 O engine primeiro verifica catálogo/receita/materiais/espaço, deriva as diferenças e consulta listeners nativos e WASM. Retorno de cancelamento, erro nativo ou trap impedem o commit inteiro. Propostas idênticas ao estado atual, espelhos de hotbar/armadura e alterações de seleção não despacham transação. Coleta de água consulta o inventário antes de remover a fonte: cancelamento mantém fonte e balde. Despejar em criativo mantém o item e passa somente pelo BlockPlaceEvent. Fluxo automático continua sem evento de jogador.
 
@@ -39,7 +40,7 @@ Snapshots de blocos exigem y em 1..127; colocação não recebe ID zero. São de
 
 `player` contém os bits de um **PlayerHandle**, derivado de ConnectionId não-zero e nunca reutilizado nesta execução. O valor pode usar o bit de sinal de i64: não o interprete como número positivo, índice ou ponteiro. O callback recebe somente o jogador associado à decisão corrente. Guardar esse número não concede acesso posterior ao jogador; nenhum import resolve handles arbitrários. Não há handles de Player/World mutáveis, referências Rust ou raw pointers.
 
-Ponteiros `ptr` referem-se exclusivamente à memória linear exportada como `memory`. Faixas inválidas e capacidade insuficiente retornam -1 sem escrita parcial. `event_read` copia no máximo 256 bytes e só funciona durante o callback; o contexto é removido imediatamente após o retorno/trap, antes de `on_error`. Não há callback assíncrono ou efeito atrasado.
+Ponteiros `ptr` referem-se exclusivamente à memória linear exportada como `memory`. Faixas inválidas e capacidade insuficiente retornam -1 sem escrita parcial. `event_read` copia no máximo 1024 bytes e só funciona durante o callback; o contexto é removido imediatamente após o retorno/trap, antes de `on_error`. Não há callback assíncrono ou efeito atrasado.
 
 ## Ordem, limites e falhas
 
@@ -72,3 +73,17 @@ Overhead de eventos WASM sob carga: **NOT MEASURED**. As cotas tornam o trabalho
 Capacidades `players_read` e `world_read` habilitam imports independentes. `player_name(i64 handle,i32 ptr,i32 capacity)->i32` copia UTF-8; `player_position` tem mesma assinatura e copia 12 bytes f32 little-endian; `player_world(i64)->i64` retorna handle de mundo ou zero. `world_block(i64 world,i32 x,i32 y,i32 z)->i32` retorna ID | metadata<<8, ou -1. Demais erros de getters retornam -1.
 
 Só o jogador corrente pode ser consultado durante on_event. O contexto usa estado autoritativo anterior à decisão. A janela contém os pés e o bloco alvo de break/place ou abaixo dos pés em outros eventos; máximo estrutural 32 blocos. Ausência não gera/carrega chunks e não faz I/O no tick. Getters fora de contexto, outro handle, buffer insuficiente/inválido ou import sem capability são rejeitados. Não há setters nem acesso geral a entidades/inventário; kind 6 expõe somente diferenças da operação corrente. SDK executável e exemplo em sdk/rust e plugins/sdk-example.
+
+## Melee e consumo: continuação de e6fe55f
+
+InventoryAction::Combat=7 é aditivo e mantém os bytes de 1..6. Um ataque valida alcance/visibilidade/cooldown, consulta EntityDamageEvent nativo (DamageCause::PlayerAttack contém o handle do agressor) e consulta lotes de equipamento de ambos os participantes antes de mudar qualquer inventário/saúde. Cancelamento em qualquer participante preserva ambos; a interface é corrigida. Com dano aceito, os snapshots de ambos entram no journal conjunto existente. Isso não oferece um snapshot mutável multiparte ao guest. Trap cancela o ataque atual e segue a política existente de desativar o módulo.
+
+Guests antigos que recusam origem desconhecida podem cancelar combate com desgaste; recompile com o SDK atualizado ou trate a nova origem explicitamente. Eventos Damage/Death seguem nativos: não se anuncia callback WASM dedicado de dano. Sopas/beterraba/cenoura dourada/variantes de peixe usam Consume=6, incluindo diferenças da tigela devolvida antes do commit. Efeitos especiais e drops como entidades continuam pendentes.
+
+## Extensão de survival: tags e automação
+
+Ações novas do kind 6: Drop=8, Pickup=9, Projectile=10. Ações 1..7 e seu byte permanecem iguais. Contagem com bit 0x80 seleciona itens de 30 bytes: id u16 LE, count u8, data u16 LE e 25 níveis u8 de encantamentos. Sem esse bit, item continua com cinco bytes. Registro de inventário: área/slot (2 bytes), before/after (5 ou 30 cada). Não aceite comprimentos/tags fora dos limites.
+
+Kind 7 recebe `player=0` e não oferece snapshot/getters de jogador. Header: contagem 1..16, bit 0x80 para tags. Registro: xyz i32 LE (12 bytes), slot u8, before e after (5 ou 30 bytes). Total precisa caber em 1024 bytes, portanto no máximo 14 registros estendidos. A origem é uma automação de recipientes; retorno 1 veta o lote inteiro. Contexto removido depois do callback. `WorldTransaction::parse` no SDK valida tamanho, posições/slots únicos e itens. `plugins/survival-observer` usa o mesmo SDK e não é ativado por padrão.
+
+Mudança de fonte nativa: `GameplayEvent::player()` retorna Option; WorldTransaction não possui jogador. Parsers antigos devem recusar extensões desconhecidas e ser recompilados antes de proteger operações novas. Detalhes de gameplay e migração em [SURVIVAL_SYSTEMS.md](../gameplay/SURVIVAL_SYSTEMS.md).

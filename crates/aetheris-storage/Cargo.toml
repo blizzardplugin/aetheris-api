@@ -8,6 +8,7 @@ aetheris-world = { path = "../aetheris-world" }
 crc32fast.workspace = true
 thiserror.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 toml.workspace = true
 [dev-dependencies]
 tempfile.workspace = true

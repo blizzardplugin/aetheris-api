@@ -1,5 +1,19 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Continuação: animais e interface de encantamento — 15/10/2026 (PT-BR)
+
+**BASE:** `371f766` (`att4`), última atualização do GitHub consultada. A base foi integrada por fast-forward. O trabalho local anterior de baús foi preservado em stash e não reaplicado, conforme pedido do operador. Os módulos oficiais/comercial/PHP da versão publicada permanecem integrados.
+
+**IMPLEMENTADO:** criação de galinha/vaca/porco/ovelha/coguvaca/coelho, alimentos por espécie, atração, filhotes com colisão reduzida, crescimento e cooldowns persistentes, ordenha/ensopado e ovos físicos. Vetos nativos EntityInteract/EntityBreed e Animal=12 no pipeline/SDK de inventário. Limites/cancelamento não criam filhotes nem consomem recipientes parcialmente. Morte de filhote não exige espaço para loot/XP inexistentes, inclusive na cota máxima.
+
+**INTERFACE:** mesa de encantamento anuncia três ofertas no CraftingData histórico e aguarda proposta explícita de resultado. Conta até 15 estantes com folga, revalida item/janela/oferta, requisito de XP e custo de 1/2/3 níveis e lápis; recusa proposta forjada/antiga e não cobra repetição. Mantém os vetos nativos/WASM e o journal. Bigorna permanece automática e os inventários das estações ainda são compartilhados/persistentes por bloco.
+
+**VALIDAÇÃO NATIVA PASS:** `scripts/check.sh` completo, **315 testes Rust + 4 parsers SDK + 34 Python**, fmt/Clippy estrito/release/exemplos WASM e todos os smokes. Resultados executados e hashes em [animals-enchanting.json](validation/animals-enchanting.json). Testes da base: 301 Rust aprovados. Novas regressões incluem seis espécies, criação única, vetos/limites/parede/cache, crescimento/dimensões, recipientes, ovos, snapshots antigos/novos e ofertas/estantes/custo/repetição. O runner completo exercita login/UDP/restart, guest WASM e as mecânicas anteriores. A imagem Docker usa uma única camada de preparação/compilação, com contexto somente leitura e os caches anteriores, evitando copiar a toolchain em camadas intermediárias desnecessárias.
+
+**ESTADO REAL:** objetivo integral **PARTIAL**. Cliente iPhone para novos gestos/metadados/interfaces **NOT VERIFIED**; densidade/p95/p99 **NOT MEASURED**. Não declarar todas as espécies ou interfaces vanilla concluídas. Contrato, diferenças deliberadas e procedimento em [ANIMALS_ENCHANTING.md](gameplay/ANIMALS_ENCHANTING.md).
+
+**RETOMADA EXATA:** concluir inventário temporário por jogador e protocolo de preview/renomeação da bigorna; ampliar domesticação/comércio e comportamentos de espécies/bosses, agricultura/redstone/lava/iluminação e receitas/poderes restantes por contratos testáveis. Não substituir TOML, autenticação legacy_local ou volumes do operador. Preservar todos os geradores/goldens e o journal conjunto; snapshots novos exigem backup integral parado para rollback a leitores antigos.
+
 ## Integração dos módulos oficiais, comercial e PHP/PHAR — 16/10/2026
 
 **BASE E CONCILIAÇÃO:** integração em cópia isolada sobre `d4d1d37e6cc188b99ea660b0cfe98a55922fdb1a`, após publicação do survival. Foram resolvidos **13 conflitos textuais**, além das incompatibilidades semânticas de ações de inventário, mundos, snapshots, comandos e permissões. Os registros locais/sem publicação nas seções posteriores são históricos, substituídos por esta integração no escopo descrito. Os **277 arquivos protegidos do checkout original permanecem idênticos**; nenhuma alteração não publicada de outro ambiente pode ser avaliada. Publicação autorizada pelo operador, por avanço normal de main, sem force push.

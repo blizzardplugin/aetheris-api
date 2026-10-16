@@ -88,6 +88,10 @@ pub struct GameEvents {
     pub damage: EventManager<EntityDamageEvent>,
     /// Morte confirmada do jogador.
     pub death: EventManager<PlayerDeathEvent>,
+    /// Alimentação/ordenha antes do commit conjunto.
+    pub entity_interact: EventManager<EntityInteractEvent>,
+    /// Reprodução antes de alterar ambos os pais e criar o filhote.
+    pub entity_breed: EventManager<EntityBreedEvent>,
 }
 impl Default for GameEvents {
     fn default() -> Self {
@@ -103,6 +107,8 @@ impl Default for GameEvents {
             world_inventory: EventManager::new(1024, 64),
             damage: EventManager::new(1024, 64),
             death: EventManager::new(1024, 64),
+            entity_interact: EventManager::new(1024, 64),
+            entity_breed: EventManager::new(1024, 64),
         }
     }
 }
@@ -1188,6 +1194,9 @@ impl Game {
                 self.move_player(id, movement)
             }
             ClientPacket::Chat(text) if phase == Phase::Spawned => self.chat(id, text),
+            ClientPacket::Interact { action: 1, target } if phase == Phase::Spawned => {
+                self.interact_animal(id, target);
+            }
             ClientPacket::Interact { action: 2, target } if phase == Phase::Spawned => {
                 if target >= (1 << 63) {
                     self.attack_mob(id, target);

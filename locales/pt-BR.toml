@@ -37,4 +37,4 @@ craft_rejected = "Crafting recusado: confira a receita, os materiais, a bancada 
 water_deferred = "Atualizações de água adiadas por cota; recuperação incremental nos chunks residentes."
 
 anvil_rule = "Bigorna: deposite duas ferramentas ou ferramenta e material. O reparo consome níveis quando as entradas são confirmadas."
-enchant_rule = "Encantamento: item e lápis geram um encantamento básico e consomem um nível ao confirmar as entradas."
+enchant_rule = "Encantamento: deposite item e lápis-lazúli, depois escolha uma das três ofertas; confira o nível exigido."

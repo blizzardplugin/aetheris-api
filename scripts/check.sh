@@ -34,6 +34,7 @@ python3 scripts/inventory_events_smoke.py
 python3 scripts/containers_survival_smoke.py
 python3 scripts/survival_progress_smoke.py
 python3 scripts/survival_systems_smoke.py
+python3 scripts/animals_smoke.py
 python3 scripts/water_smoke.py
 python3 scripts/landscape_smoke.py
 python3 scripts/plugin_gameplay_smoke.py

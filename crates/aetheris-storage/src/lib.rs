@@ -9,7 +9,9 @@ pub use containers::{BlockContainer, ContainerKind, MAX_CONTAINERS};
 pub use inventory::{InventoryKey, InventorySnapshot, StoredItem, Vitals};
 pub use journal::DurableBatch;
 use serde::{Deserialize, Serialize};
-pub use simulation::{MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StoredEffect, StoredEntity};
+pub use simulation::{
+    AnimalState, MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StoredEffect, StoredEntity,
+};
 use std::{
     fs::{File, OpenOptions},
     io::{Read, Write},

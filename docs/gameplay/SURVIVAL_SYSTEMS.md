@@ -25,16 +25,16 @@ O tick calcula estados em memória. Codificação, escrita, fsync e recuperaçã
 | Frente | Comportamento implementado | Limite explícito |
 | --- | --- | --- |
 | Itens físicos | quebra, queda/arrasto/colisão, descarte, coleta, união de pilhas idênticas, inventário cheio, expiração e restart | 1.024 entidades totais; sem simulação de chunks descarregados |
-| Mobs | ovos históricos, API, geração natural básica, movimento/colisão, perseguição/ataque, esqueletos com flechas, vida, drops, XP, efeitos e restart | IA genérica; sem reprodução/domesticação/comércio, bosses completos ou equivalência de cada espécie |
+| Mobs | ovos históricos, API, geração natural básica, movimento/colisão, perseguição/ataque, esqueletos com flechas, vida, drops, XP, efeitos e restart | Criação de seis espécies, alimentação, filhotes, ordenha e ovos ampliados em [ANIMALS_ENCHANTING.md](ANIMALS_ENCHANTING.md); sem domesticação/comércio, bosses completos ou equivalência de cada espécie |
 | Efeitos | poções/bebida/arremesso, leite, alimentos, duração/remoção; veneno/wither/regen, fogo/resistência, saúde/absorção, força/fraqueza, velocidade, salto, mineração e metadados visuais | níveis limitados; efeitos aceitos em mobs não reproduzem todos os modificadores de jogador |
 | Combate | alcance/visão/cooldown autoritativos, armadura/desgaste, crítico, encantamentos básicos, projéteis varridos, knockback, morte e respawn | dano inteiro; sem toda a física, armas/veículos/pesca e regras de encantamento vanilla |
 | Funil | cinco slots, puxar de cima, empurrar pela face, coletar item físico, conservação e bloqueio por sinal adjacente | processamento limitado; sem rede completa de redstone/comparadores |
 | Dropper/dispenser | nove slots, borda de sinal adjacente, recipiente vizinho/drop físico; dispenser dispara flecha/ovo/bola de neve/poção | outros comportamentos especiais de itens não implementados |
 | Alquimia | quatro slots históricos, receitas de poções, ingrediente para até três frascos, 400 ticks, progresso e restart | sem combustível moderno; cadeia limitada ao catálogo/receitas implementados |
 | Bigorna | três slots, reparar por material/item, combinar encantamentos, custo real de XP e saída conservativa | operação automática ao depositar entradas; sem renomear/preview vanilla |
-| Encantamento | dois slots, item + lápis-lazúli, encantamento básico persistente, custo de um nível | operação automática; sem três ofertas/botões/estantes vanilla |
+| Encantamento | dois slots, três ofertas históricas, escolha explícita, até 15 estantes, requisito de XP e custo de 1/2/3 níveis/lápis | distribuição própria de um encantamento por oferta, sem toda a tabela vanilla; UI original NOT VERIFIED |
 
-A mensagem da estação explica a operação automática antes do depósito. O servidor não aceita NBT arbitrário: somente lista `ench` tipada e limitada, com IDs 0..24 e níveis limitados. Pilhas/transações com tags diferentes não são equivalentes. Nem todo encantamento desse catálogo possui efeito de gameplay: o suporte de transporte/persistência não implica implementação de todos os poderes.
+A bigorna permanece automática; a mesa de encantamento agora aguarda escolha explícita. A mensagem de cada estação explica seu contrato. O servidor não aceita NBT arbitrário: somente lista `ench` tipada e limitada, com IDs 0..24 e níveis limitados. Pilhas/transações com tags diferentes não são equivalentes. Nem todo encantamento desse catálogo possui efeito de gameplay: o suporte de transporte/persistência não implica implementação de todos os poderes.
 
 Há 141 receitas anunciadas, incluindo máquinas, ferramentas básicas, armaduras e ingredientes. Isso não representa todo o livro vanilla. As 101 posições anteriores preservam seus identificadores; novas receitas são acrescentadas.
 

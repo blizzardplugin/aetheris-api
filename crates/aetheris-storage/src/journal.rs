@@ -396,6 +396,7 @@ mod dynamic_recovery_tests {
             effects: vec![],
             fire_ticks: 0,
             flags: 0,
+            animal: None,
         }
     }
     fn inventory() -> InventorySnapshot {

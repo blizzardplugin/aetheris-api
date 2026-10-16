@@ -28,19 +28,21 @@ Somente itens de bloco com ID <=255 e colocação implementada podem alterar o m
 | Equipar/remover/espelhar armadura criativa | IMPLEMENTED; defesa/desgaste em melee survival opt-in; encantamentos pendentes |
 | Ferramentas: tempo, desgaste e coleta | PARTIAL; mineração temporizada, tiers/drops básicos e desgaste; sem encantamentos ou tabela vanilla integral |
 | Survival: saúde, fome e consumo | PARTIAL; queda, afogamento, fome, alimentação/regen e respawn com inventário mantido; efeitos especiais/mobs e combate completo pendentes; melee/PvP básico opt-in implementado |
-| Crafting | PARTIAL; 101 receitas básicas, bancada e commit atômico; UI iOS NOT VERIFIED |
+| Crafting | PARTIAL; 141 receitas, bancada e commit atômico; livro vanilla integral/UI iOS não certificados |
 | Fundição | PARTIAL; entrada/combustível/saída, receitas básicas, 200 ticks, progresso e restart; sem XP/todas as receitas |
-| Bigorna e encantamento | NOT IMPLEMENTED |
-| Poções, efeitos e projéteis | NOT IMPLEMENTED |
-| Redstone, pistões e automação | NOT IMPLEMENTED |
-| Veículos, montarias, pesca e entidades de ovos | NOT IMPLEMENTED |
+| Bigorna e encantamento | PARTIAL; bigorna automática sem renomear; mesa com três ofertas, escolha, estantes e XP; UI iOS NOT VERIFIED |
+| Poções, efeitos e projéteis | PARTIAL; efeitos/poções/leite/arco e projéteis implementados conforme SURVIVAL_SYSTEMS; sem equivalência de todas as regras |
+| Redstone, pistões e automação | PARTIAL; acionamento adjacente de máquinas/funis; circuitos e pistões gerais pendentes |
+| Veículos, montarias, pesca e entidades de ovos | PARTIAL; ovos/mobs persistentes e criação de seis espécies; veículos/montarias/pesca pendentes |
 | Eventos de transação nativos/WASM para slots, crafting e coleta | IMPLEMENTED; snapshots limitados, cancelamento antes do commit |
 | Baús simples/duplos e fornalhas | IMPLEMENTED para o contrato documentado; UI original NOT VERIFIED |
-| Funis, dispensers/droppers, alquimia, bigorna e encantamento | NOT IMPLEMENTED |
+| Funis, dispensers/droppers, alquimia, bigorna e encantamento | PARTIAL; máquinas/receitas/operações documentadas; nem todas as funções vanilla |
 | Transferências conservativas / journal conjunto | IMPLEMENTED; lote de até 16 diferenças e recuperação antes do login |
 | Baldes/água | PARTIAL; fonte, queda, níveis e retração; sem lava/natação/fontes infinitas |
 | Iluminação lateral/tochas e agricultura | NOT IMPLEMENTED |
-| NBT de livros/mapas/encantamentos/personalização | NOT IMPLEMENTED; payload NBT não suportado é rejeitado |
+| NBT de livros/mapas/encantamentos/personalização | PARTIAL; somente lista ench tipada/limitada; livros escritos/mapas/NBT arbitrário rejeitados |
 | Persistência de inventário/armadura/hotbar | IMPLEMENTED; snapshots/revisões, reconexão, restart e corrupção preservada |
 
 A matriz registra os itens que ainda impedem concluir a solicitação de **todas as mecânicas**. Implementá-las exige fases de gameplay e protocolo além da geração de mundo. Não desativar validações para simular suporte. Inventário, receitas básicas e água foram ampliados em [INVENTORY.md](INVENTORY.md) e [LANDSCAPE.md](../world/LANDSCAPE.md). Baús/fornalhas e survival básico são detalhados em [SURVIVAL_CONTAINERS.md](SURVIVAL_CONTAINERS.md). Prioridade restante: demais interfaces/receitas, drops como entidades, combate avançado/mobs, física, luz/lava, efeitos, agricultura e automação, com aceitação por recurso.
+
+Criação de animais e escolha histórica de encantamentos: [ANIMALS_ENCHANTING.md](ANIMALS_ENCHANTING.md). Drops físicos, XP, combate e efeitos já implementados têm contrato atual em [SURVIVAL_SYSTEMS.md](SURVIVAL_SYSTEMS.md); registros de etapas anteriores não anulam essa implementação.

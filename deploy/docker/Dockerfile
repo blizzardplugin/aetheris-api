@@ -1,20 +1,20 @@
 # Build independente do binário/glibc da máquina de desenvolvimento.
 FROM rust:1.99.0-bookworm AS build
-WORKDIR /src/aetheris
-COPY . .
 ENV CARGO_BUILD_JOBS=3
 # Uma camada de build evita duplicar a toolchain em drivers Docker sem copy-on-write.
 # Autoridade pública opcional do proxy de build. Nunca desabilita validação TLS.
-RUN --mount=type=secret,id=build_ca,required=false \
+RUN --mount=type=bind,target=/build-context,readonly \
+    --mount=type=secret,id=build_ca,required=false \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/aetheris/target,sharing=locked \
-    if [ -f /run/secrets/build_ca ]; then \
+    mkdir -p /src/aetheris && cp -a /build-context/. /src/aetheris/ && cd /src/aetheris \
+    && if [ -f /run/secrets/build_ca ]; then \
       export CARGO_HTTP_CAINFO=/run/secrets/build_ca; \
     fi \
     && \
     # Verifica a toolchain existente sem baixar novamente pelo alias stable.
     test "$(rustc +1.99.0 --version | cut -d' ' -f2)" = "1.99.0" \
-    # COPY preserva mtimes que podem ser anteriores ao artefato do cache compartilhado.
+    # A cópia preserva mtimes que podem anteceder o artefato do cache compartilhado.
     # Atualiza fontes locais para impedir reuse de código anterior; dependências mantêm cache.
     && find crates apps -type f -name '*.rs' -exec touch {} + \
     && cargo +1.99.0 build --locked --release -p aetheris-server -p aetheris-cli -p aetheris-lua-worker \

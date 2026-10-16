@@ -41,3 +41,17 @@ fn administrative_action_does_not_reuse_survival_transfer_id() {
         InventoryAction::Transfer
     );
 }
+#[test]
+fn animal_action_is_distinct_and_unknown_values_still_fail_closed() {
+    let mut bytes = [0u8; 14];
+    bytes[0] = 12;
+    bytes[1] = 1;
+    bytes[9] = 1;
+    bytes[11] = 1;
+    assert_eq!(
+        InventoryTransaction::parse(&bytes).unwrap().action(),
+        InventoryAction::Animal
+    );
+    bytes[0] = 13;
+    assert!(InventoryTransaction::parse(&bytes).is_err());
+}

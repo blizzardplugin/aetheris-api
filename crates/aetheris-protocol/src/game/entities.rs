@@ -30,6 +30,51 @@ pub fn add_entity(entity: u64, kind: u8, position: Position, motion: [f32; 3]) -
     out.extend(0u16.to_be_bytes());
     out
 }
+/// DATA_AGEABLE_FLAGS histórico: índice 14, tipo byte, bit zero para o filhote.
+pub fn animal_age(entity: u64, baby: bool) -> Vec<u8> {
+    let mut out = vec![0x22];
+    out.extend(entity.to_be_bytes());
+    out.extend([14, u8::from(baby), 0x7f]);
+    out
+}
+/// Oferta histórica: nível mínimo, um encantamento e nome rúnico.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EnchantmentOffer {
+    /// Nível mínimo exigido, distinto dos níveis cobrados.
+    pub cost: u32,
+    /// ID histórico 0..24.
+    pub enchantment: u8,
+    /// Nível oferecido, limitado pelo host conforme o tipo.
+    pub level: u8,
+}
+/// CraftingData ENTRY_ENCHANT_LIST=4 com tamanho e cleanRecipes=false.
+pub fn enchantment_offers(offers: &[EnchantmentOffer]) -> Result<Vec<u8>, ProtocolError> {
+    if ![0, 3].contains(&offers.len())
+        || offers.iter().any(|o| {
+            o.cost > 30 || o.cost == 0 || o.enchantment > 24 || !(1..=5).contains(&o.level)
+        })
+    {
+        return Err(DecodeError::Invalid.into());
+    }
+    let mut entry = vec![offers.len() as u8];
+    for (index, offer) in offers.iter().enumerate() {
+        entry.extend(offer.cost.to_be_bytes());
+        entry.push(1);
+        entry.extend(u32::from(offer.enchantment).to_be_bytes());
+        entry.extend(u32::from(offer.level).to_be_bytes());
+        put_string(
+            &mut entry,
+            ["Aetheris I", "Aetheris II", "Aetheris III"][index],
+        )?;
+    }
+    let mut out = vec![0x2f];
+    out.extend(1u32.to_be_bytes());
+    out.extend(4u32.to_be_bytes());
+    out.extend((entry.len() as u32).to_be_bytes());
+    out.extend(entry);
+    out.push(0);
+    Ok(out)
+}
 /// MoveEntity histórico, ângulos de um byte.
 pub fn move_entity(entity: u64, position: Position, yaw: f32) -> Vec<u8> {
     let mut out = vec![0x0f];
@@ -101,6 +146,36 @@ mod tests {
     fn stopped_world_clock_is_not_animated_by_the_client() {
         assert_eq!(super::world_time(6000, false), vec![8, 0, 0, 23, 112, 0]);
         assert_eq!(super::world_time(6000, true), vec![8, 0, 0, 23, 112, 1]);
+    }
+    #[test]
+    fn baby_metadata_uses_legacy_byte_index_fourteen_and_fixed_be64() {
+        assert_eq!(
+            super::animal_age(0x0102030405060708, true),
+            vec![0x22, 1, 2, 3, 4, 5, 6, 7, 8, 14, 1, 0x7f]
+        );
+        assert_eq!(super::animal_age(7, false)[9..], [14, 0, 0x7f]);
+    }
+    #[test]
+    fn enchantment_list_has_bounded_three_offers_entry_size_and_does_not_clean_recipes() {
+        let offers = [EnchantmentOffer {
+            cost: 3,
+            enchantment: 9,
+            level: 1,
+        }; 3];
+        let packet = enchantment_offers(&offers).unwrap();
+        assert_eq!(&packet[..9], &[0x2f, 0, 0, 0, 1, 0, 0, 0, 4]);
+        assert_eq!(
+            u32::from_be_bytes(packet[9..13].try_into().unwrap()) as usize,
+            packet.len() - 14
+        );
+        assert_eq!(packet[13], 3);
+        assert_eq!(&packet[14..27], &[0, 0, 0, 3, 1, 0, 0, 0, 9, 0, 0, 0, 1]);
+        assert_eq!(packet.last(), Some(&0));
+        assert!(enchantment_offers(&offers[..2]).is_err());
+        assert_eq!(
+            enchantment_offers(&[]).unwrap(),
+            vec![0x2f, 0, 0, 0, 1, 0, 0, 0, 4, 0, 0, 0, 1, 0, 0]
+        );
     }
     use super::*;
     #[test]

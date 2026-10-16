@@ -148,6 +148,16 @@ fn enchant_and_anvil_charge_xp_only_after_all_listeners_allow_the_operation() {
         })
         .unwrap();
     game.tick_containers();
+    let window = game.players[&id].container.as_ref().unwrap().window;
+    let mut proposed = inventory::item(game.container_at(at).unwrap().items[0]);
+    proposed.enchantments[9] = 1;
+    let choice = game::ContainerSlot {
+        window,
+        slot: 0,
+        hotbar_hint: 0,
+        item: proposed,
+    };
+    game.select_enchantment(id, choice);
     assert_eq!(
         game.container_at(at).unwrap().items[0].enchantments,
         [0; 25]
@@ -155,6 +165,7 @@ fn enchant_and_anvil_charge_xp_only_after_all_listeners_allow_the_operation() {
     assert_eq!(game.players[&id].experience, 100);
     game.events.inventory.remove_owner(PluginId(92));
     game.tick_containers();
+    game.select_enchantment(id, choice);
     assert_eq!(game.container_at(at).unwrap().items[0].enchantments[9], 1);
     assert_eq!(game.container_at(at).unwrap().items[1].count, 1);
     assert!(game.players[&id].experience < 100);

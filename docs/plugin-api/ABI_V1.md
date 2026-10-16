@@ -111,3 +111,7 @@ Mudança de fonte nativa: `GameplayEvent::player()` retorna Option; WorldTransac
 ## Conciliação de administração com survival
 
 InventoryAction Administrative usa **11**. Transfer permanece 4; ações 1..10 mantêm seus valores. Parsers antigos que desconhecem 11 devem ser atualizados para proteger give/clear. A extensão usa o mesmo kind 6, identificação de itens com tags e limite de 1024 bytes. O SDK público e seus exemplos reconhecem a ação. Políticas de comando podem usar `default="denied"`: jogadores precisam de grant exato com autoridade Trusted, inclusive operadores; o console mantém a autoridade local.
+
+## Interações com animais
+
+A ação **Animal=12** amplia kind 6 sem reutilizar 1..11. Feeding/ordenha/ensopado consultam InventoryTransaction antes de alterar slots e entidade. Criativo pode alimentar sem diferenças de slots, caso em que não há lote de inventário; EntityInteractEvent nativo continua cancelável. EntityBreedEvent nativo permite veto/erro antes de criar o filhote e aplicar cooldown aos dois pais. Estes eventos não têm kind WASM dedicado. Atualize/recompile parsers e políticas para aceitar ou vetar 12 explicitamente; valores desconhecidos continuam recusados.

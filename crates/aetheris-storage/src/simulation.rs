@@ -30,6 +30,34 @@ pub struct PlayerExtras {
     #[serde(default)]
     pub fire_ticks: u16,
 }
+/// Progresso de criação; somente ticks em chunks residentes fazem o tempo avançar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnimalState {
+    /// Crescimento restante: até 20 minutos de ticks carregados.
+    pub growth_ticks: u32,
+    /// Janela de reprodução, até 30 segundos.
+    pub love_ticks: u16,
+    /// Intervalo entre reproduções, até cinco minutos.
+    pub breed_ticks: u16,
+    /// Espera de postura da galinha, até dez minutos.
+    pub egg_ticks: u16,
+}
+impl AnimalState {
+    /// Espécies históricas com criação implementada nesta revisão.
+    pub fn supports(kind: u8) -> bool {
+        matches!(kind, 10..=13 | 16 | 18)
+    }
+    fn valid(self, kind: u8) -> bool {
+        Self::supports(kind)
+            && self.growth_ticks <= 24000
+            && self.love_ticks <= 600
+            && self.breed_ticks <= 6000
+            && self.egg_ticks <= 12000
+            && (kind == 10 || self.egg_ticks == 0)
+            && (self.love_ticks == 0 || (self.growth_ticks == 0 && self.breed_ticks == 0))
+    }
+}
 /// Entidade serializável; EID usa o domínio alto, separado das conexões.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -67,11 +95,15 @@ pub struct StoredEntity {
     /// Bit zero impede recuperar flechas de criativo/infinity.
     #[serde(default)]
     pub flags: u8,
+    /// Ausência preserva snapshots antigos como adultos sem progresso de criação.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animal: Option<AnimalState>,
 }
 impl StoredEntity {
     /// Validação estrutural antes de aceitar disco ou journal.
     pub fn valid(&self) -> bool {
-        self.effects.len() <= 23
+        self.animal.is_none_or(|state| state.valid(self.kind))
+            && self.effects.len() <= 23
             && {
                 let mut seen = std::collections::BTreeSet::new();
                 self.effects.iter().all(|e| {
@@ -207,6 +239,29 @@ impl ChunkStore {
 mod tests {
     use super::*;
     #[test]
+    fn animal_state_rejects_incompatible_species_and_impossible_timers() {
+        let mut a = AnimalState::default();
+        assert!(a.valid(11));
+        assert!(!a.valid(32));
+        a.growth_ticks = 24001;
+        assert!(!a.valid(11));
+        a.growth_ticks = 10;
+        a.love_ticks = 1;
+        assert!(!a.valid(11));
+        a = AnimalState {
+            egg_ticks: 12000,
+            ..Default::default()
+        };
+        assert!(a.valid(10));
+        assert!(!a.valid(11));
+        assert!(
+            serde_json::from_str::<AnimalState>(
+                r#"{"growth_ticks":0,"love_ticks":0,"breed_ticks":0,"egg_ticks":0,"unknown":0}"#
+            )
+            .is_err()
+        );
+    }
+    #[test]
     fn dynamic_state_bounds_crc_uniqueness_and_effect_limits() {
         let entity = StoredEntity {
             id: 1 << 63,
@@ -228,6 +283,7 @@ mod tests {
             effects: Vec::new(),
             fire_ticks: 0,
             flags: 0,
+            animal: None,
         };
         let mut state = SimulationSnapshot {
             time: 6000,
@@ -236,6 +292,19 @@ mod tests {
         };
         let bytes = state.encode().unwrap();
         assert_eq!(SimulationSnapshot::decode(&bytes).unwrap(), state);
+        assert!(!String::from_utf8_lossy(&bytes).contains("\"animal\""));
+        let mut with_animal = state.clone();
+        with_animal.entities[0].kind = 11;
+        with_animal.entities[0].health = 10;
+        with_animal.entities[0].item = StoredItem::default();
+        with_animal.entities[0].animal = Some(AnimalState {
+            growth_ticks: 1000,
+            ..Default::default()
+        });
+        assert_eq!(
+            SimulationSnapshot::decode(&with_animal.encode().unwrap()).unwrap(),
+            with_animal
+        );
         let mut bad = bytes.clone();
         bad[14] ^= 1;
         assert!(SimulationSnapshot::decode(&bad).is_err());

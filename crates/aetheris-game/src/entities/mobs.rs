@@ -137,6 +137,7 @@ impl Game {
     }
     pub(crate) fn step_mob(&mut self, e: &mut StoredEntity) {
         let d = definition(e.kind).expect("mob validado");
+        self.tick_animal(e);
         let target = self
             .players
             .iter()
@@ -151,7 +152,7 @@ impl Game {
                 (dist < 16.0).then_some((*id, p.position, dist))
             })
             .min_by(|a, b| a.2.total_cmp(&b.2));
-        let mut direction = None;
+        let mut direction = self.animal_direction(e);
         if d.hostile
             && let Some((id, at, dist)) = target
         {
@@ -226,7 +227,8 @@ impl Game {
             e.motion[1] = ((e.age as f32 * 0.04).sin()) * 0.03 + 0.04;
         }
         let old = e.position;
-        let ground = self.integrate_entity(e, d.width, d.height);
+        let (width, height) = animals::dimensions(e).expect("mob validado");
+        let ground = self.integrate_entity(e, width, height);
         if ground && distance(old, e.position) < speed * 0.5 {
             e.motion[1] = 0.35;
         }
@@ -313,8 +315,10 @@ impl Game {
         let _ = d;
     }
     pub(crate) fn kill_mob(&mut self, mut entity: StoredEntity) {
-        let loot = loot(entity.kind);
-        if self.dynamics.entities.len() + loot.len() + 1 > MAX_ENTITIES {
+        let baby = animals::baby(&entity);
+        let loot = if baby { Vec::new() } else { loot(entity.kind) };
+        let orb_slots = if baby { 0 } else { 1 };
+        if self.dynamics.entities.len() + loot.len() + orb_slots > MAX_ENTITIES {
             entity.health = 1;
             self.dynamics.entities.insert(entity.id, entity);
             self.dynamics.dirty = true;
@@ -324,13 +328,15 @@ impl Game {
         for item in loot {
             let _ = self.spawn_item(item, at);
         }
-        if let Some(id) = self.new_entity(
-            69,
-            entity.position,
-            [0.0, 0.1, 0.0],
-            ItemStack::default(),
-            0,
-        ) {
+        if !baby
+            && let Some(id) = self.new_entity(
+                69,
+                entity.position,
+                [0.0, 0.1, 0.0],
+                ItemStack::default(),
+                0,
+            )
+        {
             self.dynamics
                 .entities
                 .get_mut(&id)

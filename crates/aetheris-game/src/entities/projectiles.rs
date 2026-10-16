@@ -194,10 +194,10 @@ impl Game {
                 .find(|target| {
                     target.id != e.id
                         && target.id != e.owner
-                        && mobs::definition(target.kind).is_some_and(|d| {
-                            (point[0] - target.position[0]).abs() < d.width / 2.0 + 0.1
-                                && (point[2] - target.position[2]).abs() < d.width / 2.0 + 0.1
-                                && (target.position[1]..=target.position[1] + d.height)
+                        && animals::dimensions(target).is_some_and(|(width, height)| {
+                            (point[0] - target.position[0]).abs() < width / 2.0 + 0.1
+                                && (point[2] - target.position[2]).abs() < width / 2.0 + 0.1
+                                && (target.position[1]..=target.position[1] + height)
                                     .contains(&point[1])
                         })
                 })

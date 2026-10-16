@@ -48,6 +48,36 @@ def level(tags,ident):
         at+=16
     return 0
 
+def enchantment_offers(client):
+    packet=next((p for p in reversed(client.records) if p[:9]==b'\x2f'+struct.pack('>II',1,4)),None)
+    if packet is None:return []
+    size=struct.unpack_from('>I',packet,9)[0]
+    assert len(packet)==size+14 and packet[-1]==0
+    count=packet[13];at=14;offers=[]
+    assert count in (0,3)
+    for _ in range(count):
+        cost=struct.unpack_from('>I',packet,at)[0];at+=4
+        n=packet[at];at+=1;assert n==1
+        ident,power=struct.unpack_from('>II',packet,at);at+=8
+        size=struct.unpack_from('>H',packet,at)[0];at+=2+size
+        offers.append((cost,ident,power))
+    assert at==len(packet)-1
+    return offers
+
+def choose_enchantment(client,window,index=0,success=True):
+    client.until(lambda:len(enchantment_offers(client))==3)
+    _,ident,power=enchantment_offers(client)[index]
+    current=content(client,window)[0]
+    tags=bytes([10,0,0,9,4,0])+b'ench'+bytes([10])+struct.pack('<I',1)
+    tags+=bytes([2,2,0])+b'id'+struct.pack('<H',ident)+bytes([2,3,0])+b'lvl'+struct.pack('<H',power)+bytes(2)
+    proposed=(403 if current[0]==340 else current[0],1,current[2],tags)
+    slot(client,window,0,proposed)
+    if success:client.until(lambda:content(client,window)[0]==proposed)
+    else:
+        barrier(client)
+        assert content(client,window)[0]==current
+    return proposed
+
 def slot(client,window,index,item):client.application(b'\x2c'+bytes([window])+struct.pack('>HH',index,65535)+raw(item))
 def barrier(client):
     marker=len(client.records);slot(client,0x7a,65535,AIR);client.until(lambda:any(p[:2]==b'\x2e\x00' for p in client.records[marker:]))
@@ -127,10 +157,11 @@ def run(binary):
                 launch(survival+f'\n[[plugins]]\nmanifest="{manifest}"\nmodule="{module}"\n')
                 window=open_window(client,(2,4,2),3,2);move_item(client,0,0,window,0,1);move_item(client,0,1,window,1,1);drain(client,.2)
                 assert level(content(client,window)[0][3],9)==0
+                choose_enchantment(client,window,success=False)
                 assert b'aetheris_plugin_errors_total 0' in http(admin,'/metrics')[1]
                 close(client,window);shutdown();state=json.loads(statefile.read_bytes()[12:-4]);assert state['players'][0]['experience']==100
                 launch(survival);window=open_window(client,(2,4,2),3,2)
-                client.until(lambda:level(content(client,window)[0][3],9)==1)
+                choose_enchantment(client,window)
                 enchanted=move_item(client,window,0,0,0,1);assert level(enchanted[3],9)==1;close(client,window)
                 window=open_window(client,(4,4,2),5,3);move_item(client,0,0,window,0,1);move_item(client,0,10,window,1,2)
                 client.until(lambda:content(client,window)[2][0]==267)
@@ -176,7 +207,7 @@ def run(binary):
                 expected=content(client)[0];shutdown();launch(survival);assert content(client)[0]==expected and level(expected[3],9)==1
                 shutdown();state=json.loads(statefile.read_bytes()[12:-4]);assert any(e['id']==cow and 0<e['health']<10 for e in state['entities']);assert not state['players'][0]['effects'];assert not (path/'world/pending.aetx').exists()
                 log.flush();text=Path(log.name).read_text();assert 'SDK inventory enchantments parsed' in text and 'SDK world transaction parsed, actor zero' in text
-                return {'result':'PASS','wasm_system_actor_zero_veto_and_xp_conservation':'PASS','enchantments_anvil_repair_transfer_and_restart':'PASS','physical_drop_pickup_and_joint_restart':'PASS','spawn_egg_mob_combat_loot_xp':'PASS','charged_bow_authoritative_hit_and_ammo_consumption':'PASS','poison_potion_and_milk_residue':'PASS','brewing_400_ticks_and_progress':'PASS','hopper_chest_item_conservation':'PASS','dispenser_and_dropper_lever_activation':'PASS','original_iphone_ui':'NOT VERIFIED','vanilla_gameplay_parity':'NOT CERTIFIED'}
+                return {'result':'PASS','wasm_system_actor_zero_veto_and_xp_conservation':'PASS','legacy_enchantment_offers_choice_and_veto':'PASS','enchantments_anvil_repair_transfer_and_restart':'PASS','physical_drop_pickup_and_joint_restart':'PASS','spawn_egg_mob_combat_loot_xp':'PASS','charged_bow_authoritative_hit_and_ammo_consumption':'PASS','poison_potion_and_milk_residue':'PASS','brewing_400_ticks_and_progress':'PASS','hopper_chest_item_conservation':'PASS','dispenser_and_dropper_lever_activation':'PASS','original_iphone_ui':'NOT VERIFIED','vanilla_gameplay_parity':'NOT CERTIFIED'}
             except Exception:
                 log.seek(0);print(log.read());raise
             finally:

@@ -4,6 +4,48 @@ use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     time::{Duration, Instant},
 };
+/// Tipo de interação com animal decidido pelo host, sem confiar em item do pacote.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnimalInteraction {
+    /// Alimento para crescimento/reprodução.
+    Feed,
+    /// Balde de leite de vaca ou coguvaca adulta.
+    Milk,
+    /// Ensopado coletado com tigela em coguvaca adulta.
+    Stew,
+}
+/// Interação antes de alterar animal/inventário; só o cancelamento modifica a decisão.
+#[derive(Debug)]
+pub struct EntityInteractEvent {
+    /// Conexão corrente.
+    pub player: u64,
+    /// EID do animal.
+    pub entity: u64,
+    /// Operação validada pelo host.
+    pub interaction: AnimalInteraction,
+    /// Veto síncrono.
+    pub cancelled: bool,
+}
+impl Event for EntityInteractEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
+/// Nascimento antes de criar EID ou alterar os pais; não é um evento de jogador fictício.
+#[derive(Debug)]
+pub struct EntityBreedEvent {
+    /// EIDs dos dois pais em ordem crescente.
+    pub parents: [u64; 2],
+    /// Tipo histórico do filhote, decidido pelo host.
+    pub kind: u8,
+    /// Veto síncrono.
+    pub cancelled: bool,
+}
+impl Event for EntityBreedEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
 /// Decisão síncrona de um lote de inventário. Só cancelamento altera a decisão do owner.
 #[derive(Debug)]
 pub struct InventoryTransactionEvent {

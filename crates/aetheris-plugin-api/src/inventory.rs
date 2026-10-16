@@ -28,6 +28,8 @@ pub enum InventoryAction {
     Projectile = 10,
     /// Alteração autorizada por comando administrativo, como give/clear.
     Administrative = 11,
+    /// Alimentação, ordenha ou coleta em animal, antes de alterar slots e entidade.
+    Animal = 12,
 }
 /// Área lógica, sem acoplar plugins às janelas 0x78/0x7a da rede.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

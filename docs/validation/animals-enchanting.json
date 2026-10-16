@@ -1,0 +1,58 @@
+{
+  "result": "PARTIAL",
+  "implemented_scope_validation": "PASS",
+  "observed_at_utc": "2026-10-16T03:14:55.452263+00:00",
+  "base_commit": "371f7663caba0d32a3d4c067124e558ebc0b44f1",
+  "native": {
+    "result": "PASS",
+    "command": "source scripts/dev-env.sh && bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_workspace_tests_passed": 315,
+    "sdk_parser_tests_passed": 4,
+    "python_tests_passed": 34,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "release_build": "PASS",
+    "wasm_examples_build": "PASS",
+    "full_script_smokes": "PASS",
+    "compatibility_report_check": "PASS",
+    "server_sha256": "acba994f7f46c86b04612d0998fd4ba249e7b01a9fd075ee348f85381ef5a736"
+  },
+  "native_animals_udp": {
+    "result": "PASS",
+    "feeding_consumes_two_wheat": "PASS",
+    "single_baby_and_legacy_metadata": "PASS",
+    "milking_converts_real_bucket": "PASS",
+    "joint_parent_child_and_inventory_restart": "PASS",
+    "wasm_action_12_veto_no_consumption": "PASS",
+    "original_iphone_ui": "NOT VERIFIED",
+    "full_vanilla_survival": "PARTIAL"
+  },
+  "native_systems_udp": {
+    "result": "PASS",
+    "wasm_system_actor_zero_veto_and_xp_conservation": "PASS",
+    "enchantments_anvil_repair_transfer_and_restart": "PASS",
+    "physical_drop_pickup_and_joint_restart": "PASS",
+    "spawn_egg_mob_combat_loot_xp": "PASS",
+    "charged_bow_authoritative_hit_and_ammo_consumption": "PASS",
+    "poison_potion_and_milk_residue": "PASS",
+    "brewing_400_ticks_and_progress": "PASS",
+    "hopper_chest_item_conservation": "PASS",
+    "dispenser_and_dropper_lever_activation": "PASS",
+    "original_iphone_ui": "NOT VERIFIED",
+    "vanilla_gameplay_parity": "NOT CERTIFIED"
+  },
+  "docker": {
+    "result": "NOT VERIFIED",
+    "next_command": "python3 scripts/docker_survival_smoke.py --image aetheris-enterprise:animals-enchanting"
+  },
+  "original_iphone": "NOT VERIFIED",
+  "benchmarks": "NOT MEASURED",
+  "limitations": [
+    "Domesticação/comércio e comportamentos completos de espécies/bosses pendentes.",
+    "Inventário temporário privado por jogador e interface completa de bigorna pendentes.",
+    "Encantamentos: três escolhas com distribuição própria, sem toda a tabela/poderes vanilla.",
+    "Agricultura, redstone geral, lava, iluminação lateral, veículos/pesca e demais regras documentadas pendentes.",
+    "Rollback para leitor antigo requer backup integral parado."
+  ]
+}

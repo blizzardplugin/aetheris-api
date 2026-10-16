@@ -2,6 +2,7 @@
 use super::*;
 use aetheris_plugin_api::{InventoryAction, InventoryArea, InventoryChange};
 use aetheris_storage::{BlockContainer, ContainerKind, MAX_CONTAINERS};
+mod enchanting;
 mod furnace;
 mod machines;
 pub(crate) mod stations;
@@ -11,6 +12,7 @@ const MAX_TRANSFERS: usize = 16;
 pub(super) struct OpenContainer {
     pub window: u8,
     pub positions: Vec<[i32; 3]>,
+    pub offers: Option<enchanting::Offers>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Address {
@@ -277,6 +279,7 @@ impl Game {
         player.container = Some(OpenContainer {
             window,
             positions: positions.clone(),
+            offers: None,
         });
         let slots = if kind == ContainerKind::Chest {
             27 * positions.len()
@@ -295,6 +298,7 @@ impl Game {
             self.kick(id, "overloaded");
             return true;
         }
+        self.refresh_enchantment_offers(id, true);
         self.sync_container(id);
         if matches!(kind, ContainerKind::Anvil | ContainerKind::Enchanting) {
             self.send(
@@ -375,6 +379,7 @@ impl Game {
         if !self.send_many(id, packets) {
             self.pending_kicks.insert(id);
         }
+        self.refresh_enchantment_offers(id, false);
     }
     fn notify_container(&mut self, position: [i32; 3]) {
         let viewers: Vec<_> = self
@@ -427,6 +432,9 @@ impl Game {
         if p.container.is_some() && !self.container_valid(id) {
             self.close_container(id, true);
             self.reject_transfer(id);
+            return true;
+        }
+        if self.select_enchantment(id, slot) {
             return true;
         }
         let p = &self.players[&id];

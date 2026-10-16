@@ -44,37 +44,6 @@ fn operation(
     }
     let mut output = input;
     let mut next = items.to_vec();
-    if kind == ContainerKind::Enchanting {
-        let lapis = inventory::item(items[1]);
-        if input.count != 1 || input.enchantments != [0; 25] || lapis.id != 351 || lapis.data != 4 {
-            return None;
-        }
-        let enchant = if catalog::armor_slot(input.id).is_some() {
-            0
-        } else if matches!(input.id, 267 | 268 | 272 | 276 | 283) {
-            9
-        } else if input.id == 261 {
-            19
-        } else if matches!(input.id,256..=258|269..=271|273..=275|277..=279|284..=286) {
-            15
-        } else if input.id == 340 {
-            9
-        } else if catalog::durability(input.id).is_some() {
-            17
-        } else {
-            return None;
-        };
-        if output.id == 340 {
-            output.id = 403;
-        }
-        output.enchantments[enchant] = 1;
-        next[0] = inventory::stored(output);
-        next[1].count -= 1;
-        if next[1].count == 0 {
-            next[1] = Default::default();
-        }
-        return Some((next, 1));
-    }
     if kind != ContainerKind::Anvil || items[2].id != 0 || input.count != 1 {
         return None;
     }
@@ -156,6 +125,10 @@ impl Game {
             let Some(c) = self.container_at(position).cloned() else {
                 continue;
             };
+            if c.kind == ContainerKind::Enchanting {
+                self.refresh_enchantment_offers(id, false);
+                continue;
+            }
             let Some((items, cost)) = operation(c.kind, &c.items) else {
                 continue;
             };
@@ -263,9 +236,6 @@ mod tests {
                 data: 4,
             }),
         ];
-        let (out, cost) = operation(ContainerKind::Enchanting, &slots).unwrap();
-        assert_eq!(cost, 1);
-        assert_eq!(out[0].enchantments[9], 1);
-        assert_eq!(out[1].id, 0);
+        assert!(operation(ContainerKind::Enchanting, &slots).is_none());
     }
 }

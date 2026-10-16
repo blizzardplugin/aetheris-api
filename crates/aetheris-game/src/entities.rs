@@ -2,6 +2,7 @@
 use super::*;
 use aetheris_plugin_api::InventoryAction;
 use aetheris_storage::{MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StoredEntity};
+mod animals;
 mod mob_effects;
 mod mobs;
 mod projectiles;
@@ -103,6 +104,7 @@ impl Game {
             effects: Vec::new(),
             fire_ticks: 0,
             flags: 0,
+            animal: None,
         };
         if !entity.valid()
             || !self.world.contains(ChunkPos::from_block(
@@ -253,6 +255,11 @@ impl Game {
                     game::add_entity(e.id, e.kind, position(e.position), e.motion)
                 };
                 if !self.send_checked(id, packet) {
+                    self.pending_kicks.insert(id);
+                }
+                if let Some(packet) = animals::metadata(&self.dynamics.entities[entity])
+                    && !self.send_checked(id, packet)
+                {
                     self.pending_kicks.insert(id);
                 }
             }

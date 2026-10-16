@@ -1,0 +1,53 @@
+{
+  "scope": "Correções de sessões e métricas em mundos secundários",
+  "date": "2026-10-16",
+  "base_commit": "d278216edb66d64c6def01d307a828139ba030a1",
+  "platform": "Linux x86_64",
+  "rust_toolchain": "1.99.0",
+  "source_sha256": {
+    "crates/aetheris-game/src/lib.rs": "b83cd87d333975d9021f11b3a8a6a02b353d365fbbc27194251d63794e11bddf",
+    "crates/aetheris-game/src/realms.rs": "f9f6a9474ce55e9c2e39b92634c5579c52b4dd5387bb3cacfe8802ebe6436369",
+    "crates/aetheris-game/src/tests/reconciliation.rs": "a750728359bcb1d036551d62237b13f95f84886d04cb0ab7523772239f855d38"
+  },
+  "validation": {
+    "cargo_test_locked_workspace": {
+      "result": "PASS",
+      "passed": 330,
+      "failed": 0,
+      "ignored": 0
+    },
+    "cargo_test_locked_game_lib": {
+      "result": "PASS",
+      "passed": 125
+    },
+    "cargo_fmt_all_check": "PASS",
+    "compatibility_report_check": "PASS",
+    "builtin_plugins_udp_smoke": {
+      "profile": "debug",
+      "result": "PASS",
+      "native_commands": "PASS",
+      "permissions": "PASS",
+      "wasm_delegation": "PASS",
+      "consistent_backup": "PASS",
+      "disabled_modules": "PASS",
+      "world_transfer": "PASS",
+      "death_respawn": "PASS",
+      "dependency_and_conflict_rejection": "PASS",
+      "pterodactyl_launcher_and_preservation": "PASS",
+      "original_client": "NOT VERIFIED"
+    },
+    "cargo_clippy_locked_workspace_all_targets": {
+      "result": "PASS",
+      "warnings_policy": "-D warnings"
+    }
+  },
+  "regression_tests": [
+    "secondary_world_output_overload_disconnects_its_player_and_preserves_primary_context",
+    "loading_timeout_applies_to_both_worlds_and_preserves_boundary_and_spawned_players",
+    "world_metrics_include_secondary_state_and_remove_it_after_unload"
+  ],
+  "limits": {
+    "windows": "NOT VERIFIED in this run",
+    "original_client": "NOT VERIFIED"
+  }
+}

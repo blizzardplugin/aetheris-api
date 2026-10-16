@@ -68,6 +68,10 @@ Licenciamento é um módulo separado: envelope ES384, UUID aleatório persistent
 
 /health verifica progresso de ticks. /ready verifica prontidão operacional de auth, mundo inicial e simulação; pode retornar 200 mesmo com client_compatibility_verified=false. /api/v1/status mantém essa distinção explícita e gameplay_ready=false até aceitação do cliente original.
 
+O prazo de carregamento do jogador é o mesmo no mundo principal e nos adicionais: mais de 400 ticks fora de Spawned causa desconexão por timeout. Desconexões agendadas por sobrecarga localizam o mundo do jogador antes de removê-lo e restauram o contexto anterior ao concluir.
+
+As métricas loaded_chunks, inventory_pending e water_pending somam todos os mundos carregados, incluindo o principal, assim como players_online. Alterar o contexto ativo não muda os totais; descarregar um mundo remove sua contribuição. Readiness continua vinculada ao spawn do mundo principal.
+
 HTTP público requer AETHERIS_ADMIN_TOKEN real; padrão é loopback. Usar TLS/rede privada para acesso remoto. AETHERIS_UDP_BIND, AETHERIS_ADMIN_BIND e AETHERIS_WORLD_PATH são overrides validados e não reescrevem TOML. SIGINT, SIGTERM e console stop coordenam shutdown. Corrupção central/worker indisponível encerra com erro; systemd/painel pode reiniciar o processo com o último estado durável.
 
 Leituras históricas e compressão/disco ficam no worker de mundo; validação inicial do spawn acontece antes do bind. Lua usa sua própria thread supervisora, filas de 64 e execução em filhos: a simulação nunca espera um callback Lua. Contextos WASM Player/World são cópias limitadas do estado atual, sem carregamento de chunks sob demanda.

@@ -110,6 +110,54 @@ impl Game {
                 .map(|r| r.players.values().filter(|p| p.identity.is_some()).count())
                 .sum::<usize>()
     }
+    pub(super) fn update_world_metrics(&self) {
+        let loaded_chunks = self.world.loaded()
+            + self
+                .realms
+                .values()
+                .map(|r| r.world.loaded())
+                .sum::<usize>();
+        let inventory_pending = self.inventory_pending_count()
+            + self
+                .realms
+                .values()
+                .map(|r| r.inventory_io.pending.len())
+                .sum::<usize>();
+        let water_pending = self.water.pending()
+            + self
+                .realms
+                .values()
+                .map(|r| r.water.pending())
+                .sum::<usize>();
+        self.metrics.loaded_chunks.set(loaded_chunks as i64);
+        self.metrics.inventory_pending.set(inventory_pending as i64);
+        self.metrics.water_pending.set(water_pending as i64);
+        self.metrics.players_online.set(self.total_online() as i64);
+    }
+
+    pub(super) fn expire_loading_players(&mut self) {
+        let timed_out: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| p.phase != Phase::Spawned && self.tick.saturating_sub(p.since) > 400)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in timed_out {
+            self.kick(id, "login_timeout");
+        }
+    }
+
+    pub(super) fn disconnect_overloaded_players(&mut self) {
+        let prior = self.active_realm.clone();
+        for id in std::mem::take(&mut self.pending_kicks) {
+            self.activate_player(id);
+            if self.players.contains_key(&id) {
+                self.kick(id, "overloaded");
+            }
+        }
+        self.activate_realm(&prior);
+    }
+
     pub(super) fn other_identity_exists(&self, i: &Identity) -> bool {
         self.realms.values().any(|r| {
             r.players
@@ -229,6 +277,7 @@ impl Game {
                 }
                 continue;
             }
+            self.expire_loading_players();
             self.stream();
             self.tick_containers();
             self.tick_survival();

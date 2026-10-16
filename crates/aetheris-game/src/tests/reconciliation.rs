@@ -1,5 +1,6 @@
 use super::*;
 use aetheris_plugin_api::InventoryAction;
+use aetheris_world::Chunk;
 
 fn load_extra(game: &mut Game, dir: &std::path::Path) {
     let path = dir.join("extra.toml");
@@ -26,6 +27,149 @@ fn load_extra(game: &mut Game, dir: &std::path::Path) {
         game.activate_realm("extra") && game.world.contains(ChunkPos { x: 0, z: 0 })
     });
     game.activate_realm("default");
+}
+
+#[test]
+fn secondary_world_output_overload_disconnects_its_player_and_preserves_primary_context() {
+    let (dir, mut game, _side) = setup();
+    load_extra(&mut game, dir.path());
+    let primary = ConnectionId(701);
+    let secondary = ConnectionId(702);
+    joined(&mut game, primary);
+    game.activate_realm("extra");
+    joined(&mut game, secondary);
+
+    // Hold the transport queue full so the tick cannot drain the saturated output.
+    let packet: Arc<[u8]> = Arc::from([0u8]);
+    while game
+        .side
+        .commands
+        .try_send(NetworkCommand::Send {
+            id: secondary,
+            packet: packet.clone(),
+        })
+        .is_ok()
+    {}
+    for _ in 0..OUTPUT_MESSAGES {
+        assert!(game.queue(secondary, packet.clone()));
+    }
+    assert!(!game.send_checked(secondary, vec![0]));
+    assert!(game.pending_kicks.contains(&secondary));
+    // A stale request must not disconnect an unrelated player.
+    game.pending_kicks.insert(ConnectionId(u64::MAX));
+    game.activate_realm("default");
+    // Avoid periodic broadcasts so only the secondary player exhausts its output.
+    game.tick(501).unwrap();
+
+    assert_eq!(game.active_realm, "default");
+    assert!(game.players.contains_key(&primary));
+    assert!(game.pending_kicks.is_empty());
+    assert!(game.output.iter().any(|command| {
+        matches!(command, NetworkCommand::Disconnect { id, .. } if *id == secondary)
+    }));
+    game.activate_realm("extra");
+    assert!(!game.players.contains_key(&secondary));
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn loading_timeout_applies_to_both_worlds_and_preserves_boundary_and_spawned_players() {
+    let (dir, mut game, mut side) = setup();
+    load_extra(&mut game, dir.path());
+    for (realm, base) in [("default", 710), ("extra", 720)] {
+        game.activate_realm(realm);
+        for (offset, phase, since) in [
+            (0, Phase::LoadingInventory, 299),
+            (1, Phase::Streaming, 299),
+            (2, Phase::LoadingInventory, 300),
+            (3, Phase::Spawned, 0),
+        ] {
+            let id = ConnectionId(base + offset);
+            joined(&mut game, id);
+            let player = game.players.get_mut(&id).unwrap();
+            player.phase = phase;
+            player.since = since;
+            player.inventory_requested = true;
+        }
+    }
+    game.tick(700).unwrap();
+    assert_eq!(game.active_realm, "default");
+    for (realm, base) in [("default", 710), ("extra", 720)] {
+        game.activate_realm(realm);
+        assert!(!game.players.contains_key(&ConnectionId(base)));
+        assert!(!game.players.contains_key(&ConnectionId(base + 1)));
+        assert!(game.players[&ConnectionId(base + 2)].phase == Phase::LoadingInventory);
+        assert!(game.players[&ConnectionId(base + 3)].phase == Phase::Spawned);
+    }
+    let expected = game::disconnect(game.locale.get("login_timeout")).unwrap();
+    let mut disconnected = BTreeSet::new();
+    while let Ok(command) = side.commands.try_recv() {
+        if let NetworkCommand::Disconnect { id, packet } = command {
+            assert_eq!(&*packet, expected.as_slice());
+            disconnected.insert(id);
+        }
+    }
+    assert_eq!(
+        disconnected,
+        BTreeSet::from([
+            ConnectionId(710),
+            ConnectionId(711),
+            ConnectionId(720),
+            ConnectionId(721)
+        ])
+    );
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn world_metrics_include_secondary_state_and_remove_it_after_unload() {
+    let (dir, mut game, _side) = setup();
+    load_extra(&mut game, dir.path());
+    let primary_chunks = game.world.loaded();
+    joined(&mut game, ConnectionId(731));
+    game.checkpoint_inventory(ConnectionId(731));
+    game.water.changed((2, 4, 2), 10_000);
+    let primary_water = game.water.pending();
+    game.activate_realm("extra");
+    for pos in [ChunkPos { x: 1, z: 0 }, ChunkPos { x: 2, z: 0 }] {
+        game.world.insert(Chunk::flat(pos), &[pos]).unwrap();
+    }
+    let secondary_chunks = game.world.loaded();
+    joined(&mut game, ConnectionId(732));
+    game.checkpoint_inventory(ConnectionId(732));
+    game.water.changed((2, 4, 2), 10_000);
+    game.water.changed((8, 4, 8), 10_000);
+    let secondary_water = game.water.pending();
+    game.tick(game.tick + 1).unwrap();
+
+    for realm in ["default", "extra"] {
+        game.activate_realm(realm);
+        game.update_world_metrics();
+        assert_eq!(game.active_realm, realm);
+        assert_eq!(
+            game.metrics.loaded_chunks.get(),
+            (primary_chunks + secondary_chunks) as i64
+        );
+        assert_eq!(game.metrics.inventory_pending.get(), 2);
+        assert_eq!(
+            game.metrics.water_pending.get(),
+            (primary_water + secondary_water) as i64
+        );
+        assert_eq!(game.metrics.players_online.get(), 2);
+    }
+
+    game.cleanup(ConnectionId(732));
+    game.activate_realm("default");
+    wait_until("descarregamento do mundo extra após persistência", || {
+        game.tick(game.tick + 1).unwrap();
+        game.unload_realm("extra").is_ok()
+    });
+    game.tick(game.tick + 1).unwrap();
+    assert_eq!(game.metrics.loaded_chunks.get(), primary_chunks as i64);
+    assert_eq!(game.metrics.water_pending.get(), primary_water as i64);
+    assert_eq!(game.metrics.inventory_pending.get(), 0);
+    assert_eq!(game.metrics.players_online.get(), 1);
+    game.shutdown().unwrap();
 }
 
 #[test]

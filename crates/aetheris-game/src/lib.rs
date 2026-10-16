@@ -2408,15 +2408,7 @@ impl Game {
         }
         self.activate_realm("default");
         self.finish_other_realms()?;
-        let timed_out: Vec<_> = self
-            .players
-            .iter()
-            .filter(|(_, p)| p.phase != Phase::Spawned && tick.saturating_sub(p.since) > 400)
-            .map(|(id, _)| *id)
-            .collect();
-        for id in timed_out {
-            self.kick(id, "login_timeout");
-        }
+        self.expire_loading_players();
         self.stream();
         self.tick_containers();
         self.tick_survival();
@@ -2431,11 +2423,7 @@ impl Game {
         if self.water.take_overflow() && tick.is_multiple_of(20) {
             tracing::warn!("{}", self.locale.get("water_deferred"));
         }
-        for id in std::mem::take(&mut self.pending_kicks) {
-            if self.players.contains_key(&id) {
-                self.kick(id, "overloaded");
-            }
-        }
+        self.disconnect_overloaded_players();
         if tick.is_multiple_of(100) {
             for id in self.players.keys().copied().collect::<Vec<_>>() {
                 self.checkpoint_inventory(id);
@@ -2445,12 +2433,7 @@ impl Game {
         self.save_dirty();
         self.flush_output()?;
         self.administration_tick();
-        self.metrics
-            .inventory_pending
-            .set(self.inventory_pending_count() as i64);
-        self.metrics.water_pending.set(self.water.pending() as i64);
-        self.metrics.players_online.set(self.total_online() as i64);
-        self.metrics.loaded_chunks.set(self.world.loaded() as i64);
+        self.update_world_metrics();
         self.metrics
             .set_ready(self.world.contains(self.spawn_chunk()));
         Ok(())

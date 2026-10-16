@@ -1,5 +1,11 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Correção de sessões e métricas em mundos secundários — 16/10/2026
+
+Timeout de carregamento compartilhado pelo mundo principal e pelos adicionais, antes do streaming. Desconexões por sobrecarga localizam o jogador em todos os mundos e restauram o contexto anterior; IDs já desconectados são ignorados. Métricas de chunks, inventários pendentes e água agregam todos os mundos carregados, independentemente do contexto ativo, e removem a contribuição de mundos descarregados.
+
+Regressões cobrem saída saturada, preservação de outro jogador, ID obsoleto, LoadingInventory/Streaming acima de 400 ticks, jogador no limite e jogador já em Spawned, além de métricas durante persistência e unload. Validação local Linux: **330 testes Rust da workspace PASS**, incluindo **125 testes de gameplay**, formatação, Clippy da workspace com todos os targets e `-D warnings`, e relatório de compatibilidade atualizados. Smoke UDP dos módulos integrados PASS com o executável debug: troca de mundos, comandos, permissões, delegação WASM, persistência/backup, morte/respawn, launcher e shutdown. Evidência e hashes em [secondary-worlds.json](validation/secondary-worlds.json). Esta rodada não executa Windows nem homologa o cliente original.
+
 ## Estações privadas e confirmação de bigorna — 16/10/2026 UTC
 
 **Base:** `51bbaa9`, conferida em origin/main. **Código publicado:** `475e008`. **Implementação:** custódia privada por jogador para bigorna/encantamento, devolução integral ou custódia durável quando falta espaço, migração conservativa dos slots antigos e isolamento de automações. Preview de bigorna virtual; CraftingEvent atual/255 confirma reparo, combinação de livros/encantamentos compatíveis e renomeação UTF-8 até 32 bytes, com XP derivado pelo host e veto antes da mutação. Nome preservado na identidade, drops, persistência e ABI/SDK. Formatos antigos continuam legíveis; nomes usam AEIN0004/AECT0003/AETX0004/AESM0002. Contrato e regras de backup em [STATION_INTERFACES.md](gameplay/STATION_INTERFACES.md).

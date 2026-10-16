@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -13,12 +14,21 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from cryptography.hazmat.primitives.asymmetric import ec
-from mcpe_smoke import Client, chat, login, public, start, stop, wait_ready
-from smoke import free_port, http
+
+
+def python_executable(value):
+    executable = shutil.which(value)
+    if executable is None:
+        raise argparse.ArgumentTypeError(f"Executável Python não encontrado: {value}")
+    # Keep virtualenv symlinks intact while resolving names through PATH.
+    return Path(executable).absolute()
 
 
 def run(binary, converter_python):
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from mcpe_smoke import Client, chat, login, public, start, stop, wait_ready
+    from smoke import free_port, http
+
     tool = Path(__file__).resolve().parent
     with tempfile.TemporaryDirectory(prefix="aetheris-php-host-") as folder:
         path = Path(folder)
@@ -56,6 +66,6 @@ def run(binary, converter_python):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=ROOT / "target/release/aetheris-server")
-    parser.add_argument("--converter-python", type=Path, default=Path(sys.executable))
+    parser.add_argument("--converter-python", type=python_executable, default=sys.executable)
     args = parser.parse_args()
-    print(json.dumps(run(args.binary.resolve(), args.converter_python.absolute()), ensure_ascii=False, indent=2))
+    print(json.dumps(run(args.binary.resolve(), args.converter_python), ensure_ascii=False, indent=2))

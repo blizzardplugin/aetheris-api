@@ -368,7 +368,7 @@ fn empty_region_and_wrong_region_coordinates_are_distinct() {
 
 #[test]
 fn invalid_header_sector_ranges_and_overlaps_are_rejected() {
-    for size in [0, SECTOR, HEADER - 1] {
+    for size in [0, SECTOR, HEADER - 1, HEADER + 1] {
         reject_region(&vec![0; size]);
     }
     for (sector, count) in [(0, 1), (2, 0), (1, 1), (3, 1), (2, 2), (0xff_ffff, 255)] {
@@ -381,12 +381,6 @@ fn invalid_header_sector_ranges_and_overlaps_are_rejected() {
     reject_region(&bytes);
     let directory = tempfile::tempdir().unwrap();
     assert!(Region::open(directory.path(), REGION.0, REGION.1).is_err());
-    let oversized = NamedTempFile::new().unwrap();
-    oversized
-        .as_file()
-        .set_len(aetheris_anvil::MAX_REGION_BYTES + SECTOR as u64)
-        .unwrap();
-    assert!(Region::open(oversized.path(), REGION.0, REGION.1).is_err());
 }
 
 #[test]

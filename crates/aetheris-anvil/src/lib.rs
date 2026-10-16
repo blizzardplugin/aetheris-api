@@ -98,14 +98,7 @@ impl Region {
             return Err(AnvilError::Region("origem aberta deve ser arquivo regular"));
         }
         let size = metadata.len();
-        if size > MAX_REGION_BYTES {
-            return Err(AnvilError::Limit("tamanho endereçável do arquivo MCA"));
-        }
-        if size < HEADER || !size.is_multiple_of(SECTOR) {
-            return Err(AnvilError::Region(
-                "arquivo deve conter setores completos de 4 KiB e cabeçalho de 8 KiB",
-            ));
-        }
+        validate_region_size(size)?;
         let mut header = [0; HEADER as usize];
         file.read_exact(&mut header)?;
         let mut locations = [Location::default(); 1024];
@@ -203,6 +196,18 @@ impl Region {
         let root = nbt::parse(&expanded)?;
         Ok(Some(convert(&root, pos, location.timestamp)?))
     }
+}
+
+fn validate_region_size(size: u64) -> Result<(), AnvilError> {
+    if size > MAX_REGION_BYTES {
+        return Err(AnvilError::Limit("tamanho endereçável do arquivo MCA"));
+    }
+    if size < HEADER || !size.is_multiple_of(SECTOR) {
+        return Err(AnvilError::Region(
+            "arquivo deve conter setores completos de 4 KiB e cabeçalho de 8 KiB",
+        ));
+    }
+    Ok(())
 }
 
 fn read_bounded(reader: &mut impl Read) -> Result<Vec<u8>, AnvilError> {
@@ -434,4 +439,34 @@ fn convert(root: &Tag<'_>, pos: ChunkPos, timestamp: u32) -> Result<ImportedChun
     let chunk = Chunk::from_columns(pos, columns)
         .map_err(|_| AnvilError::Nbt("columns convertidas inválidas"))?;
     Ok(ImportedChunk { chunk, metadata })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn region_size_boundaries_are_checked_without_allocating_files() {
+        for size in [
+            HEADER,
+            HEADER + SECTOR,
+            MAX_REGION_BYTES - SECTOR,
+            MAX_REGION_BYTES,
+        ] {
+            assert!(validate_region_size(size).is_ok(), "size={size}");
+        }
+        for size in [0, SECTOR, HEADER - 1, HEADER + 1, MAX_REGION_BYTES - 1] {
+            assert!(
+                matches!(validate_region_size(size), Err(AnvilError::Region(_))),
+                "size={size}"
+            );
+        }
+        // Exercise the real size limit without relying on filesystem sparse-file support.
+        for size in [MAX_REGION_BYTES + 1, MAX_REGION_BYTES + SECTOR, u64::MAX] {
+            assert!(
+                matches!(validate_region_size(size), Err(AnvilError::Limit(_))),
+                "size={size}"
+            );
+        }
+    }
 }

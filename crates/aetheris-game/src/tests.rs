@@ -3,6 +3,30 @@ use super::*;
 use aetheris_auth::IdentityAuthority;
 use aetheris_plugin_api::PluginId;
 
+fn wait_until(description: &str, mut progress: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        if progress() {
+            return;
+        }
+        assert!(Instant::now() < deadline, "tempo esgotado: {description}");
+        // Full-tick callers advance at 20 Hz, leaving time for worker I/O.
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn wait_for_spawn(game: &mut Game, id: ConnectionId) {
+    wait_until("spawn após transferência entre mundos", || {
+        game.tick(game.tick + 1).unwrap();
+        game.activate_player(id);
+        let player = game
+            .players
+            .get(&id)
+            .expect("jogador desconectou durante a transferência");
+        player.phase == Phase::Spawned
+    });
+}
+
 pub(super) fn setup() -> (
     tempfile::TempDir,
     Game,
@@ -17,13 +41,11 @@ pub(super) fn setup() -> (
     config.world.path = dir.path().join("world");
     let (side, game_side) = aetheris_network::bridge::bridge();
     let mut game = Game::new(config, game_side, Metrics::new().unwrap()).unwrap();
-    for tick in 0..100 {
-        game.tick(tick).unwrap();
-        if game.world.contains(ChunkPos { x: 0, z: 0 }) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    wait_until("carregamento do chunk inicial", || {
+        // Keep startup simulation time fixed while the asynchronous load completes.
+        game.tick(0).unwrap();
+        game.world.contains(ChunkPos { x: 0, z: 0 })
+    });
     assert!(game.world.contains(ChunkPos { x: 0, z: 0 }));
     (dir, game, side)
 }
@@ -1033,16 +1055,10 @@ fn worlds_load_transfer_isolate_mutations_and_refuse_occupied_unload() {
         aetheris_core::management::ManagedWorld { config: path },
     );
     invoke(&mut game, None, "worldload extra").unwrap();
-    for tick in 100..500 {
-        game.tick(tick).unwrap();
-        if game.realm_names().iter().any(|s| s == "extra") {
-            game.activate_realm("extra");
-            if game.world.contains(ChunkPos { x: 0, z: 0 }) {
-                break;
-            }
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    wait_until("carregamento do mundo extra", || {
+        game.tick(game.tick + 1).unwrap();
+        game.activate_realm("extra") && game.world.contains(ChunkPos { x: 0, z: 0 })
+    });
     game.activate_realm("default");
     assert!(game.realm_names().iter().any(|s| s == "extra"));
     game.world
@@ -1052,23 +1068,18 @@ fn worlds_load_transfer_isolate_mutations_and_refuse_occupied_unload() {
     assert_eq!(game.active_realm, "extra");
     assert_eq!(game.world.block(1, 4, 1).unwrap().id, 0);
     assert!(game.unload_realm("extra").is_err());
-    for tick in 500..550 {
-        game.tick(tick).unwrap();
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    game.activate_player(id);
+    wait_for_spawn(&mut game, id);
     game.transfer(id, "default").unwrap();
-    for tick in 550..600 {
-        game.tick(tick).unwrap();
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    game.activate_player(id);
+    wait_for_spawn(&mut game, id);
     assert_eq!(game.world.block(1, 4, 1).unwrap().id, 4);
     // Manutenção já enfileirada ainda precisa drenar o ACK pelo worker do mundo.
     game.admin.backup_replies.insert(u64::MAX, None);
     assert!(invoke(&mut game, None, "worldunload extra").is_err());
     game.admin.backup_replies.remove(&u64::MAX);
-    invoke(&mut game, None, "worldunload extra").unwrap();
+    wait_until("descarregamento do mundo extra após persistência", || {
+        game.tick(game.tick + 1).unwrap();
+        invoke(&mut game, None, "worldunload extra").is_ok()
+    });
     assert!(!game.realm_names().iter().any(|n| n == "extra"));
     game.shutdown().unwrap();
 }
@@ -1078,13 +1089,10 @@ fn access_and_ip_policy_survive_restart_and_backup_reaches_real_worker() {
     invoke(&mut game, None, "ban blocked").unwrap();
     invoke(&mut game, None, "ban-ip 192.0.2.42").unwrap();
     invoke(&mut game, None, "backup create").unwrap();
-    for tick in 100..500 {
-        game.tick(tick).unwrap();
-        if game.admin.backup_pending.is_none() && game.admin.backup_replies.is_empty() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    wait_until("conclusão do backup pelo worker", || {
+        game.tick(game.tick + 1).unwrap();
+        game.admin.backup_pending.is_none() && game.admin.backup_replies.is_empty()
+    });
     assert!(game.admin.backup_pending.is_none() && game.admin.backup_replies.is_empty());
     let backups = std::fs::read_dir(dir.path().join("world.backups"))
         .unwrap()
@@ -1168,14 +1176,11 @@ fn inventory_reconnect_waits_for_confirmed_snapshot() {
     game.players.insert(ConnectionId(102), reconnect);
     game.inventory_requests();
     assert!(!game.players[&ConnectionId(102)].inventory_requested);
-    for _ in 0..200 {
+    wait_until("inventário persistido na reconexão", || {
         game.results().unwrap();
         game.inventory_requests();
-        if game.players[&ConnectionId(102)].phase == Phase::Streaming {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
+        game.players[&ConnectionId(102)].phase == Phase::Streaming
+    });
     assert_eq!(
         game.players[&ConnectionId(102)].inventory[0],
         ItemStack {

@@ -1,30 +1,6 @@
 use super::*;
 use aetheris_plugin_api::InventoryAction;
 
-fn wait_for_spawn(game: &mut Game, id: ConnectionId) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        game.tick(game.tick + 1).unwrap();
-        game.activate_player(id);
-        let player = game
-            .players
-            .get(&id)
-            .expect("jogador desconectou durante a transferência");
-        if player.phase == Phase::Spawned {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "transferência não concluiu no mundo {}: inventário pendente={}, chunks pendentes={}",
-            game.active_realm,
-            player.phase == Phase::LoadingInventory,
-            player.pending.len()
-        );
-        // Pace simulated ticks at 20 Hz so worker I/O gets time without exhausting login ticks.
-        std::thread::sleep(Duration::from_millis(50));
-    }
-}
-
 fn load_extra(game: &mut Game, dir: &std::path::Path) {
     let path = dir.join("extra.toml");
     let template = std::fs::read_to_string(concat!(
@@ -45,15 +21,11 @@ fn load_extra(game: &mut Game, dir: &std::path::Path) {
         aetheris_core::management::ManagedWorld { config: path },
     );
     game.load_realm("extra").unwrap();
-    for tick in 100..500 {
-        game.tick(tick).unwrap();
-        if game.activate_realm("extra") && game.world.contains(ChunkPos { x: 0, z: 0 }) {
-            game.activate_realm("default");
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    panic!("mundo extra não carregou");
+    wait_until("carregamento do mundo extra", || {
+        game.tick(game.tick + 1).unwrap();
+        game.activate_realm("extra") && game.world.contains(ChunkPos { x: 0, z: 0 })
+    });
+    game.activate_realm("default");
 }
 
 #[test]
@@ -212,13 +184,10 @@ fn save_off_pauses_standalone_autosave_but_save_all_forces_the_complete_batch() 
     invoke(&mut game, None, "save-all").unwrap();
     game.administration_tick();
     assert!(game.persisting);
-    for tick in 500..600 {
-        game.tick(tick).unwrap();
-        if game.world.dirty().is_empty() && !game.persisting {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    wait_until("save-all após save-off", || {
+        game.tick(game.tick + 1).unwrap();
+        game.world.dirty().is_empty() && !game.persisting
+    });
     assert!(game.world.dirty().is_empty());
     game.shutdown().unwrap();
 }
@@ -235,13 +204,10 @@ fn save_all_simulation_only_waits_for_its_commit_ack_and_captures_current_time()
     game.administration_tick();
     assert!(game.admin.save_all_pending.contains("default"));
     assert!(game.persisting);
-    for _ in 0..100 {
+    wait_until("confirmação do journal de simulação", || {
         game.results().unwrap();
-        if !game.persisting {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
+        !game.persisting
+    });
     assert!(!game.persisting);
     assert!(!game.admin.save_all_pending.contains("default"));
     game.shutdown().unwrap();

@@ -156,10 +156,28 @@ impl StoredEntity {
             && (self.kind != 0 || self.item.id != 0)
     }
 }
+/// Clima autoritativo incluído no mesmo journal dos inventários/mundo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredWeather {
+    /// 0=limpo, 1=chuva, 2=chuva+trovões, 3=trovões sem chuva.
+    pub kind: u8,
+    /// Ticks de simulação restantes; offline e mundo vazio não avançam.
+    pub remaining_ticks: u32,
+}
+impl StoredWeather {
+    /// Limites fixos independentes de configuração/cliente.
+    pub fn valid(self) -> bool {
+        self.kind <= 3 && (1..=1_728_000).contains(&self.remaining_ticks)
+    }
+}
 /// Snapshot inteiro para troca atômica, sem consultas de disco no tick.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SimulationSnapshot {
+    /// Ausência em snapshots antigos inicia um período limpo no primeiro boot novo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weather: Option<StoredWeather>,
     /// Tempo de mundo em ticks, módulo 24000.
     #[serde(default = "default_time")]
     pub time: u32,
@@ -174,6 +192,7 @@ fn default_time() -> u32 {
 impl Default for SimulationSnapshot {
     fn default() -> Self {
         Self {
+            weather: None,
             time: 6000,
             entities: Vec::new(),
             players: Vec::new(),
@@ -185,7 +204,8 @@ impl SimulationSnapshot {
     pub fn valid(&self) -> bool {
         let mut ids = std::collections::BTreeSet::new();
         let mut keys = std::collections::BTreeSet::new();
-        self.time < 24000
+        self.weather.is_none_or(StoredWeather::valid)
+            && self.time < 24000
             && self.entities.len() <= MAX_ENTITIES
             && self.players.len() <= 8192
             && self.entities.iter().all(|e| e.valid() && ids.insert(e.id))
@@ -219,7 +239,9 @@ impl SimulationSnapshot {
             return Err(StorageError::Simulation);
         }
         // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
-        let mut bytes = if self.requires_v2() {
+        let mut bytes = if self.weather.is_some() {
+            b"AESM0003".to_vec()
+        } else if self.requires_v2() {
             b"AESM0002".to_vec()
         } else {
             b"AESM0001".to_vec()
@@ -232,7 +254,9 @@ impl SimulationSnapshot {
     pub(super) fn decode(bytes: &[u8]) -> Result<Self, StorageError> {
         if bytes.len() < 16
             || bytes.len() > MAX_BYTES + 16
-            || (&bytes[..8] != b"AESM0001" && &bytes[..8] != b"AESM0002")
+            || (&bytes[..8] != b"AESM0001"
+                && &bytes[..8] != b"AESM0002"
+                && &bytes[..8] != b"AESM0003")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -242,7 +266,10 @@ impl SimulationSnapshot {
         }
         let state: Self = serde_json::from_slice(&bytes[12..bytes.len() - 4])
             .map_err(|_| StorageError::Simulation)?;
-        if !state.valid() || (state.requires_v2() && &bytes[..8] != b"AESM0002") {
+        if !state.valid()
+            || (state.requires_v2() && &bytes[..8] == b"AESM0001")
+            || (state.weather.is_some() && &bytes[..8] != b"AESM0003")
+        {
             return Err(StorageError::Simulation);
         }
         Ok(state)
@@ -273,6 +300,50 @@ impl ChunkStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn weather_snapshot_requires_v3_and_preserves_historical_snapshots() {
+        let old = SimulationSnapshot::default();
+        let old_bytes = old.encode().unwrap();
+        assert_eq!(&old_bytes[..8], b"AESM0001");
+        assert!(
+            SimulationSnapshot::decode(&old_bytes)
+                .unwrap()
+                .weather
+                .is_none()
+        );
+        let mut state = old.clone();
+        state.weather = Some(StoredWeather {
+            kind: 2,
+            remaining_ticks: 12345,
+        });
+        let bytes = state.encode().unwrap();
+        assert_eq!(&bytes[..8], b"AESM0003");
+        assert_eq!(SimulationSnapshot::decode(&bytes).unwrap(), state);
+        let mut downgrade = bytes.clone();
+        downgrade[..8].copy_from_slice(b"AESM0001");
+        let n = downgrade.len() - 4;
+        let crc = crc32fast::hash(&downgrade[..n]);
+        downgrade[n..].copy_from_slice(&crc.to_be_bytes());
+        assert!(SimulationSnapshot::decode(&downgrade).is_err());
+        for weather in [
+            StoredWeather {
+                kind: 4,
+                remaining_ticks: 1,
+            },
+            StoredWeather {
+                kind: 1,
+                remaining_ticks: 0,
+            },
+            StoredWeather {
+                kind: 1,
+                remaining_ticks: 1_728_001,
+            },
+        ] {
+            state.weather = Some(weather);
+            assert!(state.encode().is_err());
+        }
+    }
+
     #[test]
     fn animal_state_rejects_incompatible_species_and_impossible_timers() {
         let mut a = AnimalState::default();
@@ -353,6 +424,7 @@ mod tests {
             animal: None,
         };
         let mut state = SimulationSnapshot {
+            weather: None,
             time: 6000,
             entities: vec![entity.clone()],
             players: vec![],

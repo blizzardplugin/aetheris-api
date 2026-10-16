@@ -1,7 +1,9 @@
 //! SDK guest ABI v1, sem WASI, alocador, engine pointers, filesystem ou rede.
 #![no_std]
 #![deny(missing_docs)]
+pub mod agriculture;
 mod inventory;
+pub mod weather;
 mod world_inventory;
 pub use inventory::{
     InventoryAction, InventoryArea, InventoryChange, InventoryItem, InventoryTransaction,
@@ -107,6 +109,10 @@ pub enum EventKind {
     InventoryTransaction = 6,
     /// Automação do mundo, ator zero e diferenças position/slot/before/after.
     WorldTransaction = 7,
+    /// Lote agrícola, ator zero nas atualizações naturais.
+    Agriculture = 8,
+    /// Mudança climática por mundo, sem jogador fictício.
+    WeatherChange = 9,
 }
 /// Registro determinístico de callbacks.
 pub struct EventManager;

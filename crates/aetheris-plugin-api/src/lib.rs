@@ -3,7 +3,9 @@ pub mod command_manifest;
 pub mod commands;
 pub mod permissions;
 use serde::{Deserialize, Serialize};
+pub mod block_updates;
 mod inventory;
+pub mod weather;
 mod world_inventory;
 pub use inventory::{
     InventoryAction, InventoryArea, InventoryChange, ItemSnapshot, MAX_INVENTORY_CHANGES,
@@ -69,6 +71,10 @@ impl PlayerHandle {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 #[repr(i32)]
 pub enum GameplayEventKind {
+    /// Mudança climática por mundo, antes da confirmação.
+    WeatherChange = 9,
+    /// Lote agrícola validado; sem ator fictício nas atualizações naturais.
+    Agriculture = 8,
     /// Chat UTF-8 validado, antes do broadcast.
     Chat = 1,
     /// Coordenadas do bloco antes da quebra.
@@ -95,6 +101,8 @@ impl GameplayEventKind {
             5 => Some(Self::Command),
             6 => Some(Self::InventoryTransaction),
             7 => Some(Self::WorldTransaction),
+            8 => Some(Self::Agriculture),
+            9 => Some(Self::WeatherChange),
             _ => None,
         }
     }
@@ -103,6 +111,28 @@ impl GameplayEventKind {
 /// Snapshot somente leitura de uma decisão autoritativa; nenhum estado mutável é exportado.
 #[derive(Clone, Copy, Debug)]
 pub enum GameplayEvent<'a> {
+    /// Proposta de clima sem ator; o payload identifica o mundo.
+    WeatherChange {
+        /// Mundo da decisão corrente.
+        world: WorldHandle,
+        /// Estado anterior.
+        before: weather::WeatherKind,
+        /// Estado proposto.
+        after: weather::WeatherKind,
+        /// Ticks restantes do novo período.
+        duration_ticks: u32,
+        /// Causa verificável pelo listener.
+        cause: weather::WeatherCause,
+    },
+    /// Plantio, solo e crescimento, antes de alterar blocos/itens.
+    Agriculture {
+        /// Jogador causador, ausente no tick natural.
+        player: Option<PlayerHandle>,
+        /// Razão e diferenças verificadas pelo owner.
+        cause: block_updates::BlockUpdateCause,
+        /// Lote somente leitura.
+        changes: &'a [block_updates::BlockChange],
+    },
     /// Operação autoritativa entre slots de recipientes do mundo.
     WorldTransaction {
         /// Diferenças limitadas e somente leitura.
@@ -165,6 +195,8 @@ impl GameplayEvent<'_> {
     /// Discriminante estável recebido por on_event.
     pub fn kind(&self) -> GameplayEventKind {
         match self {
+            Self::WeatherChange { .. } => GameplayEventKind::WeatherChange,
+            Self::Agriculture { .. } => GameplayEventKind::Agriculture,
             Self::WorldTransaction { .. } => GameplayEventKind::WorldTransaction,
             Self::Chat { .. } => GameplayEventKind::Chat,
             Self::BlockBreak { .. } => GameplayEventKind::BlockBreak,
@@ -183,12 +215,30 @@ impl GameplayEvent<'_> {
             | Self::Move { player, .. }
             | Self::Command { player, .. } => Some(*player),
             Self::InventoryTransaction { player, .. } => Some(*player),
-            Self::WorldTransaction { .. } => None,
+            Self::Agriculture { player, .. } => *player,
+            Self::WorldTransaction { .. } | Self::WeatherChange { .. } => None,
         }
     }
     /// Valida na fronteira e serializa somente o snapshot, limitado a 256 bytes.
     pub fn payload(&self) -> Result<Vec<u8>, GameplayEventError> {
         match self {
+            Self::WeatherChange {
+                world,
+                before,
+                after,
+                duration_ticks,
+                cause,
+            } => {
+                if !(1..=weather::MAX_WEATHER_TICKS).contains(duration_ticks) {
+                    return Err(GameplayEventError);
+                }
+                let mut bytes = Vec::with_capacity(15);
+                bytes.extend(world.0.get().to_le_bytes());
+                bytes.extend([*before as u8, *after as u8, *cause as u8]);
+                bytes.extend(duration_ticks.to_le_bytes());
+                Ok(bytes)
+            }
+            Self::Agriculture { cause, changes, .. } => block_updates::payload(*cause, changes),
             Self::WorldTransaction { changes } => world_inventory::world_inventory_payload(changes),
             Self::InventoryTransaction {
                 action, changes, ..
@@ -339,7 +389,15 @@ mod tests {
         assert!(PlayerHandle::new(0).is_none());
         let player = PlayerHandle::new(u64::MAX).unwrap();
         assert_eq!(player.get(), u64::MAX);
-        assert!(GameplayEventKind::from_id(8).is_none());
+        assert_eq!(
+            GameplayEventKind::from_id(8),
+            Some(GameplayEventKind::Agriculture)
+        );
+        assert_eq!(
+            GameplayEventKind::from_id(9),
+            Some(GameplayEventKind::WeatherChange)
+        );
+        assert!(GameplayEventKind::from_id(10).is_none());
         assert!(
             GameplayEvent::Chat {
                 player,

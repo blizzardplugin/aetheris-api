@@ -18,3 +18,9 @@ Comandos recebem argumentos pela extensão aditiva `CommandContext::arg_count` e
 O manifesto também pode declarar `[commands.nome]` com aliases, nó de permissão, política e sintaxe. O SDK registra somente o nome canônico; o host cuida da autorização anterior ao callback. Veja [permissões de comandos](../../docs/plugin-api/COMMAND_PERMISSIONS.md).
 
 Itens nos parsers InventoryTransaction/WorldTransaction incluem `name: [u8; 32]`, UTF-8 limitado com padding zero. O bit 0x40 sinaliza o formato nomeado e exige 0x80; parsers validam o formato sem alocar. Use buffers de 4096 bytes para eventos. Estações privadas usam Crafting com o dono real; a custódia não é um inventário de bloco. Veja o contrato ABI atualizado.
+
+Agricultura: `EventKind::Agriculture` (8), ator zero para atualizações naturais e decoder sem heap `agriculture::Agriculture`. Regras/payload em docs/gameplay/AGRICULTURE.md. A ação de consumo/desgaste continua Block=5; kinds/ações anteriores permanecem estáveis.
+
+Clima: `EventManager::subscribe(EventKind::WeatherChange, priority)` usa o evento kind 9 com ator zero; `weather::WeatherChange::parse` valida os 15 bytes de mundo/estados/causa/duração. Consulte [WEATHER.md](../../docs/gameplay/WEATHER.md).
+
+O decoder Agriculture também reconhece Snow=10, Freeze=11 e Melt=12 no evento kind 8. Causas anteriores mantêm IDs. Neve natural não usa ator jogador fictício. Contrato em [SNOW_AND_BIOMES.md](../../docs/gameplay/SNOW_AND_BIOMES.md).

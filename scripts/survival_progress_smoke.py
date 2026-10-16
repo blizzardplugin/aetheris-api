@@ -125,7 +125,9 @@ execution_fuel=100000
                 assert attribute(b,'generic.health')==15,'burst de ataques ultrapassou cooldown'
                 a.application(b'\x1b'+bytes(8)+item_bytes(SOUP)+bytes([10,1]));snapshot(a)
                 packet=b'\x1f'+struct.pack('>iiiB',0,0,0,255)+struct.pack('>ffffffi',0.5,1,0.5,0.5,4,0.5,1)+item_bytes(SOUP)
-                a.application(packet);time.sleep(1.7);a.application(b'\x18'+bytes(8)+b'\x09')
+                # Confirma processamento ordenado de StartUse antes de contar os 1600 ms.
+                # Sem barreira, atraso de rede/scheduling reduz o tempo observado pelo servidor.
+                a.application(packet);snapshot(a);time.sleep(1.7);a.application(b'\x18'+bytes(8)+b'\x09')
                 a.until(lambda:attribute(a,'player.hunger')==14)
                 expected=snapshot(a);assert expected[0][1]==(281,1,0)
                 close_clients();stop(process);process=None

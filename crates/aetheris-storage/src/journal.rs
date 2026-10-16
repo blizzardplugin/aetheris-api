@@ -322,6 +322,38 @@ mod tests {
         }
     }
     #[test]
+    fn weather_recovers_with_inventory_from_interrupted_joint_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        let state = SimulationSnapshot {
+            weather: Some(StoredWeather {
+                kind: 2,
+                remaining_ticks: 321,
+            }),
+            ..Default::default()
+        };
+        let inv = InventorySnapshot {
+            slots: [StoredItem::default(); 36],
+            armor: [StoredItem::default(); 4],
+            hotbar: [None; 9],
+            selected: 0,
+            vitals: Some(Vitals::default()),
+        };
+        let batch = DurableBatch {
+            simulation: Some(state.clone()),
+            inventories: vec![([0; 17], inv.clone())],
+            ..Default::default()
+        };
+        std::fs::write(dir.path().join("pending.aetx"), batch.encode().unwrap()).unwrap();
+        store.save_inventory([0; 17], &inv).unwrap();
+        drop(store);
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        assert_eq!(store.load_simulation().unwrap(), state);
+        assert_eq!(store.load_inventory([0; 17]).unwrap(), Some(inv));
+        assert!(!dir.path().join("pending.aetx").exists());
+    }
+
+    #[test]
     fn redo_after_partial_apply_is_integral_and_idempotent() {
         let dir = tempfile::tempdir().unwrap();
         let batch = fixture();
@@ -541,6 +573,7 @@ mod dynamic_recovery_tests {
         let dir = tempfile::tempdir().unwrap();
         let store = ChunkStore::open(dir.path(), 0).unwrap();
         let state = SimulationSnapshot {
+            weather: None,
             time: 6000,
             entities: vec![entity()],
             players: vec![],
@@ -580,6 +613,7 @@ mod dynamic_recovery_tests {
         store
             .commit(&DurableBatch {
                 simulation: Some(SimulationSnapshot {
+                    weather: None,
                     time: 6000,
                     entities: vec![entity()],
                     players: vec![],
@@ -607,6 +641,7 @@ mod dynamic_recovery_tests {
         let dir = tempfile::tempdir().unwrap();
         let store = ChunkStore::open(dir.path(), 0).unwrap();
         let state = SimulationSnapshot {
+            weather: None,
             time: 6000,
             entities: vec![entity()],
             players: vec![],

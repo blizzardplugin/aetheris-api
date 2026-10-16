@@ -132,6 +132,34 @@ pub fn level_event(event: u16, at: Position, data: i32) -> Vec<u8> {
     out.extend(data.to_be_bytes());
     out
 }
+/// Chuva/trovões legados; inclui os STOPs ao limpar ou transferir de mundo.
+pub fn weather_state(rain: bool, thunder: bool) -> [Vec<u8>; 2] {
+    let origin = Position {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    [
+        level_event(
+            if rain { 3001 } else { 3003 },
+            origin,
+            if rain { 100000 } else { 0 },
+        ),
+        level_event(
+            if thunder { 3002 } else { 3004 },
+            origin,
+            if thunder { 35000 } else { 0 },
+        ),
+    ]
+}
+/// Som histórico do raio: Explode com raio visual 10 e zero registros/blocos.
+pub fn lightning_sound(at: Position) -> Vec<u8> {
+    let mut out = vec![0x15];
+    put_position(&mut out, at);
+    out.extend(10.0f32.to_be_bytes());
+    out.extend(0i32.to_be_bytes());
+    out
+}
 /// Relógio de mundo legado, ativo no cliente e limitado ao ciclo de um dia.
 pub fn world_time(ticks: u32, running: bool) -> Vec<u8> {
     let mut out = vec![8];
@@ -142,6 +170,41 @@ pub fn world_time(ticks: u32, running: bool) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn weather_golden_packets_match_historical_fixed_width_level_events() {
+        let clear = super::weather_state(false, false);
+        assert_eq!(clear[0], [vec![0x16, 0x0b, 0xbb], vec![0; 16]].concat());
+        assert_eq!(clear[1], [vec![0x16, 0x0b, 0xbc], vec![0; 16]].concat());
+        let storm = super::weather_state(true, true);
+        assert_eq!(
+            storm[0],
+            [
+                vec![0x16, 0x0b, 0xb9],
+                vec![0; 12],
+                100000i32.to_be_bytes().to_vec()
+            ]
+            .concat()
+        );
+        assert_eq!(
+            storm[1],
+            [
+                vec![0x16, 0x0b, 0xba],
+                vec![0; 12],
+                35000i32.to_be_bytes().to_vec()
+            ]
+            .concat()
+        );
+        let sound = super::lightning_sound(super::Position {
+            x: 1.0,
+            y: 5.0,
+            z: -2.0,
+        });
+        assert_eq!(sound.len(), 21);
+        assert_eq!(sound[0], 0x15);
+        assert_eq!(&sound[13..17], &10f32.to_be_bytes());
+        assert_eq!(&sound[17..], &[0; 4]);
+    }
+
     #[test]
     fn stopped_world_clock_is_not_animated_by_the_client() {
         assert_eq!(super::world_time(6000, false), vec![8, 0, 0, 23, 112, 0]);

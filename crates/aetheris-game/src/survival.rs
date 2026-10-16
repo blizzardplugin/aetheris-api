@@ -56,7 +56,13 @@ fn required_pick_tier(id: u8) -> u8 {
 fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
     let hardness = match block.id {
         0 | 7 | 8..=11 => return None,
-        31 | 32 | 37..=40 => 0.0,
+        31 | 32 | 37..=40 | 59 | 83 | 104 | 105 | 115 | 141 | 142 | 244 => 0.0,
+        60 => 0.6,
+        81 => 0.4,
+        78 => 0.1,
+        79 => 0.5,
+        80 => 0.2,
+        127 => 0.2,
         2 => 0.6,
         3 | 12 => 0.5,
         13 => 0.6,
@@ -73,7 +79,7 @@ fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
     };
     let suitable = if matches!(block.id, 5 | 17 | 54 | 58 | 85 | 162) {
         matches!(item.id, 271 | 275 | 258 | 279 | 286)
-    } else if matches!(block.id, 2 | 3 | 12 | 13 | 82) {
+    } else if matches!(block.id, 2 | 3 | 12 | 13 | 78 | 80 | 82) {
         matches!(item.id, 269 | 273 | 256 | 277 | 284)
     } else {
         required_pick_tier(block.id) > 0 && pick_tier(item.id) > 0
@@ -94,6 +100,28 @@ fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
     Some(hardness * if harvest { 1.5 } else { 5.0 } / speed)
 }
 fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
+    let shovel = matches!(held.id, 256 | 269 | 273 | 277 | 284);
+    if matches!(block.id, 78 | 80) {
+        if !shovel {
+            return None;
+        }
+        return Some(ItemStack {
+            id: if block.id == 80 && held.enchantments[16] > 0 {
+                80
+            } else {
+                332
+            },
+            count: if block.id == 80 && held.enchantments[16] == 0 {
+                4
+            } else {
+                1
+            },
+            ..Default::default()
+        });
+    }
+    if block.id == 79 && held.enchantments[16] == 0 {
+        return None;
+    }
     if held.enchantments[16] > 0 && !matches!(block.id, 0 | 7 | 8..=11 | 54 | 61 | 62) {
         let item = ItemStack {
             name: [0; 32],
@@ -215,10 +243,13 @@ impl Game {
         block: Block,
     ) -> Vec<ItemStack> {
         let mut drops = self.container_break_items(position);
-        if self.players[&id].survival
-            && let Some(drop) = drop_for(block, self.players[&id].held_item())
-        {
-            drops.push(drop);
+        if self.players[&id].survival {
+            let held = self.players[&id].held_item();
+            if let Some(agricultural) = self.agricultural_drops(position, block, held) {
+                drops.extend(agricultural);
+            } else if let Some(drop) = drop_for(block, held) {
+                drops.push(drop);
+            }
         }
         drops
     }
@@ -363,7 +394,8 @@ impl Game {
             .block(to.x.floor() as i32, to.y.floor() as u8, to.z.floor() as i32)
             .is_ok_and(aetheris_world::water::is_water);
         let p = self.players.get_mut(&id).expect("jogador existe");
-        let fall = (p.fall_peak - to.y - 3.0).floor().max(0.0) as u8;
+        let fall_distance = (p.fall_peak - to.y).max(0.0);
+        let fall = (fall_distance - 3.0).floor().max(0.0) as u8;
         if ground || water {
             p.fall_peak = to.y;
         } else {
@@ -380,6 +412,17 @@ impl Game {
             })
         .round() as u16;
         self.exhaust_player(id, exhaustion);
+        if landed && !water {
+            self.trample_farmland(
+                id,
+                [
+                    to.x.floor() as i32,
+                    (to.y - 0.01).floor() as i32,
+                    to.z.floor() as i32,
+                ],
+                fall_distance,
+            );
+        }
         if landed && !water && fall > 0 {
             self.hurt(id, fall, DamageCause::Fall);
         }

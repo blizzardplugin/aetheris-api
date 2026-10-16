@@ -55,6 +55,8 @@ pub enum GameMode {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct GameplayConfig {
+    /// Ciclo climático por mundo, independente do relógio solar.
+    pub weather: WeatherConfig,
     /// Modo global, criativo por padrão para preservar instalações existentes.
     pub game_mode: GameMode,
     /// PvP survival opt-in; criativo permanece imune e sem ataques de jogador.
@@ -63,6 +65,11 @@ pub struct GameplayConfig {
     pub mob_spawning: bool,
     /// Avança e preserva o ciclo de dia/noite quando há jogadores.
     pub daylight_cycle: bool,
+    /// Sorteios agrícolas por 4096 células/tick, 3 por padrão; zero pausa crescimento natural.
+    #[serde(default = "default_agriculture_speed")]
+    pub agriculture_random_tick_speed: u16,
+    /// Permite pisoteio por mobs adultos durante quedas; jogadores seguem sua própria regra.
+    pub agriculture_mob_trampling: bool,
     /// Preserva inventário ao morrer; falso derruba as pilhas atomicamente.
     pub keep_inventory: bool,
     /// Velocidade horizontal máxima sustentada em blocos/s, incluindo voo criativo.
@@ -76,13 +83,63 @@ pub struct GameplayConfig {
     /// Mutações aceitas num burst; avisos StartBreak não consomem duas vezes.
     pub block_action_burst: u8,
 }
+/// Limites climáticos; durações em segundos de simulação a 20 TPS.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WeatherConfig {
+    /// Pausa somente as mudanças automáticas, sem impedir comandos/API.
+    pub cycle: bool,
+    /// Menor duração de um período limpo ou chuvoso.
+    pub min_duration_seconds: u32,
+    /// Maior duração, até um dia real de simulação.
+    pub max_duration_seconds: u32,
+    /// Probabilidade de tempestade ao encerrar um período limpo (0..100).
+    pub storm_chance_percent: u8,
+    /// Intervalo entre raios visuais; zero desativa. Sem dano/incêndio.
+    pub lightning_interval_seconds: u32,
+    /// Chance de trabalho aleatório superficial por visita, 0..16 (zero pausa mutações aleatórias).
+    pub surface_random_tick_speed: u8,
+    /// Número máximo de camadas naturais por célula, 1..8 (1 preserva deposição fina clássica).
+    pub snow_max_layers: u8,
+}
+impl Default for WeatherConfig {
+    fn default() -> Self {
+        Self {
+            cycle: true,
+            min_duration_seconds: 300,
+            max_duration_seconds: 900,
+            storm_chance_percent: 20,
+            lightning_interval_seconds: 30,
+            surface_random_tick_speed: 1,
+            snow_max_layers: 1,
+        }
+    }
+}
+impl WeatherConfig {
+    /// Verificação antes de abrir workers/sockets; sem normalização silenciosa.
+    pub fn valid(&self) -> bool {
+        self.min_duration_seconds >= 1
+            && self.min_duration_seconds <= self.max_duration_seconds
+            && self.max_duration_seconds <= 86400
+            && self.storm_chance_percent <= 100
+            && self.lightning_interval_seconds <= 86400
+            && self.surface_random_tick_speed <= 16
+            && (1..=8).contains(&self.snow_max_layers)
+    }
+}
+fn default_agriculture_speed() -> u16 {
+    3
+}
 impl Default for GameplayConfig {
     fn default() -> Self {
         Self {
+            weather: WeatherConfig::default(),
             game_mode: GameMode::Creative,
             pvp: false,
             mob_spawning: true,
             daylight_cycle: true,
+            agriculture_random_tick_speed: default_agriculture_speed(),
+            agriculture_mob_trampling: true,
             keep_inventory: false,
             horizontal_speed: 24.0,
             vertical_speed: 80.0,
@@ -166,6 +223,8 @@ pub enum WorldGenerator {
     Nature,
     /// Natureza com lagos revestidos e ruínas próprias, sem loot ou equivalência vanilla.
     Landscape,
+    /// Landscape com biomas frios versionados; geradores anteriores permanecem inalterados.
+    Climate,
 }
 /// Formato de origem; não há detecção pelo nome do diretório.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -317,6 +376,9 @@ impl Config {
             return Err(EngineError::Invalid("worker_threads"));
         }
         let n = &self.network;
+        if !self.gameplay.weather.valid() {
+            return Err(EngineError::Invalid("gameplay.weather"));
+        }
         if !n.bind.is_ipv4()
             || n.server_id == 0
             || n.max_players == 0
@@ -326,6 +388,7 @@ impl Config {
             || n.min_mtu < 400
             || n.max_mtu > 1492
             || n.min_mtu > n.max_mtu
+            || self.gameplay.agriculture_random_tick_speed > 4096
             || !(1..=120).contains(&n.session_timeout_seconds)
             || !(1..=10000).contains(&n.packets_per_second)
             || !(1..=65536).contains(&n.max_rate_entries)
@@ -396,6 +459,36 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn weather_defaults_and_invalid_limits_are_checked() {
+        let mut c: Config = toml::from_str(include_str!("../../../config/server.toml")).unwrap();
+        assert!(c.gameplay.weather.cycle);
+        assert_eq!(c.gameplay.weather.min_duration_seconds, 300);
+        c.gameplay.weather.max_duration_seconds = 0;
+        assert!(c.validate().is_err());
+        c.gameplay.weather = WeatherConfig::default();
+        c.gameplay.weather.storm_chance_percent = 101;
+        assert!(c.validate().is_err());
+        c.gameplay.weather = WeatherConfig::default();
+        c.gameplay.weather.lightning_interval_seconds = 86401;
+        assert!(c.validate().is_err());
+        c.gameplay.weather = WeatherConfig::default();
+        c.gameplay.weather.snow_max_layers = 0;
+        assert!(c.validate().is_err());
+        c.gameplay.weather.snow_max_layers = 9;
+        assert!(c.validate().is_err());
+        c.gameplay.weather = WeatherConfig::default();
+        c.gameplay.weather.surface_random_tick_speed = 17;
+        assert!(c.validate().is_err());
+        let text = format!(
+            "{}\n[gameplay.weather]\ncycle=false\nmin_duration_seconds=1\nmax_duration_seconds=2\n",
+            include_str!("../../../config/server.toml")
+        );
+        let c: Config = toml::from_str(&text).unwrap();
+        assert!(!c.gameplay.weather.cycle);
+        c.validate().unwrap();
+    }
+
     #[test]
     fn gameplay_and_generator_options_are_bounded_and_explicit() {
         let mut config: Config =
@@ -495,5 +588,25 @@ mod tests {
             c.runtime_overrides(None, None, Some(std::ffi::OsStr::new("relative/world")))
                 .is_err()
         );
+    }
+}
+#[cfg(test)]
+mod agriculture_tests {
+    use super::*;
+    #[test]
+    fn agriculture_is_backward_compatible_and_speed_is_bounded() {
+        let mut c = Config::load(std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../config/server.toml"
+        )))
+        .unwrap();
+        assert_eq!(c.gameplay.agriculture_random_tick_speed, 3);
+        assert!(c.gameplay.agriculture_mob_trampling);
+        for speed in [0, 3, 4096] {
+            c.gameplay.agriculture_random_tick_speed = speed;
+            assert!(c.validate().is_ok());
+        }
+        c.gameplay.agriculture_random_tick_speed = 4097;
+        assert!(c.validate().is_err());
     }
 }

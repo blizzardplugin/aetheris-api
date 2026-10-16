@@ -36,6 +36,9 @@ pvp = false
 mob_spawning = true
 # Relógio persistente; pausa quando não há jogadores ativos.
 daylight_cycle = true
+# Agricultura: 3 sorteios por 4096 células/tick; 0 pausa crescimento natural.
+# agriculture_random_tick_speed = 3
+# agriculture_mob_trampling = true
 # false derruba inventário e XP na morte; true conserva os recursos.
 keep_inventory = false
 # Padrão creative preservado. Para survival básico, adicione game_mode = "survival".
@@ -45,6 +48,16 @@ vertical_speed = 80.0 # Blocos/s, incluindo queda.
 movement_burst_ms = 250
 block_actions_per_second = 20.0
 block_action_burst = 8
+
+# Ciclo climático por mundo; todos estes valores são opcionais.
+# [gameplay.weather]
+# cycle = true
+# min_duration_seconds = 300
+# max_duration_seconds = 900
+# storm_chance_percent = 20
+# lightning_interval_seconds = 30 # 0 desativa raios visuais, sem dano/incêndio.
+# surface_random_tick_speed = 1 # 0..16; 0 pausa deposição/congelamento/derretimento.
+# snow_max_layers = 1 # 1..8; camadas naturais, sem torres infinitas.
 
 [world]
 # Overlay próprio crash-safe; fontes históricas opcionais são somente leitura.

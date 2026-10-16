@@ -11,7 +11,7 @@ pub use journal::DurableBatch;
 use serde::{Deserialize, Serialize};
 pub use simulation::{
     AnimalState, MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StationInventory, StoredEffect,
-    StoredEntity,
+    StoredEntity, StoredWeather,
 };
 use std::{
     fs::{File, OpenOptions},

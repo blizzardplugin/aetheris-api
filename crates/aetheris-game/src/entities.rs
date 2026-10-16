@@ -12,8 +12,12 @@ pub(super) struct Dynamics {
     pub entities: BTreeMap<u64, StoredEntity>,
     pub players: BTreeMap<aetheris_storage::InventoryKey, PlayerExtras>,
     pub dirty: bool,
-    next_id: u64,
+    pub(super) next_id: u64,
+    fall_peaks: BTreeMap<u64, f32>,
     pub(super) time: u32,
+    pub(super) weather: aetheris_storage::StoredWeather,
+    pub(super) weather_last_tick: Option<u64>,
+    pub(super) weather_flash: Option<crate::weather::Flash>,
 }
 impl Dynamics {
     pub fn load(state: SimulationSnapshot) -> Result<Self, String> {
@@ -44,11 +48,19 @@ impl Dynamics {
             players: state.players.into_iter().map(|p| (p.key, p)).collect(),
             dirty: false,
             next_id,
+            fall_peaks: BTreeMap::new(),
             time: state.time,
+            weather: state.weather.unwrap_or(aetheris_storage::StoredWeather {
+                kind: 0,
+                remaining_ticks: 6000,
+            }),
+            weather_last_tick: None,
+            weather_flash: None,
         })
     }
     pub fn snapshot(&self) -> SimulationSnapshot {
         SimulationSnapshot {
+            weather: Some(self.weather),
             time: self.time,
             entities: self.entities.values().cloned().collect(),
             players: self.players.values().cloned().collect(),
@@ -469,6 +481,9 @@ impl Game {
             }
         }
         self.sync_entities();
+        self.dynamics
+            .fall_peaks
+            .retain(|id, _| self.dynamics.entities.contains_key(id));
         let ids: Vec<_> = self.dynamics.entities.keys().copied().collect();
         for id in ids {
             let Some(mut e) = self.dynamics.entities.get(&id).cloned() else {
@@ -500,6 +515,33 @@ impl Game {
                 self.mob_effect_tick(&mut e);
                 if e.health > 0 {
                     self.step_mob(&mut e);
+                    let def = mobs::definition(e.kind).expect("mob validado");
+                    if !def.flying {
+                        let peak = self
+                            .dynamics
+                            .fall_peaks
+                            .entry(id)
+                            .or_insert(before.position[1]);
+                        *peak = (*peak).max(before.position[1]).max(e.position[1]);
+                        if e.motion[1] == 0.0 && before.motion[1] < 0.0 {
+                            let distance = (*peak - e.position[1]).max(0.0);
+                            *peak = e.position[1];
+                            let (width, height) =
+                                animals::dimensions(&e).unwrap_or((def.width, def.height));
+                            if self.config.gameplay.agriculture_mob_trampling
+                                && width * width * height > 0.512
+                            {
+                                let at = [
+                                    e.position[0].floor() as i32,
+                                    (e.position[1] - 0.01).floor() as i32,
+                                    e.position[2].floor() as i32,
+                                ];
+                                if self.trample_entity_farmland(at, distance) {
+                                    e.position[1] = (at[1] + 1) as f32;
+                                }
+                            }
+                        }
+                    }
                 }
             } else if !self.step_projectile(&mut e) {
                 self.remove_world_entity(id);

@@ -297,7 +297,13 @@ impl Game {
                     at.z.floor() as i32,
                 )
                 .unwrap_or_default();
-            if matches!(block.id, 8 | 9) {
+            if matches!(block.id, 8 | 9)
+                || self.world.rain_reaches([
+                    at.x.floor() as i32,
+                    at.y.floor() as i32,
+                    at.z.floor() as i32,
+                ])
+            {
                 self.players
                     .get_mut(&id)
                     .expect("jogador existe")

@@ -110,6 +110,12 @@ impl Game {
             effect.ticks -= 1;
         }
         e.effects.retain(|effect| effect.ticks > 0);
+        if self
+            .world
+            .rain_reaches(e.position.map(|v| v.floor() as i32))
+        {
+            e.fire_ticks = 0;
+        }
         if e.fire_ticks > 0 {
             e.fire_ticks -= 1;
             if self.tick.is_multiple_of(20) && !e.effects.iter().any(|e| e.id == 12) {

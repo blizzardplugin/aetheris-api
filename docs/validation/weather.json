@@ -1,0 +1,193 @@
+{
+  "observed_at_utc": "2026-10-16T05:32:19.457412+00:00",
+  "result": "PASS",
+  "base_commit": "d278216edb66d64c6def01d307a828139ba030a1",
+  "continues_local_agriculture": true,
+  "commit_created": false,
+  "push_performed": false,
+  "pr_created": false,
+  "image_pushed": false,
+  "source_directory": "/workspace/scratch/aetheris-agriculture-_f6fzk5z/repo",
+  "protected_checkout": {
+    "path": "/workspace/aetheris-api",
+    "files_unchanged": 277,
+    "result": "PASS"
+  },
+  "historical_reference": {
+    "repository": "https://github.com/yToqst/PMMP-API-2.0.0-MCPE-0.15.10-",
+    "commit": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+    "php_executed": false,
+    "implementation_copied": false,
+    "facts_used": [
+      "four weather states",
+      "LevelEvent 3001..3004, packet 0x16 fixed-width BE",
+      "Lightning network type 93",
+      "Explode 0x15 with zero block records"
+    ]
+  },
+  "implemented": [
+    "per-realm configurable clear/rain/storm cycle and manual dry thunder",
+    "active-tick countdown, empty/offline pause and daylight independence",
+    "essential weather command with aliases, permissions, duration bounds and optional world target",
+    "native and WASM WeatherChange kind 9, explicit world and no fabricated player",
+    "cancellable state transition with one-minute natural veto retry",
+    "join/world-transfer state synchronization with explicit rain/thunder STOPs",
+    "rain hydration and cover-aware player/mob extinguishing",
+    "finite audiovisual lightning; no destructive effects",
+    "joint snapshot/journal recovery and backup validation",
+    "no-heap guest SDK parser and EventKind registration"
+  ],
+  "configuration": {
+    "section": "gameplay.weather",
+    "defaults": {
+      "cycle": true,
+      "min_duration_seconds": 300,
+      "max_duration_seconds": 900,
+      "storm_chance_percent": 20,
+      "lightning_interval_seconds": 30
+    }
+  },
+  "storage": {
+    "new_snapshot_magic": "AESM0003",
+    "legacy_read": [
+      "AESM0001",
+      "AESM0002"
+    ],
+    "joint_journal_unchanged": true,
+    "downgrade": "restore a complete compatible backup; never relabel headers"
+  },
+  "validation": {
+    "full_command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 bash scripts/check.sh",
+    "full_pipeline_result": "PASS",
+    "workspace_rust_tests": 362,
+    "sdk_parser_tests": 7,
+    "python_unittests": 36,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "release": "PASS",
+    "native_weather_udp": "PASS",
+    "agriculture_regression": "PASS",
+    "food_regression": "PASS",
+    "food_fixture_fix": "acknowledge ordered StartUse before waiting 1600 ms; consumption and bowl assertions preserved",
+    "tools_commercial_rust_tests": 7,
+    "tools_php_python_tests": 31,
+    "tools_host_smokes_basic_and_complex_phar": "PASS",
+    "official_docker_scenarios": 13,
+    "additional_docker_scenarios": [
+      "cycle",
+      "agriculture",
+      "animals",
+      "stations"
+    ],
+    "docker_scenarios_total": 17,
+    "docker_result": "PASS",
+    "docker_memory_bytes": 536870912,
+    "docker_cpu_cores": 2,
+    "image": "aetheris-enterprise:weather-local",
+    "image_id": "sha256:e9f5f5d0ede4a2f4c9d0e3572863c107e8fd4bcfd17030e7a9007b3f2515fbc4",
+    "native_server_sha256": "42bf51d886bb4e2b6e091708bc3035f2dc8af1d25eb11be63074966f0d63ccc7",
+    "original_iphone": "NOT VERIFIED",
+    "wings_panel": "NOT VERIFIED",
+    "hosting_density": "NOT MEASURED",
+    "logs": {
+      "full-final": {
+        "path": "/tmp/aetheris-weather-full-final.log",
+        "sha256": "9712c929cff1e97b333fee82a4ed6092ea8e1aef86a5d05e1429cbf8fb6850e2"
+      },
+      "release": {
+        "path": "/tmp/aetheris-weather-release.log",
+        "sha256": "9cbd35f6c9749bbc1e5ae1d56e2e9d5091e95259cad1925887632330c75ac7c3"
+      },
+      "udp1": {
+        "path": "/tmp/aetheris-weather-udp1.log",
+        "sha256": "fb506cd76ba850947bc846668911149543f3e2684a449ded590dc41c458f4c3b"
+      },
+      "food-regression": {
+        "path": "/tmp/aetheris-weather-food-regression.log",
+        "sha256": "c4c85c4bf5b14e82c840c0bbd324bd008c5ade420f7482fb22bf4ad9c8a18198"
+      },
+      "independent": {
+        "path": "/tmp/aetheris-weather-independent.log",
+        "sha256": "74208f359b63ce7ab90e73142390a7719b908daa6bc64e6a130700ef4046d111"
+      },
+      "image": {
+        "path": "/tmp/aetheris-weather-image.log",
+        "sha256": "21a547cb4cf1f211f2a8a232c9436a0ab471e54ab62be322ceed1f8aad9b4ceb"
+      },
+      "docker-official": {
+        "path": "/tmp/aetheris-weather-docker-official.log",
+        "sha256": "261c6a0ffc7250a2c267ad8bae33643bfba0db644af2e8102e3a5b801e5eea91"
+      },
+      "docker-cycle": {
+        "path": "/tmp/aetheris-weather-docker-cycle.log",
+        "sha256": "fb506cd76ba850947bc846668911149543f3e2684a449ded590dc41c458f4c3b"
+      },
+      "docker-agriculture": {
+        "path": "/tmp/aetheris-weather-docker-agriculture.log",
+        "sha256": "f6d4ad46562276e2e5b4138355faf092b96f101c69568cebfdd42ad8236f6739"
+      },
+      "docker-animals": {
+        "path": "/tmp/aetheris-weather-docker-animals.log",
+        "sha256": "5a2a85f3a3ad93f22ec3247c625e8eef28bdfccc4e0b250876595617d13337ce"
+      },
+      "docker-stations": {
+        "path": "/tmp/aetheris-weather-docker-stations.log",
+        "sha256": "47e2317ef51d9e5fc16f5219e87bc8bd05b5a11d368fa012b6c449e09087002f"
+      }
+    }
+  },
+  "weather_modified_files_count": 37,
+  "weather_modified_files": [
+    "config/server.toml",
+    "crates/aetheris-core/src/config.rs",
+    "crates/aetheris-events/src/lib.rs",
+    "crates/aetheris-game/src/administration.rs",
+    "crates/aetheris-game/src/agriculture.rs",
+    "crates/aetheris-game/src/effects.rs",
+    "crates/aetheris-game/src/entities.rs",
+    "crates/aetheris-game/src/entities/mob_effects.rs",
+    "crates/aetheris-game/src/lib.rs",
+    "crates/aetheris-game/src/realms.rs",
+    "crates/aetheris-game/src/tests.rs",
+    "crates/aetheris-game/src/weather.rs",
+    "crates/aetheris-game/src/weather/tests.rs",
+    "crates/aetheris-plugin-api/src/lib.rs",
+    "crates/aetheris-plugin-api/src/weather.rs",
+    "crates/aetheris-plugin-wasm/src/lib.rs",
+    "crates/aetheris-protocol/src/game/entities.rs",
+    "crates/aetheris-storage/src/backup.rs",
+    "crates/aetheris-storage/src/journal.rs",
+    "crates/aetheris-storage/src/lib.rs",
+    "crates/aetheris-storage/src/simulation.rs",
+    "docs/IMPLEMENTATION_STATUS.md",
+    "docs/POCKETMINE_COMPATIBILITY.md",
+    "docs/gameplay/AGRICULTURE.md",
+    "docs/gameplay/WEATHER.md",
+    "docs/plugin-api/ABI_V1.md",
+    "docs/plugin-api/BUILTINS.md",
+    "docs/validation/weather.json",
+    "scripts/check.sh",
+    "scripts/sdk_parser_tests.rs",
+    "scripts/survival_progress_smoke.py",
+    "scripts/survival_systems_smoke.py",
+    "scripts/update_compatibility.py",
+    "scripts/weather_smoke.py",
+    "sdk/rust/README.md",
+    "sdk/rust/src/lib.rs",
+    "sdk/rust/src/weather.rs"
+  ],
+  "limitations": [
+    "lightning is audiovisual: no damage, fire or mob transformation",
+    "no snow accumulation or seasons",
+    "no biome-specific precipitation simulation",
+    "no offline time advancement",
+    "retail iPhone visual/audio not verified"
+  ],
+  "delivery": {
+    "directory": "/workspace/scratch/aetheris-agriculture-_f6fzk5z/weather-delivery",
+    "incremental_patch": "weather.patch",
+    "cumulative_patch": "agriculture-weather.patch",
+    "source_archive": "agriculture-weather-source.tar.gz",
+    "manifest": "manifest.json"
+  }
+}

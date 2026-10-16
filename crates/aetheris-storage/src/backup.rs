@@ -358,6 +358,10 @@ mod tests {
         };
         store.save_containers(pos, &[container]).unwrap();
         let snapshot = SimulationSnapshot {
+            weather: Some(StoredWeather {
+                kind: 2,
+                remaining_ticks: 12345,
+            }),
             time: 14000,
             ..Default::default()
         };

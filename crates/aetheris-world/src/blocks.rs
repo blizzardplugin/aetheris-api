@@ -20,7 +20,7 @@ pub fn sky_opacity(id: u8) -> u8 {
         | 66
         | 68
         | 69
-        | 75..=77
+        | 75..=78
         | 83
         | 90
         | 101
@@ -28,6 +28,8 @@ pub fn sky_opacity(id: u8) -> u8 {
         | 104..=106
         | 111
         | 115
+        | 127
+        | 244
         | 131
         | 132
         | 140..=143
@@ -35,13 +37,13 @@ pub fn sky_opacity(id: u8) -> u8 {
         | 171
         | 175 => 0,
         18 | 161 => 1,
-        8..=11 => 2,
+        8..=11 | 79 => 2,
         _ => 15,
     }
 }
 /// Ar e plantas simples podem ceder lugar a uma colocação.
 pub fn replaceable(id: u8) -> bool {
-    matches!(id, 0 | 6 | 31 | 32 | 37..=40)
+    matches!(id, 0 | 6 | 31 | 32 | 37..=40 | 78)
 }
 /// AABB local: árvores sólidas, vegetação atravessável e formas básicas de construção.
 pub fn collides(block: Block, min: [f32; 3], max: [f32; 3]) -> bool {
@@ -70,11 +72,34 @@ pub fn collides(block: Block, min: [f32; 3], max: [f32; 3]) -> bool {
         | 104..=106
         | 111
         | 115
+        | 244
         | 131
         | 132
         | 140..=143
         | 147..=150
         | 175 => false,
+        127 => {
+            let size = 0.25 + f32::from((block.data >> 2).min(2)) * 0.125;
+            let (lo, hi) = match block.data & 3 {
+                0 => (
+                    [0.5 - size / 2.0, 0.25, 1.0 - size],
+                    [0.5 + size / 2.0, 0.75, 1.0],
+                ),
+                1 => (
+                    [0.0, 0.25, 0.5 - size / 2.0],
+                    [size, 0.75, 0.5 + size / 2.0],
+                ),
+                2 => (
+                    [0.5 - size / 2.0, 0.25, 0.0],
+                    [0.5 + size / 2.0, 0.75, size],
+                ),
+                _ => (
+                    [1.0 - size, 0.25, 0.5 - size / 2.0],
+                    [1.0, 0.75, 0.5 + size / 2.0],
+                ),
+            };
+            intersects(lo, hi)
+        }
         44 | 158 | 182 => {
             let y = if block.data & 8 != 0 { 0.5 } else { 0.0 };
             intersects([0.0, y, 0.0], [1.0, y + 0.5, 1.0])
@@ -91,7 +116,7 @@ pub fn collides(block: Block, min: [f32; 3], max: [f32; 3]) -> bool {
             };
             intersects([0.0, base, 0.0], [1.0, base + 0.5, 1.0]) || intersects(lo, hi)
         }
-        78 => intersects([0.0; 3], [1.0, ((block.data & 7) + 1) as f32 / 8.0, 1.0]),
+        78 => intersects([0.0; 3], [1.0, (block.data & 7) as f32 / 8.0, 1.0]),
         171 => intersects([0.0; 3], [1.0, 1.0 / 16.0, 1.0]),
         60 | 198 => intersects([0.0; 3], [1.0, 15.0 / 16.0, 1.0]),
         88 => intersects([0.0; 3], [1.0, 0.875, 1.0]),

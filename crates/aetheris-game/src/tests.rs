@@ -1048,7 +1048,7 @@ fn optional_modules_disable_without_removing_core_and_conflicts_are_rejected() {
 }
 #[test]
 fn worlds_load_transfer_isolate_mutations_and_refuse_occupied_unload() {
-    let (dir, mut game, _side) = setup();
+    let (dir, mut game, mut side) = setup();
     let id = ConnectionId(72);
     joined(&mut game, id);
     let source = std::fs::read_to_string(concat!(
@@ -1072,14 +1072,33 @@ fn worlds_load_transfer_isolate_mutations_and_refuse_occupied_unload() {
     game.world
         .set_block(1, 4, 1, Block { id: 4, data: 0 })
         .unwrap();
+    game.set_weather(aetheris_plugin_api::weather::WeatherKind::Storm, 2400)
+        .unwrap();
+    while side.commands.try_recv().is_ok() {}
     game.transfer(id, "extra").unwrap();
     assert_eq!(game.active_realm, "extra");
     assert_eq!(game.world.block(1, 4, 1).unwrap().id, 0);
     assert!(game.unload_realm("extra").is_err());
     wait_for_spawn(&mut game, id);
+    let mut arrival = Vec::new();
+    while let Ok(NetworkCommand::Send { packet, .. }) = side.commands.try_recv() {
+        arrival.push(packet.to_vec());
+    }
+    for packet in game::weather_state(false, false) {
+        assert!(arrival.contains(&packet));
+    }
+    assert_eq!(game.weather_snapshot().kind, 0);
     game.transfer(id, "default").unwrap();
     wait_for_spawn(&mut game, id);
     assert_eq!(game.world.block(1, 4, 1).unwrap().id, 4);
+    assert_eq!(game.weather_snapshot().kind, 2);
+    let mut arrival = Vec::new();
+    while let Ok(NetworkCommand::Send { packet, .. }) = side.commands.try_recv() {
+        arrival.push(packet.to_vec());
+    }
+    for packet in game::weather_state(true, true) {
+        assert!(arrival.contains(&packet));
+    }
     // Manutenção já enfileirada ainda precisa drenar o ACK pelo worker do mundo.
     game.admin.backup_replies.insert(u64::MAX, None);
     assert!(invoke(&mut game, None, "worldunload extra").is_err());

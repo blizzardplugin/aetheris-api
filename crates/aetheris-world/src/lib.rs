@@ -1,7 +1,9 @@
 //! Chunks columns MCPE 0.15, cache LRU limitado e estado de bloco autoritativo.
 use std::collections::BTreeMap;
+pub mod agriculture;
 pub mod biomes;
 pub mod blocks;
+pub mod climate;
 pub mod landscape;
 pub mod nature;
 mod noise3;
@@ -15,7 +17,7 @@ pub const BLOCKS: usize = 16 * 16 * HEIGHT;
 /// Payload columns: ids, metadata, sky/block light, heightmap, biome colors, extra count.
 pub const COLUMNS_BYTES: usize = BLOCKS + 3 * (BLOCKS / 2) + 256 + 1024 + 4;
 /// Reserva payload e representação encoded, mais overhead limitado por entrada.
-pub const CACHE_ENTRY_BYTES: usize = 2 * COLUMNS_BYTES + 512;
+pub const CACHE_ENTRY_BYTES: usize = 2 * COLUMNS_BYTES + 512 + 8192;
 const DATA: usize = BLOCKS;
 const SKY: usize = DATA + BLOCKS / 2;
 const HEIGHTMAP: usize = BLOCKS + 3 * (BLOCKS / 2);
@@ -165,6 +167,8 @@ impl Chunk {
     }
 }
 struct Cached {
+    farm: Box<[u64; 512]>,
+    winter: Box<[u64; 512]>,
     chunk: Chunk,
     used: u64,
     revision: u64,
@@ -175,6 +179,10 @@ pub struct World {
     chunks: BTreeMap<ChunkPos, Cached>,
     capacity: usize,
     clock: u64,
+    farm_cursor: Option<(ChunkPos, usize)>,
+    winter_cursor: Option<(ChunkPos, usize)>,
+    surface_cursor: Option<(ChunkPos, u16)>,
+    raining: bool,
 }
 impl World {
     /// Cota em bytes de payload, com margem estrutural finita por entrada.
@@ -187,6 +195,10 @@ impl World {
             chunks: BTreeMap::new(),
             capacity,
             clock: 0,
+            farm_cursor: None,
+            winter_cursor: None,
+            surface_cursor: None,
+            raining: false,
         })
     }
     /// Contagem de chunks realmente residentes.
@@ -228,6 +240,8 @@ impl World {
         self.chunks.insert(
             pos,
             Cached {
+                farm: agriculture::index_chunk(&chunk),
+                winter: climate::index_chunk(&chunk),
                 chunk,
                 used: self.clock,
                 revision: 0,
@@ -256,6 +270,9 @@ impl World {
         let c = self.chunks.get_mut(&pos).ok_or(WorldError::Missing)?;
         let revision = c.revision.checked_add(1).ok_or(WorldError::Capacity)?;
         c.chunk.set_block(x, y, z, block)?;
+        let i = index(x, y, z)?;
+        agriculture::mark(&mut c.farm, i, block.id);
+        climate::mark(&mut c.winter, i, block.id);
         c.revision = revision;
         Ok(revision)
     }

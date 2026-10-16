@@ -121,3 +121,17 @@ A ação **Animal=12** amplia kind 6 sem reutilizar 1..11. Feeding/ordenha/ensop
 O bit **0x40**, sempre acompanhado de 0x80, sinaliza itens de **62 bytes**: os 30 anteriores e 32 bytes de nome UTF-8 com preenchimento zero. Contagem = header & 0x3f, 1..16. Sem 0x40, codificações anteriores permanecem byte a byte. Kind 6 usa registros de 12, 62 ou 126 bytes; kind 7 usa 23, 73 ou 137. Nome com UTF-8 inválido, controle ou bytes não zero após o primeiro zero é recusado. Nomes distinguem identidades de pilha. O teto de event_read passa a 4096; parsers antigos devem recusar flags/contagens desconhecidas. Recompile guests, use o SDK atualizado e buffers de 4096 bytes se processar lotes personalizados. Os exemplos oficiais usam esse limite.
 
 Encantar e confirmar bigorna emitem kind 6/Crafting com o dono real, incluindo slots privados e diferenças reais na mochila. Não emitem WorldTransaction de um bloco cujos slots não mudaram. Fechar/recuperar custódia é devolução obrigatória de propriedade, não pode ser vetado e não emite Crafting. Kind 7 continua reservado a automações reais. O resultado da bigorna é virtual até a confirmação e não aparece como item real no snapshot da estação. Detalhes em [STATION_INTERFACES.md](../gameplay/STATION_INTERFACES.md).
+
+## Agricultura — extensão aditiva kind 8
+
+O evento Agriculture preserva kinds 1..7 e as ações de inventário existentes. Usa ator opcional (zero para ambiente), causas 1..9 e registros readonly de antes/depois, com veto síncrono antes do lote. Limite de 128 blocos/2051 bytes; SDK `agriculture::Agriculture` valida causa, comprimentos, coordenadas, metadata e duplicações. O payload e as garantias estão em [AGRICULTURE.md](../gameplay/AGRICULTURE.md). Não é um setter geral do WASM.
+
+
+## WeatherChange — extensão aditiva kind 9
+
+`on_event(9, 0)` recebe proposta climática sem jogador fictício, sob capability `events`. Payload readonly little-endian de 15 bytes: world:u64 não zero, before:u8, after:u8, cause:u8, duration_ticks:u32 (1..1728000). Estados 0 clear, 1 rain, 2 storm, 3 thunder sem chuva; causas 1 Cycle, 2 Command, 3 Api. Retorno 1/trap/fuel veta antes de estado, hidratação ou rede. O SDK expõe EventKind::WeatherChange e weather::WeatherChange::parse. IDs 1..8 e ações de inventário permanecem válidos. Comandos climáticos delegados por plugins mantêm verificação da permissão do jogador. Contrato, persistência e limites em [WEATHER.md](../gameplay/WEATHER.md).
+
+
+## Atualizações de superfície no lote kind 8
+
+Causas aditivas 10 Snow, 11 Freeze e 12 Melt compartilham o payload e o veto do lote Agriculture. Support=7 e Wash=9 também se aplicam à neve. Ator natural continua zero; colocação manual tem ator e passa por BlockPlace/InventoryTransaction. IDs de eventos e causas anteriores são preservados. O SDK atual aceita causas 1..12; plugins com decoder antigo estrito precisam atualização para processar as novas causas. Consulte [SNOW_AND_BIOMES.md](../gameplay/SNOW_AND_BIOMES.md).

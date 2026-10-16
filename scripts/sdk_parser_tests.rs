@@ -92,3 +92,69 @@ fn named_inventory_and_world_records_preserve_names_and_reject_noncanonical_padd
     world[106] = 0xff;
     assert!(WorldTransaction::parse(&world).is_err());
 }
+
+#[path = "../sdk/rust/src/agriculture.rs"]
+mod agriculture;
+#[test]
+fn agricultural_records_reject_unknown_truncated_duplicated_and_invalid_metadata() {
+    let mut b = vec![3, 1, 0];
+    for n in [2i32, 4, 3] {
+        b.extend_from_slice(&n.to_le_bytes());
+    }
+    b.extend_from_slice(&[59, 0, 59, 1]);
+    let tx = agriculture::Agriculture::parse(&b).unwrap();
+    assert_eq!(tx.cause(), 3);
+    assert_eq!(tx.changes().next().unwrap().after, [59, 1]);
+    assert!(agriculture::Agriculture::parse(&b[..18]).is_err());
+    b[18] = 16;
+    assert!(agriculture::Agriculture::parse(&b).is_err());
+    b[18] = 1;
+    let record = b[3..].to_vec();
+    b[1] = 2;
+    b.extend_from_slice(&record);
+    assert!(agriculture::Agriculture::parse(&b).is_err());
+}
+
+#[path = "../sdk/rust/src/weather.rs"]
+mod weather;
+#[test]
+fn weather_parser_validates_world_states_cause_and_duration() {
+    let mut b = [0u8; 15];
+    b[..8].copy_from_slice(&123u64.to_le_bytes());
+    b[9] = 2;
+    b[10] = 1;
+    b[11..].copy_from_slice(&2400u32.to_le_bytes());
+    let event = weather::WeatherChange::parse(&b).unwrap();
+    assert_eq!(event.world, 123);
+    assert_eq!(event.after, 2);
+    assert_eq!(event.duration_ticks, 2400);
+    assert!(weather::WeatherChange::parse(&b[..14]).is_err());
+    for (at, value) in [(8, 4), (9, 4), (10, 0), (10, 4)] {
+        let mut bad = b;
+        bad[at] = value;
+        assert!(weather::WeatherChange::parse(&bad).is_err());
+    }
+    let mut bad = b;
+    bad[..8].fill(0);
+    assert!(weather::WeatherChange::parse(&bad).is_err());
+    for ticks in [0u32, 1_728_001] {
+        let mut bad = b;
+        bad[11..].copy_from_slice(&ticks.to_le_bytes());
+        assert!(weather::WeatherChange::parse(&bad).is_err());
+    }
+}
+
+#[test]
+fn climate_block_causes_are_additive_and_unknown_values_remain_rejected() {
+    let mut b = vec![10, 1, 0];
+    for p in [2i32, 4, 3] {
+        b.extend(p.to_le_bytes());
+    }
+    b.extend([0, 0, 78, 0]);
+    for cause in [10, 11, 12] {
+        b[0] = cause;
+        assert_eq!(agriculture::Agriculture::parse(&b).unwrap().cause(), cause);
+    }
+    b[0] = 13;
+    assert!(agriculture::Agriculture::parse(&b).is_err());
+}

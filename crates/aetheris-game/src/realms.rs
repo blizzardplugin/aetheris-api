@@ -279,7 +279,9 @@ impl Game {
             }
             self.expire_loading_players();
             self.stream();
+            self.tick_weather();
             self.tick_containers();
+            self.tick_agriculture();
             self.tick_survival();
             self.tick_effects();
             self.tick_entities();
@@ -344,6 +346,7 @@ impl Game {
             self.send(id, game::remove_entity(other.0));
         }
         self.broadcast_others(id, game::remove_entity(id.0));
+        self.clear_weather_for_player(id);
         let mut p = self.players.remove(&id).ok_or("jogador indisponível")?;
         p.position = target;
         p.workbench = None;

@@ -1,5 +1,6 @@
 //! Proprietário autoritativo de jogadores, mundo, inputs e decisões síncronas de gameplay.
 mod administration;
+mod agriculture;
 mod catalog;
 mod catalog_data;
 mod containers;
@@ -17,6 +18,7 @@ mod survival;
 mod tests;
 mod transactions;
 mod water;
+mod weather;
 mod workers;
 use aetheris_auth::{Authenticator, Identity};
 use aetheris_core::{config::Config, locale::Catalog};
@@ -66,6 +68,10 @@ pub enum GameError {
 }
 /// Buses nativos tipados; não há referência mutável a memória do engine no ABI WASM.
 pub struct GameEvents {
+    /// Clima antes de alterar estado, chuva física ou efeitos de rede.
+    pub weather: EventManager<WeatherChangeEvent>,
+    /// Lotes de plantio, solo, crescimento e fertilização.
+    pub agriculture: EventManager<BlockUpdateEvent>,
     /// Login/spawn emitido uma vez por jogador.
     pub join: EventManager<PlayerJoinEvent>,
     /// Quit após cleanup de jogador que entrou.
@@ -96,6 +102,8 @@ pub struct GameEvents {
 impl Default for GameEvents {
     fn default() -> Self {
         Self {
+            weather: EventManager::new(256, 32),
+            agriculture: EventManager::new(1024, 64),
             join: EventManager::new(1024, 64),
             quit: EventManager::new(1024, 64),
             chat: EventManager::new(1024, 64),
@@ -402,8 +410,9 @@ impl Game {
                 }
             }
         }
-        let dynamics =
-            entities::Dynamics::load(store.load_simulation()?).map_err(GameError::Service)?;
+        let simulation = store.load_simulation()?;
+        let fresh_weather = simulation.weather.is_none();
+        let dynamics = entities::Dynamics::load(simulation).map_err(GameError::Service)?;
         let workers = Workers::start(auth, store, source);
         let world = World::new(config.world.cache_mb * 1024 * 1024)?;
         let locale = Catalog::new(&config.language);
@@ -447,6 +456,11 @@ impl Game {
             now: Instant::now(),
             events: GameEvents::default(),
         };
+        if fresh_weather {
+            game.dynamics.weather.remaining_ticks = game.weather_duration();
+            game.dynamics.dirty = true;
+        }
+        game.sync_weather_rain();
         game.request_load(game.spawn_chunk());
         Ok(game)
     }
@@ -583,15 +597,7 @@ impl Game {
                     handle,
                     name: identity.name.clone(),
                     position: [p.position.x, p.position.y, p.position.z],
-                    world: WorldHandle(
-                        std::num::NonZeroU64::new(
-                            self.active_realm
-                                .bytes()
-                                .fold(1u64, |n, b| n.wrapping_mul(131).wrapping_add(u64::from(b)))
-                                | 1,
-                        )
-                        .expect("mundo da instância"),
-                    ),
+                    world: self.active_world_handle(),
                 })
             })
         });
@@ -1616,6 +1622,7 @@ impl Game {
             self.queue(recipient, packet);
         }
         self.players.get_mut(&id).expect("jogador existe").phase = Phase::Spawned;
+        self.sync_weather(id);
         self.sync_effect_properties(id);
         self.sync_experience(id);
         self.send_checked(
@@ -1845,7 +1852,7 @@ impl Game {
             .filter(|(other, p)| **other != id && p.phase == Phase::Spawned)
             .map(|(id, _)| *id)
             .collect();
-        let mut position = event.to;
+        let mut position = self.players[&id].position;
         position.y += EYE_HEIGHT;
         let update = game::movement(Movement {
             entity: id.0,
@@ -2051,7 +2058,15 @@ impl Game {
         };
         let inventory_changed = self.players[&id].inventory != next;
         let drops = self.break_drops(id, [x, i32::from(y), z], block);
-        if self.world.set_block(x, y, z, Block::default()).is_ok() {
+        let replacement = if block.id == 79
+            && self.players[&id].survival
+            && self.players[&id].held_item().enchantments[16] == 0
+        {
+            Block { id: 8, data: 0 }
+        } else {
+            Block::default()
+        };
+        if self.world.set_block(x, y, z, replacement).is_ok() {
             self.players.get_mut(&id).expect("jogador existe").inventory = next;
             self.players.get_mut(&id).expect("jogador existe").mining = None;
             self.remove_container([x, i32::from(y), z]);
@@ -2070,7 +2085,7 @@ impl Game {
                 self.resync_inventory(id);
             }
             self.wire.remove(&ChunkPos::from_block(x, z));
-            self.publish_block(x, y, z, Block::default(), Some(block));
+            self.publish_block(x, y, z, replacement, Some(block));
         }
     }
     fn place_block(&mut self, id: ConnectionId, use_item: game::BlockUse) {
@@ -2126,6 +2141,12 @@ impl Game {
         {
             self.players.get_mut(&id).expect("jogador existe").workbench =
                 Some([use_item.x, use_item.y, use_item.z]);
+            return;
+        }
+        if self.use_snow(id, use_item) {
+            return;
+        }
+        if self.use_agriculture(id, use_item) {
             return;
         }
         if expected.id == 325 && matches!(expected.data, 0 | 8) && use_item.face <= 5 {
@@ -2337,10 +2358,28 @@ impl Game {
         }
     }
     fn step_water(&mut self) {
-        for ((x, y, z), block) in self.water.step(&mut self.world, self.tick) {
-            self.metrics.water_updates.inc();
-            self.wire.remove(&ChunkPos::from_block(x, z));
-            self.publish_block(x, y, z, block, None);
+        for ((x, y, z), old, block) in self.water.proposals(&mut self.world, self.tick) {
+            let crop = matches!(
+                old.id,
+                59 | 78 | 83 | 104 | 105 | 115 | 127 | 141 | 142 | 244 | 31 | 32 | 37..=40
+            );
+            let applied = if crop {
+                self.wash_plant([x, i32::from(y), z], old, block)
+            } else {
+                if self.world.set_block(x, y, z, block).is_ok() {
+                    self.wire.remove(&ChunkPos::from_block(x, z));
+                    self.publish_block(x, y, z, block, None);
+                    true
+                } else {
+                    false
+                }
+            };
+            if applied {
+                self.metrics.water_updates.inc();
+                self.water.changed((x, y, z), self.tick);
+            } else {
+                self.water.changed((x, y, z), self.tick);
+            }
         }
         if self.water.take_overflow() && self.tick.is_multiple_of(20) {
             tracing::warn!("{}", self.locale.get("water_deferred"));
@@ -2410,19 +2449,14 @@ impl Game {
         self.finish_other_realms()?;
         self.expire_loading_players();
         self.stream();
+        self.tick_weather();
         self.tick_containers();
+        self.tick_agriculture();
         self.tick_survival();
         self.tick_effects();
         self.tick_entities();
         self.tick_impulses();
-        for ((x, y, z), block) in self.water.step(&mut self.world, tick) {
-            self.metrics.water_updates.inc();
-            self.wire.remove(&ChunkPos::from_block(x, z));
-            self.publish_block(x, y, z, block, None);
-        }
-        if self.water.take_overflow() && tick.is_multiple_of(20) {
-            tracing::warn!("{}", self.locale.get("water_deferred"));
-        }
+        self.step_water();
         self.disconnect_overloaded_players();
         if tick.is_multiple_of(100) {
             for id in self.players.keys().copied().collect::<Vec<_>>() {

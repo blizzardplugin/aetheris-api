@@ -14,7 +14,9 @@ pub fn is_water(block: Block) -> bool {
     matches!(block.id, 8 | 9)
 }
 fn permeable(block: Block) -> bool {
-    is_water(block) || blocks::replaceable(block.id)
+    is_water(block)
+        || blocks::replaceable(block.id)
+        || matches!(block.id, 59 | 83 | 104 | 105 | 115 | 127 | 141 | 142 | 244)
 }
 fn neighbors((x, y, z): Cell) -> Vec<Cell> {
     let mut values = vec![(x, y, z)];
@@ -113,7 +115,7 @@ impl WaterSimulation {
         self.queue.len()
     }
     /// Trabalho limitado; chunks ausentes nunca são criados pela propagação.
-    pub fn step(&mut self, world: &mut World, tick: u64) -> Vec<(Cell, Block)> {
+    pub fn proposals(&mut self, world: &mut World, tick: u64) -> Vec<(Cell, Block, Block)> {
         self.water_chunks.retain(|pos| world.contains(*pos));
         self.scans.retain(|pos, _| world.contains(*pos));
         for _ in 0..SCAN_PER_TICK {
@@ -148,16 +150,24 @@ impl WaterSimulation {
         for cell in cells {
             self.queue.remove(&cell);
             if let Some(next) = desired(world, cell)
-                && world
-                    .block(cell.0, cell.1, cell.2)
-                    .is_ok_and(|old| old != next)
-                && world.set_block(cell.0, cell.1, cell.2, next).is_ok()
+                && let Ok(old) = world.block(cell.0, cell.1, cell.2)
+                && old != next
             {
-                self.changed(cell, tick);
-                changed.push((cell, next));
+                changed.push((cell, old, next));
             }
         }
         changed
+    }
+    /// Aplica propagação sem callbacks. Hosts com drops/eventos usam proposals e confirmam changed.
+    pub fn step(&mut self, world: &mut World, tick: u64) -> Vec<(Cell, Block)> {
+        let mut result = Vec::new();
+        for (cell, _, next) in self.proposals(world, tick) {
+            if world.set_block(cell.0, cell.1, cell.2, next).is_ok() {
+                self.changed(cell, tick);
+                result.push((cell, next));
+            }
+        }
+        result
     }
 }
 

@@ -175,6 +175,7 @@ fn usage(name: &str) -> &str {
         "kill" => "kill [jogador]",
         "help" => "help [página|comando]",
         "time" => "time <set|add|start|stop|query> [valor]",
+        "weather" => "weather <clear|rain|storm|thunder|query> [segundos] [mundo]",
         "difficulty" => "difficulty <0..3>",
         "spawnpoint" => "spawnpoint [jogador] [x y z]",
         "setworldspawn" => "setworldspawn [x y z]",
@@ -205,7 +206,7 @@ impl Administration {
         let access_path = root.join("access.json");
         let (persistence, state) = Persistence::start(root)?;
         let mut registry = CommandRegistry::default();
-        let core: [(&str, &[&str]); 33] = [
+        let core: [(&str, &[&str]); 34] = [
             ("op", &[]),
             ("deop", &[]),
             ("gamemode", &["gm"]),
@@ -226,6 +227,7 @@ impl Administration {
             ("kill", &[]),
             ("help", &["?"]),
             ("time", &[]),
+            ("weather", &[]),
             ("difficulty", &[]),
             ("spawnpoint", &[]),
             ("setworldspawn", &[]),
@@ -626,7 +628,7 @@ impl Game {
             }
             "gamemode" | "time" | "whitelist" | "worldtp" | "permissioncheck" | "backup" => Some(2),
             "give" | "clear" | "spawnpoint" => Some(4),
-            "setworldspawn" => Some(3),
+            "setworldspawn" | "weather" => Some(3),
             "list" | "seed" | "save-all" | "save-on" | "save-off" | "stop" | "reload"
             | "plugins" | "version" | "status" | "tps" | "mspt" | "performance"
             | "pluginimpact" | "tickprofile" | "doctor" | "health" | "configcheck"
@@ -939,6 +941,7 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                 self.commit_damage(id, event.amount);
                 Ok("Dano administrativo aplicado".into())
             }
+            "weather" => self.weather_command(&args),
             "time" => {
                 match arg(0)? {
                     "set" => {

@@ -10,6 +10,8 @@ A inicialização constrói os serviços essenciais e o registro nativo, registr
 
 Os módulos oficiais são implementações nativas confiáveis que utilizam serviços do proprietário e workers existentes. WASM continua sem WASI e com memória/combustível limitados; Lua continua em processos isolados Linux x86_64. Plugins PHP/PHAR do PocketMine podem ser convertidos offline para WASM no subconjunto documentado em [php-migrate](../../tools/php-migrate/README.md). Não há execução de PHP em produção nem carregamento de bibliotecas Rust arbitrárias do disco.
 
+O núcleo também inclui `/weather <clear|rain|storm|thunder> [segundos] [mundo]` e `/weather query [mundo]`, com `aetheris.command.weather` (operador/console). O ciclo climático por mundo é independente dos módulos opcionais. Regras, persistência AESM0003 e limites em [WEATHER.md](../gameplay/WEATHER.md).
+
 ## Configuração e distribuição
 
 O TOML principal permanece compatível. Opcionalmente, coloque `aetheris.yml` **ao lado do TOML passado em `--config`**:

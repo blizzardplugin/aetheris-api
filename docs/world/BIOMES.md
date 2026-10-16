@@ -80,3 +80,5 @@ Ainda não há árvores, vegetação, água, rios, cavernas, minérios, estrutur
 ## Continuidade
 
 Próximo passo: cavernas e distribuição de minérios por altitude, com preservação de superfícies e spawn e nova identidade de algoritmo se os chunks mudarem. Depois, população de árvores/vegetação com resolução determinística de fronteiras. Água exige regras de líquido/colisão e iluminação; estruturas e spawn seguro precisam de validação própria. Novos blocos gerados não ampliam automaticamente o catálogo criativo nem implementam suas mecânicas.
+
+O ciclo climático usa o ID de bioma armazenado para precipitação e a altitude para neve em montanhas. O gerador opcional `climate-v1` acrescenta regiões frias sem modificar os geradores existentes. Veja [SNOW_AND_BIOMES.md](../gameplay/SNOW_AND_BIOMES.md).

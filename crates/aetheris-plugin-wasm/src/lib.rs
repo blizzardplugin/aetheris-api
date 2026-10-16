@@ -1065,7 +1065,7 @@ mod tests {
         assert!(manager.install(metadata, wasm.as_bytes()).is_err());
         manager.install(manifest(), wasm.as_bytes()).unwrap();
         assert!(manager.dispatch_gameplay(&chat(), false).errors.is_empty());
-        let invalid = event_module(8, 0, "i32.const 0");
+        let invalid = event_module(10, 0, "i32.const 0");
         assert!(manager.install(manifest(), invalid.as_bytes()).is_err());
         let priority = event_module(1, 1001, "i32.const 0");
         assert!(manager.install(manifest(), priority.as_bytes()).is_err());

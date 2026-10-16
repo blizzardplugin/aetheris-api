@@ -1,0 +1,216 @@
+{
+  "observed_at_utc": "2026-10-16T06:11:37.296274+00:00",
+  "result": "PASS",
+  "base_commit": "68f3f2d68c5875afcd7efafcbec8ad5eac5a4432",
+  "previous_weather_base": "d278216edb66d64c6def01d307a828139ba030a1",
+  "working_head_unchanged": "d278216edb66d64c6def01d307a828139ba030a1",
+  "commit_created": false,
+  "push_performed": false,
+  "pr_created": false,
+  "image_pushed": false,
+  "source_directory": "/workspace/scratch/aetheris-agriculture-_f6fzk5z/repo",
+  "reconciliation": {
+    "integrated_upstream": "68f3f2d68c5875afcd7efafcbec8ad5eac5a4432",
+    "conflict_resolved": "tick loop preserves cancellable bounded step_water and invokes upstream disconnect_overloaded_players; per-realm timeout and aggregate metrics retained",
+    "upstream_files_preserved_byte_for_byte": {
+      "crates/aetheris-game/src/tests/reconciliation.rs": "a750728359bcb1d036551d62237b13f95f84886d04cb0ab7523772239f855d38",
+      "docs/architecture/FOUNDATION.md": "42200b95951de029e0549945c175c2bfb2e21ea958b02b85b270b54d40ff8803",
+      "docs/validation/secondary-worlds.json": "383ef487ef94ddca5b1e2eb487b14f1f351daa567e339f9a2c097049368aa9d4"
+    },
+    "regressions": "PASS"
+  },
+  "protected_checkout": {
+    "path": "/workspace/aetheris-api",
+    "files_unchanged": 277,
+    "result": "PASS"
+  },
+  "historical_reference": {
+    "repository": "https://github.com/yToqst/PMMP-API-2.0.0-MCPE-0.15.10-",
+    "commit": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+    "phar_read_as_bounded_data": true,
+    "php_executed": false,
+    "implementation_copied": false,
+    "facts_used": [
+      "historical biome IDs/high byte of BiomeColors",
+      "SnowyBiome/Taiga/IcePlains classification",
+      "SnowLayer and Snow shovel drops",
+      "Ice Silk Touch/drop/water semantics"
+    ]
+  },
+  "implemented": [
+    "column biome IDs, explicit historical climate table, altitude and roof-aware precipitation",
+    "dry-biome exclusion and snow/rain separation for farmland and burning entities",
+    "snow deposition and optional 1..8 same-cell layers, support and fractional collision",
+    "source-water edge freezing with resident neighbors, light and occupancy checks",
+    "warm/live-light snow and ice melting without treating daylight as artificial heat",
+    "manual layers and conservative survival consumption, shovel drops, physical collection, ice Silk Touch/water",
+    "native/WASM cancellable batches with additive Snow=10 Freeze=11 Melt=12 causes and no-heap SDK parser",
+    "separate bounded winter index, fair surface cursor and maximum 16 mutations per realm/tick",
+    "existing chunk/joint journal persistence without new envelope",
+    "opt-in climate-v1 generator and separate world preset; previous generator geometry unchanged"
+  ],
+  "configuration": {
+    "section": "gameplay.weather",
+    "defaults_added": {
+      "surface_random_tick_speed": 1,
+      "snow_max_layers": 1
+    },
+    "bounds": {
+      "surface_random_tick_speed": "0..16",
+      "snow_max_layers": "1..8"
+    },
+    "new_generator": "climate",
+    "generator_identity": "climate-v1",
+    "preset": "config/climate.toml"
+  },
+  "limits": {
+    "surface_columns_per_tick": 16,
+    "winter_cells_per_tick": 32,
+    "max_surface_mutations_per_world_tick": 16,
+    "additional_cache_bytes_per_chunk": 4096,
+    "weather_empty_and_offline_advance": false
+  },
+  "storage": {
+    "chunk_format_unchanged": "AECH0001",
+    "weather_format_unchanged": "AESM0003",
+    "no_additional_persistent_envelope": true,
+    "joint_journal": "existing DurableBatch; block/biome/layer/inventory recovery PASS"
+  },
+  "validation": {
+    "command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 bash scripts/check.sh",
+    "full_pipeline_result": "PASS",
+    "workspace_rust_tests": 381,
+    "sdk_parser_tests": 8,
+    "python_unittests": 36,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "release": "PASS",
+    "native_snow_biomes_udp": "PASS",
+    "default_surface_speed_1_and_100_pps": "PASS",
+    "accelerated_fixture_speed_16_and_1000_pps": "PASS",
+    "synthetic_client_fix": "receive/ACK during command cooldown, leaving bounded transport queues unchanged",
+    "joint_restart": "PASS",
+    "clean_climate_world_install": "PASS",
+    "commercial_rust_tests": 7,
+    "php_python_tests": 31,
+    "tools_host_smokes_basic_and_complex_phar": "PASS",
+    "official_docker_scenarios": 13,
+    "additional_docker_scenarios": [
+      "snow_biomes",
+      "weather",
+      "agriculture",
+      "animals",
+      "survival_systems"
+    ],
+    "docker_scenarios_total": 18,
+    "docker_result": "PASS",
+    "docker_memory_bytes": 536870912,
+    "docker_cpu_cores": 2,
+    "image": "aetheris-enterprise:snow-biomes-local",
+    "image_id": "sha256:25490e1b57b88967c6f82c3e4e81e230e59466d00071125990c41b7ced5cb625",
+    "native_server_sha256": "b01c256020d4fda3837d783981aa93fa802c879c28469b1b67287ca65fb3d983",
+    "original_iphone": "NOT VERIFIED",
+    "wings_panel": "NOT VERIFIED",
+    "hosting_density": "NOT MEASURED",
+    "logs": {
+      "full-final": {
+        "path": "/tmp/aetheris-snow-full-final.log",
+        "sha256": "3ddc98085b541a6f173d1bff750df8cadb326cc48a5e2eac01cad8d26ab7fcff"
+      },
+      "reconciled-rust": {
+        "path": "/tmp/aetheris-snow-reconciled-rust.log",
+        "sha256": "2c398de63e89aefc47c25d1fb847c9f93c16a6227c282dd7179e384ffbac259d"
+      },
+      "udp4": {
+        "path": "/tmp/aetheris-snow-udp4.log",
+        "sha256": "d21fce11397fafea4b16445adec7808acf0af4b5a4d0a69dc202b4778e8e69dc"
+      },
+      "independent": {
+        "path": "/tmp/aetheris-snow-independent.log",
+        "sha256": "954314dd36cbecad3377d6d25f574f4c9b6ee520b5d35875ea1e2f1a6bfb7829"
+      },
+      "final-image": {
+        "path": "/tmp/aetheris-snow-final-image.log",
+        "sha256": "c579a5831dc4a0c14dd3ad9df8d57ac8d62c637de6ff75e4de0b3063684edc5b"
+      },
+      "docker-official": {
+        "path": "/tmp/aetheris-snow-docker-official.log",
+        "sha256": "62b38790ceaabb5203f0a70a95e936380fc50fa9459c5a216fd42c689d10368b"
+      },
+      "docker-snow_biomes": {
+        "path": "/tmp/aetheris-snow-docker-snow_biomes.log",
+        "sha256": "d21fce11397fafea4b16445adec7808acf0af4b5a4d0a69dc202b4778e8e69dc"
+      },
+      "docker-weather": {
+        "path": "/tmp/aetheris-snow-docker-weather.log",
+        "sha256": "fb506cd76ba850947bc846668911149543f3e2684a449ded590dc41c458f4c3b"
+      },
+      "docker-agriculture": {
+        "path": "/tmp/aetheris-snow-docker-agriculture.log",
+        "sha256": "f6d4ad46562276e2e5b4138355faf092b96f101c69568cebfdd42ad8236f6739"
+      },
+      "docker-animals": {
+        "path": "/tmp/aetheris-snow-docker-animals.log",
+        "sha256": "5a2a85f3a3ad93f22ec3247c625e8eef28bdfccc4e0b250876595617d13337ce"
+      },
+      "docker-survival_systems": {
+        "path": "/tmp/aetheris-snow-docker-survival_systems.log",
+        "sha256": "47e2317ef51d9e5fc16f5219e87bc8bd05b5a11d368fa012b6c449e09087002f"
+      }
+    }
+  },
+  "modified_files_count": 34,
+  "modified_files": [
+    "config/climate.toml",
+    "config/server.toml",
+    "crates/aetheris-core/src/config.rs",
+    "crates/aetheris-game/src/agriculture.rs",
+    "crates/aetheris-game/src/lib.rs",
+    "crates/aetheris-game/src/realms.rs",
+    "crates/aetheris-game/src/source.rs",
+    "crates/aetheris-game/src/survival.rs",
+    "crates/aetheris-game/src/tests/reconciliation.rs",
+    "crates/aetheris-game/src/weather.rs",
+    "crates/aetheris-game/src/weather/snow.rs",
+    "crates/aetheris-game/src/weather/snow/tests.rs",
+    "crates/aetheris-plugin-api/src/block_updates.rs",
+    "crates/aetheris-world/src/agriculture.rs",
+    "crates/aetheris-world/src/blocks.rs",
+    "crates/aetheris-world/src/climate.rs",
+    "crates/aetheris-world/src/climate/tests.rs",
+    "crates/aetheris-world/src/lib.rs",
+    "docs/IMPLEMENTATION_STATUS.md",
+    "docs/POCKETMINE_COMPATIBILITY.md",
+    "docs/architecture/FOUNDATION.md",
+    "docs/gameplay/AGRICULTURE.md",
+    "docs/gameplay/SNOW_AND_BIOMES.md",
+    "docs/gameplay/WEATHER.md",
+    "docs/plugin-api/ABI_V1.md",
+    "docs/validation/secondary-worlds.json",
+    "docs/validation/snow-biomes.json",
+    "docs/world/BIOMES.md",
+    "scripts/check.sh",
+    "scripts/sdk_parser_tests.rs",
+    "scripts/snow_biomes_smoke.py",
+    "scripts/update_compatibility.py",
+    "sdk/rust/README.md",
+    "sdk/rust/src/agriculture.rs"
+  ],
+  "limitations": [
+    "retail iPhone snow rendering/audio NOT VERIFIED",
+    "no seasonal cycle, snow melt runoff, ice slipperiness or thermal damage",
+    "unknown biome IDs are not guessed",
+    "existing generators/maps are not silently retagged or regenerated",
+    "SDK decoders limited to old causes 1..9 require an update for Snow/Freeze/Melt",
+    "no offline simulation or full vanilla equivalence claim"
+  ],
+  "delivery": {
+    "directory": "/workspace/scratch/aetheris-agriculture-_f6fzk5z/snow-delivery",
+    "cumulative_patch_base": "68f3f2d68c5875afcd7efafcbec8ad5eac5a4432",
+    "cumulative_patch": "aetheris-climate-complete.patch",
+    "incremental_patch": "snow-biomes.patch",
+    "incremental_base": "exact preceding weather archive; includes upstream reconciliation",
+    "source_archive": "aetheris-climate-complete-source.tar.gz",
+    "manifest": "manifest.json"
+  }
+}

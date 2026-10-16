@@ -4,6 +4,38 @@ use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     time::{Duration, Instant},
 };
+/// Proposta climática somente leitura; somente cancelamento altera a decisão.
+#[derive(Debug)]
+pub struct WeatherChangeEvent {
+    proposal: aetheris_plugin_api::GameplayEvent<'static>,
+    /// Impede mudança e sincronização do estado proposto.
+    pub cancelled: bool,
+}
+impl WeatherChangeEvent {
+    /// Recebe uma proposta climática validada pelo proprietário.
+    pub fn new(proposal: aetheris_plugin_api::GameplayEvent<'static>) -> Option<Self> {
+        if !matches!(
+            proposal,
+            aetheris_plugin_api::GameplayEvent::WeatherChange { .. }
+        ) || proposal.payload().is_err()
+        {
+            return None;
+        }
+        Some(Self {
+            proposal,
+            cancelled: false,
+        })
+    }
+    /// Snapshot sem setters para clima/duração.
+    pub fn proposal(&self) -> aetheris_plugin_api::GameplayEvent<'static> {
+        self.proposal
+    }
+}
+impl Event for WeatherChangeEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
 /// Tipo de interação com animal decidido pelo host, sem confiar em item do pacote.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnimalInteraction {
@@ -411,6 +443,42 @@ pub struct WorldInventoryEvent {
     pub cancelled: bool,
 }
 impl Event for WorldInventoryEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
+
+/// Decisão agrícola antes da mutação conjunta; só cancelamento modifica a decisão.
+#[derive(Debug)]
+pub struct BlockUpdateEvent {
+    /// Conexão causadora ou ausência no crescimento natural.
+    pub player: Option<u64>,
+    /// Origem decidida pelo host.
+    pub cause: aetheris_plugin_api::block_updates::BlockUpdateCause,
+    changes: Vec<aetheris_plugin_api::block_updates::BlockChange>,
+    /// Veto de todo o lote.
+    pub cancelled: bool,
+}
+impl BlockUpdateEvent {
+    /// Constrói um snapshot validado pelo owner.
+    pub fn new(
+        player: Option<u64>,
+        cause: aetheris_plugin_api::block_updates::BlockUpdateCause,
+        changes: Vec<aetheris_plugin_api::block_updates::BlockChange>,
+    ) -> Self {
+        Self {
+            player,
+            cause,
+            changes,
+            cancelled: false,
+        }
+    }
+    /// Diferenças somente leitura.
+    pub fn changes(&self) -> &[aetheris_plugin_api::block_updates::BlockChange] {
+        &self.changes
+    }
+}
+impl Event for BlockUpdateEvent {
     fn cancelled(&self) -> bool {
         self.cancelled
     }

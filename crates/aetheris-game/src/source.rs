@@ -9,6 +9,7 @@ pub(crate) enum Source {
     Underground(aetheris_world::underground::UndergroundGenerator),
     Nature(aetheris_world::nature::NatureGenerator),
     Landscape(aetheris_world::landscape::LandscapeGenerator),
+    Climate(aetheris_world::climate::ClimateGenerator),
     Anvil(PathBuf),
     Leveldb(aetheris_leveldb::Database),
 }
@@ -63,6 +64,10 @@ impl Source {
                     )),
                     "landscape-v1".into(),
                 ),
+                WorldGenerator::Climate => (
+                    Self::Climate(aetheris_world::climate::ClimateGenerator::new(config.seed)),
+                    "climate-v1".into(),
+                ),
                 WorldGenerator::Nature => (
                     Self::Nature(aetheris_world::nature::NatureGenerator::new(config.seed)),
                     "nature-v1".into(),
@@ -95,6 +100,7 @@ impl Source {
             Self::Underground(generator) => Ok(generator.generate(pos)),
             Self::Nature(generator) => Ok(generator.generate(pos)),
             Self::Landscape(generator) => Ok(generator.generate(pos)),
+            Self::Climate(generator) => Ok(generator.generate(pos)),
             Self::Anvil(root) => {
                 let rx = pos.x.div_euclid(32);
                 let rz = pos.z.div_euclid(32);
@@ -131,6 +137,7 @@ mod tests {
             (WorldGenerator::Biomes, "biomes-v1"),
             (WorldGenerator::Underground, "underground-v1"),
             (WorldGenerator::Nature, "nature-v1"),
+            (WorldGenerator::Climate, "climate-v1"),
         ] {
             let temp = tempfile::tempdir().unwrap();
             drop(
@@ -144,6 +151,7 @@ mod tests {
                 WorldGenerator::Biomes,
                 WorldGenerator::Underground,
                 WorldGenerator::Nature,
+                WorldGenerator::Climate,
             ] {
                 let config = WorldConfig {
                     generator: selected,

@@ -1263,21 +1263,32 @@ mod tests {
     #[test]
     fn aggregate_fuel_exhaustion_rejects_new_calls_without_disabling_a_healthy_plugin() {
         let mut manager = PluginManager::new().unwrap();
-        let mut metadata = manifest();
-        metadata.limits.execution_fuel = 100;
-        manager.install(metadata, HELLO).unwrap();
-        let mut quota_observed = false;
-        for _ in 0..512 {
-            match manager.command("ola") {
-                Ok(true) => {}
-                Err(PluginError::Quota(_)) => {
-                    quota_observed = true;
-                    break;
-                }
-                other => panic!("resultado inesperado: {other:?}"),
-            }
+        manager.install(manifest(), HELLO).unwrap();
+        // Start at the last full allowance, independently of initialization cost
+        // and the platform-specific amount of fuel consumed by each callback.
+        let plugin = manager.plugins.values_mut().next().unwrap();
+        let allowance = plugin.manifest.limits.execution_fuel;
+        plugin.callback_fuel_remaining = allowance;
+        assert!(manager.command("ola").unwrap());
+        let remaining = manager
+            .plugins
+            .values()
+            .next()
+            .unwrap()
+            .callback_fuel_remaining;
+        assert!(remaining < allowance);
+        for _ in 0..2 {
+            assert!(matches!(manager.command("ola"), Err(PluginError::Quota(_))));
+            assert_eq!(
+                manager
+                    .plugins
+                    .values()
+                    .next()
+                    .unwrap()
+                    .callback_fuel_remaining,
+                remaining
+            );
         }
-        assert!(quota_observed);
         assert_eq!(manager.active_count(), 1);
         manager.begin_tick(1);
         assert!(manager.command("ola").unwrap());

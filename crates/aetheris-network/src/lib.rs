@@ -117,7 +117,7 @@ pub async fn serve(
                             send(&socket,peer,output.datagrams,&metrics).await?;
                             let mut invalid=false;
                             if !live.opened && live.transport.state()==SessionState::Connected {
-                                if side.events.try_send(NetworkEvent::Connected(live.id)).is_ok() {live.opened=true;}else {invalid=true;}
+                                if side.events.capacity() >= 2 && side.events.try_send(NetworkEvent::Address {id:live.id,address:std::net::IpAddr::V4(*peer.ip())}).is_ok() && side.events.try_send(NetworkEvent::Connected(live.id)).is_ok() {live.opened=true;}else {invalid=true;}
                             }
                             for bytes in output.application {
                                 if live.closing.is_some() {continue;}

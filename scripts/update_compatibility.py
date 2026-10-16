@@ -27,22 +27,22 @@ Relatório regenerado por `python3 scripts/update_compatibility.py`; `--check` i
 
 Autenticação mantém `trusted` como padrão e `self_signed` com validade temporal. `legacy_local` permite um certificado local expirado, exigindo assinatura e vínculo da skin, sem autoridade de conta nem privilégios; exceção não se aplica à expiração declarada pela skin. Reconexão com os mesmos bytes expirados tem cobertura sintética; o operador confirmou reconexão local e partículas no iPhone. Correções atuais de movimento e o novo terrain aguardam reteste original.
 
-PHP não é carregado. Não existe compatibilidade binária, textual ou total com plugins PocketMine. Protocolo 84/RakNet 6 e 8 tem testes sintéticos com login assinado, chunks, spawn e gameplay criativo; entrada, colocação e quebra de blocos no iPhone foram confirmadas pelo operador em 15/10/2026, conforme [registro manual](compatibility/IOS_FIRST_PLAYABLE.md). Compatibilidade integral, reconexão e versão por inspeção independente: **NOT VERIFIED**.
+PHP não é executado pelo servidor. O conversor offline lê pasta/ZIP/PHAR e transpila o subconjunto documentado (inclusive classes, estado, argumentos, eventos e tasks) para WASM. Não existe compatibilidade total com plugins PocketMine. Protocolo 84/RakNet 6 e 8 tem testes sintéticos com login assinado, chunks, spawn e gameplay criativo; entrada, colocação e quebra de blocos no iPhone foram confirmadas pelo operador em 15/10/2026, conforme [registro manual](compatibility/IOS_FIRST_PLAYABLE.md). Compatibilidade integral, reconexão e versão por inspeção independente: **NOT VERIFIED**.
 
 | Conceito PocketMine 2.x | Equivalente Aetheris | Estado funcional |
 | --- | --- | --- |
 | Server / getInstance | executável e proprietário único de simulação | PARTIAL; sem singleton, simulation owner e gameplay criativo/survival básico |
 | Plugin / PluginBase / onEnable / onDisable | Manifest, Plugin, on_enable/on_disable | PARTIAL; ABI WASM próprio, cinco hooks; runtime Lua separado |
-| PluginManager / enablePlugin / disablePlugin | PluginManager::install/shutdown | PARTIAL; isolamento/fuel, sem dependências PHP |
+| PluginManager / enablePlugin / disablePlugin | PluginManager::install/shutdown | PARTIAL; isolamento/fuel, grafo de dependências declarativas validado antes de tráfego; sem dependências PHP |
 | Event / Cancellable / registerEvent | Event / EventManager::register/dispatch | VERIFIED em testes nativos tipados; sem reflexão PHP |
 | Listener / prioridades | ListenerId / priority / ordem de registro | VERIFIED; desempate determinístico, ownership |
 | ServerTickEvent | on_tick(i64), subscribe_tick | VERIFIED no WASM; cota de fuel compartilhada com comandos/eventos |
-| CommandMap / Command / CommandSender | register_command / on_command | PARTIAL; console sem argumentos/sender; sem CommandMap público |
+| CommandMap / Command / CommandSender | CommandRegistry / Invocation / ServerCommands / on_command | PARTIAL; registro público unificado, argumentos, aliases, declarações de acesso WASM/Lua e módulos integrados; extensões WASM aditivas |
 | ServerScheduler / Task / PluginTask | TaskScheduler::schedule/run_due/cancel_owner | PARTIAL; ticks nativos limitados, sem import de scheduler WASM |
 | Logger | aetheris.log / tracing JSON | VERIFIED; texto limitado, saída de console |
 | Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/terrain/biomes/underground/nature/landscape/Anvil/LevelDB, snapshots Player/World, entidades persistentes e IA básica, sem hierarquia PHP |
 | Block / Item / Inventory | Block, ItemStack, inventário de 36 slots / hotbar legada | PARTIAL; catálogo de 577 variantes, blocos simples/variantes/armadura criativa, propostas ContainerSetSlot, espelho de hotbar 0x7a, correção autoritativa, snapshots persistentes e 141 receitas básicas atômicas; com survival básico, baús/fornalhas e conservação; NBT tipado de encantamentos; sem NBT arbitrário |
-| Permission / PermissionAttachment | capacidades de plugin | Conceito distinto; permissões de jogador NOT STARTED |
+| Permission / PermissionAttachment | capacidades de plugin | PARTIAL; nós declarativos compartilhados, Trusted/operator/grants, console/everyone/denied; sem PermissionAttachment PHP |
 | PlayerJoin/Quit/Chat/Move/CommandEvent | GameEvents nativos; on_event para Chat/Move/Command | PARTIAL; cancelamento síncrono WASM com snapshots/PlayerHandle; Join/Quit somente nativos |
 | PlayerDeathEvent / EntityDamage | eventos nativos de morte e dano ambiental/melee | PARTIAL; queda/fome/afogamento/PvP opt-in, sem callbacks dedicados WASM |
 | InventoryTransactionEvent | GameEvents.inventory e GameplayEventKind::InventoryTransaction (6) | PARTIAL; cancelamento síncrono nativo/WASM de slots, crafting, baldes, transferências, mineração/colocação, consumo e desgaste em combate; journal conjunto; automações em WorldTransaction (7), sem todos os comportamentos vanilla |
@@ -50,7 +50,7 @@ PHP não é carregado. Não existe compatibilidade binária, textual ou total co
 | Geração de mundo | Chunk::flat / TerrainGenerator / BiomeGenerator / UndergroundGenerator / NatureGenerator / LandscapeGenerator / WaterSimulation | PARTIAL; relevo, biomas, cavernas/minérios, árvores/plantas e ravinas abertas/subterrâneas em geradores separados; lagos/ruínas, baldes e fluxo básico limitado; sem reprodução vanilla, lava/natação/iluminação lateral |
 | Transmissão de chunks | FullChunkData columns 128 de altura | VERIFIED sintético; mundo acessado no iPhone segundo relato manual, sem certificação de todas as variantes |
 | Anvil / LevelDB | ChunkStore .aech, Region Anvil e Database LevelDB read-only | PARTIAL: fontes Anvil/LevelDB históricas com overlay .aech; snapshot parado, limites e recursos rejeitados explícitos |
-| Plugins Lua/PHP | LuaManager/worker isolado; PHP ausente | PARTIAL: comandos/tick assíncrono Lua Linux; sem eventos canceláveis Lua, PHP incompatível |
+| Plugins Lua/PHP | LuaManager/worker isolado; PHP ausente | PARTIAL: comandos/tick assíncrono Lua Linux; sem eventos canceláveis Lua, PHP convertido para WASM no subconjunto modular documentado; sem runtime PHP |
 
 ## Persistência e transações: diferença intencional
 
@@ -58,7 +58,7 @@ O Aetheris associa inventário a UUID/domínio de confiança dentro do mundo, se
 
 ## Migração concreta para WASM
 
-Um plugin PHP que registra comando em `onEnable()` passa a exportar `on_enable()` e chamar `aetheris.register_command(ptr,len)`. O índice devolvido é recebido em `on_command(i32)`. Mensagens para Logger usam `aetheris.log(ptr,len)`. O módulo completo em `plugins/hello-world/plugin.wat` implementa essa migração; o comando `ola` foi exercitado no executável. Isto não migra mensagens para Player, argumentos de comando ou permissões.
+Um plugin PHP que registra comando em `onEnable()` passa a exportar `on_enable()` e chamar `aetheris.register_command(ptr,len)`. O índice devolvido é recebido em `on_command(i32)`. Mensagens para Logger usam `aetheris.log(ptr,len)`. O módulo completo em `plugins/hello-world/plugin.wat` implementa essa migração; o comando `ola` foi exercitado no executável. O host roteia respostas ao Player; argumentos são lidos por command_arg_count/command_arg_read. A capability server_commands permite solicitar comandos nativos em nome do jogador, sempre com revalidação de permissão. Não delega o console. Veja docs/plugin-api/BUILTINS.md e o exemplo opcional plugins/admin-bridge.
 
 PHP usa referências a objetos do servidor; o ABI recebe somente PlayerHandle opaco não-zero, sem referências de memória do engine. O handle pertence à conexão corrente e não concede consultas/mutações livres de Player/World. Hooks retornam traps contidas e têm orçamento. Getters Player name/position/world e World block são implementados com capacidades e snapshot limitado. Setters arbitrários ainda não possuem equivalente. SDK guest Rust em sdk/rust e plugin completo plugins/sdk-example, sem WASI.
 

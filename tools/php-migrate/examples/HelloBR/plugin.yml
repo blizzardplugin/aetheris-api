@@ -1,0 +1,11 @@
+name: HelloBR
+main: Example\HelloBR
+version: 1.0.0
+api: [2.0.0]
+author: Aetheris Brasil
+commands:
+  ola:
+    description: Saudação brasileira
+    aliases: [oi]
+  regras:
+    description: Regras do servidor

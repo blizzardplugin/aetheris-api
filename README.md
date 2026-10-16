@@ -4,13 +4,17 @@
 
 Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, aplicação **84**, RakNet **6/8**. Login assinado, chunks e gameplay criativo e survival básico possuem testes sintéticos. **O operador confirmou entrada, colocação e quebra de blocos no iPhone com o cliente informado como 0.15.10.** Veja o [registro manual](docs/compatibility/IOS_FIRST_PLAYABLE.md): reconexão e compatibilidade completa ainda não estão aprovadas; não há release comercial.
 
-Disponível: tick 20 TPS alvo, ES384, skin, mundo persistente com cache limitado, spawn/movimento validado, chat, seleção de inventário, catálogo de 573 variantes históricas e blocos simples, quebra/colocação, eventos canceláveis, WASM com cotas e métricas. Consulte o [estado de implementação](docs/IMPLEMENTATION_STATUS.md).
+Disponível: tick 20 TPS alvo, ES384, skin, mundo persistente com cache limitado, spawn/movimento validado, chat, seleção de inventário, catálogo de 577 variantes históricas e blocos simples, quebra/colocação, eventos canceláveis, WASM com cotas e métricas. Consulte o [estado de implementação](docs/IMPLEMENTATION_STATUS.md).
 
 Inventário/armadura/hotbar agora têm snapshots persistentes, e o crafting básico anuncia 141 receitas com validação/commit atômico. Transações implementadas podem ser canceladas por eventos nativos/WASM, com snapshots limitados e decoder no SDK Rust. [Contrato e limites](docs/gameplay/INVENTORY.md). Baldes e água básica possuem simulação limitada por tick; o novo [landscape-v1](docs/world/LANDSCAPE.md) acrescenta lagos e ruínas sem alterar mundos existentes. Crafting iOS, survival completo, lava e loot ainda não estão verificados/implementados conforme a matriz de cada recurso.
 
 [Survival e contêineres](docs/gameplay/SURVIVAL_CONTAINERS.md) compartilham transferências conservativas e journal. A [continuação de sistemas](docs/gameplay/SURVIVAL_SYSTEMS.md) acrescenta itens físicos, mobs com IA básica, XP/efeitos/poções, projéteis/knockback, funil, dropper/dispenser, alquimia, bigorna e encantamento básico. Criativo continua padrão; política de morte configurável. Bigorna/encantamento usam operação automática documentada. UI no iPhone, regras completas por espécie/estação e survival vanilla integral continuam pendentes.
 
 A ABI WASM v1 agora oferece Chat, BlockBreak, BlockPlace, Move, Command e InventoryTransaction síncronos/canceláveis, com PlayerHandle opaco e snapshots limitados. O plugin [example-events](plugins/example-events/plugin.wat) protege a área inicial e filtra chat; é opcional e não está habilitado na configuração padrão. Callbacks não recebem referências de memória ou acesso arbitrário ao mundo. Getters Player/World possuem capacidades/contexto limitado e [SDK Rust guest](sdk/rust/README.md). [Lua opcional](docs/plugin-api/LUA.md) executa comandos/tick assíncrono em processos Linux x86_64 com sandbox, sem eventos canceláveis Lua.
+
+## Administração integrada
+
+O servidor inclui comandos essenciais e sete módulos oficiais no próprio binário: WorldTP, WorldManager, Profiler, Doctor, Backup, PluginTools e SecurityTools. Nenhuma instalação individual é necessária. Configure os opcionais em `config/aetheris.yml`; comandos do núcleo permanecem ativos. Veja [comandos, permissões, API e limites](docs/plugin-api/BUILTINS.md). O controle de acesso persiste separadamente do overlay; survival completo e persistência completa de jogadores continuam pendentes.
 
 ## Compilar e executar
 
@@ -66,4 +70,10 @@ O build usa uma base Debian bookworm para não depender da glibc da máquina clo
 - [Medições após eventos WASM](docs/benchmarks/API_EVENTS.md)
 - [Roteiro](docs/ROADMAP.md)
 
-Não há SLA, certificações, benchmark PocketMine ou licença comercial final publicados.
+Não há SLA, certificações, benchmark PocketMine ou serviço comercial de emissão/cobrança publicados. As condições de uso estão em LICENSE.
+
+## Comandos, módulos oficiais e ferramentas PHP
+
+Os [sete módulos oficiais](docs/plugin-api/BUILTINS.md) são compilados no servidor e habilitados por padrão; opções em `aetheris.yml` não removem comandos essenciais. WorldTP carrega perfis separados por mundo e compartilha o journal atual com survival.
+
+A [política comercial](tools/commercial-policy/README.md) avalia pagamento único de R$ 50 e proibição de compartilhamento, conforme LICENSE. O [conversor PHP/PHAR](tools/php-migrate/README.md) produz módulos WASM para um subconjunto modular com estado, argumentos, eventos, configuração e tarefas; APIs sem conversão impedem emissão. Não é compatibilidade PHP universal.

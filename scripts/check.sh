@@ -22,6 +22,8 @@ cargo test --locked --workspace
 cargo build --locked --release
 python3 scripts/smoke.py
 python3 scripts/mcpe_smoke.py
+python3 scripts/builtin_plugins_smoke.py
+python3 scripts/plugin_permissions_smoke.py
 python3 scripts/local_login_smoke.py
 python3 scripts/gameplay_latency.py --verify
 python3 scripts/terrain_smoke.py

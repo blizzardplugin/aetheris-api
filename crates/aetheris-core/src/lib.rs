@@ -1,6 +1,7 @@
 //! Configuração validada, localização e relógio monotônico de simulação.
 pub mod config;
 pub mod locale;
+pub mod management;
 pub mod tick;
 
 /// Erros de inicialização com contexto, sem valores de credenciais.

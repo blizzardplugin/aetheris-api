@@ -4,7 +4,7 @@ AETHERIS ENTERPRISE — Engenharia brasileira. Desempenho sem fronteiras.
 
 ## Identidade e armazenamento
 
-O inventário é associado ao UUID e ao domínio de confiança, dentro do diretório do mundo. Trocar o nome não troca o inventário; trocar a UUID, o domínio ou o mundo inicia outro registro. Em `legacy_local` e `self_signed`, UUID/nome são autodeclarados: persistência não autentica contas e não impede alguém de apresentar a identidade local de outra pessoa. O domínio trusted é separado do domínio local, mas também requer confiar nas autoridades configuradas. Tokens, chaves de sessão, nomes e skins não são gravados nos snapshots.
+O inventário é associado ao UUID e ao domínio de confiança, no diretório do mundo principal. Esse inventário acompanha o jogador nos mundos carregados; não são criadas cópias por destino. Trocar o nome não troca o inventário; trocar a UUID, o domínio ou o diretório principal inicia outro registro. Em `legacy_local` e `self_signed`, UUID/nome são autodeclarados: persistência não autentica contas e não impede alguém de apresentar a identidade local de outra pessoa. O domínio trusted é separado do domínio local, mas também requer confiar nas autoridades configuradas. Tokens, chaves de sessão, nomes e skins não são gravados nos snapshots.
 
 `players/<domínio+uuid hexadecimal>.aein` tem 239 bytes: magic/schema `AEIN0001`, chave binária de 17 bytes, 36 itens de cinco bytes, quatro peças de armadura, nove ligações de hotbar, seleção e CRC32 do registro inteiro anterior ao checksum. CRC detecta corrupção acidental, não adulteração por quem já pode escrever no diretório. Não editar enquanto o servidor está executando. Itens com NBT não integram este formato.
 
@@ -16,7 +16,7 @@ A substituição atômica usa arquivo temporário, fsync, rename e fsync do dire
 
 ## Crafting implementado
 
-Livro próprio com **101 receitas**, IDs/quantidades históricos: seis madeiras em tábuas, gravetos, bancada, baú, lajes, escadas, tigelas, cinco ferramentas por madeira; ferramentas de pedra/ferro/ouro/diamante; fornalha, tochas de carvão/carvão vegetal, arenito, tijolos, pão, açúcar, lã e escadas de mão. Criar um item não implica que suas outras mecânicas estejam prontas: baús e fornalhas possuem armazenamento/fundição básica; outros usos de itens podem continuar pendentes.
+Livro próprio com **141 receitas**, IDs/quantidades históricos: seis madeiras em tábuas, gravetos, bancada, baú, lajes, escadas, tigelas, cinco ferramentas por madeira; ferramentas de pedra/ferro/ouro/diamante; fornalha, tochas de carvão/carvão vegetal, arenito, tijolos, pão, açúcar, lã e escadas de mão. Criar um item não implica que suas outras mecânicas estejam prontas: baús e fornalhas possuem armazenamento/fundição básica; outros usos de itens podem continuar pendentes.
 
 Receitas shaped e shapeless têm UUIDs próprios, são anunciadas no login e aceitam uma operação por evento. O servidor confere UUID, tipo, grade/ingredientes, resultado, quantidade, materiais existentes e capacidade final. Grades shaped de nove slots aceitam translação e espelhamento; a forma compacta também é aceita. Ingredientes têm quantidade unitária por célula. A transação opera numa cópia de 36 slots e só confirma após inserir todo o resultado. Sem material, sem bancada exigida, resultado adulterado ou inventário cheio: nenhum item é consumido ou criado e o cliente recebe correção.
 
@@ -36,10 +36,14 @@ Testes: `cargo test -p aetheris-storage -p aetheris-game -p aetheris-protocol` e
 
 ## Integração com plugins
 
-`GameEvents.inventory` despacha InventoryTransactionEvent nativo; WASM assina kind 6. Catálogo/receita/materiais/espaço são verificados antes do evento. O payload contém origem e até 16 diferenças imutáveis (área/slot/antes/depois). Cancelamento ou erro impede o commit inteiro, inclusive fonte/balde na coleta de água. O SDK Rust decodifica o lote sem heap. Slots idênticos, espelhos e seleção não emitem esse evento.
+`GameEvents.inventory` despacha InventoryTransactionEvent nativo; WASM assina kind 6. Catálogo/receita/materiais/espaço são verificados antes do evento. O payload contém origem e até 16 diferenças imutáveis (área/slot/antes/depois). Cancelamento ou erro impede o commit inteiro, inclusive fonte/balde na coleta de água. O SDK Rust decodifica o lote sem heap. Slots idênticos, espelhos e seleção não emitem esse evento. Comandos `give`/`clear` usam a origem administrativa 4; todos os lotes de até 16 diferenças são autorizados antes de confirmar o conjunto completo.
 
 O plugin opcional `plugins/sdk-example` demonstra políticas sobre diamantes, capacete, tábuas por crafting e coleta; não é carregado por padrão. `scripts/inventory_events_smoke.py` executa o guest Rust compilado no servidor UDP, verifica rollback/persistência e injeta trap em outro módulo. O módulo que falha é removido; futuras ações não mantêm proteção implícita. Contrato binário completo em [ABI_V1.md](../plugin-api/ABI_V1.md). Journal conjunto e transferências conservativas de recipientes/survival foram adicionados; survival completo continua pendente.
 
 ## Ampliação de schema
 
 Survival grava `AEIN0002`, com 245 bytes: os mesmos campos de v1, seis bytes de saúde/fome/saturação/exaustão antes do CRC. Leitura v1 permanece suportada e recebe necessidades iniciais padrão na migração; criativo mantém v1; alterar administrativamente para criativo reinicia necessidades, preservando os itens. Danos de ferramentas/armaduras são limitados pela durabilidade nominal, sem confundir damage com variantes do catálogo criativo. Nenhum save corrompido é substituído por um kit novo.
+
+## Administração e mundos integrados
+
+Administrative=11 foi acrescentado sem reutilizar Transfer=4. Perfis, necessidades e efeitos são persistidos no diretório de cada mundo. WorldTP recarrega o perfil do destino; não compartilha inventário entre mundos. A política mantém cada mutação sob o journal correspondente. Backup v3 inclui contêineres e estado dinâmico. Consulte docs/plugin-api/BUILTINS.md para barreiras e limites.

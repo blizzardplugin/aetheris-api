@@ -406,6 +406,18 @@ impl Game {
         if !p.survival || p.vitals.health == 0 || self.tick.saturating_sub(p.last_hurt) < 10 {
             return None;
         }
+        let npc = matches!(cause, DamageCause::MobAttack { .. })
+            || matches!(cause,DamageCause::Projectile{attacker} if attacker >= (1<<63));
+        let amount = if npc {
+            match self.world_difficulty() {
+                0 => return None,
+                1 => (amount / 2 + 1).min(amount),
+                3 => amount.saturating_add(amount / 2),
+                _ => amount,
+            }
+        } else {
+            amount
+        };
         let physical = matches!(
             cause,
             DamageCause::PlayerAttack { .. }
@@ -534,11 +546,21 @@ impl Game {
         self.checkpoint_inventory(id);
     }
     pub(super) fn respawn_player(&mut self, id: ConnectionId) {
-        if !self.players[&id].survival || self.players[&id].vitals.health != 0 {
+        if self.players[&id].vitals.health != 0 {
             return;
         }
-        let [x, y, z] = self.config.world.spawn;
-        let position = Position { x, y, z };
+        let [sx, sy, sz] = self.config.world.spawn;
+        let key = self.players[&id]
+            .identity
+            .as_ref()
+            .map(|i| format!("{}:{}", self.active_realm, i.name.to_ascii_lowercase()))
+            .unwrap_or_default();
+        let position = self.admin.spawnpoint_for(&key).unwrap_or(Position {
+            x: sx,
+            y: sy,
+            z: sz,
+        });
+        let y = position.y;
         if !self.collision_free(position) {
             self.kick(id, "world_busy");
             return;

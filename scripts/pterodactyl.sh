@@ -3,8 +3,10 @@ set -euo pipefail
 cd /home/container
 # Arquivos existentes do operador são preservados; defaults só completam instalação nova.
 mkdir -p config plugins/hello-world data/world
-if [[ ! -e config/server.toml ]]; then cp /srv/aetheris/config/server.toml config/server.toml; fi
-for plugin in hello-world example-events lua-hello-world; do
+for file in server.toml aetheris.yml; do
+  if [[ ! -e "config/$file" ]]; then cp "/srv/aetheris/config/$file" "config/$file"; fi
+done
+for plugin in hello-world example-events lua-hello-world admin-bridge; do
   mkdir -p "plugins/$plugin"
   for file in "/srv/aetheris/plugins/$plugin/"*; do
     [[ -f "$file" ]] || continue

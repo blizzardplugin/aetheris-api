@@ -1,9 +1,22 @@
-AETHERIS ENTERPRISE — política de distribuição pendente
+AETHERIS ENTERPRISE — condições comerciais de uso restrito
 
-Este repositório não concede licença de redistribuição pública, sublicenciamento
-ou uso comercial a terceiros nesta fase. A licença comercial e a identificação
-dos titulares serão definidas pelos mantenedores antes da distribuição.
+A API é disponibilizada comercialmente por R$ 50,00 (cinquenta reais), em
+pagamento único. O uso é concedido ao adquirente conforme sua licença emitida.
+Não é permitida a redistribuição, revenda, sublicença ou compartilhamento da API
+com outras pessoas, incluindo repasse de seus arquivos ou credenciais de licença.
+A publicação do código neste repositório não concede esses direitos a terceiros.
 
-As dependências retêm suas licenças próprias. Referências PocketMine/RakLib foram
-consultadas para fatos de protocolo; nenhuma implementação delas foi incorporada.
-Este arquivo não altera direitos ou obrigações de componentes de terceiros.
+Não há mensalidade definida por estas condições. Não são acrescentados limites
+comerciais de jogadores ou instâncias. A validade técnica de certificados e sua
+renovação não transformam o pagamento único em cobrança recorrente.
+
+O titular, a identificação do adquirente e o registro da aquisição devem constar
+da licença/comprovante emitido pelo responsável pela distribuição. Este arquivo
+não confirma pagamento nem emite licenças. O avaliador em tools/commercial-policy
+implementa a avaliação técnica dessas regras; não é um gateway de pagamentos nem
+impede sozinho a cópia de arquivos por quem já possui acesso a eles.
+
+As dependências e os plugins de terceiros retêm suas próprias licenças. Estes
+termos não transferem direitos sobre esses componentes. Referências PocketMine e
+RakLib foram consultadas para fatos de protocolo; nenhuma implementação delas
+foi incorporada ao servidor Rust.

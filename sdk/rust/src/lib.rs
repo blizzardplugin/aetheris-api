@@ -13,6 +13,9 @@ compile_error!("o SDK guest deve ser compilado para wasm32-unknown-unknown");
 unsafe extern "C" {
     fn log(ptr: i32, len: i32) -> i32;
     fn register_command(ptr: i32, len: i32) -> i32;
+    fn dispatch_command(ptr: i32, len: i32) -> i32;
+    fn command_arg_count() -> i32;
+    fn command_arg_read(index: i32, ptr: i32, capacity: i32) -> i32;
     fn subscribe_tick() -> i32;
     fn subscribe_event(kind: i32, priority: i32) -> i32;
     fn event_len() -> i32;
@@ -54,6 +57,36 @@ impl CommandMap {
         }
         // Bytes emprestados válidos pela duração da chamada; host aplica quota e propriedade.
         accepted(unsafe { register_command(name.as_ptr() as i32, name.len() as i32) })
+    }
+}
+/// Contexto emprestado do callback on_command; não concede privilégios administrativos.
+pub struct CommandContext;
+impl CommandContext {
+    /// Quantidade de argumentos preservados pelo host.
+    pub fn arg_count() -> Result<usize, HostError> {
+        accepted(unsafe { command_arg_count() }).map(|n| n as usize)
+    }
+    /// Copia um argumento UTF-8 para buffer do guest; retorna bytes escritos.
+    pub fn arg_read(index: usize, buffer: &mut [u8]) -> Result<usize, HostError> {
+        if index > 255 || buffer.len() > 256 {
+            return Err(HostError);
+        }
+        accepted(unsafe {
+            command_arg_read(
+                index as i32,
+                buffer.as_mut_ptr() as i32,
+                buffer.len() as i32,
+            )
+        })
+        .map(|n| n as usize)
+    }
+    /// Solicita comando nativo em nome do jogador corrente, após o callback.
+    /// Requer capability server_commands. O host revalida permissões; console não é delegado.
+    pub fn dispatch(line: &str) -> Result<(), HostError> {
+        if line.is_empty() || line.len() > 256 {
+            return Err(HostError);
+        }
+        accepted(unsafe { dispatch_command(line.as_ptr() as i32, line.len() as i32) }).map(|_| ())
     }
 }
 /// Tipos de eventos síncronos implementados.

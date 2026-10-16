@@ -125,6 +125,21 @@ fn filename(key: InventoryKey) -> String {
     name.push_str(".aein");
     name
 }
+pub(super) fn key_from_filename(name: &str) -> Option<InventoryKey> {
+    let encoded = name.strip_suffix(".aein")?;
+    if encoded.len() != 34
+        || !encoded
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return None;
+    }
+    let mut key = [0; 17];
+    for (i, byte) in key.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&encoded[i * 2..i * 2 + 2], 16).ok()?;
+    }
+    (key[0] <= 1).then_some(key)
+}
 impl ChunkStore {
     /// Ausência inicia inventário novo; corrupção nunca é tratada como ausência.
     pub fn load_inventory(

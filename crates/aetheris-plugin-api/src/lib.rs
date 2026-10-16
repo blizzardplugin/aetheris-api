@@ -1,4 +1,7 @@
 //! Contrato ABI v1: handles opacos, capacidades explícitas e limites finitos.
+pub mod command_manifest;
+pub mod commands;
+pub mod permissions;
 use serde::{Deserialize, Serialize};
 mod inventory;
 mod world_inventory;
@@ -218,7 +221,9 @@ impl GameplayEvent<'_> {
             Self::Command { command, .. }
                 if !command.is_empty()
                     && command.len() <= 32
-                    && command.bytes().all(|c| c.is_ascii_lowercase() || c == b'_') =>
+                    && command.bytes().all(|c| {
+                        c.is_ascii_lowercase() || b"_-?".contains(&c) || c.is_ascii_digit()
+                    }) =>
             {
                 Ok(command.as_bytes().to_vec())
             }
@@ -237,6 +242,8 @@ pub struct Capabilities {
     pub world_read: bool,
     /// Autoriza registro e execução de comandos.
     pub commands: bool,
+    /// Permite solicitar comandos nativos em nome do jogador corrente, sem elevar privilégios.
+    pub server_commands: bool,
     /// Autoriza assinatura de ServerTickEvent e snapshots síncronos de gameplay.
     pub events: bool,
     /// Solicitação não suportada nesta versão.
@@ -271,6 +278,12 @@ pub struct Manifest {
     pub api_version: u32,
     /// Runtime selecionado explicitamente pelo supervisor: wasm ou lua.
     pub runtime: String,
+    /// Nomes exatos de plugins necessários; ausência, duplicação e ciclos falham no startup.
+    #[serde(default)]
+    pub dependencies: Vec<String>,
+    /// Metadados de comandos opcionais, aplicadas pelo host a callbacks registrados.
+    #[serde(default)]
+    pub commands: std::collections::BTreeMap<String, command_manifest::CommandDeclaration>,
     /// Capacidades solicitadas.
     pub permissions: Capabilities,
     /// Cotas de execução.
@@ -301,7 +314,15 @@ impl Manifest {
             && self.api_version == API_VERSION
             && matches!(runtime, "wasm" | "lua")
             && self.runtime == runtime
+            && (!self.permissions.server_commands
+                || (runtime == "wasm" && self.permissions.commands))
             && !self.permissions.filesystem
+            && self.dependencies.len() <= 16
+            && self
+                .dependencies
+                .iter()
+                .all(|n| !n.is_empty() && n.len() <= 64)
+            && self.validate_command_declarations().is_ok()
             && !self.permissions.network
             && (1..=64).contains(&self.limits.memory_mb)
             && (1..=1_000_000).contains(&self.limits.execution_fuel);

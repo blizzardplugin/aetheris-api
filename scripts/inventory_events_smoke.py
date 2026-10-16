@@ -5,11 +5,12 @@ import json
 from pathlib import Path
 import socket
 import tempfile
+import time
 from cryptography.hazmat.primitives.asymmetric import ec
 from catalog_smoke import confirmed,propose,item_bytes
 from gameplay_latency import place,update
 from inventory_crafting_smoke import book,connect,craft,inventory
-from mcpe_smoke import public,start,stop,wait_ready
+from mcpe_smoke import public,start,stop,wait_ready,chat,messages
 from smoke import ROOT,free_port,http
 
 
@@ -35,10 +36,16 @@ def run(binary):
         base=base.replace('../data/world',(path/'world').as_posix()).replace('../plugins/',(ROOT/'plugins').as_posix()+'/')
         base=base.replace('mode = "trusted"','mode = "trusted"\ntrusted_keys = ["'+public(root)+'"]')
         config=base+f'\n[[plugins]]\nmanifest="{ROOT}/plugins/sdk-example/plugin.toml"\nmodule="{sdk}"\n'
+        access=path/'world.administration'
+        access.mkdir();(access/'access.json').write_text(json.dumps({'operators':['clientebr']}))
         process=None;client=None
         with (path/'server.log').open('w+') as log:
             try:
                 process=start(binary,config,path,log);wait_ready(process,port);client=connect(udp,root)
+                before=snapshot(client);time.sleep(0.55);marker=len(client.records)
+                client.application(chat('/give ClienteBR 264 3'))
+                client.until(lambda:any('cancelada por plugin' in p[4:].decode() for p in client.records[marker:] if p[:2]==b'\x07\x00'))
+                assert snapshot(client)==before
                 marker=len(client.records);propose(client,(264,23,0));barrier(client,(1,64,0),marker)
                 confirmed(client,(35,64,14))
                 marker=len(client.records);propose(client,(310,1,0),window=0x78)

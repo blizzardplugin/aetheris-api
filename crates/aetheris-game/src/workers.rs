@@ -23,6 +23,10 @@ pub(crate) struct AuthResult {
     pub identity: Result<Identity, String>,
 }
 pub(crate) enum WorldRequest {
+    Maintenance {
+        job: u64,
+        action: String,
+    },
     InventoryLoad {
         id: ConnectionId,
         key: InventoryKey,
@@ -39,6 +43,10 @@ pub(crate) enum WorldRequest {
     },
 }
 pub(crate) enum WorldResult {
+    Maintenance {
+        job: u64,
+        result: Result<String, String>,
+    },
     InventoryLoaded {
         id: ConnectionId,
         key: InventoryKey,
@@ -140,7 +148,25 @@ impl Workers {
                     Err(mpsc::RecvTimeoutError::Timeout) => continue,
                     Err(_) => break,
                 };
+                if let WorldRequest::Maintenance { job, action } = request {
+                    if !deliver(
+                        &chunk_tx,
+                        WorldResult::Maintenance {
+                            job,
+                            result: if action == "check-integrity" {
+                                store.check_integrity()
+                            } else {
+                                store.backup_command(&action)
+                            },
+                        },
+                        &world_stop,
+                    ) {
+                        break;
+                    }
+                    continue;
+                }
                 let (pos, result) = match request {
+                    WorldRequest::Maintenance { .. } => unreachable!(),
                     WorldRequest::InventoryLoad { id, key } => (
                         ChunkPos { x: 0, z: 0 },
                         Ok(WorldResult::InventoryLoaded {

@@ -52,6 +52,8 @@ pub trait Event {
 /// Causas ambientais e ataques melee já simulados pelo servidor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DamageCause {
+    /// Comando administrativo autorizado.
+    Command,
     /// Queda confirmada contra colisores residentes.
     Fall,
     /// Fome no nível normal, preservando ao menos um ponto de saúde.
@@ -86,7 +88,7 @@ pub enum DamageCause {
 pub struct EntityDamageEvent {
     /// Handle da entidade, atualmente jogador.
     pub entity: u64,
-    /// Dano solicitado, limitado a 20 na confirmação.
+    /// Dano solicitado; o simulador aplica o limite da causa antes da confirmação.
     pub amount: u8,
     /// Causa implementada.
     pub cause: DamageCause,

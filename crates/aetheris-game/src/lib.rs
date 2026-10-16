@@ -1,4 +1,5 @@
 //! Proprietário autoritativo de jogadores, mundo, inputs e decisões síncronas de gameplay.
+mod administration;
 mod catalog;
 mod catalog_data;
 mod containers;
@@ -8,6 +9,8 @@ mod entities;
 mod input;
 mod inventory;
 mod random;
+mod realms;
+mod runtimes;
 mod source;
 mod survival;
 #[cfg(test)]
@@ -262,9 +265,19 @@ pub struct PlayerCommand {
     pub sender: ConnectionId,
     /// Nome sem slash, com no máximo 32 caracteres.
     pub name: String,
+    /// Argumentos UTF-8 limitados, separados do nome no evento ABI v1.
+    pub args: Vec<String>,
 }
 /// Estado exclusivo de simulação. Métodos tick nunca fazem leitura/escrita de disco ou ES384.
 pub struct Game {
+    admin: administration::Administration,
+    realms: BTreeMap<String, realms::Realm>,
+    active_realm: String,
+    realm_errors: BTreeMap<String, String>,
+    realm_jobs: Vec<(
+        String,
+        std::thread::JoinHandle<Result<realms::Realm, String>>,
+    )>,
     side: GameSide,
     players: BTreeMap<ConnectionId, Player>,
     world: World,
@@ -316,22 +329,7 @@ impl Game {
     pub fn new(mut config: Config, side: GameSide, metrics: Metrics) -> Result<Self, GameError> {
         let _ = random::next();
         let auth = Authenticator::new(&config.authentication)?;
-        let lua = if config.lua_plugins.is_empty() {
-            None
-        } else {
-            let worker = std::env::current_exe()
-                .map_err(|e| GameError::Service(e.to_string()))?
-                .with_file_name("aetheris-lua-worker");
-            let plugins = config
-                .lua_plugins
-                .iter()
-                .map(|p| (p.manifest.clone(), p.module.clone()))
-                .collect::<Vec<_>>();
-            Some(
-                aetheris_plugin_lua::LuaManager::load(&worker, &plugins)
-                    .map_err(|e| GameError::Service(e.to_string()))?,
-            )
-        };
+        let lua = None;
         let (source, generator) =
             source::Source::open(&config.world).map_err(GameError::Service)?;
         let store =
@@ -400,7 +398,13 @@ impl Game {
         let workers = Workers::start(auth, store, source);
         let world = World::new(config.world.cache_mb * 1024 * 1024)?;
         let locale = Catalog::new(&config.language);
+        let admin = administration::Administration::new(&config).map_err(GameError::Service)?;
         let mut game = Self {
+            admin,
+            realms: BTreeMap::new(),
+            active_realm: "default".into(),
+            realm_errors: BTreeMap::new(),
+            realm_jobs: Vec::new(),
             side,
             players: BTreeMap::new(),
             world,
@@ -459,6 +463,40 @@ impl Game {
                 }
             }
         }
+        let mut registry = self.admin.registry.clone();
+        let infos = plugins
+            .plugin_infos()
+            .into_iter()
+            .chain(self.lua.as_ref().into_iter().flat_map(|l| l.plugin_infos()));
+        let infos = infos.collect::<Vec<_>>();
+        let mut graph = self.admin.infos.clone();
+        graph.extend(infos.clone());
+        aetheris_plugin_api::commands::dependency_order(&graph).map_err(GameError::Service)?;
+        let mut identities = BTreeSet::new();
+        for info in infos {
+            if !identities.insert(info.name.to_ascii_lowercase())
+                || self
+                    .admin
+                    .infos
+                    .iter()
+                    .any(|p| p.name.eq_ignore_ascii_case(&info.name))
+            {
+                return Err(GameError::Service("identidade de plugin duplicada".into()));
+            }
+        }
+        let mut specs = plugins
+            .command_specs()
+            .map_err(|e| GameError::Service(e.to_string()))?;
+        if let Some(lua) = &self.lua {
+            specs.extend(
+                lua.command_specs()
+                    .map_err(|e| GameError::Service(e.to_string()))?,
+            );
+        }
+        for spec in specs {
+            registry.register(spec).map_err(GameError::Service)?;
+        }
+        self.admin.registry = registry;
         self.plugins = Some(plugins);
         Ok(())
     }
@@ -506,6 +544,9 @@ impl Game {
         }
         let output = lua.drain();
         for result in output {
+            if result.sender != 0 {
+                self.activate_player(ConnectionId(result.sender));
+            }
             if result.failed {
                 self.metrics.plugin_errors.inc();
                 tracing::error!(plugin=%result.plugin,runtime="lua","{}",self.locale.get("plugin_error"));
@@ -533,7 +574,15 @@ impl Game {
                     handle,
                     name: identity.name.clone(),
                     position: [p.position.x, p.position.y, p.position.z],
-                    world: WorldHandle(std::num::NonZeroU64::new(1).expect("mundo da instância")),
+                    world: WorldHandle(
+                        std::num::NonZeroU64::new(
+                            self.active_realm
+                                .bytes()
+                                .fold(1u64, |n, b| n.wrapping_mul(131).wrapping_add(u64::from(b)))
+                                | 1,
+                        )
+                        .expect("mundo da instância"),
+                    ),
                 })
             })
         });
@@ -692,18 +741,33 @@ impl Game {
     }
     /// Responde ao sender de um comando, se ainda conectado.
     pub fn reply(&mut self, id: ConnectionId, message: &str) {
+        let prior = self.active_realm.clone();
+        self.activate_player(id);
         if self
             .players
             .get(&id)
             .is_some_and(|p| p.phase == Phase::Spawned)
         {
-            let bounded: String = message.chars().take(256).collect();
-            if let Ok(packet) = game::text(&bounded)
-                && !self.send(id, packet)
-            {
-                self.kick(id, "overloaded");
+            let mut rest = message;
+            for _ in 0..16 {
+                if rest.is_empty() {
+                    break;
+                }
+                let mut end = rest.len().min(240);
+                while !rest.is_char_boundary(end) {
+                    end -= 1;
+                }
+                let (line, tail) = rest.split_at(end);
+                rest = tail;
+                if let Ok(packet) = game::text(line)
+                    && !self.send(id, packet)
+                {
+                    self.kick(id, "overloaded");
+                    break;
+                }
             }
         }
+        self.activate_realm(&prior);
     }
     /// Drena comandos aceitos para o runtime de plugins, em ordem de recebimento.
     pub fn drain_commands(&mut self) -> Vec<PlayerCommand> {
@@ -741,9 +805,28 @@ impl Game {
             self.checkpoint_inventory(id);
         }
         self.checkpoint_extras();
+        let force_save = self.admin.save_all_pending.contains(&self.active_realm)
+            && !self.admin.save_all_submitted.contains(&self.active_realm);
+        let force_backup = self
+            .admin
+            .backup_pending
+            .as_ref()
+            .is_some_and(|(_, name)| name == &self.active_realm)
+            && !self.admin.backup_flush_submitted
+            && !self.admin.backup_flush_done;
+        let forced = force_save || force_backup;
+        // Autosave avulso pode pausar; nunca separar efeitos/itens do terreno da mesma fronteira.
+        if !self.admin.saving_enabled
+            && !forced
+            && !self.inventory_pending()
+            && !self.world.dirty().is_empty()
+        {
+            return;
+        }
         let mut batch = aetheris_storage::DurableBatch::default();
         if self.dynamics.dirty
-            && (self.tick.is_multiple_of(20)
+            && (forced
+                || self.tick.is_multiple_of(20)
                 || !self.inventory_io.pending.is_empty()
                 || !self.world.dirty().is_empty()
                 || self.players.is_empty())
@@ -774,6 +857,12 @@ impl Game {
             })
             .collect();
         if batch.is_empty() {
+            if force_save {
+                self.admin.save_all_pending.remove(&self.active_realm);
+            }
+            if force_backup {
+                self.admin.backup_flush_done = true;
+            }
             return;
         }
         let batch_had_simulation = batch.simulation.is_some();
@@ -788,6 +877,14 @@ impl Game {
             .is_ok()
         {
             self.persisting = true;
+            if force_save {
+                self.admin
+                    .save_all_submitted
+                    .insert(self.active_realm.clone());
+            }
+            if force_backup {
+                self.admin.backup_flush_submitted = true;
+            }
             self.saving.extend(chunks);
             self.inventory_io.saving.extend(inventories);
         } else if batch_had_simulation {
@@ -805,7 +902,15 @@ impl Game {
             }
             match result.identity {
                 Ok(identity) => {
-                    if self.online() >= self.config.network.max_players as usize
+                    if !self
+                        .admin
+                        .allowed(&identity.name, self.admin.addresses.get(&result.id))
+                    {
+                        self.kick(result.id, "permission_denied");
+                        continue;
+                    }
+                    if self.total_online() >= self.config.network.max_players as usize
+                        || self.other_identity_exists(&identity)
                         || self
                             .players
                             .values()
@@ -835,6 +940,16 @@ impl Game {
         }
         while let Ok(result) = self.workers.chunks.try_recv() {
             match result {
+                WorldResult::Maintenance { job, result } => {
+                    if let Some(sender) = self.admin.backup_replies.remove(&job) {
+                        let message = result.unwrap_or_else(|e| format!("Manutenção falhou: {e}"));
+                        if let Some(id) = sender {
+                            self.reply(id, &message);
+                        } else {
+                            tracing::info!(message=%message,"administration_result");
+                        }
+                    }
+                }
                 WorldResult::InventoryLoaded { id, key, result } => {
                     self.inventory_loaded(id, key, result)
                 }
@@ -856,6 +971,20 @@ impl Game {
                     }
                     for (key, revision) in inventories {
                         self.inventory_saved(key, revision, Ok(()))?;
+                    }
+                    if self.admin.save_all_submitted.remove(&self.active_realm) {
+                        self.admin.save_all_pending.remove(&self.active_realm);
+                        tracing::info!(world=%self.active_realm,"save_all_complete");
+                    }
+                    if self.admin.backup_flush_submitted
+                        && self
+                            .admin
+                            .backup_pending
+                            .as_ref()
+                            .is_some_and(|(_, name)| name == &self.active_realm)
+                    {
+                        self.admin.backup_flush_submitted = false;
+                        self.admin.backup_flush_done = true;
                     }
                 }
                 WorldResult::Loaded {
@@ -1010,7 +1139,6 @@ impl Game {
         };
         let phase = p.phase;
         if phase == Phase::Spawned
-            && p.survival
             && p.vitals.health == 0
             && !matches!(
                 &packet,
@@ -1174,9 +1302,7 @@ impl Game {
                         self.flag(id, game::ENTITY_FLAG_SNEAKING, false)
                     }
                     SpawnSameDimension
-                        if phase == Phase::Spawned
-                            && self.players[&id].survival
-                            && self.players[&id].vitals.health == 0 =>
+                        if phase == Phase::Spawned && self.players[&id].vitals.health == 0 =>
                     {
                         self.respawn_player(id)
                     }
@@ -1300,7 +1426,10 @@ impl Game {
             }
             0 if slot.slot < 36 => {
                 let allowed = catalog::allowed(slot.item);
-                if spawned && allowed {
+                if spawned
+                    && allowed
+                    && (!p.survival || p.inventory[slot.slot as usize] == slot.item)
+                {
                     p.inventory[slot.slot as usize] = slot.item;
                     if p.hotbar[p.selected] == Some(slot.slot as u8) {
                         let packet = game::equipment(
@@ -1319,7 +1448,7 @@ impl Game {
                 let allowed = slot.item == ItemStack::default()
                     || (catalog::allowed(slot.item)
                         && catalog::armor_slot(slot.item.id) == Some(slot.slot as usize));
-                if spawned && allowed {
+                if spawned && allowed && (!p.survival || p.armor[slot.slot as usize] == slot.item) {
                     p.armor[slot.slot as usize] = slot.item;
                     let armor = p.armor;
                     self.broadcast_others(id, game::armor_equipment(id.0, &armor));
@@ -1723,17 +1852,15 @@ impl Game {
             return;
         }
         p.last_chat = self.tick;
-        if let Some(command) = text.strip_prefix('/') {
-            if command.len() > 32
-                || command.is_empty()
-                || !command.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
-            {
-                self.reply(id, self.locale.get("unknown_command").to_owned().as_str());
+        if let Some(line) = text.strip_prefix('/') {
+            let Ok(invocation) = aetheris_plugin_api::commands::Invocation::parse(line) else {
+                self.reply(id, "Comando inválido");
                 return;
-            }
+            };
+            let command = invocation.name;
             let mut event = PlayerCommandEvent {
                 player: id.0,
-                command: command.to_owned(),
+                command: command.clone(),
                 cancelled: false,
             };
             let report = self.events.command.dispatch(&mut event);
@@ -1745,25 +1872,12 @@ impl Game {
                 },
                 event.cancelled,
             );
-            if !event.cancelled {
-                match event.command.as_str() {
-                    "stop" => {
-                        self.reply(id, self.locale.get("permission_denied").to_owned().as_str())
-                    }
-                    "status" => self.reply(
-                        id,
-                        &self
-                            .locale
-                            .get("status_summary")
-                            .replace("{players}", &self.online().to_string())
-                            .replace("{chunks}", &self.world.loaded().to_string()),
-                    ),
-                    _ if self.commands.len() < 32 => self.commands.push_back(PlayerCommand {
-                        sender: id,
-                        name: event.command,
-                    }),
-                    _ => {}
-                }
+            if !event.cancelled && self.commands.len() < 32 {
+                self.commands.push_back(PlayerCommand {
+                    sender: id,
+                    name: event.command,
+                    args: invocation.args,
+                });
             }
             return;
         }
@@ -2210,11 +2324,24 @@ impl Game {
             }
         }
     }
+    fn step_water(&mut self) {
+        for ((x, y, z), block) in self.water.step(&mut self.world, self.tick) {
+            self.metrics.water_updates.inc();
+            self.wire.remove(&ChunkPos::from_block(x, z));
+            self.publish_block(x, y, z, block, None);
+        }
+        if self.water.take_overflow() && self.tick.is_multiple_of(20) {
+            tracing::warn!("{}", self.locale.get("water_deferred"));
+        }
+    }
     /// Passo limitado: inputs, resultados dos workers, chunks e submissão de persistência.
     pub fn tick(&mut self, tick: u64) -> Result<(), GameError> {
+        self.poll_realm_jobs();
+        self.activate_realm("default");
         self.tick = tick;
         self.now = Instant::now();
         self.lua_results(tick);
+        self.activate_realm("default");
         if let Some(plugins) = self.plugins.as_mut() {
             plugins.begin_tick(tick);
         }
@@ -2229,7 +2356,11 @@ impl Game {
                 break;
             }
             match self.side.events.try_recv() {
+                Ok(NetworkEvent::Address { id, address }) => {
+                    self.admin.addresses.insert(id, address);
+                }
                 Ok(NetworkEvent::Connected(id)) => {
+                    self.activate_realm("default");
                     if self.players.len() >= self.config.network.max_sessions
                         || !self.inventory_capacity_available()
                     {
@@ -2248,14 +2379,23 @@ impl Game {
                         self.players.insert(id, player);
                     }
                 }
-                Ok(NetworkEvent::Disconnected(id)) => self.cleanup(id),
-                Ok(NetworkEvent::Packet { id, bytes }) => self.packets(id, bytes),
+                Ok(NetworkEvent::Disconnected(id)) => {
+                    self.activate_player(id);
+                    self.cleanup(id);
+                    self.admin.addresses.remove(&id);
+                }
+                Ok(NetworkEvent::Packet { id, bytes }) => {
+                    self.activate_player(id);
+                    self.packets(id, bytes);
+                }
                 Err(tokio::sync::mpsc::error::TryRecvError::Empty) => break,
                 Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => {
                     return Err(GameError::Service("canal de rede encerrado".into()));
                 }
             }
         }
+        self.activate_realm("default");
+        self.finish_other_realms()?;
         let timed_out: Vec<_> = self
             .players
             .iter()
@@ -2292,11 +2432,12 @@ impl Game {
         self.inventory_requests();
         self.save_dirty();
         self.flush_output()?;
+        self.administration_tick();
         self.metrics
             .inventory_pending
             .set(self.inventory_pending_count() as i64);
         self.metrics.water_pending.set(self.water.pending() as i64);
-        self.metrics.players_online.set(self.online() as i64);
+        self.metrics.players_online.set(self.total_online() as i64);
         self.metrics.loaded_chunks.set(self.world.loaded() as i64);
         self.metrics
             .set_ready(self.world.contains(self.spawn_chunk()));
@@ -2304,6 +2445,31 @@ impl Game {
     }
     /// Finaliza jogadores e drena gravações dentro de prazo, sem afirmar durabilidade se falhar.
     pub fn shutdown(&mut self) -> Result<(), GameError> {
+        for (_, job) in self.realm_jobs.drain(..) {
+            if let Ok(Ok(mut realm)) = job.join() {
+                let _ = realm.shutdown_workers();
+            }
+        }
+        let mut failures = Vec::new();
+        if let Err(e) = self.admin.flush() {
+            failures.push(e);
+        }
+        let mut names = self.realm_names();
+        names.sort_by_key(|name| name == "default");
+        for name in names {
+            self.activate_realm(&name);
+            if let Err(e) = self.shutdown_realm() {
+                failures.push(e.to_string());
+            }
+        }
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(GameError::Service(failures.join("; ")))
+        }
+    }
+    fn shutdown_realm(&mut self) -> Result<(), GameError> {
+        self.admin.saving_enabled = true;
         self.metrics.set_ready(false);
         let ids = self.players.keys().copied().collect::<Vec<_>>();
         for id in ids {
@@ -2319,7 +2485,9 @@ impl Game {
             && Instant::now() < deadline
         {
             self.results()?;
-            self.inventory_requests();
+            if self.active_realm == "default" {
+                self.inventory_requests();
+            }
             self.save_dirty();
             if !self.blocked.is_empty()
                 && self.world.dirty().iter().any(|p| self.blocked.contains(p))

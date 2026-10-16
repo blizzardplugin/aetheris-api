@@ -1,0 +1,22 @@
+name = "permission-example"
+version = "0.1.0"
+author = "Aetheris Enterprise"
+description = "Exemplo opcional de permissões declarativas compartilhadas"
+api_version = 1
+runtime = "wasm"
+[permissions]
+commands = true
+[limits]
+memory_mb = 1
+execution_fuel = 10000
+[commands.securehello]
+aliases = ["securehi"]
+permission = "plugin.permission-example.greet"
+default = "operator"
+usage = "securehello"
+[commands.publichello]
+aliases = ["publichi"]
+default = "everyone"
+[commands.consolehello]
+aliases = ["consolehi"]
+default = "console"

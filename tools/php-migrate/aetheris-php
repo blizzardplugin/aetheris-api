@@ -1,0 +1,3 @@
+#!/usr/bin/env python3
+from aetheris_php.__main__ import run
+raise SystemExit(run())

@@ -1,0 +1,45 @@
+{
+  "date": "2026-10-15",
+  "publication": "local only; no commit, push or PR",
+  "base_commit": "a83b59da26522168445c826fe4d43f4791a323e7",
+  "command": "bash scripts/check.sh",
+  "exit_code": 0,
+  "rust_tests": {
+    "passed": 199,
+    "failed": 0,
+    "ignored": 0,
+    "added_in_this_stage": 10
+  },
+  "validated": [
+    "strict workspace Clippy and fmt",
+    "Rust WASM SDK",
+    "release build",
+    "all existing smoke tests",
+    "real WASM and Lua command authorization over MCPE UDP with signed logins",
+    "exact grant without op",
+    "operator access",
+    "console-only refusal for player with op or grants",
+    "alias authorization before callback",
+    "legacy manifest compatibility",
+    "declaration/namespace/policy validation",
+    "atomic conflict rejection",
+    "missing runtime callback rejection"
+  ],
+  "shared_game_module_diff_limited_to": "install_plugins",
+  "preserved_files_sha256": {
+    "Cargo.lock": "506d76ad557fef746b61fd8bcc3ab1860bfff46e6b1a1acead17d77a13f479f6",
+    "crates/aetheris-game/src/workers.rs": "8e2eb43ad787147261963d938932744923a59e7dffe48a2d6a080153966cc79c",
+    "crates/aetheris-game/src/tests.rs": "f3797c0db6c249a763c439f02b73757fb2f20331c947a80bd8892f9cf93d0cf1",
+    "crates/aetheris-game/src/realms.rs": "721395746028dbf8a09a4f3e71c391a9325c312b34c1d1b743f315c1dce570dd",
+    "crates/aetheris-storage/src/lib.rs": "ac7f36b0764c7ca46f1f3d78ee5f23b7330ed4b708be4ca20c9162173b3459cb",
+    "crates/aetheris-storage/src/backup.rs": "285758e6eda940b7b6740b756554fdb307eca470f73dcf0182b69967c9ba33dc",
+    "crates/aetheris-protocol/src/game.rs": "d65e3732178b32482cd912e110ecae1dbf0a95f0151c8e42378a256c8aba8b64",
+    "crates/aetheris-world/src/nature.rs": "c0a2bd26cfd2245e78725d622a5499594c51c34cc4023139262308261e51aed6",
+    "crates/aetheris-world/src/terrain.rs": "a054e037fe4ead808497a5f1e34acbbab20d018c135c7b7909dd58b0d231cf5e",
+    "crates/aetheris-world/src/biomes.rs": "91e01fffbfb57574f18b5cfd8804023a6c549aa3ac5c3ea1d40bcc51a4a4a960",
+    "crates/aetheris-world/src/underground.rs": "b07a5ee4d547ac8d06db628f6cf5287139ed8adbe4699529b6d1a9d39cbd126b"
+  },
+  "server_sha256": "2c6474c618ec7d65c5feecdecfd26022e6cbfa60e62cc42d7a590b3fa0f310c8",
+  "other_account_unpublished_code_validated": false,
+  "new_original_client_or_Docker_test": false
+}

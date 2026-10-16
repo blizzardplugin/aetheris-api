@@ -44,7 +44,14 @@ impl Player {
 }
 impl Game {
     pub(super) fn inventory_capacity_available(&self) -> bool {
-        self.players.len() + self.inventory_io.pending.len() < self.config.network.max_sessions * 2
+        self.players.len()
+            + self
+                .realms
+                .values()
+                .map(|realm| realm.player_count())
+                .sum::<usize>()
+            + self.inventory_io.pending.len()
+            < self.config.network.max_sessions * 2
     }
     pub(super) fn checkpoint_inventory(&mut self, id: ConnectionId) {
         let Some(player) = self.players.get_mut(&id) else {
@@ -72,6 +79,19 @@ impl Game {
     }
     pub(super) fn inventory_pending(&self) -> bool {
         !self.inventory_io.pending.is_empty() || !self.inventory_io.saving.is_empty()
+    }
+    pub(super) fn checkpoint_realm_inventories(&mut self) {
+        for id in self.players.keys().copied().collect::<Vec<_>>() {
+            self.checkpoint_inventory(id);
+        }
+    }
+    pub(super) fn checkpoint_all_inventories(&mut self) {
+        let prior = self.active_realm.clone();
+        for name in self.realm_names() {
+            self.activate_realm(&name);
+            self.checkpoint_realm_inventories();
+        }
+        self.activate_realm(&prior);
     }
     pub(super) fn inventory_requests(&mut self) {
         self.save_dirty();
@@ -233,6 +253,14 @@ impl Game {
             packets.push(game::creative_items(&catalog::creative()).expect("catálogo limitado"));
         }
         packets.push(game::crafting_data(&self.recipes).expect("receitas limitadas"));
+        let state = self.initial_world_state(position);
+        packets[2] = state[0].clone();
+        // Atualiza dificuldade sem substituir o modo autoritativo do jogador.
+        if let Some(value) = self.admin.difficulty.get(&self.active_realm) {
+            let mut difficulty = vec![0x35];
+            difficulty.extend(value.to_be_bytes());
+            packets.push(difficulty);
+        }
         if !self.send_many(id, packets) {
             self.kick(id, "overloaded");
         }

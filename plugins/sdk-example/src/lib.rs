@@ -50,7 +50,9 @@ pub extern "C" fn on_event(kind: i32, handle: i64) -> i32 {
                 || transaction
                     .changes()
                     .any(|change| match transaction.action() {
-                        InventoryAction::Creative => matches!(change.after.id, 264 | 310),
+                        InventoryAction::Creative | InventoryAction::Administrative => {
+                            matches!(change.after.id, 264 | 310)
+                        }
                         InventoryAction::Crafting => {
                             change.after.id == 5
                                 && (change.before.id != 5

@@ -113,7 +113,7 @@ impl Game {
             let z = p.z.floor() as i32 + ((hash >> 8) % 13) as i32 - 6;
             for y in ((p.y as i32 - 4).max(1)..=(p.y as i32 + 4).min(126)).rev() {
                 if self.world.block(x, y as u8, z).is_ok_and(|b| b.id == 2) {
-                    let kind = if self.dynamics.time >= 13000 {
+                    let kind = if self.dynamics.time >= 13000 && self.world_difficulty() != 0 {
                         [32, 33, 34, 35][((hash >> 12) % 4) as usize]
                     } else {
                         [10, 11, 12, 13][((hash >> 12) % 4) as usize]

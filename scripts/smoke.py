@@ -91,7 +91,7 @@ def run(binary):
                 state = json.loads(body)
                 assert code == 200 and state["engine_healthy"]
                 assert not state["gameplay_ready"] and state["protocol"] == 84
-                assert state["plugins_active"] == 1
+                assert state["plugins_active"] == 8  # sete módulos integrados + hello-world WASM
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                     sock.settimeout(2)
                     sock.sendto(b"\x01" + struct.pack(">Q", 123) + MAGIC, ("127.0.0.1", udp_port))

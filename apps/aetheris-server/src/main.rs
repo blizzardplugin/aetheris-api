@@ -7,7 +7,6 @@ use aetheris_core::{
 use aetheris_events::{EventManager, ServerTickEvent};
 use aetheris_game::Game;
 use aetheris_observability::{AdminState, Metrics};
-use aetheris_plugin_wasm::PluginManager;
 use aetheris_scheduler::TaskScheduler;
 use std::{
     io::{IsTerminal, Read},
@@ -174,7 +173,7 @@ fn admin_token(config: &Config) -> Result<Option<Arc<str>>, ServerError> {
     }
     Ok(token)
 }
-fn console(tx: mpsc::SyncSender<String>, shutdown: watch::Sender<bool>) {
+fn console(tx: mpsc::SyncSender<String>) {
     // Thread de console destacada: leitura bloqueante nunca prende o runtime Tokio no shutdown.
     std::thread::spawn(move || {
         let mut input = std::io::stdin().lock();
@@ -190,10 +189,6 @@ fn console(tx: mpsc::SyncSender<String>, shutdown: watch::Sender<bool>) {
                 if *b == b'\n' {
                     if !oversized && let Ok(text) = std::str::from_utf8(&line) {
                         let text = text.trim();
-                        if text == "stop" {
-                            let _ = shutdown.send(true);
-                            return;
-                        }
                         if !text.is_empty() && tx.try_send(text.to_owned()).is_err() {
                             tracing::warn!("fila de console cheia; comando descartado");
                         }
@@ -217,11 +212,7 @@ struct SimulationInputs {
     language: String,
     log_errors: tracing_appender::non_blocking::ErrorCounter,
 }
-fn simulation(
-    plugins: PluginManager,
-    metrics: Metrics,
-    inputs: SimulationInputs,
-) -> Result<(), ServerError> {
+fn simulation(metrics: Metrics, inputs: SimulationInputs) -> Result<(), ServerError> {
     let SimulationInputs {
         mut game,
         commands,
@@ -231,7 +222,6 @@ fn simulation(
         log_errors,
     } = inputs;
     let locale = Catalog::new(&language);
-    game.install_plugins(plugins)?;
     let mut clock = TickClock::new(Instant::now());
     let mut events = EventManager::<ServerTickEvent>::new(1024, 64);
     let mut scheduler = TaskScheduler::new(1024, 64, 64);
@@ -256,69 +246,32 @@ fn simulation(
             failure = Some(ServerError::Game(error));
             break;
         }
-        for command in commands.try_iter().take(64) {
-            if command == "status" {
-                tracing::info!(
-                    ticks = metrics.ticks(),
-                    plugins = game
-                        .plugin_manager()
-                        .expect("runtime instalado")
-                        .active_count(),
-                    players = game.online(),
-                    chunks = game.loaded_chunks(),
-                    ready_for_login = metrics.ready_for_login(),
-                    "status"
-                );
-            } else {
-                match game
-                    .plugin_manager()
-                    .expect("runtime instalado")
-                    .command(&command)
-                {
-                    Ok(true) => {}
-                    Ok(false) => tracing::warn!("{}", locale.get("unknown_command")),
-                    Err(error) => {
-                        metrics.plugin_errors.inc();
-                        tracing::error!(%error,"{}",locale.get("plugin_error"));
+        for line in commands.try_iter().take(64) {
+            match aetheris_plugin_api::commands::Invocation::parse(&line)
+                .and_then(|inv| game.execute_command(None, inv))
+            {
+                Ok(messages) => {
+                    for message in messages {
+                        tracing::info!(%message,"command_result");
                     }
                 }
+                Err(error) => tracing::warn!(%error,"command_failed"),
             }
         }
         for command in game.drain_commands() {
-            // Logs de eventos/console não pertencem à resposta deste comando de jogador.
-            for output in game
-                .plugin_manager()
-                .expect("runtime instalado")
-                .drain_output()
-            {
-                tracing::info!(plugin=%output.plugin,message=%output.message,"plugin_output");
+            let result = game.execute_command(
+                Some(command.sender),
+                aetheris_plugin_api::commands::Invocation {
+                    name: command.name,
+                    args: command.args,
+                },
+            );
+            for message in result.unwrap_or_else(|e| vec![e]) {
+                game.reply(command.sender, &message);
             }
-            match game
-                .plugin_manager()
-                .expect("runtime instalado")
-                .command(&command.name)
-            {
-                Ok(true) => {
-                    for output in game
-                        .plugin_manager()
-                        .expect("runtime instalado")
-                        .drain_output()
-                    {
-                        game.reply(command.sender, &output.message);
-                        tracing::info!(plugin=%output.plugin,message=%output.message,"plugin_output");
-                    }
-                }
-                Ok(false) => {
-                    if !game.lua_command(command.sender, &command.name) {
-                        game.reply(command.sender, locale.get("unknown_command"));
-                    }
-                }
-                Err(error) => {
-                    metrics.plugin_errors.inc();
-                    game.reply(command.sender, locale.get("plugin_error"));
-                    tracing::error!(%error,"{}",locale.get("plugin_error"));
-                }
-            }
+        }
+        if game.stop_requested() {
+            break;
         }
         for (owner, error) in scheduler.run_due(clock.tick()) {
             tracing::error!(owner=owner.0,%error,"task_error");
@@ -342,12 +295,7 @@ fn simulation(
         {
             tracing::info!(plugin=%output.plugin,message=%output.message,"plugin_output");
         }
-        metrics.plugins_loaded.set(
-            game.plugin_manager()
-                .expect("runtime instalado")
-                .active_count() as i64
-                + game.lua_active_count() as i64,
-        );
+        metrics.plugins_loaded.set(game.active_plugins() as i64);
         let dropped = log_errors.dropped_lines();
         metrics
             .log_dropped
@@ -445,15 +393,11 @@ async fn run(
 ) -> Result<(), ServerError> {
     let locale = Catalog::new(&config.language);
     let token = admin_token(&config)?;
-    let mut plugins = PluginManager::new()?;
-    for p in &config.plugins {
-        plugins.load_files(&p.manifest, &p.module)?;
-        tracing::info!("{}", locale.get("plugin"));
-    }
     let metrics = Metrics::new().map_err(|e| ServerError::Operation(e.to_string()))?;
-    metrics.plugins_loaded.set(plugins.active_count() as i64);
     let (network_side, game_side) = aetheris_network::bridge::bridge();
-    let game = Game::new(config.clone(), game_side, metrics.clone())?;
+    let mut game = Game::new(config.clone(), game_side, metrics.clone())?;
+    game.load_configured_plugins()?;
+    metrics.plugins_loaded.set(game.active_plugins() as i64);
     tracing::info!(mode=?config.authentication.mode,"{}",locale.get("world_starting"));
     let udp = UdpSocket::bind(config.network.bind).await?;
     let http = TcpListener::bind(config.admin.bind).await?;
@@ -463,7 +407,7 @@ async fn run(
     let stop = Arc::new(AtomicBool::new(false));
     let (command_tx, command_rx) = mpsc::sync_channel(128);
     if options.console {
-        console(command_tx, tx.clone());
+        console(command_tx);
     }
     let mut network = tokio::spawn(aetheris_network::serve(
         udp,
@@ -493,7 +437,6 @@ async fn run(
     let language = config.language;
     let mut sim = tokio::task::spawn_blocking(move || {
         simulation(
-            plugins,
             sim_metrics,
             SimulationInputs {
                 game,

@@ -1,0 +1,13 @@
+name = "admin-bridge"
+version = "0.1.0"
+author = "Aetheris Enterprise"
+description = "Exemplo opcional: solicita /doctor usando permissões do jogador"
+api_version = 1
+runtime = "wasm"
+dependencies = ["AetherisDoctor"]
+[permissions]
+commands = true
+server_commands = true
+[limits]
+memory_mb = 1
+execution_fuel = 10000

@@ -185,6 +185,7 @@ struct Job {
 }
 /// Filas finitas; try_send/try_recv nunca esperam execução Lua no tick.
 pub struct LuaManager {
+    infos: Vec<(Manifest, Arc<AtomicBool>)>,
     jobs: mpsc::SyncSender<Job>,
     outputs: mpsc::Receiver<Output>,
     commands: BTreeMap<String, String>,
@@ -211,20 +212,41 @@ impl LuaManager {
         worker: &Path,
         plugins: &[(std::path::PathBuf, std::path::PathBuf)],
     ) -> Result<Self, LuaError> {
+        Self::load_with_hook(worker, plugins, |_| Ok(()))
+    }
+    /// Inicializa cada processo após o host preparar suas dependências de outros runtimes.
+    pub fn load_with_hook(
+        worker: &Path,
+        plugins: &[(std::path::PathBuf, std::path::PathBuf)],
+        mut before_load: impl FnMut(&Manifest) -> Result<(), LuaError>,
+    ) -> Result<Self, LuaError> {
         if plugins.len() > 8 {
             return Err(LuaError("máximo oito processos"));
         }
         let mut processes = BTreeMap::new();
+        let mut infos = Vec::new();
         let mut commands = BTreeMap::new();
         let mut initialized = Vec::new();
         for (manifest_path, module_path) in plugins {
             let manifest: Manifest = toml::from_str(&read(manifest_path, 16384)?)
                 .map_err(|_| LuaError("manifesto TOML"))?;
+            manifest
+                .validate_for("lua")
+                .map_err(|_| LuaError("política de manifesto inválida"))?;
             let name = manifest.name.clone();
+            before_load(&manifest)?;
             if processes.contains_key(&name) {
                 return Err(LuaError("nome duplicado"));
             }
-            let (process, response) = Process::spawn(worker, manifest, read(module_path, 32768)?)?;
+            infos.push((manifest.clone(), Arc::new(AtomicBool::new(true))));
+            let (process, response) =
+                Process::spawn(worker, manifest.clone(), read(module_path, 32768)?)?;
+            manifest
+                .command_specs(
+                    aetheris_plugin_api::commands::Origin::Lua,
+                    &response.commands,
+                )
+                .map_err(|_| LuaError("comando declarado não registrado"))?;
             for command in response.commands {
                 if commands.insert(command, name.clone()).is_some() {
                     return Err(LuaError("comando duplicado"));
@@ -251,6 +273,10 @@ impl LuaManager {
                 .map_err(|_| LuaError("saída inicial excede cota"))?;
         }
         let owners = commands.clone();
+        let statuses: BTreeMap<_, _> = infos
+            .iter()
+            .map(|(m, s)| (m.name.clone(), s.clone()))
+            .collect();
         let thread = std::thread::spawn(move || {
             while !worker_stop.load(Ordering::Acquire) {
                 let job = match rx.recv_timeout(Duration::from_millis(20)) {
@@ -293,6 +319,9 @@ impl LuaManager {
                         worker_dropped.fetch_add(1, Ordering::Relaxed);
                     }
                     if failed {
+                        if let Some(s) = statuses.get(&name) {
+                            s.store(false, Ordering::Release);
+                        }
                         processes.remove(&name);
                         worker_active.store(processes.len(), Ordering::Release);
                     }
@@ -303,6 +332,7 @@ impl LuaManager {
             }
         });
         Ok(Self {
+            infos,
             jobs,
             outputs,
             commands,
@@ -311,6 +341,47 @@ impl LuaManager {
             dropped,
             thread: Some(thread),
         })
+    }
+    /// Contratos completos de comandos Lua, com a mesma política usada pelo runtime WASM.
+    pub fn command_specs(
+        &self,
+    ) -> Result<Vec<aetheris_plugin_api::commands::CommandSpec>, LuaError> {
+        let mut specs = Vec::new();
+        for (m, _) in &self.infos {
+            let names = self
+                .commands
+                .iter()
+                .filter(|(_, owner)| *owner == &m.name)
+                .map(|(name, _)| name.clone())
+                .collect::<Vec<_>>();
+            specs.extend(
+                m.command_specs(aetheris_plugin_api::commands::Origin::Lua, &names)
+                    .map_err(|_| LuaError("política de comando inválida"))?,
+            );
+        }
+        Ok(specs)
+    }
+    /// Estado por processo observado pelo supervisor, sem IPC no tick.
+    pub fn plugin_infos(&self) -> Vec<aetheris_plugin_api::commands::PluginInfo> {
+        self.infos
+            .iter()
+            .map(|(m, s)| aetheris_plugin_api::commands::PluginInfo {
+                name: m.name.clone(),
+                version: m.version.clone(),
+                origin: aetheris_plugin_api::commands::Origin::Lua,
+                enabled: s.load(Ordering::Acquire),
+                commands: self
+                    .commands
+                    .iter()
+                    .filter(|(_, owner)| *owner == &m.name)
+                    .map(|(n, _)| n.clone())
+                    .collect(),
+                permissions: std::iter::once(format!("{:?}", m.permissions))
+                    .chain(m.declared_command_permissions())
+                    .collect(),
+                dependencies: m.dependencies.clone(),
+            })
+            .collect()
     }
     /// Comando só é consumido se existe e a fila aceita; o proprietário valida sender no retorno.
     pub fn command_names(&self) -> impl Iterator<Item = &str> {

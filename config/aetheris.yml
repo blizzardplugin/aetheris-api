@@ -1,0 +1,16 @@
+# Módulos oficiais incorporados ao binário. Comandos essenciais são sempre ativos.
+built-in-plugins:
+  worldtp: true
+  world-manager: true
+  profiler: true
+  doctor: true
+  backup: true
+  plugin-tools: true
+  security-tools: true
+# Mundos adicionais usam TOMLs com portas ignoradas e diretórios de mundo exclusivos.
+# Carregamento explícito: /worldload terrain. Nenhum mundo é criado por nome arbitrário.
+worlds: {}
+# Exemplo:
+# worlds:
+#   terrain:
+#     config: terrain.toml

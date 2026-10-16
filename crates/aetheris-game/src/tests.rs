@@ -914,6 +914,233 @@ fn start_break_does_not_spend_mutation_quota_and_updates_stay_in_view() {
     game.shutdown().unwrap();
 }
 
+fn invoke(
+    game: &mut Game,
+    sender: Option<ConnectionId>,
+    line: &str,
+) -> Result<Vec<String>, String> {
+    game.execute_command(
+        sender,
+        aetheris_plugin_api::commands::Invocation::parse(line).unwrap(),
+    )
+}
+#[test]
+fn native_commands_change_authoritative_state_without_granting_selfsigned_privileges() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(71);
+    joined(&mut game, id);
+    invoke(&mut game, None, "op TesteBR").unwrap();
+    assert!(invoke(&mut game, Some(id), "give TesteBR 1 3").is_err());
+    game.players
+        .get_mut(&id)
+        .unwrap()
+        .identity
+        .as_mut()
+        .unwrap()
+        .authority = IdentityAuthority::Trusted;
+    invoke(&mut game, Some(id), "give TesteBR 1 3").unwrap();
+    assert_eq!(game.players[&id].inventory[9].count, 3);
+    invoke(&mut game, Some(id), "clear TesteBR 1").unwrap();
+    assert_eq!(game.players[&id].inventory[9].id, 0);
+    invoke(&mut game, Some(id), "tp ~1 ~ ~1").unwrap();
+    assert_eq!(game.players[&id].position.x, 1.5);
+    assert!(invoke(&mut game, Some(id), "tp 0 -60 0").is_err());
+    invoke(&mut game, Some(id), "gm 0").unwrap();
+    assert!(game.players[&id].survival);
+    assert!(
+        game.output.iter().any(
+            |c| matches!(c,NetworkCommand::Send{packet,..} if packet.as_ref()==[0x37,0,0,0,0])
+        )
+    );
+    assert!(invoke(&mut game, Some(id), "op Attacker").is_err());
+    invoke(&mut game, Some(id), "kill").unwrap();
+    assert_eq!(game.players[&id].vitals.health, 0);
+    invoke(&mut game, None, "time set night").unwrap();
+    assert_eq!(
+        invoke(&mut game, None, "time query").unwrap(),
+        vec!["14000"]
+    );
+    invoke(&mut game, None, "save-off").unwrap();
+    assert!(!game.admin.saving_enabled);
+    invoke(&mut game, None, "save-on").unwrap();
+    assert!(game.admin.saving_enabled);
+    game.shutdown().unwrap();
+}
+#[test]
+fn optional_modules_disable_without_removing_core_and_conflicts_are_rejected() {
+    let (dir, mut game, _side) = setup();
+    let path = game.config.management.server_config.clone().unwrap();
+    let mut config = Config::load(&path).unwrap();
+    config.world.path = dir.path().join("second");
+    let b = &mut config.management.built_in_plugins;
+    b.worldtp = false;
+    b.world_manager = false;
+    b.profiler = false;
+    b.doctor = false;
+    b.backup = false;
+    b.plugin_tools = false;
+    b.security_tools = false;
+    let (_network, side) = aetheris_network::bridge::bridge();
+    let mut disabled = Game::new(config, side, Metrics::new().unwrap()).unwrap();
+    for name in [
+        "op", "give", "tp", "help", "stop", "reload", "plugins", "status",
+    ] {
+        assert!(disabled.command_registry().resolve(name).is_some());
+    }
+    for name in [
+        "wtp",
+        "worlds",
+        "tps",
+        "doctor",
+        "backup",
+        "plugininfo",
+        "audit",
+    ] {
+        assert!(disabled.command_registry().resolve(name).is_none());
+    }
+    assert_eq!(
+        disabled
+            .plugins_info()
+            .iter()
+            .filter(|p| !p.enabled)
+            .count(),
+        7
+    );
+    let mut plugins = PluginManager::new().unwrap();
+    let manifest =
+        toml::from_str(include_str!("../../../plugins/hello-world/plugin.toml")).unwrap();
+    let wasm = include_str!("../../../plugins/hello-world/plugin.wat").replace("ola", "say");
+    plugins.install(manifest, wasm.as_bytes()).unwrap();
+    assert!(game.install_plugins(plugins).is_err());
+    assert!(game.command_registry().resolve("say").is_some());
+    disabled.shutdown().unwrap();
+    game.shutdown().unwrap();
+}
+#[test]
+fn worlds_load_transfer_isolate_mutations_and_refuse_occupied_unload() {
+    let (dir, mut game, _side) = setup();
+    let id = ConnectionId(72);
+    joined(&mut game, id);
+    let source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../config/server.toml"
+    ))
+    .unwrap();
+    let path = dir.path().join("extra.toml");
+    std::fs::write(&path, source.replace("../data/world", "extra-world")).unwrap();
+    game.config.management.worlds.insert(
+        "extra".into(),
+        aetheris_core::management::ManagedWorld { config: path },
+    );
+    invoke(&mut game, None, "worldload extra").unwrap();
+    for tick in 100..500 {
+        game.tick(tick).unwrap();
+        if game.realm_names().iter().any(|s| s == "extra") {
+            game.activate_realm("extra");
+            if game.world.contains(ChunkPos { x: 0, z: 0 }) {
+                break;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    game.activate_realm("default");
+    assert!(game.realm_names().iter().any(|s| s == "extra"));
+    game.world
+        .set_block(1, 4, 1, Block { id: 4, data: 0 })
+        .unwrap();
+    game.transfer(id, "extra").unwrap();
+    assert_eq!(game.active_realm, "extra");
+    assert_eq!(game.world.block(1, 4, 1).unwrap().id, 0);
+    assert!(game.unload_realm("extra").is_err());
+    for tick in 500..550 {
+        game.tick(tick).unwrap();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    game.activate_player(id);
+    game.transfer(id, "default").unwrap();
+    for tick in 550..600 {
+        game.tick(tick).unwrap();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    game.activate_player(id);
+    assert_eq!(game.world.block(1, 4, 1).unwrap().id, 4);
+    // Manutenção já enfileirada ainda precisa drenar o ACK pelo worker do mundo.
+    game.admin.backup_replies.insert(u64::MAX, None);
+    assert!(invoke(&mut game, None, "worldunload extra").is_err());
+    game.admin.backup_replies.remove(&u64::MAX);
+    invoke(&mut game, None, "worldunload extra").unwrap();
+    assert!(!game.realm_names().iter().any(|n| n == "extra"));
+    game.shutdown().unwrap();
+}
+#[test]
+fn access_and_ip_policy_survive_restart_and_backup_reaches_real_worker() {
+    let (dir, mut game, _side) = setup();
+    invoke(&mut game, None, "ban blocked").unwrap();
+    invoke(&mut game, None, "ban-ip 192.0.2.42").unwrap();
+    invoke(&mut game, None, "backup create").unwrap();
+    for tick in 100..500 {
+        game.tick(tick).unwrap();
+        if game.admin.backup_pending.is_none() && game.admin.backup_replies.is_empty() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(game.admin.backup_pending.is_none() && game.admin.backup_replies.is_empty());
+    let backups = std::fs::read_dir(dir.path().join("world.backups"))
+        .unwrap()
+        .count();
+    assert_eq!(backups, 1);
+    game.shutdown().unwrap();
+    drop(game);
+    let mut config = Config::load(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../config/server.toml"
+    )))
+    .unwrap();
+    config.world.path = dir.path().join("world");
+    let (_network, side) = aetheris_network::bridge::bridge();
+    let mut game = Game::new(config, side, Metrics::new().unwrap()).unwrap();
+    assert!(!game.admin.allowed("blocked", None));
+    assert!(
+        !game
+            .admin
+            .allowed("other", Some(&"192.0.2.42".parse().unwrap()))
+    );
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn wasm_bridge_reuses_permissions_and_dependency_graph_without_console_escalation() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(73);
+    let mut plugins = PluginManager::new().unwrap();
+    let manifest =
+        toml::from_str(include_str!("../../../plugins/admin-bridge/plugin.toml")).unwrap();
+    plugins
+        .install(
+            manifest,
+            include_bytes!("../../../plugins/admin-bridge/plugin.wat"),
+        )
+        .unwrap();
+    game.install_plugins(plugins).unwrap();
+    joined(&mut game, id);
+    assert_eq!(
+        invoke(&mut game, Some(id), "adminhealth").unwrap(),
+        vec!["Sem permissão"]
+    );
+    invoke(&mut game, None, "op TesteBR").unwrap();
+    game.players
+        .get_mut(&id)
+        .unwrap()
+        .identity
+        .as_mut()
+        .unwrap()
+        .authority = IdentityAuthority::Trusted;
+    let output = invoke(&mut game, Some(id), "adminhealth").unwrap();
+    assert!(output.iter().any(|s| s.contains("workers=true")));
+    assert!(invoke(&mut game, None, "adminhealth").unwrap().is_empty()); // capability não delega identidade do console
+    game.shutdown().unwrap();
+}
 #[test]
 fn inventory_reconnect_waits_for_confirmed_snapshot() {
     let (_dir, mut game, _side) = setup();
@@ -1233,3 +1460,5 @@ mod containers;
 
 #[path = "tests/chest_physics.rs"]
 mod chest_physics;
+#[path = "tests/reconciliation.rs"]
+mod reconciliation;

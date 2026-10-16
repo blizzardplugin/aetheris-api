@@ -72,6 +72,26 @@ Overhead de eventos WASM sob carga: **NOT MEASURED**. As cotas tornam o trabalho
 
 Capacidades `players_read` e `world_read` habilitam imports independentes. `player_name(i64 handle,i32 ptr,i32 capacity)->i32` copia UTF-8; `player_position` tem mesma assinatura e copia 12 bytes f32 little-endian; `player_world(i64)->i64` retorna handle de mundo ou zero. `world_block(i64 world,i32 x,i32 y,i32 z)->i32` retorna ID | metadata<<8, ou -1. Demais erros de getters retornam -1.
 
+Só o jogador corrente pode ser consultado durante on_event. O contexto usa estado autoritativo anterior à decisão. A janela contém os pés e o bloco alvo de break/place ou abaixo dos pés em outros eventos; máximo estrutural 32 blocos. Ausência não gera/carrega chunks e não faz I/O no tick. Getters fora de contexto, outro handle, buffer insuficiente/inválido ou import sem capability são rejeitados. Não há setters nem acesso geral a entidades/inventário. SDK executável e exemplo em sdk/rust e plugins/sdk-example.
+
+## Extensão de comandos nativos integrados
+
+O ABI continua v1 e `on_command(i32)` permanece compatível. O host fornece importações aditivas:
+
+| Importação em `aetheris` | Assinatura WASM | Requisito |
+| --- | --- | --- |
+| `command_arg_count` | `() -> i32` | capability `commands`; quantidade de argumentos do callback |
+| `command_arg_read` | `(index:i32, ptr:i32, capacity:i32) -> i32` | copia UTF-8 para memória do guest; retorna bytes ou -1 |
+| `dispatch_command` | `(ptr:i32, len:i32) -> i32` | capability `server_commands` e `commands`; solicita comando nativo como jogador corrente |
+
+`server_commands` só é suportada no runtime WASM. Solicitações são limitadas a quatro por plugin entre drenagens, com linha de até 256 bytes; são executadas após o callback. O host repete a autorização de usuário, rejeita delegação ao console e não permite encadear comandos de outros plugins WASM/Lua. Falha do callback descarta solicitações pendentes. Imports não concedem filesystem/rede nem referências ao proprietário da engine. Fora de um callback de comando, a delegação é rejeitada.
+
+O SDK Rust oferece `CommandContext::{arg_count,arg_read,dispatch}`. O exemplo opcional `plugins/admin-bridge` solicita `/doctor` por `/adminhealth`; jogador sem privilégio recebe recusa. As capacidades de plugin e permissões do jogador são camadas distintas. Veja [módulos integrados](BUILTINS.md).
+
+
+## Metadados declarativos de comandos
+
+A tabela opcional `[commands.nome]` declara `aliases`, `permission`, `default` e `usage`, tanto para WASM quanto Lua. O módulo registra o nome canônico pela API existente; o host valida as declarações contra o registro real e autoriza nomes/aliases antes do callback. Uma declaração sem `default` exige operador confiável ou grant exato; comandos de manifestos antigos sem declaração preservam o acesso público existente. Políticas: `everyone`, `operator` e `console`. Os imports e o ABI v1 permanecem iguais. Contrato completo em [COMMAND_PERMISSIONS.md](COMMAND_PERMISSIONS.md).
 Só o jogador corrente pode ser consultado durante on_event. O contexto usa estado autoritativo anterior à decisão. A janela contém os pés e o bloco alvo de break/place ou abaixo dos pés em outros eventos; máximo estrutural 32 blocos. Ausência não gera/carrega chunks e não faz I/O no tick. Getters fora de contexto, outro handle, buffer insuficiente/inválido ou import sem capability são rejeitados. Não há setters nem acesso geral a entidades/inventário; kind 6 expõe somente diferenças da operação corrente. SDK executável e exemplo em sdk/rust e plugins/sdk-example.
 
 ## Melee e consumo: continuação de e6fe55f
@@ -87,3 +107,7 @@ Ações novas do kind 6: Drop=8, Pickup=9, Projectile=10. Ações 1..7 e seu byt
 Kind 7 recebe `player=0` e não oferece snapshot/getters de jogador. Header: contagem 1..16, bit 0x80 para tags. Registro: xyz i32 LE (12 bytes), slot u8, before e after (5 ou 30 bytes). Total precisa caber em 1024 bytes, portanto no máximo 14 registros estendidos. A origem é uma automação de recipientes; retorno 1 veta o lote inteiro. Contexto removido depois do callback. `WorldTransaction::parse` no SDK valida tamanho, posições/slots únicos e itens. `plugins/survival-observer` usa o mesmo SDK e não é ativado por padrão.
 
 Mudança de fonte nativa: `GameplayEvent::player()` retorna Option; WorldTransaction não possui jogador. Parsers antigos devem recusar extensões desconhecidas e ser recompilados antes de proteger operações novas. Detalhes de gameplay e migração em [SURVIVAL_SYSTEMS.md](../gameplay/SURVIVAL_SYSTEMS.md).
+
+## Conciliação de administração com survival
+
+InventoryAction Administrative usa **11**. Transfer permanece 4; ações 1..10 mantêm seus valores. Parsers antigos que desconhecem 11 devem ser atualizados para proteger give/clear. A extensão usa o mesmo kind 6, identificação de itens com tags e limite de 1024 bytes. O SDK público e seus exemplos reconhecem a ação. Políticas de comando podem usar `default="denied"`: jogadores precisam de grant exato com autoridade Trusted, inclusive operadores; o console mantém a autoridade local.

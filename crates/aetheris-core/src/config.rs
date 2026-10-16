@@ -11,6 +11,9 @@ use std::{
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// Extensões administrativas de aetheris.yml, resolvidas no startup.
+    #[serde(skip)]
+    pub management: crate::management::ManagementConfig,
     /// Nome de discovery, sem delimitadores RakNet.
     pub name: String,
     /// Idioma do catálogo.
@@ -294,6 +297,9 @@ impl Config {
         if let Some(source) = &mut config.world.source {
             source.path = base.join(&source.path);
         }
+        config.management = crate::management::ManagementConfig::load(&base.join("aetheris.yml"))
+            .map_err(|_| EngineError::Invalid("aetheris.yml"))?;
+        config.management.server_config = Some(path.to_path_buf());
         Ok(config)
     }
     /// Rejeita valores que comprometem cotas e semântica de rede.

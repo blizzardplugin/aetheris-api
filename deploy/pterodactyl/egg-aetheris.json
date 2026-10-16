@@ -22,7 +22,7 @@
   },
   "scripts": {
     "installation": {
-      "script": "#!/bin/bash\nset -euo pipefail\ncd /mnt/server\nmkdir -p config plugins/hello-world data/world\nif [[ ! -e config/server.toml ]]; then cp /srv/aetheris/config/server.toml config/server.toml; fi\nfor item in plugin.toml plugin.wat; do\n  if [[ ! -e \"plugins/hello-world/$item\" ]]; then cp \"/srv/aetheris/plugins/hello-world/$item\" \"plugins/hello-world/$item\"; fi\ndone\n",
+      "script": "#!/bin/bash\nset -euo pipefail\ncd /mnt/server\nmkdir -p config plugins/hello-world data/world\nfor file in server.toml aetheris.yml; do\n  if [[ ! -e \"config/$file\" ]]; then cp \"/srv/aetheris/config/$file\" \"config/$file\"; fi\ndone\nfor item in plugin.toml plugin.wat; do\n  if [[ ! -e \"plugins/hello-world/$item\" ]]; then cp \"/srv/aetheris/plugins/hello-world/$item\" \"plugins/hello-world/$item\"; fi\ndone\n",
       "container": "aetheris-enterprise:local",
       "entrypoint": "bash"
     }

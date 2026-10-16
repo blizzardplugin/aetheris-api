@@ -12,3 +12,7 @@ O exemplo em plugins/sdk-example registra `/brasil` e consulta nome/posição/mu
 Interfaces implementadas: Logger, CommandMap, EventManager, Event, Player, World e Block. Cada import requer capability correspondente. Contexto expira no retorno de on_event; handle antigo ou diferente do jogador corrente é rejeitado. Não há getters globais, setters de mundo, WASI, argumentos/CommandSender, inventário, scheduler guest ou equivalência completa com PocketMine.
 
 As únicas operações unsafe guest são imports ABI e exportação de símbolos com nome fixo. Wrappers mantêm buffers válidos durante chamadas síncronas; o host revalida ponteiros/faixas/capacidades e copia apenas dados limitados da memória linear. Não há unsafe no proprietário de gameplay nem ponteiros do engine no contrato.
+
+Comandos recebem argumentos pela extensão aditiva `CommandContext::arg_count` e `CommandContext::arg_read`. `CommandContext::dispatch` solicita comandos nativos em nome do jogador corrente, com a capability `server_commands = true` e revalidação de permissões pelo host. O console não é delegado, e solicitações para outros comandos WASM/Lua são recusadas. O ABI continua v1. Veja [contrato](../../docs/plugin-api/ABI_V1.md) e [exemplo admin-bridge](../../plugins/admin-bridge/plugin.wat).
+
+O manifesto também pode declarar `[commands.nome]` com aliases, nó de permissão, política e sintaxe. O SDK registra somente o nome canônico; o host cuida da autorização anterior ao callback. Veja [permissões de comandos](../../docs/plugin-api/COMMAND_PERMISSIONS.md).

@@ -23,3 +23,21 @@ fn extended_inventory_keeps_action_and_tag_identity() {
     bytes[39 + 9] = 6;
     assert!(InventoryTransaction::parse(&bytes).is_err());
 }
+
+#[test]
+fn administrative_action_does_not_reuse_survival_transfer_id() {
+    let mut bytes = [0u8; 14];
+    bytes[0] = 11;
+    bytes[1] = 1;
+    bytes[9] = 1;
+    bytes[11] = 1;
+    assert_eq!(
+        InventoryTransaction::parse(&bytes).unwrap().action(),
+        InventoryAction::Administrative
+    );
+    bytes[0] = 4;
+    assert_eq!(
+        InventoryTransaction::parse(&bytes).unwrap().action(),
+        InventoryAction::Transfer
+    );
+}

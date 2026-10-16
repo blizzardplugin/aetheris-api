@@ -23,6 +23,8 @@ pub enum InventoryAction {
     Pickup,
     /// Uso de projétil/ovo.
     Projectile,
+    /// Comando administrativo autorizado pelo host.
+    Administrative,
 }
 /// Área lógica que não depende das janelas do protocolo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,6 +124,7 @@ impl<'a> InventoryTransaction<'a> {
             8 => InventoryAction::Drop,
             9 => InventoryAction::Pickup,
             10 => InventoryAction::Projectile,
+            11 => InventoryAction::Administrative,
             _ => return Err(HostError),
         };
         let mut seen = [[false; 54]; 3];

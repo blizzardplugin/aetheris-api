@@ -1,0 +1,13 @@
+name: GuardBR
+main: Complex\GuardBR
+version: 1.0.0
+api: 2.0.0
+author: Aetheris examples
+commands:
+  guardbr:
+    aliases: [gbr]
+    permission: guardbr.use
+    usage: guardbr [mensagem]
+permissions:
+  guardbr.use:
+    default: true

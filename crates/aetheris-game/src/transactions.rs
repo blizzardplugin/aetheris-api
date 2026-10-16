@@ -50,6 +50,45 @@ impl Game {
         self.report(report);
         !self.wasm_cancelled(&event, native.cancelled)
     }
+    pub(super) fn commit_administrative_inventory(
+        &mut self,
+        id: ConnectionId,
+        inventory: [ItemStack; 36],
+        armor: [ItemStack; 4],
+    ) -> Result<(), String> {
+        let player = &self.players[&id];
+        if !matches!(player.phase, Phase::Streaming | Phase::Spawned) {
+            return Err("inventário do jogador ainda não carregado".into());
+        }
+        let mut changes = differences(&player.inventory, &inventory);
+        changes.extend(
+            player
+                .armor
+                .iter()
+                .zip(armor)
+                .enumerate()
+                .filter(|(_, (before, after))| **before != *after)
+                .map(|(slot, (before, after))| InventoryChange {
+                    area: InventoryArea::Armor,
+                    slot: slot as u8,
+                    before: item(*before),
+                    after: item(after),
+                }),
+        );
+        for batch in changes.chunks(aetheris_plugin_api::MAX_INVENTORY_CHANGES) {
+            if !self.authorize_inventory(id, InventoryAction::Administrative, batch) {
+                return Err("alteração de inventário cancelada por plugin".into());
+            }
+        }
+        let player = self.players.get_mut(&id).expect("jogador validado");
+        player.inventory = inventory;
+        player.armor = armor;
+        self.checkpoint_inventory(id);
+        self.resync_inventory(id);
+        self.send(id, game::armor_equipment(0, &armor));
+        self.broadcast_others(id, game::armor_equipment(id.0, &armor));
+        Ok(())
+    }
     pub(super) fn authorize_slot(&mut self, id: ConnectionId, slot: game::ContainerSlot) -> bool {
         let player = &self.players[&id];
         let (area, before) = match (slot.window, slot.slot) {

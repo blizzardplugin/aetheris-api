@@ -63,6 +63,8 @@ struct HostState {
     tick: bool,
     subscriptions: BTreeMap<GameplayEventKind, i16>,
     event: Option<EventContext>,
+    command_context: Option<(Option<PlayerHandle>, Vec<String>)>,
+    server_commands: Vec<(PlayerHandle, aetheris_plugin_api::commands::Invocation)>,
     registration_open: bool,
 }
 fn text(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Option<String> {
@@ -158,6 +160,64 @@ impl Plugin {
                         let id = c.data().commands.len() as i32;
                         c.data_mut().commands.push(s);
                         id
+                    },
+                )
+                .map_err(runtime)?;
+        }
+        if manifest.permissions.server_commands {
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "dispatch_command",
+                    |mut c: Caller<'_, HostState>, ptr: i32, len: i32| -> i32 {
+                        if c.data().registration_open || c.data().server_commands.len() >= 4 {
+                            return -1;
+                        }
+                        let Some((Some(sender), _)) = c.data().command_context.as_ref() else {
+                            return -1;
+                        };
+                        let sender = *sender;
+                        let Some(text) = text(&mut c, ptr, len) else {
+                            return -1;
+                        };
+                        let Ok(inv) = aetheris_plugin_api::commands::Invocation::parse(&text)
+                        else {
+                            return -1;
+                        };
+                        c.data_mut().server_commands.push((sender, inv));
+                        0
+                    },
+                )
+                .map_err(runtime)?;
+        }
+        if manifest.permissions.commands {
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "command_arg_count",
+                    |c: Caller<'_, HostState>| -> i32 {
+                        c.data()
+                            .command_context
+                            .as_ref()
+                            .map_or(0, |(_, a)| a.len() as i32)
+                    },
+                )
+                .map_err(runtime)?;
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "command_arg_read",
+                    |mut c: Caller<'_, HostState>, index: i32, ptr: i32, len: i32| -> i32 {
+                        let Some(value) = c
+                            .data()
+                            .command_context
+                            .as_ref()
+                            .and_then(|(_, a)| a.get(index as usize))
+                            .cloned()
+                        else {
+                            return -1;
+                        };
+                        write_snapshot(&mut c, ptr, len, value.as_bytes())
                     },
                 )
                 .map_err(runtime)?;
@@ -344,6 +404,8 @@ impl Plugin {
                 tick: false,
                 subscriptions: BTreeMap::new(),
                 event: None,
+                command_context: None,
+                server_commands: Vec::new(),
                 registration_open: true,
             },
         );
@@ -392,6 +454,13 @@ impl Plugin {
                 .get_typed_func::<(i32, i64), i32>(&mut plugin.store, "on_event")
                 .map_err(runtime)?;
         }
+        plugin
+            .manifest
+            .command_specs(
+                aetheris_plugin_api::commands::Origin::Wasm,
+                &plugin.store.data().commands,
+            )
+            .map_err(|e| PluginError::Contract(e.to_string()))?;
         plugin.enabled = true;
         plugin.store.data_mut().registration_open = false;
         Ok(plugin)
@@ -466,7 +535,7 @@ impl Plugin {
             .map_err(runtime);
         self.finish_callback(allowance, result)
     }
-    /// Executa comando sem argumentos nesta versão do ABI.
+    /// Executa callback compatível com ABI v1; contexto opcional é definido pelo host.
     pub fn command(&mut self, name: &str) -> Result<bool, PluginError> {
         if !self.enabled {
             return Ok(false);
@@ -549,6 +618,7 @@ impl Plugin {
 /// Supervisor com engine compartilhado e stores independentes.
 pub struct PluginManager {
     engine: Engine,
+    profile: BTreeMap<String, (u64, u64)>,
     plugins: BTreeMap<String, Plugin>,
     current_tick: Option<u64>,
     event_callbacks_remaining: usize,
@@ -560,6 +630,7 @@ impl PluginManager {
         config.consume_fuel(true).max_wasm_stack(256 * 1024);
         Ok(Self {
             engine: Engine::new(&config).map_err(runtime)?,
+            profile: BTreeMap::new(),
             plugins: BTreeMap::new(),
             current_tick: None,
             event_callbacks_remaining: MAX_EVENT_CALLBACKS_PER_TICK,
@@ -624,10 +695,21 @@ impl PluginManager {
     /// Executa ticks em ordem lexical de nome e informa falhas contidas.
     pub fn tick(&mut self, tick: u64) -> Vec<(String, PluginError)> {
         self.begin_tick(tick);
-        self.plugins
-            .iter_mut()
-            .filter_map(|(name, p)| p.tick(tick).err().map(|e| (name.clone(), e)))
-            .collect()
+        let mut errors = Vec::new();
+        for (name, p) in &mut self.plugins {
+            if !p.enabled() {
+                continue;
+            }
+            let start = std::time::Instant::now();
+            let result = p.tick(tick);
+            let entry = self.profile.entry(name.clone()).or_default();
+            entry.0 += 1;
+            entry.1 = entry.1.saturating_add(start.elapsed().as_nanos() as u64);
+            if let Err(e) = result {
+                errors.push((name.clone(), e));
+            }
+        }
+        errors
     }
     /// Renova cotas antes de drenar inputs, no mesmo proprietário de simulação do dispatch.
     pub fn begin_tick(&mut self, tick: u64) {
@@ -712,11 +794,15 @@ impl PluginManager {
                 break;
             }
             self.event_callbacks_remaining -= 1;
+            let start = std::time::Instant::now();
             let result = self
                 .plugins
                 .get_mut(&name)
                 .expect("assinatura pertence a módulo presente")
                 .gameplay(kind, event.player(), &payload, snapshot, report.cancelled);
+            let entry = self.profile.entry(name.clone()).or_default();
+            entry.0 += 1;
+            entry.1 = entry.1.saturating_add(start.elapsed().as_nanos() as u64);
             if !matches!(&result, Err(PluginError::Quota(_))) {
                 report.executed += 1;
             }
@@ -743,12 +829,97 @@ impl PluginManager {
     }
     /// Roteia comando globalmente único dentro do runtime.
     pub fn command(&mut self, name: &str) -> Result<bool, PluginError> {
-        for p in self.plugins.values_mut() {
-            if p.command(name)? {
+        for (owner, p) in &mut self.plugins {
+            if !p.store.data().commands.iter().any(|n| n == name) {
+                continue;
+            }
+            let start = std::time::Instant::now();
+            let result = p.command(name);
+            let entry = self.profile.entry(owner.clone()).or_default();
+            entry.0 += 1;
+            entry.1 = entry.1.saturating_add(start.elapsed().as_nanos() as u64);
+            if result? {
                 return Ok(true);
             }
         }
         Ok(false)
+    }
+    /// Define argumentos e sender somente durante o callback; solicitações são drenadas depois.
+    pub fn command_with_context(
+        &mut self,
+        name: &str,
+        sender: Option<PlayerHandle>,
+        args: &[String],
+    ) -> Result<bool, PluginError> {
+        for p in self.plugins.values_mut() {
+            if p.store.data().commands.iter().any(|n| n == name) {
+                p.store.data_mut().command_context = Some((sender, args.to_vec()));
+            }
+        }
+        let result = self.command(name);
+        for p in self.plugins.values_mut() {
+            p.store.data_mut().command_context = None;
+            if result.is_err() {
+                p.store.data_mut().server_commands.clear();
+            }
+        }
+        result
+    }
+    /// Fila limitada de pedidos; o host repete checagem de permissão no executor público.
+    pub fn drain_server_commands(
+        &mut self,
+    ) -> Vec<(PlayerHandle, aetheris_plugin_api::commands::Invocation)> {
+        self.plugins
+            .values_mut()
+            .flat_map(|p| std::mem::take(&mut p.store.data_mut().server_commands))
+            .collect()
+    }
+    /// Contratos completos para instalar comandos no registro público do host.
+    pub fn command_specs(
+        &self,
+    ) -> Result<Vec<aetheris_plugin_api::commands::CommandSpec>, PluginError> {
+        let mut specs = Vec::new();
+        for p in self.plugins.values() {
+            specs.extend(
+                p.manifest
+                    .command_specs(
+                        aetheris_plugin_api::commands::Origin::Wasm,
+                        &p.store.data().commands,
+                    )
+                    .map_err(|e| PluginError::Contract(e.to_string()))?,
+            );
+        }
+        Ok(specs)
+    }
+    /// Metadados reais de todas as instâncias, inclusive desabilitadas por trap.
+    pub fn plugin_infos(&self) -> Vec<aetheris_plugin_api::commands::PluginInfo> {
+        self.plugins
+            .values()
+            .map(|p| aetheris_plugin_api::commands::PluginInfo {
+                name: p.manifest.name.clone(),
+                version: p.manifest.version.clone(),
+                origin: aetheris_plugin_api::commands::Origin::Wasm,
+                enabled: p.enabled(),
+                commands: p.store.data().commands.clone(),
+                permissions: std::iter::once(format!("{:?}", p.manifest.permissions))
+                    .chain(p.manifest.declared_command_permissions())
+                    .collect(),
+                dependencies: p.manifest.dependencies.clone(),
+            })
+            .collect()
+    }
+    /// Tempo monotônico medido em callbacks de comando, eventos e tick; não é estimativa.
+    pub fn profile(&self) -> String {
+        self.profile
+            .iter()
+            .map(|(name, (calls, ns))| {
+                format!(
+                    "{name}: calls={calls} total_ms={:.3}",
+                    *ns as f64 / 1_000_000.0
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
     }
     /// Quantidade de plugins habilitados.
     pub fn active_count(&self) -> usize {

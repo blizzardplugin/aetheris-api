@@ -476,6 +476,12 @@ impl Game {
                     continue;
                 }
             } else if mobs::definition(e.kind).is_some() {
+                if self.world_difficulty() == 0
+                    && mobs::definition(e.kind).is_some_and(|d| d.hostile)
+                {
+                    self.remove_world_entity(id);
+                    continue;
+                }
                 self.mob_effect_tick(&mut e);
                 if e.health > 0 {
                     self.step_mob(&mut e);

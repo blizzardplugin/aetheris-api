@@ -27,7 +27,7 @@ def docker(*args, environment=None):
     return subprocess.run(["docker", *args], env=environment, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, inventory_guard=False, container_gameplay=False):
+def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, inventory_guard=False, container_gameplay=False, builtins=True):
     root = ec.generate_private_key(ec.SECP384R1())
     token = secrets.token_urlsafe(32)
     udp, port = free_port(socket.SOCK_DGRAM), free_port(socket.SOCK_STREAM)
@@ -70,6 +70,12 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
                 docker("cp", str(cfg), name + ":/home/container/config")
             else:
                 docker("cp", str(file), name + ":/srv/aetheris/config/server.toml")
+            yaml = (ROOT / "config/aetheris.yml").read_text()
+            if not builtins:
+                yaml = yaml.replace(": true", ": false")
+            yaml_file = path / "aetheris.yml"; yaml_file.write_text(yaml); yaml_file.chmod(0o644)
+            yaml_target = "/home/container/config/aetheris.yml" if panel else "/srv/aetheris/config/aetheris.yml"
+            docker("cp", str(yaml_file), name + ":" + yaml_target)
             docker("start", name)
             deadline = time.monotonic() + 20
             while time.monotonic() < deadline:
@@ -85,6 +91,7 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
             assert http(port, "/api/v1/status")[0] == 401
             status = json.loads(http(port, "/api/v1/status", token)[1])
             assert status["ready_for_login"] and not status["client_compatibility_verified"]
+            assert status["plugins_active"] == 2 + int(inventory_guard or container_gameplay) + (7 if builtins else 0), status
             initialized = json.loads(docker("exec", name, "/usr/local/bin/aetheris-cli", "license", "init", "--data", "/tmp/aetheris-license-test", "--json"))
             assert initialized["license_state"] is None and not initialized["server_policy_applied"]
             region = path / "region.mca"; region.write_bytes(bytes(8192)); region.chmod(0o444)
@@ -191,6 +198,11 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
             expected_effect = b"\x16" + struct.pack(">Hfffi", 2001, 0.5, top+0.5, 0.5, block_id)
             client.until(lambda: expected_effect in client.records)
             mined=mine_underground(client,generated) if generator=="underground" else None
+            time.sleep(0.55)
+            marker = len(client.records)
+            client.application(chat("/status"))
+            client.until(lambda: any("ready_for_login=true" in p[4:].decode() for p in client.records[marker:] if p[:2] == b"\x07\x00"))
+            time.sleep(0.55)
             client.application(chat("/luabrasil"))
             client.until(lambda: any("Lua isolado:" in m for m in messages(client)))
             probe=json.loads(docker("exec",name,"/usr/local/bin/aetheris-lua-worker","--sandbox-probe"))
@@ -211,7 +223,10 @@ def scenario(image, panel, legacy_local=False, generator="flat", fixture=None, i
                 copy = path / "preserved.toml"
                 docker("cp", name + ":/home/container/config/server.toml", str(copy))
                 assert copy.read_text() == config, "launcher sobrescreveu configuração do operador"
-            return {"container": "Pterodactyl launcher" if panel else "Docker default", "mode": "legacy_local" if legacy_local else "trusted", "generator":generator, "world_generation_golden": "PASS" if generator!="flat" else "N/A", "underground_content":underground, "underground_mining":mined, "result": "PASS", "crafting_atomic": "PASS", "water_bucket_flow": "PASS" if generator=="flat" else "N/A", "login_and_world": "PASS", "grouped_movement_without_correction": "PASS", "expired_local_reconnect": "PASS" if legacy_local else "N/A", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
+                yaml_copy = path / "preserved.yml"
+                docker("cp", name + ":/home/container/config/aetheris.yml", str(yaml_copy))
+                assert yaml_copy.read_text() == yaml, "launcher sobrescreveu módulos do operador"
+            return {"built_in_plugins_enabled": builtins, "native_status_command": "PASS", "plugin_count_with_origin": "PASS", "container": "Pterodactyl launcher" if panel else "Docker default", "mode": "legacy_local" if legacy_local else "trusted", "generator":generator, "world_generation_golden": "PASS" if generator!="flat" else "N/A", "underground_content":underground, "underground_mining":mined, "result": "PASS", "crafting_atomic": "PASS", "water_bucket_flow": "PASS" if generator=="flat" else "N/A", "login_and_world": "PASS", "grouped_movement_without_correction": "PASS", "expired_local_reconnect": "PASS" if legacy_local else "N/A", "legacy_inventory_sync": "PASS", "block_break_effect": "PASS", "graceful_shutdown": "PASS", "cli_license_init": "PASS", "cli_anvil_inspect": "PASS", "lua_command": "PASS", "lua_syscall_sandbox": "PASS", "operator_config_preserved": "PASS" if panel else "N/A"}
         except Exception:
             if created:
                 # Não imprime inspect/env; logs do motor não incluem JWT ou token.
@@ -233,4 +248,5 @@ if __name__ == "__main__":
     results += [scenario(args.image, False, generator="landscape", fixture=fixture) for fixture in LANDSCAPE_FIXTURES if fixture[0]!="spawn"]
     results.append(scenario(args.image, False, inventory_guard=True))
     results.append(scenario(args.image, False, container_gameplay=True))
+    results.append(scenario(args.image, False, builtins=False))
     print(json.dumps({"image": args.image, "image_id": docker("image", "inspect", "--format", "{{.Id}}", args.image), "checks": results, "memory_limit_bytes": 512 * 1024 * 1024, "cpu_limit_cores": 2, "panel_wings": "NOT VERIFIED", "real_mcpe_client": "NOT VERIFIED"}, ensure_ascii=False, indent=2))

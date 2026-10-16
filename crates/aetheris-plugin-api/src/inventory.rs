@@ -26,6 +26,8 @@ pub enum InventoryAction {
     Pickup = 9,
     /// Consumo de projétil ou ovo validado.
     Projectile = 10,
+    /// Alteração autorizada por comando administrativo, como give/clear.
+    Administrative = 11,
 }
 /// Área lógica, sem acoplar plugins às janelas 0x78/0x7a da rede.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

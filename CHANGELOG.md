@@ -2,6 +2,10 @@
 
 ## 0.1.0 — em desenvolvimento
 
+Integração de 16/10/2026: comandos administrativos essenciais e sete módulos oficiais incorporados, com registro/permissões/dependências compartilhados por WASM/Lua. YAML opcional controla os módulos; perfis e journals isolados por mundo preservam survival. Backups v3 incluem contêineres/simulação e esperam a barreira de gravação; save-all confirma o ACK. Administrative=11 preserva ações de inventário existentes. Unload aguarda operações de manutenção.
+
+Política comercial independente de R$ 50 em pagamento único, sem compartilhamento, consolidada em LICENSE; avaliador reutiliza licenciamento assinado sem impor bloqueios à engine. Conversor PHP/PHAR offline para WASM, com modo modular avançado (classes/helpers, estado, argumentos, eventos, configuração, permissões e tarefas) e diagnóstico impeditivo para APIs sem equivalente. Compatibilidade PHP universal, emissão/cobrança, survival vanilla completo e aprovação integrada no iPhone permanecem pendentes. Evidência atual em docs/validation/all-features-integration.json; registros antigos abaixo preservam sua data/escopo.
+
 Survival básico opcional (`gameplay.game_mode`), inventário novo vazio, consumo de blocos/baldes/alimentos, mineração temporizada, tiers/coleta direta/desgaste, queda/fome/afogamento/regen e morte/respawn com inventário mantido. Baús simples/duplos, metadados de pareamento, tampa, janelas e transferências conservativas; fornalhas com combustível, fundição básica, progresso e persistência. Journal conjunto com replay/falhas de escrita/corrupção preservada; schema AEIN0002 para necessidades, mantendo leitura v1. ABI/SDK ampliam origens/área de transação. Original iOS e todos os contêineres/survival completo continuam pendentes.
 
 InventoryTransactionEvent nativo e kind 6 do ABI WASM v1: lotes readonly de até 16 diferenças, origem/área/slots reais e itens antes/depois. Slots criativos, armadura, crafting e coleta com baldes consultam o hook antes do commit; erros/traps/cancelamento não concedem itens. SDK Rust sem heap e exemplo opcional de política de inventário; testes de backpressure e falha de listener. Transações survival/containers e journal conjunto continuam pendentes.
@@ -33,7 +37,7 @@ Modo explícito legacy_local para certificado local expirado observado no iPhone
 
 Correções de gameplay: crédito monotônico horizontal/vertical para input agrupado e voo, tolerância de contato AABB, percurso por segmentos/eixos, ack sem ciclo e espaçamento de correções; colocação com AABB simétrica e restauração após recusa. StartBreak não duplica gasto da cota. Bloco/partículas compartilham batch e só alcançam observadores do chunk. NACK tem duas recuperações rápidas espaçadas; loop UDP usa seleção justa. Novas métricas de correções/limite de taxa, cliente sintético com NACK/ordenação e ensaio comparativo de perda. Próxima etapa: gerador opcional terrain-v1 por seed, spawn na superfície e persistência/identidade preservadas, sem vanilla completo.
 
-## Continuação local não publicada — 15/10/2026
+## Survival — implementado em 15/10/2026, publicado em d4d1d37
 
 - Entidades físicas persistentes, mobs/XP/efeitos/projéteis e combate autoritativo básico.
 - Funis, dropper/dispenser, alquimia, bigorna e encantamento com custos/conservação reais e 141 receitas.

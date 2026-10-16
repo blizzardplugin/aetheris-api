@@ -1,0 +1,24 @@
+# Configuração do operador; arquivo isolado, não é server.toml/licensing.toml.
+issuer = "seu-emissor"
+trusted_spki = [] # Preencher SPKI P-384 real; vazio falha explicitamente.
+max_offline_grace_seconds = 86400
+clock_skew_seconds = 60
+
+[policy]
+schema_version = 1
+revision = "brl50-one-time-v1"
+
+[policy.terms]
+currency = "BRL"
+price_minor = 5000
+billing = "one_time"
+api_redistribution_allowed = false
+
+[policy.plans.enterprise]
+# Sem limites de jogadores/instâncias impostos por padrão.
+features = ["api", "official-tools", "php-migration"]
+admit_during_offline_grace = true
+
+[policy.bindings]
+# UUID de license_id autenticada -> plano. Inclua somente compras autorizadas.
+# "UUID-REAL-DA-LICENCA" = "enterprise"

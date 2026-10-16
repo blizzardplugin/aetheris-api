@@ -7,6 +7,13 @@ pub struct ConnectionId(pub u64);
 /// Entradas autoritativas do transporte, sem referências a structs mutáveis.
 #[derive(Debug)]
 pub enum NetworkEvent {
+    /// Endereço observado pelo socket, antes do handshake conectado.
+    Address {
+        /// Conexão autoritativa.
+        id: ConnectionId,
+        /// IP de origem, nunca fornecido pelo cliente de aplicação.
+        address: std::net::IpAddr,
+    },
     /// Handshake conectado concluído; ainda sem login de jogador.
     Connected(ConnectionId),
     /// Pacote com prefixo 0xfe; validação de aplicação é feita fora do socket.

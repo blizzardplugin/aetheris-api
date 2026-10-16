@@ -10,7 +10,11 @@ jobs:
           toolchain: 1.99.0
           components: rustfmt, clippy
       - run: python3 -m pip install -r scripts/requirements-test.txt
+      - run: python3 -m pip install -r tools/php-migrate/requirements.txt
       - run: bash scripts/check.sh
+        env:
+          CARGO_BUILD_JOBS: 3
+      - run: bash tools/check-independent.sh --host-smoke
         env:
           CARGO_BUILD_JOBS: 3
   windows:

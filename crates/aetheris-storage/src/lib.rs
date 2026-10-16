@@ -1,4 +1,5 @@
 //! Persistência própria com replace atômico, fsync e checksum. Não é Anvil nem LevelDB.
+mod backup;
 use aetheris_world::{COLUMNS_BYTES, Chunk, ChunkPos};
 mod containers;
 mod inventory;
@@ -45,7 +46,7 @@ pub enum StorageError {
     #[error("estado dinâmico inválido; arquivo preservado")]
     Simulation,
 }
-#[derive(Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Metadata {
     format_version: u32,
@@ -77,6 +78,7 @@ fn atomic_write(root: &Path, path: &Path, bytes: &[u8]) -> Result<(), StorageErr
 }
 /// Um store tem um único worker escritor; diretório deve ser exclusivo por instância.
 pub struct ChunkStore {
+    metadata: Metadata,
     root: PathBuf,
     _lock: File,
 }
@@ -132,7 +134,11 @@ impl ChunkStore {
             }
             Err(e) => return Err(e.into()),
         }
-        let store = Self { root, _lock: lock };
+        let store = Self {
+            root,
+            _lock: lock,
+            metadata,
+        };
         store.recover()?;
         Ok(store)
     }

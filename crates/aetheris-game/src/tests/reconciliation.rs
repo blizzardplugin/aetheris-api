@@ -1,6 +1,30 @@
 use super::*;
 use aetheris_plugin_api::InventoryAction;
 
+fn wait_for_spawn(game: &mut Game, id: ConnectionId) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        game.tick(game.tick + 1).unwrap();
+        game.activate_player(id);
+        let player = game
+            .players
+            .get(&id)
+            .expect("jogador desconectou durante a transferência");
+        if player.phase == Phase::Spawned {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "transferência não concluiu no mundo {}: inventário pendente={}, chunks pendentes={}",
+            game.active_realm,
+            player.phase == Phase::LoadingInventory,
+            player.pending.len()
+        );
+        // Pace simulated ticks at 20 Hz so worker I/O gets time without exhausting login ticks.
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 fn load_extra(game: &mut Game, dir: &std::path::Path) {
     let path = dir.join("extra.toml");
     let template = std::fs::read_to_string(concat!(
@@ -103,11 +127,7 @@ fn cross_world_profiles_are_journaled_in_their_own_world_without_state_leak() {
     )
     .unwrap();
     game.transfer(id, "extra").unwrap();
-    for tick in 400..460 {
-        game.tick(tick).unwrap();
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    game.activate_player(id);
+    wait_for_spawn(&mut game, id);
     assert_eq!(game.active_realm, "extra");
     assert!(game.players[&id].phase == Phase::Spawned);
     assert!(game.dynamics.entities.is_empty());
@@ -115,11 +135,8 @@ fn cross_world_profiles_are_journaled_in_their_own_world_without_state_leak() {
     invoke(&mut game, None, "give TesteBR 264 7").unwrap();
     let extra = game.players[&id].inventory;
     game.transfer(id, "default").unwrap();
-    for tick in 460..520 {
-        game.tick(tick).unwrap();
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    game.activate_player(id);
+    wait_for_spawn(&mut game, id);
+    assert_eq!(game.active_realm, "default");
     assert_eq!(game.players[&id].inventory, original);
     game.shutdown().unwrap();
     drop(game);

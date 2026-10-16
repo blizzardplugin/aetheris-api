@@ -1,7 +1,7 @@
 {
   "result": "PARTIAL",
   "implemented_scope_validation": "PASS",
-  "observed_at_utc": "2026-10-16T03:14:55.452263+00:00",
+  "observed_at_utc": "2026-10-16T03:22:11.943491+00:00",
   "base_commit": "371f7663caba0d32a3d4c067124e558ebc0b44f1",
   "native": {
     "result": "PASS",
@@ -43,8 +43,69 @@
     "vanilla_gameplay_parity": "NOT CERTIFIED"
   },
   "docker": {
-    "result": "NOT VERIFIED",
-    "next_command": "python3 scripts/docker_survival_smoke.py --image aetheris-enterprise:animals-enchanting"
+    "command": "python3 scripts/docker_survival_smoke.py --image aetheris-enterprise:animals-enchanting",
+    "result": "PASS",
+    "image": "sha256:b141cfd71b75f6e490ffdc8b381dbd67ac7a7224bf6539208580fb103f50e551",
+    "memory_limit_bytes": 536870912,
+    "cpu_limit": 2,
+    "scenarios": [
+      {
+        "built_in_plugins_enabled": true,
+        "native_status_command": "PASS",
+        "plugin_count_with_origin": "PASS",
+        "container": "Docker default",
+        "mode": "trusted",
+        "generator": "flat",
+        "world_generation_golden": "N/A",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "crafting_atomic": "PASS",
+        "water_bucket_flow": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "N/A"
+      },
+      {
+        "suite": "animals_smoke",
+        "result": "PASS",
+        "feeding_consumes_two_wheat": "PASS",
+        "single_baby_and_legacy_metadata": "PASS",
+        "milking_converts_real_bucket": "PASS",
+        "joint_parent_child_and_inventory_restart": "PASS",
+        "wasm_action_12_veto_no_consumption": "PASS",
+        "original_iphone_ui": "NOT VERIFIED",
+        "full_vanilla_survival": "PARTIAL"
+      },
+      {
+        "suite": "survival_systems_smoke",
+        "result": "PASS",
+        "wasm_system_actor_zero_veto_and_xp_conservation": "PASS",
+        "legacy_enchantment_offers_choice_and_veto": "PASS",
+        "enchantments_anvil_repair_transfer_and_restart": "PASS",
+        "physical_drop_pickup_and_joint_restart": "PASS",
+        "spawn_egg_mob_combat_loot_xp": "PASS",
+        "charged_bow_authoritative_hit_and_ammo_consumption": "PASS",
+        "poison_potion_and_milk_residue": "PASS",
+        "brewing_400_ticks_and_progress": "PASS",
+        "hopper_chest_item_conservation": "PASS",
+        "dispenser_and_dropper_lever_activation": "PASS",
+        "original_iphone_ui": "NOT VERIFIED",
+        "vanilla_gameplay_parity": "NOT CERTIFIED"
+      }
+    ],
+    "original_iphone": "NOT VERIFIED",
+    "hosting_density": "NOT MEASURED",
+    "scope": "Baseline Docker padrão e dois cenários adicionais; não é a repetição de toda a matriz histórica de 13 cenários/painel Wings.",
+    "image_distribution": "Imagem local da nuvem; não publicada em registry nem instalada no PC do operador."
   },
   "original_iphone": "NOT VERIFIED",
   "benchmarks": "NOT MEASURED",
@@ -54,5 +115,6 @@
     "Encantamentos: três escolhas com distribuição própria, sem toda a tabela/poderes vanilla.",
     "Agricultura, redstone geral, lava, iluminação lateral, veículos/pesca e demais regras documentadas pendentes.",
     "Rollback para leitor antigo requer backup integral parado."
-  ]
+  ],
+  "tested_code_commit": "9f57f8f48a8160d04d5b7e483506be3a75bff676"
 }

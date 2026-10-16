@@ -42,6 +42,9 @@ Referência histórica fornecida pelo operador: commit `65274c89ccbe3708e364b063
 ```bash
 source scripts/dev-env.sh
 bash scripts/check.sh
+# Validação adicional Linux/Docker após construir a imagem:
+docker build -f deploy/docker/Dockerfile -t aetheris-enterprise:animals-enchanting .
+python3 scripts/docker_survival_smoke.py --image aetheris-enterprise:animals-enchanting
 ```
 
 Testes incluem seis espécies, nascimento único, alimento/alcance/visibilidade, vetos, crescimento, dimensões, ovos, espaço/cota, congelamento fora do cache, snapshots antigos/novos e CRC. UDP assinado cobre criação/ordenha/restart e veto WASM da ação 12; o cenário de sistemas testa oferta real, veto, escolha, custo e persistência. Resultados executados: [animals-enchanting.json](../validation/animals-enchanting.json).

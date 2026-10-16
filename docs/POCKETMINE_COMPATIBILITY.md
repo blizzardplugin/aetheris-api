@@ -62,4 +62,4 @@ Os nomes abaixo incluem métodos de diferentes tipos; não implicam que façam p
 | aetheris-leveldb | `Database`, `LevelDbError`, `MAX_RECORD_BYTES`, `byte`, `bytes`, `empty`, `get`, `level`, `new`, `open`, `read_chunk`, `remaining`, `take`, `u32`, `u64`, `varint` |
 | aetheris-plugin-lua | `LuaError`, `LuaManager`, `MAX_IPC_BYTES`, `Output`, `Request`, `Response`, `active_count`, `command`, `command_names`, `command_specs`, `drain`, `load`, `load_with_hook`, `plugin_infos`, `shutdown`, `take_dropped_outputs`, `tick` |
 
-Fingerprint SHA-256 das fontes de contrato: `29b944f1d621a2e4d5146c786e17328521b2854a18fb7c41e5a9904cc61e9cac`.
+Fingerprint SHA-256 das fontes de contrato: `d3fa744e363dcb52a71c8fc46782f9bf05790ecbd00497d69b089ee1d57c9d9a`.

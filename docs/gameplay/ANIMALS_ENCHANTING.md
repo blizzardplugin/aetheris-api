@@ -1,5 +1,7 @@
 # Criação de animais e escolha de encantamentos
 
+> **Registro histórico.** Contrato da primeira entrega de criação/mesa. Domesticação/tosa/montaria/equipamento, ecologia, pesca, poderes/custos, agricultura/redstone e fluidos foram ampliados depois. [Matriz atual](ITEMS.md), [ecologia](ECOLOGY.md) e [encantamentos](ENCHANTMENTS_AND_ANVIL.md) substituem as pendências correspondentes; as evidências abaixo pertencem àquela execução.
+
 Atualização: as regras atuais de encantamentos, poderes e custos/desgaste da bigorna estão em [ENCHANTMENTS_AND_ANVIL.md](ENCHANTMENTS_AND_ANVIL.md). As evidências e limitações desta etapa anterior abaixo são históricas.
 
 
@@ -52,4 +54,4 @@ python3 scripts/docker_survival_smoke.py --image aetheris-enterprise:animals-enc
 
 Testes incluem seis espécies, nascimento único, alimento/alcance/visibilidade, vetos, crescimento, dimensões, ovos, espaço/cota, congelamento fora do cache, snapshots antigos/novos e CRC. UDP assinado cobre criação/ordenha/restart e veto WASM da ação 12; o cenário de sistemas testa oferta real, veto, escolha, custo e persistência. Resultados executados: [animals-enchanting.json](../validation/animals-enchanting.json).
 
-**NOT VERIFIED:** gestos/interface/renderização no iPhone original, inclusive seleção de ofertas e tamanho dos filhotes. **NOT MEASURED:** capacidade/densidade/p95/p99 de animais e mesas. **NOT IMPLEMENTED:** domesticação, comércio de aldeões, reprodução de todas as espécies, lã/tosa e comportamentos completos de mobs/bosses; paridade integral de custos/gestos da bigorna, montarias/veículos/pesca, agricultura/redstone geral, lava/iluminação lateral e todas as regras/receitas vanilla. Próximos trabalhos devem usar o estado e os eventos existentes, mantendo limites e recuperação conjunta.
+**Aceitação atual:** gestos/interface/renderização no iPhone original e capacidade comercial seguem NOT VERIFIED / NOT MEASURED. A cobertura integral de IA e regras vanilla permanece PARTIAL. Domesticação, lã/tosa, montaria/veículos/pesca, agricultura/redstone e lava já têm implementação nos contratos posteriores vinculados acima. Comércio/bosses de versões posteriores estão fora do escopo nativo escolhido.

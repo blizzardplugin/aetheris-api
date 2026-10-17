@@ -27,7 +27,7 @@ Relatório regenerado por `python3 scripts/update_compatibility.py`; `--check` i
 
 Autenticação mantém `trusted` como padrão e `self_signed` com validade temporal. `legacy_local` permite um certificado local expirado, exigindo assinatura e vínculo da skin, sem autoridade de conta nem privilégios; exceção não se aplica à expiração declarada pela skin. Reconexão com os mesmos bytes expirados tem cobertura sintética; o operador confirmou reconexão local e partículas no iPhone. Correções atuais de movimento e o novo terrain aguardam reteste original.
 
-PHP não é executado pelo servidor. O conversor offline lê pasta/ZIP/PHAR e transpila o subconjunto documentado (inclusive classes, estado, argumentos, eventos e tasks) para WASM. Não existe compatibilidade total com plugins PocketMine. Protocolo 84/RakNet 6 e 8 tem testes sintéticos com login assinado, chunks, spawn e gameplay criativo; entrada, colocação e quebra de blocos no iPhone foram confirmadas pelo operador em 15/10/2026, conforme [registro manual](compatibility/IOS_FIRST_PLAYABLE.md). Compatibilidade integral, reconexão e versão por inspeção independente: **NOT VERIFIED**.
+PHP não é executado pelo servidor. O conversor offline lê pasta/ZIP/PHAR e transpila o subconjunto documentado (inclusive classes, estado, argumentos, eventos e tasks) para WASM. Não existe compatibilidade total com plugins PocketMine. Protocolo 84/RakNet 6 e 8 tem testes sintéticos com login assinado, chunks, spawn e gameplay criativo; entrada, colocação e quebra de blocos no iPhone foram confirmadas pelo operador em 15/10/2026, conforme [registro manual](compatibility/IOS_FIRST_PLAYABLE.md). O relato posterior confirma reconexão local e partículas; isso não homologa a revisão integrada, as interfaces ou a versão por inspeção independente. Compatibilidade integral da revisão atual: **NOT VERIFIED**.
 
 | Conceito PocketMine 2.x | Equivalente Aetheris | Estado funcional |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ PHP não é executado pelo servidor. O conversor offline lê pasta/ZIP/PHAR e tr
 | CommandMap / Command / CommandSender | CommandRegistry / Invocation / ServerCommands / on_command | PARTIAL; registro público unificado, argumentos, aliases, declarações de acesso WASM/Lua e módulos integrados; extensões WASM aditivas |
 | ServerScheduler / Task / PluginTask | TaskScheduler::schedule/run_due/cancel_owner | PARTIAL; ticks nativos limitados, sem import de scheduler WASM |
 | Logger | aetheris.log / tracing JSON | VERIFIED; texto limitado, saída de console |
-| Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/terrain/biomes/underground/nature/landscape/Anvil/LevelDB, snapshots Player/World, entidades persistentes, criação/alimentação de seis espécies e IA básica, sem hierarquia PHP |
+| Player / Entity / Level / World | Game, ConnectionId, World, Chunk | PARTIAL; lifecycle/posições/skin e fontes flat/terrain/biomes/underground/nature/landscape/Anvil/LevelDB, snapshots Player/World, entidades persistentes, criação/alimentação por espécie e IA/navegação/ecologia documentadas, sem hierarquia PHP |
 | Horse / equipamento de entidade | EquineEquipment / janela ligada ao EID | PARTIAL; custódia/transferências/vetos/journal implementados; metadados específicos e tipo12 inferidos historicamente, interface original NOT VERIFIED; ver [EQUINE_EQUIPMENT.md](gameplay/EQUINE_EQUIPMENT.md) |
 | Block / Item / Inventory | Block, ItemStack, inventário de 36 slots / hotbar legada | PARTIAL; catálogo de 577 variantes, blocos simples/variantes/armadura criativa, propostas ContainerSetSlot, espelho de hotbar 0x7a, correção autoritativa, snapshots persistentes e 161 receitas básicas atômicas; com survival básico, baús/fornalhas e conservação; NBT tipado com lore/cor/Unbreakable/filtros, referências de livros/mapas; sem NBT arbitrário |
 | Permission / PermissionAttachment | capacidades de plugin | PARTIAL; nós declarativos compartilhados, Trusted/operator/grants, console/everyone/denied; sem PermissionAttachment PHP |
@@ -59,6 +59,10 @@ PHP não é executado pelo servidor. O conversor offline lê pasta/ZIP/PHAR e tr
 | Transmissão de chunks | FullChunkData columns 128 de altura | VERIFIED sintético; mundo acessado no iPhone segundo relato manual, sem certificação de todas as variantes |
 | Anvil / LevelDB / saves Aetheris | Region/Database read-only e aetheris-cli world migrate | Migração offline com arquivo integral, mobs/custódias convertíveis, contêineres, placas, note blocks, clima/seed/spawn e ticks de fluidos/fogo; AESM 1..10, recuperação na cópia, preview e publicação local exclusiva. PARTIAL para formatos/tags sem equivalente no motor: recusa explícita, sem alegação de migração vanilla integral; ver [MIGRATION.md](world/MIGRATION.md) |
 | Plugins Lua/PHP | LuaManager/worker isolado; PHP ausente | PARTIAL: comandos/tick assíncrono Lua Linux; sem eventos canceláveis Lua, PHP convertido para WASM no subconjunto modular documentado; sem runtime PHP |
+
+## Leitura do estado atual
+
+A [matriz consolidada](gameplay/ITEMS.md) e o [roteiro](ROADMAP.md) distinguem implementação, cobertura parcial e homologação. Documentos das primeiras entregas conservam evidências históricas e não tornam ausentes sistemas ampliados posteriormente. O upgrade nativo preserva livros/mapas/propriedades dos saves Aetheris; a migração de dados estrangeiros continua limitada aos registros convertíveis. [Formatos e rollback](storage/FORMATS.md).
 
 ## Ecologia nativa da revisão atual
 

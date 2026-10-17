@@ -1,6 +1,8 @@
 # TNT, fluidos, veículos e movimento de pistões
 
-Continuação local sobre d90a09c, incluindo a entrega anterior de redes grandes. Nenhum commit, push, PR ou envio de imagem é necessário para usar esta cópia. O protocolo permanece MCPE **0.15.10, número 84**.
+> **Persistência atual:** [formatos e rollback](../storage/FORMATS.md). Números de schema específicos abaixo descrevem o primeiro formato necessário ao recurso; estados combinados podem exigir formatos posteriores, inclusive AESM0010.
+
+Implementação iniciada sobre `d90a09c` e incorporada às revisões publicadas, incluindo a conciliação `bfc267d`. O envio ao Git não distribui uma imagem Docker automaticamente. O protocolo permanece MCPE **0.15.10, número 84**.
 
 ## Explosões
 

@@ -1,18 +1,31 @@
 # Roteiro por portas de aceitação
 
-1. Fundação: workspace, configuração, logging, relógio, eventos/tarefas, ABI WASM e testes funcionais do executável.
-2. Rede: RakNet 6, perda/reordenação/fragmentação, login ES384 e captura de um cliente 0.15.10 original. Não confundir teste sintético com compatibilidade.
-3. Primeiro mundo: chunks históricos 16×16 e altura correta, StartGame, sincronização e spawn comprovados no cliente.
-4. Gameplay mínimo: movimento validado, chat/comandos, bloco/inventário básico e persistência crash-safe. Sem mobs/redstone completos na primeira release jogável.
-5. API: handles geracionais de Player/World/Entity, CommandSender, ownership unificado de eventos/tarefas/comandos, SDK Rust e exemplos de migração.
-6. Confiabilidade comercial: compilação isolada, quotas de CPU/RAM, failure injection, licenciamento por respostas assinadas e grace offline; nenhuma chave privada no servidor.
-7. Hospedagem: Pterodactyl prioritário, Docker/systemd e validação em host limpo. Multicraft/AMP após base Linux operacional.
-8. Release: stress, fuzz continuado, testes de segurança, cliente real, baseline PocketMine reproduzível e benchmarks publicados com hardware e condições.
+Estado consolidado sobre `bfc267d`. **Implementado**, **VERIFIED** e **PARTIAL** descrevem aspectos diferentes: existência do contrato, evidência de teste e cobertura do objetivo amplo. Uma aprovação sintética não homologa interface original ou capacidade comercial. O [estado de implementação](IMPLEMENTATION_STATUS.md) conserva a cronologia e as evidências de cada revisão.
 
-Metas experimentais de fundação: 20 TPS alvo; p99 de execução abaixo de 50 ms no cenário definido; zero filas ilimitadas. RSS idle, throughput, carga de chunks, join latency, overhead de eventos de gameplay e densidade de instâncias precisam de medição própria; não são compromissos comerciais até aceitação.
+| Frente | O que já existe | Próxima porta de aceitação |
+| --- | --- | --- |
+| Fundação | Workspace Rust, configuração/localização, logs, tick, eventos, tarefas e testes | Manter CI e limites; não há reimplementação da fundação pendente |
+| Rede e cliente | RakNet 6/8, protocolo 84, login, streaming, spawn e gameplay; entrada/blocos confirmados anteriormente pelo operador | Retestar revisão atual no iPhone: reconexão, movimento, janelas, montaria, pesca, mapas e metadados; registrar captura sanitizada e confirmação visual |
+| Mundo e geração | Flat e geradores próprios por seed, cavernas/minérios, árvores/ravinas, lagos/ruínas; persistência e fontes históricas | Validar mundos reais, bordas e expansão; não prometer geração idêntica ao vanilla |
+| Migração | Upgrade nativo e conversão offline limitada Anvil/LevelDB, destino novo, arquivo íntegro, preview, journal e validação | Ampliar registros recusados: jogadores PHP por nome, spawners, tiles/entidades/ticks e NBT histórico sem equivalente; testar snapshots reais antes de declarar cobertura |
+| Gameplay | Inventário persistente, 161 receitas, survival, máquinas/contêineres, fluidos/fogo, redstone/pistões e veículos | Cobertura de receitas/drops/regras ainda não certificadas e aceitação das interfaces originais; ver [matriz](gameplay/ITEMS.md) |
+| Criaturas e itens especiais | Domesticação/tosa/criação, montaria/equipamento, navegação/ataques, ecologia/aldeias/portas/explosões, pesca, encantamentos, livros/mapas | Lacunas específicas, como cura de zumbi-aldeão, puxar entidades com anzol e edição nativa de placas; validar controles/visuais e IA por espécie |
+| API e SDK | WASM isolado com cotas, eventos canceláveis implementados, comandos, getters/snapshots Player/World e SDK Rust; Lua Linux isolado | Ampliar Entity/Inventory/CommandSender, scheduler guest e equivalentes WASM de eventos ainda nativos; Lua sem Player/World/eventos canceláveis; recarga pública entre runtimes ausente |
+| Licenciamento | Verificador ES384/cache, identidade da instância e CLI activate/refresh HTTPS | Serviço emissor real, política aplicada ao servidor, renovação supervisionada e provisionamento de credenciais; sem desconexão imediata por indisponibilidade |
+| Hospedagem | Dockerfile/healthcheck, egg/launcher Pterodactyl e unit systemd; ensaios de revisões anteriores | Homologar revisão atual em Windows/Docker, Wings e systemd reais; concluir Multicraft/AMP e distribuição de artefatos/imagens |
+| Release comercial | Testes automatizados e medições limitadas publicadas por cenário | Stress/fuzz/segurança continuados, p50/p95/p99, RSS/CPU, chunks/join, densidade, recuperação e baseline PocketMine reproduzível; não há release comercial homologada |
 
-Continuação atual: loaders Anvil/LevelDB limitados, getters Player/World e SDK Rust guest, Lua Linux isolado e cliente de ativação HTTPS implementados. Aceitação iOS original, banco histórico real, API completa PocketMine/SDK (Entity/Inventory/Task/CommandSender), política comercial e release continuam com portas de aceitação próprias. Consulte IMPLEMENTATION_STATUS.md para resultados medidos, sem confundir roadmap com funcionalidades prontas.
+## Ordem recomendada
 
-Continuação de criaturas: [MOBS.md](gameplay/MOBS.md) registra dono/tosa/criação e IA implementados, limites ainda parciais e a decisão de não introduzir comércio/bosses posteriores ao cliente 0.15.10. A próxima porta específica é confirmar metadados/gestos nativos de companhia e validar no cliente original a [continuação de montaria/navegação/ataques](gameplay/MOBILITY_AND_COMBAT.md), implementada localmente. Permanecem interfaces/equipamentos específicos e paridade integral de IA, sem misturar versões do protocolo.
+1. Preparar um snapshot real parado, executar o preview de [migração](world/MIGRATION.md) e fechar conversões recusadas com testes próprios. Não implementar interpretação por tentativa nem descartar dados silenciosamente.
+2. Fechar lacunas pontuais de gameplay e API preservando os contratos existentes. Separar mudança de código da evidência de interface original.
+3. Retestar a revisão integrada no iPhone e nos ambientes de hospedagem, incluindo mundos migrados, reconexão e recuperação.
+4. Medir carga e densidade em hardware documentado, comparar uma base PocketMine reproduzível e fechar a política/distribuição comercial.
 
-Equipamento de equinos implementado localmente em [EQUINE_EQUIPMENT.md](gameplay/EQUINE_EQUIPMENT.md): janela/custódia/transferências e persistência. Próxima porta: validar os índices/flags/tipo inferidos e gestos no cliente84 original, sem tratar goldens sintéticos como homologação.
+O alvo é 20 TPS; p99 abaixo de 50 ms é uma meta por cenário, não compromisso universal. Ensaios pequenos existentes não comprovam centenas de instâncias. Benchmark de migração grande e capacidade comercial da revisão integrada: **NOT MEASURED**.
+
+## Escopo e histórico
+
+Somente recursos nativos de MCPE 0.15.10 foram autorizados. Comércio moderno com janela, Wither/Ender Dragon e pacotes posteriores não entram neste roteiro. Não há compatibilidade PHP universal: o conversor offline suporta seu subconjunto documentado.
+
+AESM0010 reúne os novos estados sem colidir com os formatos publicados 8/9; não exige reescrever os geradores existentes nem apagar mundos. Preservar backup integral parado antes de atualizar; downgrade requer restauração compatível. Documentos de etapas anteriores mantêm seus resultados históricos, mas suas listas antigas de pendências não substituem esta tabela.

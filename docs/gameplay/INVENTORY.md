@@ -6,7 +6,7 @@ AETHERIS ENTERPRISE — Engenharia brasileira. Desempenho sem fronteiras.
 
 O inventário é associado ao UUID e ao domínio de confiança, no diretório do mundo principal. Esse inventário acompanha o jogador nos mundos carregados; não são criadas cópias por destino. Trocar o nome não troca o inventário; trocar a UUID, o domínio ou o diretório principal inicia outro registro. Em `legacy_local` e `self_signed`, UUID/nome são autodeclarados: persistência não autentica contas e não impede alguém de apresentar a identidade local de outra pessoa. O domínio trusted é separado do domínio local, mas também requer confiar nas autoridades configuradas. Tokens, chaves de sessão, nomes e skins não são gravados nos snapshots.
 
-`players/<domínio+uuid hexadecimal>.aein` tem 239 bytes: magic/schema `AEIN0001`, chave binária de 17 bytes, 36 itens de cinco bytes, quatro peças de armadura, nove ligações de hotbar, seleção e CRC32 do registro inteiro anterior ao checksum. CRC detecta corrupção acidental, não adulteração por quem já pode escrever no diretório. Não editar enquanto o servidor está executando. Itens com NBT não integram este formato.
+`players/<domínio+uuid hexadecimal>.aein` guarda a chave binária de 17 bytes, 36 slots, quatro peças de armadura, nove ligações de hotbar, seleção e CRC32. AEIN0001 é o formato inicial de 239 bytes; os formatos atuais aceitos vão até AEIN0006, escolhidos conforme vitais, encantamentos, nome, RepairCost e propriedades tipadas. CRC detecta corrupção acidental, não adulteração por quem já pode escrever no diretório. Não editar enquanto o servidor está executando. O formato inicial não tinha tags; os formatos estendidos preservam as propriedades tipadas do contrato atual, não NBT arbitrário. [Formatos e rollback](../storage/FORMATS.md).
 
 A leitura antecede StartGame/inventário inicial. Arquivo ausente recebe o inventário inicial; truncamento, checksum, schema, links repetidos/fora dos limites, catálogo ou armadura incompatível negam aquele login e preservam o arquivo. Não há regeneração silenciosa de inventário corrompido. O operador deve restaurar backup com o servidor parado.
 
@@ -22,11 +22,11 @@ Receitas shaped e shapeless têm UUIDs próprios, são anunciadas no login e ace
 
 Receitas maiores que 2×2 exigem interagir com uma bancada carregada, a até sete blocos; cada crafting revalida distância e presença do bloco. Fechar a interface revoga esse contexto. Somente a janela principal 0 participa do contrato atual. Não há fallback por resultado para UUID desconhecida.
 
-O padrão continua **criativo**. Propostas do catálogo podem criar/remover pilhas nesse modo quando não há recipiente aberto; survival e janelas de recipiente usam conservação. Crafting continua consumindo ingredientes definidos e validando resultado. Baús/fornalhas têm transferências; funis, entidades de item e crafting desktop flutuante ainda não integram esse contrato.
+O padrão continua **criativo**. Propostas do catálogo podem criar/remover pilhas nesse modo quando não há recipiente aberto; survival e janelas de recipiente usam conservação. Crafting continua consumindo ingredientes definidos e validando resultado. Baús/fornalhas, funis, entidades de item e máquinas possuem contratos próprios de transferência/coleta, integrados ao journal. O alvo continua sendo a interface histórica MCPE, não o crafting de versões desktop posteriores.
 
 ## Protocolo e aceitação
 
-Protocolos de aplicação 84: CraftingData `0x2f`, contagem BE32, entradas com tipo BE32/tamanho BE32, corpo shaped/shapeless, resultado único e UUID binária; flag final de limpeza. CraftingEvent `0x30`: janela u8, tipo BE32, UUID16, contagens BE32 e slots sem NBT. ContainerClose `0x2b`: janela u8. Nenhum varint moderno.
+Protocolos de aplicação 84: CraftingData `0x2f`, contagem BE32, entradas com tipo BE32/tamanho BE32, corpo shaped/shapeless, resultado único e UUID binária; flag final de limpeza. CraftingEvent `0x30`: janela u8, tipo BE32, UUID16, contagens BE32 e slots com NBT LE tipado e limitado quando presente. ContainerClose `0x2b`: janela u8. Nenhum varint moderno.
 
 Fatos de campos consultados no snapshot histórico `65274c89ccbe3708e364b063b8c178c6a2ae452d` dos arquivos de protocolo e BinaryStream/UUID; implementação Rust e receitas escritas independentemente. Não foi incorporado o código de transações do fork, que inclusive contém um bypass de validação de crafting. O decoder limita nove entradas e um resultado antes de alocar e exige consumo completo.
 

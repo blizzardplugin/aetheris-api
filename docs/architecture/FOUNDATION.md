@@ -1,6 +1,6 @@
 # Arquitetura e modelo operacional
 
-AETHERIS ENTERPRISE é um motor brasileiro independente em Rust para MCPE 0.15.10. A integração de login, mundo e gameplay criativo foi verificada com cliente sintético independente; aceitação com APK/cliente original permanece NOT VERIFIED. Não há PHP no runtime.
+AETHERIS ENTERPRISE é um motor brasileiro independente em Rust para MCPE 0.15.10. A integração de login, mundo e gameplay criativo foi verificada com cliente sintético independente; o operador confirmou entrada/blocos e depois reconexão/partículas no iPhone, mas a revisão atual e as interfaces completas continuam NOT VERIFIED. [Registro manual](../compatibility/IOS_FIRST_PLAYABLE.md). Não há PHP no runtime.
 
 ## Responsabilidades
 
@@ -46,7 +46,7 @@ Deadlines de Instant, alvo 50 ms, catch-up de até dois intervalos atrasados e d
 
 O gerador flat-v1 produz bedrock/dirt/grass e luz vertical simplificada. Sem iluminação lateral, biomas gerados dinamicamente, mobs, redstone ou tile entities. Cache reserva payload de colunas e representação encoded; chunks dirty não são eliminados. ACK de revisão antiga não limpa uma mutação nova.
 
-O servidor grava somente .aech v1 e carrega fontes flat/Anvil/LevelDB históricas por worker com overlay separado. A CLI possui leitor Anvil histórico read-only para inspeção de uma chunk; não altera mundos; o loader separado consulta este leitor fora do tick. Recursos fora do contrato (paletas modernas, entidades/tile entities e outros descritos em docs/storage/ANVIL.md) são rejeitados. LevelDB tem leitor independente, limites explícitos e não é intercambiável com MCA. CRC verifica corrupção acidental, não autenticação contra administrador malicioso. Metadados de seed/generator são preservados; incompatibilidade/corrupção falha explicitamente, sem regenerar os dados existentes.
+O servidor grava chunks AECH0001 e também inventários, contêineres e simulação em envelopes versionados com redo journal; ver [formatos atuais](../storage/FORMATS.md). Os geradores nativos e as fontes Anvil/LevelDB históricas usam o worker existente; fontes históricas têm overlay separado. A CLI possui inspeção Anvil read-only e um [conversor offline separado](../world/MIGRATION.md) para destino novo; nenhum altera a origem. O loader de fontes consulta os leitores fora do tick. O loader de terreno não aplica entidades/tile entities históricas; o conversor aplica somente os registros suportados. Paletas modernas e outros recursos fora de cada contrato são rejeitados. LevelDB tem leitor independente, limites explícitos e não é intercambiável com MCA. CRC verifica corrupção acidental, não autenticação contra administrador malicioso. Metadados de seed/generator são preservados; incompatibilidade/corrupção falha explicitamente, sem regenerar os dados existentes.
 
 Gravação: temporário exclusivo → write completo → fsync do arquivo → rename → fsync do diretório (Unix). World lock possui um dono; não remover o arquivo de lock para contornar uma instância viva. Temporários incompletos não substituem chunks committed. A gravação é assíncrona: um crash pode perder mutações ainda não persistidas, mas não deve transformar write parcial em chunk aceito. Shutdown tenta drenar dirty revisions por até 10 s e retorna erro se não concluir. Windows/fsync e crash de máquina real ainda precisam de validação própria.
 

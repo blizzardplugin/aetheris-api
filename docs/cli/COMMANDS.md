@@ -28,3 +28,7 @@ outros recursos não suportados são rejeitados. O comando não é importação 
 servidor e não prova compatibilidade com mundos de produção.
 
 Ativação HTTPS: `aetheris-cli license activate --config config/licensing.toml --json`; refresh é alias. Resposta precisa ser ES384 válida; falha preserva cache e deve ser seguida por status offline. Configuração de fontes no servidor está em docs/storage/HISTORICAL_WORLD.md.
+
+## Migração offline de mundos
+
+`aetheris-cli world migrate --format anvil|leveldb|aetheris --source ORIGEM --destination DESTINO --check --json` verifica a conversão em temporário. Após revisar o relatório, repetir sem `--check` publica apenas no disco local, em destino novo. Origem precisa ser snapshot parado; não há alteração in-place ou `--force`. Ver [contrato, cotas e exemplos Windows/Docker](../world/MIGRATION.md). `world inspect` permanece uma leitura isolada; o leitor e o conversor não são a mesma operação.

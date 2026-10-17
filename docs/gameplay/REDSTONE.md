@@ -1,6 +1,8 @@
 # Redstone — MCPE 0.15.10 / protocolo 84
 
-Implementação integrada ao proprietário de simulação, aos chunks e ao journal existentes. Não instala plugin, não cria outro relógio ou loader e não altera geradores. São acrescentadas 17 receitas históricas (158 anunciadas no total), preservando os UUIDs das 141 anteriores. A base desta entrega local é `d90a09cde7642c8b5c301ab9024bbb85023eda1c`; sem commit ou publicação.
+> **Persistência atual:** [formatos e rollback](../storage/FORMATS.md). Números de schema específicos abaixo descrevem o primeiro formato necessário ao recurso; estados combinados podem exigir formatos posteriores, inclusive AESM0010.
+
+Implementação integrada ao proprietário de simulação, aos chunks e ao journal existentes. Não instala plugin, não cria outro relógio ou loader e não altera geradores. A etapa inicial acrescentou 17 receitas (158 naquele momento), preservando os UUIDs anteriores. A implementação publicada e conciliada em `bfc267d` anuncia 161 receitas no total; os resultados de cada etapa continuam históricos.
 
 ## Circuitos e fontes
 
@@ -56,7 +58,7 @@ TNT, escoamento de lava/fogo, inventários e controle de veículos e cursos de p
 
 `Game::redstone_power([x,y,z])` consulta o sinal entregue a bloco residente; `None` indica ausência/vizinhança incompleta. `Game::activate_dispenser` é o mesmo acionamento usado pelas máquinas. `World::redstone_cells`, `wire_cells`, `piston_tiles` e `collision_block` fornecem consultas finitas sem geração. Colocação/interação preservam alcance, inventário, BlockPlace/Break e autorização existentes.
 
-O lote público `BlockUpdateEvent`/`GameplayEvent::Agriculture` **kind 8** é reutilizado com causas aditivas **13 Redstone, 14 Piston, 15 Dispense**. Causas 1..12 não mudam; Support=7 e Wash=9 também atendem circuitos. Ator zero significa ambiente; interação tem o jogador verdadeiro. O nome histórico do canal não significa outro runtime. `WorldTransaction` autoriza alterações de slots antes do lote de terreno. Cancelamento, falha ou trap recusa a ação e o consumo. O SDK sem heap aceita causas 1..15 e até 128 alterações, alinhado ao host; decoders antigos estritos precisam atualização. `DamageCause::Explosion` distingue dano ambiental de projétil.
+O lote público `BlockUpdateEvent`/`GameplayEvent::Agriculture` **kind 8** é reutilizado com causas aditivas **13 Redstone, 14 Piston, 15 Dispense**. Causas 1..12 não mudam; Support=7 e Wash=9 também atendem circuitos. Ator zero significa ambiente; interação tem o jogador verdadeiro. O nome histórico do canal não significa outro runtime. `WorldTransaction` autoriza alterações de slots antes do lote de terreno. Cancelamento, falha ou trap recusa a ação e o consumo. O SDK sem heap atual aceita causas 1..25 e até 128 alterações, alinhado ao host; os IDs 13..15 deste contrato permanecem estáveis. Decoders antigos estritos precisam atualização; ver [ABI atual](../plugin-api/ABI_V1.md). `DamageCause::Explosion` distingue dano ambiental de projétil.
 
 O índice acrescenta 4096 bytes por chunk ao cálculo `CACHE_ENTRY_BYTES`, dentro da cota configurada. O cursor de fios é independente do cursor de componentes e compartilha o mesmo bitmap, sem outra alocação por chunk. **Não há limite de fios por rede conectada nem necessidade de segmentar redes acima de 4096.**
 

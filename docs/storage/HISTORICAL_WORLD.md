@@ -1,6 +1,6 @@
 # Carregamento de fontes históricas
 
-O servidor suporta três origens explícitas: `flat-v1` (padrão), Anvil histórico e LevelDB histórico. A origem histórica é uma **cópia consistente com o escritor parado**. Nenhuma escrita, lock, recovery ou compactação é executada na origem. Não aponte para banco/regiões de um servidor vivo.
+Além dos geradores nativos configuráveis, o servidor carrega fontes Anvil e LevelDB históricas em modo somente leitura com overlay. Este guia descreve **esse modo de fonte**, não o conversor offline. A origem histórica é uma **cópia consistente com o escritor parado**. Nenhuma escrita, lock, recovery ou compactação é executada na origem. Não aponte para banco/regiões de um servidor vivo.
 
 ```toml
 [world]
@@ -26,3 +26,7 @@ Chunks ausentes/corrompidas ou recursos incompatíveis são erros explícitos, *
 A interface de rede continua columns 16×16×128, distinta do armazenamento. O leitor Anvil aceita o contrato limitado descrito em [ANVIL.md](ANVIL.md). O leitor LevelDB tem contrato próprio em [LEVELDB.md](LEVELDB.md). Não há equivalência com Java Anvil moderno/Bedrock moderno.
 
 Validação reproduzível: `python3 scripts/historical_world_smoke.py` cria fixtures independentes, conecta o executável UDP, recebe 25 chunks por formato, modifica terreno, reinicia e compara todos os hashes de origem. Isso verifica integração, preservação e persistência, sem comprovar migração de um mundo real com recursos fora do contrato.
+
+## Conversão para mundo próprio
+
+A [CLI de migração offline](../world/MIGRATION.md) é uma operação separada: converte dados suportados para um diretório novo, com arquivo íntegro da origem, entidades/custódias/contêineres/placas/prazos convertíveis e reabertura validada. Não se limita ao loader de terreno, mas também não é migração universal. O upgrade de um overlay histórico mantém sua dependência da fonte; para removê-la, converter a fonte histórica inteira.

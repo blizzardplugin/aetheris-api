@@ -1,6 +1,8 @@
 # Física, relógios, notificações e blocos móveis — protocolo 84
 
-Esta etapa continua a entrega local de TNT/fluidos/veículos. Os quatro caminhos estão implementados no servidor e exercitados por regressões. Não houve commit, push, PR ou publicação de imagem. Os resultados desta execução estão em `docs/validation/legacy-physics.json`.
+> **Persistência atual:** [formatos e rollback](../storage/FORMATS.md). Números de schema específicos abaixo descrevem o primeiro formato necessário ao recurso; estados combinados podem exigir formatos posteriores, inclusive AESM0010.
+
+Esta etapa continua a entrega local de TNT/fluidos/veículos. Os quatro caminhos estão implementados no servidor e exercitados por regressões. O código foi incorporado às revisões publicadas e à conciliação `bfc267d`. Os resultados históricos daquela execução estão em `docs/validation/legacy-physics.json`; isso não é uma nova execução de Docker/Windows.
 
 ## Veículos
 

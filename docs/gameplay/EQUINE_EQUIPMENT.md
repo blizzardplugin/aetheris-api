@@ -1,5 +1,7 @@
 # Sela, armadura e inventário de equinos
 
+> **Persistência atual:** [formatos e rollback](../storage/FORMATS.md). Números de schema específicos abaixo descrevem o primeiro formato necessário ao recurso; estados combinados podem exigir formatos posteriores, inclusive AESM0010.
+
 Implementação para MCPE 0.15.10/protocolo 84, integrada ao commit `462b5e7`. A custódia,
 transação e persistência têm testes automatizados; **a apresentação da janela,
 flags de sela e gestos no iPhone original ainda são NOT VERIFIED**.

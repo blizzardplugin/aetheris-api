@@ -1,6 +1,8 @@
 # Livros, mapas e propriedades de itens — protocolo 84
 
-Entrega local sobre `7716cef`, incluindo a entrega local anterior de encantamentos/bigorna. Não houve commit, push, PR ou publicação de imagem. Os testes automatizados verificam os contratos abaixo; interface e renderização no iPhone original continuam **NOT VERIFIED**.
+> **Persistência atual:** [formatos e rollback](../storage/FORMATS.md). Números de schema específicos abaixo descrevem o primeiro formato necessário ao recurso; estados combinados podem exigir formatos posteriores, inclusive AESM0010.
+
+Implementação iniciada sobre `7716cef`, publicada em `55c83e6` e conciliada com ecologia/migração em `bfc267d`. A publicação no Git não publica automaticamente uma imagem Docker. Os testes automatizados verificam os contratos abaixo; interface e renderização no iPhone original continuam **NOT VERIFIED**.
 
 ## Contrato histórico e uso
 

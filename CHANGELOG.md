@@ -1,5 +1,11 @@
 # Alterações
 
+## Documentação consolidada sobre bfc267d
+
+- README, roteiro e matriz de recursos atualizados para distinguir implementação, limites e testes originais pendentes.
+- Licenciamento HTTPS, migração, fluidos/redstone, criaturas/equipamento, pesca, livros/mapas e propriedades deixam de aparecer genericamente como ausentes em guias antigos.
+- Tabela central de formatos/rollback, narrativa gerada de compatibilidade atualizada e evidências históricas preservadas. Sem mudança funcional no motor ou nova alegação de benchmark/homologação.
+
 ## Integração com 55c83e6 — publicação autorizada
 
 - Ecologia e migração conciliadas com encantamentos, bigorna, pesca, livros, mapas, molduras e propriedades tipadas.

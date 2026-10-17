@@ -23,13 +23,13 @@ O servidor deriva reparo por material ou item, combinação de livros/encantamen
 
 Nome: `display.Name` UTF-8, até **32 bytes**, sem caracteres de controle. Nome vazio remove a personalização. O custo de renomear é um nível adicional; um pedido sem nenhuma alteração é recusado. `RepairCost` i32 é histórico de trabalho retido na identidade; o servidor calcula o custo e valida o resultado. Survival exige custo menor que 40, com exceção da renomeação pura limitada a 39; criativo dispensa custo e desgaste. As regras completas de raridade, penalidade cumulativa e desgaste desta implementação substituem esse cálculo em [ENCHANTMENTS_AND_ANVIL.md](ENCHANTMENTS_AND_ANVIL.md).
 
-NBT permanece tipado: `ench`, `display.Name` e `RepairCost` autoritativo. Campos desconhecidos, duplicados, UTF-8 inválido e tamanhos fora do limite são rejeitados. Lore, livros escritos, mapas e NBT arbitrário continuam ausentes. O nome faz parte da identidade nas transferências, união de drops, armazenamento e eventos de plugin; não pode desaparecer durante uma transferência conservativa. Uma receita sem nome não consome silenciosamente um ingrediente personalizado.
+NBT permanece tipado: `ench`, `display.Name` e `RepairCost` autoritativo. Campos desconhecidos, duplicados, UTF-8 inválido e tamanhos fora do limite são rejeitados. Lore, cor, Unbreakable, filtros e referências de livros/mapas estão implementados no [contrato atual](BOOKS_MAPS_AND_ITEM_PROPERTIES.md); NBT arbitrário continua recusado. O nome faz parte da identidade nas transferências, união de drops, armazenamento e eventos de plugin; não pode desaparecer durante uma transferência conservativa. Uma receita sem nome não consome silenciosamente um ingrediente personalizado.
 
 ## Atualização e dados anteriores
 
 **Faça backup com o servidor parado antes de atualizar.** Não substitua configuração ativa, autenticação `legacy_local`, seed ou diretório do mundo por um exemplo.
 
-Leitores novos mantêm AEIN0001/2/3, AECT0001/2 e AETX0001/2/3. Somente dados com nome precisam de AEIN0004, AECT0003 ou AETX0004. AESM0002 sinaliza custódia privada ou entidades com nome; leitores novos também aceitam AESM0001. O versionamento impede leitores antigos de ignorarem nomes silenciosamente. Versões anteriores podem recusar esses dados: rollback exige o backup completo.
+Os formatos iniciais de nomes/custódia eram AEIN0004/AECT0003/AETX0004/AESM0002. Leitores atuais também aceitam os formatos posteriores de RepairCost, propriedades/documentos e estados combinados. A [tabela atual de formatos](../storage/FORMATS.md) documenta AEIN0006/AECT0005/AETX0006 e AESM0010; escrita é condicionada aos campos presentes. Rollback exige backup integral compatível.
 
 Estações antigas podem conter itens persistidos por bloco, sem dono registrado. O primeiro jogador que abrir adota as entradas existentes para sua custódia, esvaziando o registro antigo no mesmo lote. Resultado de bigorna já produzido pela versão anterior é devolvido como item real; se não couber, a abertura é recusada e o bloco permanece intacto. Não há como reconstruir um dono que o formato anterior não registrava. Funis não inserem/retiram itens de estações temporárias.
 
@@ -37,17 +37,14 @@ Estações antigas podem conter itens persistidos por bloco, sem dono registrado
 
 Testes Rust cobrem isolamento de dois jogadores, devolução/overflow, migração de resultado antigo, isolamento de funis, preview virtual, janela 255, confirmação única, vetos/forja/XP/espaço, nomes e restart. O cenário UDP `scripts/survival_systems_smoke.py` exercita ofertas, veto WASM com dono, reparo, renomeação com custo de cliente adulterado, transferência e restart. SDK real e parsers de disco/rede têm testes separados. O cliente sintético mantém retransmissão/ACK/NACK limitados: entrada simultânea pode atingir o limite por IP, que permanece habilitado no servidor. Resultados executados ficam em [station-interfaces.json](../validation/station-interfaces.json): 327 testes Rust, 5 parsers reais do SDK, 36 testes Python, Clippy/release e todas as suítes UDP PASS; imagem Docker da revisão `475e008` passou em três cenários com 512 MiB/2 CPUs. Isso não mede capacidade ou latência sob carga.
 
-| Frente | Estado real |
+| Frente | Estado atual |
 | --- | --- |
-| Custódia privada e recuperação de estações | Implementada; VERIFIED em Rust, UDP e Docker desta revisão |
-| Bigorna: confirmação, reparo, combinação e nome limitado | Implementada com raridade, trabalho anterior e desgaste; ver contrato atual |
-| Mesa: três opções, estantes, XP/lápis | Implementada com distribuição ponderada e múltiplos poderes; ver contrato atual |
-| Gestos/renderização de todas as janelas no iPhone | NOT VERIFIED nesta revisão |
-| Livro completo de crafting e todos os poderes de encantamentos | PARTIAL |
-| Livros escritos, mapas, comércio de aldeões | NOT IMPLEMENTED |
-| Domesticação, todas as IAs/mobs/bosses | PARTIAL; criação limitada às seis espécies documentadas |
-| Montarias, veículos, pesca e interfaces relacionadas | NOT IMPLEMENTED |
-| Agricultura integral, rede geral de redstone, lava e iluminação lateral | NOT IMPLEMENTED integralmente |
-| P95/P99/capacidade/densidade desta revisão | NOT MEASURED |
+| Custódia, bigorna e mesa | Implementadas nos contratos de estações/encantamentos; evidência integrada em bfc267d |
+| Demais recipientes e veículos | Funis, dispensers/droppers, alquimia, vagões e equipamento de equinos implementados em contratos próprios |
+| Livros/mapas, pesca, criaturas e ecologia | Implementados conforme seus guias; não são recursos ausentes por causa das limitações desta entrega inicial |
+| Agricultura, redstone/pistões e lava/fogo | Implementados com simulação limitada e persistência; não certificam todas as regras vanilla |
+| Gestos/renderização das janelas no iPhone | NOT VERIFIED na revisão integrada |
+| Cobertura integral de receitas, regras e IA | PARTIAL; ver [matriz consolidada](ITEMS.md) |
+| Capacidade comercial desta revisão | NOT MEASURED |
 
 A etapa ampla de **interfaces vanilla completas e todas as mecânicas documentadas permanece PARTIAL**. Esta entrega fecha contratos específicos de estações, não converte a lista acima em funcionalidades concluídas.

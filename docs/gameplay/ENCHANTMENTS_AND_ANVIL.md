@@ -1,6 +1,8 @@
 # Encantamentos e bigorna — MCPE 0.15.10
 
-Implementação Rust independente sobre `7716cefaf29abbe1fbcf1db39c7faa102d572de0`, mantida localmente. Usa os sistemas existentes de itens, estações privadas, eventos nativos/WASM e journal. Não acrescenta plugins, configurações obrigatórias nem pacotes de versões modernas.
+> **Persistência atual:** [formatos e rollback](../storage/FORMATS.md). Números de schema específicos abaixo descrevem o primeiro formato necessário ao recurso; estados combinados podem exigir formatos posteriores, inclusive AESM0010.
+
+Implementação Rust independente iniciada sobre `7716cef`, publicada em `55c83e6` e conciliada com ecologia/migração em `bfc267d`. Usa os sistemas existentes de itens, estações privadas, eventos nativos/WASM e journal. Não acrescenta plugins, configurações obrigatórias nem pacotes de versões modernas.
 
 ## Mesa e distribuição
 

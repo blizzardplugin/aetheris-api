@@ -1,6 +1,6 @@
 # Licenciamento assinado — contrato v1
 
-Estado: verificação offline e cache implementados; ativação HTTP comercial **NOT STARTED**.
+Estado atual: verificação offline/cache e **cliente de ativação/refresh HTTPS implementados**. Serviço comercial de emissão, renovação automática e política aplicada ao servidor continuam pendentes.
 O módulo `aetheris-licensing` não habilita DRM no servidor, não desconecta jogadores
 e não inclui chaves privadas, credenciais de serviço ou chave pública fictícia.
 
@@ -38,6 +38,9 @@ cargo build --locked --release -p aetheris-cli
 target/release/aetheris-cli license init --data data/licensing --json
 target/release/aetheris-cli license import --config config/licensing.toml --license resposta-assinada.json --json
 target/release/aetheris-cli license status --config config/licensing.toml --json
+# Com endpoint e variável de credencial configurados:
+target/release/aetheris-cli license activate --config config/licensing.toml --json
+target/release/aetheris-cli license refresh --config config/licensing.toml --json
 ```
 
 Copie `config/licensing.example.toml` e forneça as raízes públicas do seu emissor.
@@ -48,7 +51,7 @@ ele é obrigatório. `--instance UUID` permite identidade explícita apenas no i
 Arquivos de configuração/resposta são limitados a 16384/8192 bytes antes do parse.
 
 Saída JSON contém operação, UUID, estado e os flags
-`online_activation_implemented=false`, `server_policy_applied=false`. Init não
+`online_activation_implemented=true`, `server_policy_applied=false`. Init não
 avalia licença já existente e devolve `license_state=null`. Código de saída 0:
 init, Active ou OfflineGrace; 2: estado sem autorização; 1: erro de argumentos,
 arquivo, configuração ou assinatura. Uma revogação validamente importada é
@@ -69,7 +72,7 @@ fn verificar(chave_publica: String, resposta: &[u8], agora: u64)
         clock_skew_seconds: 60,
     })?;
     let mut cache = InstanceStore::open(Path::new("data/licensing"), None)?;
-    // Este UUID deve ser enviado ao serviço de ativação quando ele existir.
+    // O cliente ActivationConfig::activate envia este UUID ao endpoint do operador.
     let _instance_id = cache.instance_id();
     let _estado = cache.accept(&verifier, resposta, agora)?;
     let _estado_offline = cache.evaluate(&verifier, agora)?;
@@ -121,9 +124,7 @@ payload literal, limites/algoritmo/campos duplicados, validade/grace, revogaçã
 geração conflitante, restart, relógio, cache corrompido, exclusividade e permissões.
 Resultado da execução deve constar em `docs/IMPLEMENTATION_STATUS.md`.
 
-Ainda pendentes: serviço próprio de emissão, refresh automático com política B2B, provisionamento/rotação de credenciais em secret store, política B2B,
-testes de interrupção real de energia e ACL/rename no Windows. Offline verification
-não é apresentada como ativação online concluída.
+Ainda pendentes: serviço próprio de emissão, refresh automático supervisionado, provisionamento/rotação de credenciais, política aplicada ao servidor, testes de interrupção real de energia e ACL/rename no Windows. O cliente HTTPS abaixo está implementado; isso não significa que um serviço comercial externo já esteja em operação.
 
 ## Ativação HTTPS implementada
 

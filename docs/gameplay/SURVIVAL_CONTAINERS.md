@@ -1,5 +1,7 @@
 # Survival básico e contêineres históricos
 
+> **Registro histórico.** As listas de ausências e os formatos desta página registram a primeira entrega de baús/fornalhas. Funis/máquinas, combate, criaturas, agricultura/redstone, veículos e itens especiais foram implementados depois. Estado atual em [ITEMS.md](ITEMS.md), [SURVIVAL_SYSTEMS.md](SURVIVAL_SYSTEMS.md) e [formatos](../storage/FORMATS.md).
+
 AETHERIS ENTERPRISE — Engenharia brasileira. Desempenho sem fronteiras.
 
 Esta etapa implementa baús simples/duplos e fornalhas com interfaces reais, transferências conservativas e persistência conjunta. **Survival completo e todos os contêineres da 0.15.10 permanecem PARTIAL.** A abertura visual e os gestos de inventário no iPhone original são **NOT VERIFIED**. Não confundir os recipientes do Minecraft com contêineres Docker.
@@ -32,7 +34,7 @@ Um mundo já usado no criativo conserva os itens fornecidos anteriormente. Para 
 | Respawn | Posição configurada e colisão revalidadas; restaura saúde/fome. Não confia nas coordenadas do pedido do cliente |
 | Movimento | Sem permissão de voo survival; limite de subida por arco de salto, colisores/crédito temporal existentes. Gravidade/hover/anti-cheat completos continuam pendentes |
 
-A simulação não reproduz integralmente as fórmulas vanilla de dureza, fome, drops ou efeitos. Tempos básicos de grama (0,9 s à mão), terra (0,75 s), madeira (3 s) e pedra sem ferramenta (7,5 s) têm regressão explícita; outros casos ainda precisam de auditoria completa no cliente. Drops variáveis de lápis-lazúli/redstone usam o mínimo determinístico de quatro. Não há mobs, combate avançado, criação de animais, agricultura, XP, encantamentos, redstone ou progressão completa. Melee entre jogadores survival foi acrescentado na continuação, sem alterar o padrão pvp=false. Armadura é transferível/equipável; defesa/desgaste em melee foram acrescentados na continuação, opt-in por pvp. Posição não é persistida: reconexão utiliza o spawn configurado, sem prometer conservação de dano pendente em uma queda desconectada.
+A simulação não reproduz integralmente as fórmulas vanilla de dureza, fome, drops ou efeitos. Tempos básicos de grama (0,9 s à mão), terra (0,75 s), madeira (3 s) e pedra sem ferramenta (7,5 s) têm regressão explícita; outros casos ainda precisam de auditoria completa no cliente. Drops variáveis de lápis-lazúli/redstone usam o mínimo determinístico de quatro. Na primeira entrega não havia mobs, criação, agricultura, XP, encantamentos ou redstone; esses sistemas foram acrescentados posteriormente. Progressão vanilla integral continua PARTIAL. Melee entre jogadores survival foi acrescentado na continuação, sem alterar o padrão pvp=false. Armadura é transferível/equipável; defesa/desgaste em melee foram acrescentados na continuação, opt-in por pvp. Posição não é persistida: reconexão utiliza o spawn configurado, sem prometer conservação de dano pendente em uma queda desconectada.
 
 ## Baús e fornalhas
 
@@ -46,7 +48,7 @@ Ao quebrar um recipiente, seus itens precisam caber integralmente na mochila e p
 
 **Física do baú implementada conforme a referência:** colisor recuado de 0,0625 a 0,9375 em X/Z e altura 0,9475. Startup, colocação e movimento usam o mesmo limite geométrico, com tolerância de contato de 0,001. Regressões cobrem tampa fracionária, pares, colocação e detecção de penetração. O cliente UDP sintético sobe no baú sem correção do servidor; altura/gestos do iPhone original continuam NOT VERIFIED.
 
-**Outros recipientes não implementados:** funil, dispenser/dropper e automação, suporte de poções/alquimia, bigorna, mesa de encantamento, contêineres de veículos e funcionalidades com NBT. Bancada e crafting de 101 receitas continuam disponíveis pelo contrato anterior. Criar/selecionar esses outros itens no catálogo não os torna funcionais.
+**Continuação implementada:** funis, dispensers/droppers, alquimia, bigorna/mesa, contêineres de veículos e propriedades tipadas foram acrescentados nas revisões posteriores. O catálogo atual anuncia 161 receitas; estas funcionalidades e limites estão na [matriz consolidada](ITEMS.md).
 
 ## Transferências sem criação indevida de itens
 

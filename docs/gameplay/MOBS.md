@@ -1,13 +1,19 @@
-**Revisão atual:** [Ecologia, aldeias, portas e explosões](ECOLOGY.md) substitui as limitações correspondentes deste registro histórico; estado novo usa AESM0008.
-
-**Integração atual:** as criaturas deste contrato foram conciliadas com `462b5e7`. A escrita conjunta usa AESM0007 e aceita as entregas antigas 1..6. As causas WASM Graze/MobExplosion foram realocadas para 19/20 antes da primeira publicação, preservando os IDs 13..18 de redstone/física já publicados. Os números e a ausência de publicação abaixo são históricos.
-
 # Criaturas nativas da MCPE 0.15.10
 
-**Continuação atual:** [Montaria, navegação e combate](MOBILITY_AND_COMBAT.md)
+## Situação atual — bfc267d
+
+Domesticação/criação/tosa, montaria/equipamento, navegação/ataques e a continuação de enderman/aldeias/portas/explosões estão implementadas nos respectivos contratos. [Ecologia atual](ECOLOGY.md), [equipamento de equinos](EQUINE_EQUIPMENT.md), [matriz de mecânicas](ITEMS.md) e [formatos atuais](../storage/FORMATS.md) prevalecem sobre as ausências da primeira entrega abaixo.
+
+AESM0010 protege os estados de ecologia e suas combinações; Anvil=21/ItemFrame=22 permanecem, EndermanPickup/EndermanPlace/MobDoor usam 23/24/25. UI/metadados/gestos e equivalência integral de IA no iPhone continuam sem homologação. Cura de zumbi-aldeão não faz parte do contrato atual; comércio/bosses posteriores ficam fora do alvo nativo escolhido.
+
+## Registro histórico da primeira entrega
+
+As descrições de ausência, schemas e resultados nesta seção pertencem à etapa original; não são o roteiro atual. Consulte os contratos vinculados acima para as ampliações publicadas.
+
+**Continuação da etapa histórica:** [Montaria, navegação e combate](MOBILITY_AND_COMBAT.md)
 substitui as pendências de montaria e ataques listadas nesta revisão histórica.
 Abaixo fica o contrato da primeira entrega de criaturas; resultados de
-`validation/mobs.json` correspondem àquela fonte. AESM0005 e os testes atuais
+`validation/mobs.json` correspondem àquela fonte. AESM0005 e os testes daquela etapa
 são registrados separadamente em `validation/mobility.json`.
 
 
@@ -81,8 +87,8 @@ jogo não constitui um mecanismo de segurança.
 | Iron golem / snow golem | seleção limitada de hostis; dano de golem e bolas de neve reais | sem construção/reputação/população de vila; bola de neve só fere blaze |
 | Slime / magma cube | tamanho persistente, colisão/vida por tamanho, divisão em 2..4 menores com cota | novos spawns mantêm tamanho médio; saltos/geração/tabelas não são vanilla integrais |
 | Lula | flutuação na água, sufocamento em terra | sem navegação aquática completa |
-| Mortos-vivos / criaturas do Nether | queimadura solar das espécies apropriadas; imunidade ao fogo das espécies implementadas | capacetes/equipamentos de mobs não implementados |
-| Morcego / ghast / blaze | mantém voo e IA limitada existente | bolas de fogo, rajadas e ciclos específicos completos de ghast/blaze pendentes |
+| Mortos-vivos / criaturas do Nether | queimadura solar das espécies apropriadas; imunidade ao fogo das espécies implementadas | equipamento humanoide foi acrescentado por automação; regras atuais em [REDSTONE.md](REDSTONE.md) |
+| Morcego / ghast / blaze | mantém voo e IA limitada existente | bolas de fogo/rajadas foram acrescentadas na [continuação de combate](MOBILITY_AND_COMBAT.md); paridade integral continua não certificada |
 
 **O marco amplo “todos os comportamentos de todas as espécies” permanece PARTIAL.**
 Não confundir a existência de um ID/ovo com a implementação de toda a criatura.

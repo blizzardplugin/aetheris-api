@@ -2,28 +2,33 @@
 
 **Engenharia brasileira. Desempenho sem fronteiras.**
 
-Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, aplicação **84**, RakNet **6/8**. Login assinado, chunks e gameplay criativo e survival básico possuem testes sintéticos. **O operador confirmou entrada, colocação e quebra de blocos no iPhone com o cliente informado como 0.15.10.** Veja o [registro manual](docs/compatibility/IOS_FIRST_PLAYABLE.md): reconexão e compatibilidade completa ainda não estão aprovadas; não há release comercial.
+Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, protocolo de aplicação **84**, RakNet **6/8**. O operador confirmou anteriormente entrada, colocação/quebra de blocos, reconexão local e partículas no iPhone; isso não homologa as interfaces e mecânicas da revisão atual. [Registro manual](docs/compatibility/IOS_FIRST_PLAYABLE.md). **Não há release comercial homologada.**
 
-Disponível: tick 20 TPS alvo, ES384, skin, mundo persistente com cache limitado, spawn/movimento validado, chat, seleção de inventário, catálogo de 577 variantes históricas e blocos simples, quebra/colocação, eventos canceláveis, WASM com cotas e métricas. Consulte o [estado de implementação](docs/IMPLEMENTATION_STATUS.md).
+## Estado atual
 
-Inventário/armadura/hotbar agora têm snapshots persistentes, e o crafting básico anuncia 141 receitas com validação/commit atômico. Transações implementadas podem ser canceladas por eventos nativos/WASM, com snapshots limitados e decoder no SDK Rust. [Contrato e limites](docs/gameplay/INVENTORY.md). Baldes e água básica possuem simulação limitada por tick; o novo [landscape-v1](docs/world/LANDSCAPE.md) acrescenta lagos e ruínas sem alterar mundos existentes. Crafting iOS, survival completo, lava e loot ainda não estão verificados/implementados conforme a matriz de cada recurso.
+Implementação consolidada sobre `bfc267d`; esta revisão documental não acrescenta funcionalidades ao motor.
 
-[Survival e contêineres](docs/gameplay/SURVIVAL_CONTAINERS.md) compartilham transferências conservativas e journal. A [continuação de sistemas](docs/gameplay/SURVIVAL_SYSTEMS.md) acrescenta itens físicos, mobs com IA básica, XP/efeitos/poções, projéteis/knockback, funil, dropper/dispenser, alquimia, bigorna e encantamento básico. Criativo continua padrão; política de morte configurável. [Interfaces de estações](docs/gameplay/STATION_INTERFACES.md) usam custódia privada, escolha explícita de encantamento e confirmação de reparo/combinação/renomeação na bigorna. UI no iPhone, regras completas por espécie/estação e survival vanilla integral continuam pendentes.
+| Frente | Recursos implementados |
+| --- | --- |
+| Núcleo/rede | Tick de 20 TPS alvo, configuração/localização, login ES384, cache limitado, streaming de chunks, movimento autoritativo, chat/comandos, métricas e desligamento ordenado |
+| Inventário/survival | Catálogo de **577 variantes**, mochila/armadura/hotbar persistentes, **161 receitas**, mineração/drops, saúde/fome, efeitos/poções/combate e contêineres/máquinas com journal |
+| Mundo | Geradores próprios por seed, cavernas/minérios, árvores/ravinas, lagos/ruínas; agricultura, clima/neve, água/lava/fogo, redstone/pistões e veículos |
+| Criaturas | Domesticação, companhia, tosa/criação, montaria/equipamento, navegação/ataques, bloco carregado de enderman, aldeias/portas e explosões de creeper/ghast |
+| Itens especiais | Encantamentos/poderes e bigorna, pesca, livros por chat/API, mapas RGBA, molduras e propriedades tipadas |
+| Plugins | Eventos nativos e decisões WASM canceláveis documentadas, capacidades/fuel/memória, SDK Rust e Lua opcional isolado em Linux |
+| Dados/operação | Upgrade de saves Aetheris, migração offline limitada Anvil/LevelDB, comandos administrativos, ativação de licença HTTPS via CLI e arquivos de implantação |
 
-A [revisão de criaturas](docs/gameplay/MOBS.md) acrescenta dono persistente,
-domesticação e companhia, tosa/tintura/pastagem, criação ampliada e comportamentos
-limitados por espécie, com vetos e journal. Continua **PARTIAL** para IA vanilla
-integral; a [continuação de montaria/navegação/ataques](docs/gameplay/MOBILITY_AND_COMBAT.md) implementa controles autoritativos, sela persistente, caminhos limitados, carga/rajadas e poções defensivas. Metadados/controles específicos ainda precisam de validação original. Conforme a
-política de somente recursos nativos, não inclui comércio ou bosses posteriores
-à 0.15.10, nem os substitui por comandos/modelos antigos.
+“Implementado” vale para os contratos e cotas documentados; **survival, IA e todas as mecânicas vanilla ainda não têm equivalência integral**. As pendências atuais incluem conversões históricas recusadas, regras pontuais de gameplay, ampliação da API, homologação original e carga comercial. Consulte a [matriz de recursos](docs/gameplay/ITEMS.md), o [roteiro](docs/ROADMAP.md) e o [estado/evidências](docs/IMPLEMENTATION_STATUS.md).
 
-O [equipamento de equinos](docs/gameplay/EQUINE_EQUIPMENT.md) acrescenta janela ligada à entidade, sela/armadura, carga de burros/mulas, transferências conservativas e journal AESM0007. Metadados/tipo de janela inferidos historicamente ainda exigem captura e validação visual no iPhone.
+Os formatos publicados AESM0008/0009 e as variantes locais antigas são legíveis; **AESM0010** protege ecologia/placas/prazos e combinações com documentos/propriedades. Os IDs WASM publicados Anvil=21/ItemFrame=22 permanecem; EndermanPickup/EndermanPlace/MobDoor usam 23/24/25. Guests locais com os números antigos de ecologia precisam recompilação. Faça backup integral parado antes de atualizar; downgrade exige restauração compatível.
 
-A ABI WASM v1 agora oferece Chat, BlockBreak, BlockPlace, Move, Command e InventoryTransaction síncronos/canceláveis, com PlayerHandle opaco e snapshots limitados. O plugin [example-events](plugins/example-events/plugin.wat) protege a área inicial e filtra chat; é opcional e não está habilitado na configuração padrão. Callbacks não recebem referências de memória ou acesso arbitrário ao mundo. Getters Player/World possuem capacidades/contexto limitado e [SDK Rust guest](sdk/rust/README.md). [Lua opcional](docs/plugin-api/LUA.md) executa comandos/tick assíncrono em processos Linux x86_64 com sandbox, sem eventos canceláveis Lua.
+Guias: [inventário](docs/gameplay/INVENTORY.md), [estações](docs/gameplay/STATION_INTERFACES.md), [encantamentos/bigorna/pesca](docs/gameplay/ENCHANTMENTS_AND_ANVIL.md), [livros/mapas](docs/gameplay/BOOKS_MAPS_AND_ITEM_PROPERTIES.md), [ecologia](docs/gameplay/ECOLOGY.md), [montaria](docs/gameplay/MOBILITY_AND_COMBAT.md), [equipamento](docs/gameplay/EQUINE_EQUIPMENT.md), [redstone](docs/gameplay/REDSTONE.md) e [fluidos/veículos](docs/gameplay/MECHANICS_CONTINUATION.md).
+
+A [ABI WASM](docs/plugin-api/ABI_V1.md) usa handles opacos e snapshots limitados; callbacks não recebem referências à memória do motor ou acesso arbitrário ao mundo. [SDK Rust](sdk/rust/README.md), [Lua e limites](docs/plugin-api/LUA.md) e [compatibilidade PocketMine](docs/POCKETMINE_COMPATIBILITY.md). Comércio moderno e bosses posteriores à 0.15.10 ficam fora do alvo nativo escolhido.
 
 ## Administração integrada
 
-O servidor inclui comandos essenciais e sete módulos oficiais no próprio binário: WorldTP, WorldManager, Profiler, Doctor, Backup, PluginTools e SecurityTools. Nenhuma instalação individual é necessária. Configure os opcionais em `config/aetheris.yml`; comandos do núcleo permanecem ativos. Veja [comandos, permissões, API e limites](docs/plugin-api/BUILTINS.md). O controle de acesso persiste separadamente do overlay; survival completo e persistência completa de jogadores continuam pendentes.
+O servidor inclui comandos essenciais e sete módulos oficiais no próprio binário: WorldTP, WorldManager, Profiler, Doctor, Backup, PluginTools e SecurityTools. Nenhuma instalação individual é necessária. Configure os opcionais em `config/aetheris.yml`; comandos do núcleo permanecem ativos. Veja [comandos, permissões, API e limites](docs/plugin-api/BUILTINS.md). O controle de acesso persiste separadamente do mundo. Inventários/armaduras/hotbar, efeitos/XP e custódias implementadas são persistentes; isso não significa migração de todos os dados PHP ou de todas as regras vanilla.
 
 ## Compilar e executar
 
@@ -47,13 +52,15 @@ python3 -m pip install -r scripts/requirements-test.txt
 bash scripts/check.sh
 ```
 
+A implementação `bfc267d` passou em 637 testes Rust, 14 parsers SDK, 39 testes Python, fmt/Clippy/release/WASM e 32 saídas de cenários integrados. [Relatório daquela execução](docs/validation/migration-publication-review.json). Esta atualização de documentação não representa nova execução da suíte do motor.
+
 O cliente sintético usa cryptography somente nos testes; o motor não depende de Python. Verifica assinatura inválida, spawn de 25 chunks, chat/comando WASM, autoridade de movimento, blocos, disconnect e recuperação após novo processo. Testes do cliente original são um marco separado.
 
 Reconexão local e presença das partículas foram confirmadas pelo operador; movimento e atrasos de interação motivaram as correções atuais, ainda pendentes de reteste no iPhone. O [guia de gameplay](docs/gameplay/CREATIVE.md) descreve orçamentos por tempo monotônico e limites. Os geradores opcionais [terrain](docs/world/TERRAIN.md) e [biomes](docs/world/BIOMES.md) criam relevo próprio por seed em outro mundo, preservando o flat existente. `biomes` acrescenta planícies, regiões de floresta sem árvores, desertos e montanhas; não reproduz a geração vanilla completa.
 
 O gerador [underground](docs/world/UNDERGROUND.md) mantém essa superfície e acrescenta cavernas fechadas e seis minérios por altitude, em mundo versionado separado. Esse gerador não acrescenta árvores, água ou iluminação lateral; o modo survival pertence ao módulo de gameplay. O teste original dos novos geradores pode aguardar a rodada integrada solicitada pelo operador.
 
-O gerador separado [nature](docs/world/NATURE.md) acrescenta carvalhos/bétulas, plantas e ravinas próprias abertas/subterrâneas. O [catálogo histórico](docs/gameplay/ITEMS.md) anuncia 573 variantes; seleção, blocos simples e armadura criativa têm suporte, enquanto **todas as mecânicas de itens continuam PARTIAL**, com matriz explícita de pendências.
+O gerador separado [nature](docs/world/NATURE.md) acrescenta carvalhos/bétulas, plantas e ravinas próprias abertas/subterrâneas. O [catálogo e a matriz atual](docs/gameplay/ITEMS.md) contêm 577 variantes e discriminam as mecânicas implementadas e suas lacunas; seleção criativa não prova funcionamento integral de cada item.
 
 O [procedimento do cliente original](docs/compatibility/ORIGINAL_CLIENT.md) inclui relay UDP sanitizado. A captura registra fases/IDs, sem JWT, skin ou conteúdo de chat, e exige confirmação visual/manual para aceitar compatibilidade.
 
@@ -87,7 +94,7 @@ Os [sete módulos oficiais](docs/plugin-api/BUILTINS.md) são compilados no serv
 
 A [política comercial](tools/commercial-policy/README.md) avalia pagamento único de R$ 50 e proibição de compartilhamento, conforme LICENSE. O [conversor PHP/PHAR](tools/php-migrate/README.md) produz módulos WASM para um subconjunto modular com estado, argumentos, eventos, configuração e tarefas; APIs sem conversão impedem emissão. Não é compatibilidade PHP universal.
 
-Continuação de survival: [criação de animais e mesa de encantamento](docs/gameplay/ANIMALS_ENCHANTING.md). Inclui reprodução/crescimento de seis espécies, alimentação, ordenha/ovos e escolha entre três ofertas históricas; não declara survival vanilla completo.
+Continuação de survival: [criação de animais e mesa de encantamento](docs/gameplay/ANIMALS_ENCHANTING.md). Registra a entrega inicial de reprodução/alimentação e mesa de encantamento. As ampliações atuais estão nos guias de ecologia e encantamentos; não há alegação de survival vanilla integral.
 
 ## Migração offline de mundos
 

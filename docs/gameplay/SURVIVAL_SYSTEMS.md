@@ -1,5 +1,7 @@
 # Entidades, efeitos, estações e combate — MCPE 0.15.10
 
+> **Registro histórico.** Este texto conserva o contrato da etapa inicial de sistemas. Dispensers, encantamentos, criaturas, veículos e propriedades foram ampliados em revisões posteriores; suas antigas listas de ausências não são a situação atual. Consulte [ITEMS.md](ITEMS.md), [redstone](REDSTONE.md), [encantamentos](ENCHANTMENTS_AND_ANVIL.md) e [formatos](../storage/FORMATS.md).
+
 Histórico iniciado sobre e6fe55f e ampliado nas revisões publicadas. Implementação independente em Rust; referências históricas consultadas para IDs, campos e regras, sem incorporar/executar PHP. Protocolo 84 permanece o alvo. Esta etapa implementa sistemas funcionais, mas não certifica paridade integral com survival vanilla nem UI no iPhone.
 
 ## Ativação e persistência

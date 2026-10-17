@@ -1,5 +1,7 @@
 # Continuação de survival: física, alimentos, drops e melee
 
+> **Registro histórico.** Este texto registra uma etapa anterior de progressão; custos, poderes, equipamentos e sistemas posteriores devem ser conferidos na [matriz atual](ITEMS.md) e em [ENCHANTMENTS_AND_ANVIL.md](ENCHANTMENTS_AND_ANVIL.md).
+
 Base `e6fe55f`, protocolos MCPE 0.15.10/84 preservados. Journal AETX0001, formatos de jogador v1/v2 e block entities não foram alterados. Baús, fornalhas e transferências da base continuam com o mesmo fluxo de persistência.
 
 ## Ativação

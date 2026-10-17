@@ -1,10 +1,16 @@
-**Revisão atual:** [Ecologia, aldeias, portas e explosões](ECOLOGY.md) substitui as limitações correspondentes deste registro histórico; estado novo usa AESM0008.
-
-**Integração atual:** preserva veículos/redstone de `462b5e7`, com ocupação exclusiva de veículo/animal e persistência conjunta AESM0007. Graze/MobExplosion usam 19/20; IDs publicados 13..18 permanecem estáveis. O registro abaixo descreve a etapa anterior.
-
 # Montaria, navegação e ataques — MCPE 0.15.10
 
-**Continuação atual:** [Equipamento e interfaces](EQUINE_EQUIPMENT.md) implementa os campos/janelas antes pendentes e a custódia AESM0007. Os índices/tipo ainda são inferências históricas explicitadas; homologação no iPhone continua NOT VERIFIED. O texto abaixo registra a revisão anterior de montaria.
+## Situação atual — bfc267d
+
+Domesticação/criação/tosa, montaria/equipamento, navegação/ataques e a continuação de enderman/aldeias/portas/explosões estão implementadas nos respectivos contratos. [Ecologia atual](ECOLOGY.md), [equipamento de equinos](EQUINE_EQUIPMENT.md), [matriz de mecânicas](ITEMS.md) e [formatos atuais](../storage/FORMATS.md) prevalecem sobre as ausências da primeira entrega abaixo.
+
+AESM0010 protege os estados de ecologia e suas combinações; Anvil=21/ItemFrame=22 permanecem, EndermanPickup/EndermanPlace/MobDoor usam 23/24/25. UI/metadados/gestos e equivalência integral de IA no iPhone continuam sem homologação. Cura de zumbi-aldeão não faz parte do contrato atual; comércio/bosses posteriores ficam fora do alvo nativo escolhido.
+
+## Registro histórico da primeira entrega
+
+As descrições de ausência, schemas e resultados nesta seção pertencem à etapa original; não são o roteiro atual. Consulte os contratos vinculados acima para as ampliações publicadas.
+
+**Continuação da etapa histórica:** [Equipamento e interfaces](EQUINE_EQUIPMENT.md) implementa os campos/janelas antes pendentes e a custódia AESM0007. Os índices/tipo ainda são inferências históricas explicitadas; homologação no iPhone continua NOT VERIFIED. O texto abaixo registra a revisão anterior de montaria.
 
 
 Implementação local complementar a [MOBS.md](MOBS.md), sem publicação. O código
@@ -95,7 +101,7 @@ MEASURED**, sem promessa de TPS ou otimização medida nesta revisão.
 - **Enderman:** olhar realmente alinhado de jogador survival visível provoca
   agressão, exceto com abóbora equipada. Água/chuva e colisão de projétil tentam
   até seis destinos secos, livres, com chão residente. Sem destino seguro não
-  inventa chunk nem ignora colisão. Carregar/recolocar blocos ainda não é feito.
+  inventa chunk nem ignora colisão. Carregar/recolocar blocos não existia nesta primeira etapa e foi implementado na [ecologia atual](ECOLOGY.md).
 - **Golems/lobos e demais melee:** preservam os vetos de dano, cooldown,
   propriedade e defesa já documentados. Não há reputação/aldeia ou equipamento
   completo de mobs nesta alteração.
@@ -104,7 +110,7 @@ Bolas de fogo vivem até 200 ticks carregados. **Todos os lançadores compartilh
 64 projéteis**, além do teto global. Falta de capacidade adia o ataque; nunca
 permite crescimento ilimitado. Os timers só avançam em chunks residentes.
 Explosões conservam a lista pequena de blocos frágeis e ausência de drops do
-terreno descrita em MOBS.md: não implementam toda a resistência vanilla.
+terreno descrita em MOBS.md: usava resistência simplificada naquela etapa; o motor unificado atual está em [ECOLOGY.md](ECOLOGY.md).
 
 ## Persistência e compatibilidade de código
 

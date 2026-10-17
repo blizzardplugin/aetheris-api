@@ -1,5 +1,25 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Situação consolidada e revisão documental — 17/10/2026
+
+Base funcional publicada: **bfc267d**. Esta revisão corrige documentação e a narrativa do gerador de compatibilidade; não acrescenta mecânicas nem atribui nova execução aos testes do motor. A suíte integral de bfc267d permanece documentada abaixo: 637 testes Rust, 14 parsers SDK, 39 testes Python e 32 saídas de cenários integrados.
+
+| Área | Situação atual e referência |
+| --- | --- |
+| Inventário/gameplay/mundo | Sistemas implementados com cobertura delimitada; [matriz de itens e mecânicas](gameplay/ITEMS.md) |
+| Criaturas/ecologia | Domesticação/tosa, montaria/equipamento, navegação/ataques, enderman/aldeias/portas/explosões presentes; IA integral não certificada |
+| Encantamentos/pesca/livros/mapas | Implementados nos contratos vinculados à matriz; não permanecem genericamente ausentes |
+| Migração | Upgrade nativo e conversão offline de registros históricos suportados implementados; migração universal PARTIAL; [guia](world/MIGRATION.md) |
+| Persistência | AECH1, AEIN1..6, AECT1..5, AETX1..6, AESM1..10; condições e colisões históricas em [FORMATS.md](storage/FORMATS.md) |
+| Plugins/licenciamento | WASM e Lua Linux nos limites existentes; cliente HTTPS e cache assinados presentes; API completa, serviço emissor e política aplicada ao servidor pendentes |
+| Homologação/release | Reteste original e Windows/Docker atual, mundos reais, carga comercial, Wings/systemd reais e Multicraft/AMP com portas próprias; [roteiro](ROADMAP.md) |
+
+**VALIDAÇÃO DOCUMENTAL VERIFIED:** `python3 scripts/update_compatibility.py --check`, `python3 scripts/update_item_properties.py --check`, compilação sintática Python e `git diff --check` aprovados. Conferidos 255 links locais e uma âncora entre os documentos alterados, sem destino ausente. Comparação de AST confirmou que somente o texto retornado do gerador mudou; lógica de extração, fontes Rust e configuração do motor preservadas. Build/testes funcionais não reexecutados por esta alteração textual. As evidências anteriores são preservadas, sem promover resultados sintéticos a homologação do iPhone ou capacidade comercial.
+
+## Como ler o histórico abaixo
+
+As seções seguintes registram entregas sucessivas. Notas “sem publicação”, números anteriores de ABI/schema e listas de pendências pertencem à revisão indicada em cada seção; não substituem os contratos atuais vinculados acima. A conciliação bfc267d já foi publicada em main. Alterações ao código exigem nova validação apropriada; esta revisão muda apenas documentação e texto gerado.
+
 ## Integração autorizada com 55c83e6 — 17/10/2026
 
 **IMPLEMENTADO:** conciliação das entregas locais de ecologia e migração com a publicação `55c83e63c962989d8e2df6c19af3902ce5ab6807` (encantamentos, bigorna, pesca, livros, mapas, molduras e propriedades tipadas). Os identificadores publicados Anvil=21 e ItemFrame=22 foram preservados; EndermanPickup/EndermanPlace/MobDoor passam a 23/24/25. Guests locais que usaram 21/22/23 para ecologia precisam recompilação com o SDK atual.

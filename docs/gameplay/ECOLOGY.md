@@ -1,6 +1,6 @@
 # Enderman, aldeias, portas e explosões — MCPE 0.15.10
 
-Continuação local de `7716cef`, sem commit ou publicação. O contrato abaixo descreve a implementação desta revisão, substituindo as limitações correspondentes nos documentos históricos MOBS/MOBILITY_AND_COMBAT. Recursos de versões posteriores, como comércio com janela e aldeias por camas/estações de trabalho, não foram adicionados.
+Implementação iniciada sobre `7716cef` e publicada com a conciliação `bfc267d`. O contrato abaixo descreve a implementação desta revisão, substituindo as limitações correspondentes nos documentos históricos MOBS/MOBILITY_AND_COMBAT. Recursos de versões posteriores, como comércio com janela e aldeias por camas/estações de trabalho, não foram adicionados.
 
 ## Enderman: custódia física
 

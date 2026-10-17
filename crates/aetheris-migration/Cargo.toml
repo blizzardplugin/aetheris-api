@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 [dependencies]
+aetheris-items = { path = "../aetheris-items" }
 aetheris-protocol = { path = "../aetheris-protocol" }
 aetheris-anvil = { path = "../aetheris-anvil" }
 aetheris-leveldb = { path = "../aetheris-leveldb" }

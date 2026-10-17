@@ -135,7 +135,13 @@ pub(super) fn encode(
         .iter()
         .flat_map(|c| &c.items)
         .any(|i| i.properties.opaque_len > 0);
-    let mut bytes = if opaque {
+    let document = containers
+        .iter()
+        .flat_map(|c| &c.items)
+        .any(|i| i.properties.external_nbt != [0; 16]);
+    let mut bytes = if document {
+        b"AECT0007".to_vec()
+    } else if opaque {
         b"AECT0006".to_vec()
     } else if properties {
         b"AECT0005".to_vec()
@@ -213,7 +219,9 @@ pub(super) fn encode(
                 bytes.extend(item.repair_cost.to_be_bytes());
             }
             if properties {
-                if opaque {
+                if document {
+                    bytes.extend(item.properties.to_document_bytes());
+                } else if opaque {
                     bytes.extend(item.properties.to_extended_bytes());
                 } else {
                     bytes.extend(item.properties.to_bytes());
@@ -232,7 +240,8 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
             && &bytes[..8] != b"AECT0003"
             && &bytes[..8] != b"AECT0004"
             && &bytes[..8] != b"AECT0005"
-            && &bytes[..8] != b"AECT0006")
+            && &bytes[..8] != b"AECT0006"
+            && &bytes[..8] != b"AECT0007")
         || bytes[8..12] != pos.x.to_be_bytes()
         || bytes[12..16] != pos.z.to_be_bytes()
         || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -241,12 +250,15 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
     {
         return Err(StorageError::Container);
     }
-    let opaque = &bytes[..8] == b"AECT0006";
+    let document = &bytes[..8] == b"AECT0007";
+    let opaque = document || &bytes[..8] == b"AECT0006";
     let properties = opaque || &bytes[..8] == b"AECT0005";
     let worked = properties || &bytes[..8] == b"AECT0004";
     let named = worked || &bytes[..8] == b"AECT0003";
     let extended = named || &bytes[..8] == b"AECT0002";
-    let stride = if opaque {
+    let stride = if document {
+        66 + aetheris_items::DOCUMENT_PROPERTY_BYTES
+    } else if opaque {
         66 + aetheris_items::EXTENDED_PROPERTY_BYTES
     } else if properties {
         66 + aetheris_items::PROPERTY_BYTES

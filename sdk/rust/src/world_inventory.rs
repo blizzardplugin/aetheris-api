@@ -31,9 +31,12 @@ fn record(bytes: &[u8]) -> WorldInventoryChange {
 impl<'a> WorldTransaction<'a> {
     /// Aceita somente contagem/slots/itens válidos e posições únicas por slot.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
-        let opaque = bytes.first() == Some(&254);
+        let document = bytes.first() == Some(&253);
+        let opaque = document || bytes.first() == Some(&254);
         let properties = opaque || bytes.first() == Some(&255);
-        let property_bytes = if opaque {
+        let property_bytes = if document {
+            crate::DOCUMENT_PROPERTY_BYTES
+        } else if opaque {
             crate::EXTENDED_PROPERTY_BYTES
         } else {
             crate::PROPERTY_BYTES

@@ -3,6 +3,10 @@
 pub const PROPERTY_BYTES: usize = 297;
 /// Bounded historical NBT fields, independent of interpreted properties.
 pub const MAX_OPAQUE_NBT: usize = 512;
+/// Largest NBT payload representable by a protocol-84 slot.
+pub const MAX_ITEM_NBT: usize = u16::MAX as usize;
+/// Property envelope with a content-addressed external NBT document.
+pub const DOCUMENT_PROPERTY_BYTES: usize = EXTENDED_PROPERTY_BYTES + 16;
 /// New property record; old 297-byte records remain readable and unchanged.
 pub const EXTENDED_PROPERTY_BYTES: usize = PROPERTY_BYTES + 2 + MAX_OPAQUE_NBT;
 #[path = "opaque_nbt.rs"]
@@ -11,6 +15,8 @@ pub mod opaque_nbt;
 /// Arrays de texto são UTF-8 preenchido com zeros; filtros são IDs legados únicos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ItemProperties {
+    /// SHA-256/128 identity of large opaque NBT, resolved in the owning world.
+    pub external_nbt: [u8; 16],
     /// Little-endian NBT compound containing only unmodeled fields; zero filled tail.
     pub opaque: [u8; MAX_OPAQUE_NBT],
     /// Number of meaningful NBT bytes; zero means no opaque extension.
@@ -35,6 +41,7 @@ pub struct ItemProperties {
 impl Default for ItemProperties {
     fn default() -> Self {
         Self {
+            external_nbt: [0; 16],
             opaque: [0; MAX_OPAQUE_NBT],
             opaque_len: 0,
             lore: [0; 256],
@@ -52,7 +59,8 @@ impl ItemProperties {
     /// Valida UTF-8, preenchimento canônico e limites de propriedades.
     pub fn valid(self) -> bool {
         let end = self.lore.iter().position(|b| *b == 0).unwrap_or(256);
-        self.opaque_len as usize <= MAX_OPAQUE_NBT
+        (self.external_nbt == [0; 16] || self.opaque_len == 0)
+            && self.opaque_len as usize <= MAX_OPAQUE_NBT
             && self.opaque[usize::from(self.opaque_len)..]
                 .iter()
                 .all(|b| *b == 0)
@@ -114,6 +122,7 @@ impl ItemProperties {
         {
             return false;
         }
+        self.external_nbt = [0; 16];
         self.opaque = [0; MAX_OPAQUE_NBT];
         if bytes.len() <= 4 {
             self.opaque_len = 0;
@@ -140,6 +149,13 @@ impl ItemProperties {
         out[PROPERTY_BYTES + 2..].copy_from_slice(&self.opaque);
         out
     }
+    /// Complete envelope; external bytes live once in the owning world library.
+    pub fn to_document_bytes(self) -> [u8; DOCUMENT_PROPERTY_BYTES] {
+        let mut out = [0; DOCUMENT_PROPERTY_BYTES];
+        out[..EXTENDED_PROPERTY_BYTES].copy_from_slice(&self.to_extended_bytes());
+        out[EXTENDED_PROPERTY_BYTES..].copy_from_slice(&self.external_nbt);
+        out
+    }
     /// Legacy typed record. Opaque fields require to_extended_bytes and the new envelope.
     pub fn to_bytes(self) -> [u8; PROPERTY_BYTES] {
         let mut out = [0; PROPERTY_BYTES];
@@ -155,17 +171,31 @@ impl ItemProperties {
     }
     /// Recusa registros inválidos, inclusive tamanhos extras e booleanos não canônicos.
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
-        if ![PROPERTY_BYTES, EXTENDED_PROPERTY_BYTES].contains(&bytes.len()) || bytes[276] > 1 {
+        if ![
+            PROPERTY_BYTES,
+            EXTENDED_PROPERTY_BYTES,
+            DOCUMENT_PROPERTY_BYTES,
+        ]
+        .contains(&bytes.len())
+            || bytes[276] > 1
+        {
             return None;
         }
         let color = u32::from_le_bytes(bytes[256..260].try_into().ok()?);
         let value = Self {
-            opaque: if bytes.len() == EXTENDED_PROPERTY_BYTES {
-                bytes[PROPERTY_BYTES + 2..].try_into().ok()?
+            external_nbt: if bytes.len() == DOCUMENT_PROPERTY_BYTES {
+                bytes[EXTENDED_PROPERTY_BYTES..].try_into().ok()?
+            } else {
+                [0; 16]
+            },
+            opaque: if bytes.len() >= EXTENDED_PROPERTY_BYTES {
+                bytes[PROPERTY_BYTES + 2..EXTENDED_PROPERTY_BYTES]
+                    .try_into()
+                    .ok()?
             } else {
                 [0; MAX_OPAQUE_NBT]
             },
-            opaque_len: if bytes.len() == EXTENDED_PROPERTY_BYTES {
+            opaque_len: if bytes.len() >= EXTENDED_PROPERTY_BYTES {
                 u16::from_le_bytes(bytes[PROPERTY_BYTES..PROPERTY_BYTES + 2].try_into().ok()?)
             } else {
                 0
@@ -198,12 +228,28 @@ pub fn block_id(name: &str) -> Option<u8> {
         .position(|s| !s.is_empty() && *s == name)
         .map(|i| i as u8)
 }
+/// Content address of canonical large NBT; never grants an item or access rights.
+#[cfg(feature = "nbt-hash")]
+pub fn nbt_key(bytes: &[u8]) -> [u8; 16] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)[..16].try_into().expect("128 bits")
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;
     use super::*;
     #[test]
     fn compact_properties_preserve_utf8_and_reject_noncanonical_filters_or_overflow() {
+        let mut external = ItemProperties {
+            external_nbt: [7; 16],
+            ..Default::default()
+        };
+        assert!(!external.set_opaque(b"invalid"));
+        assert_eq!(external.external_nbt, [7; 16]);
+        assert!(external.set_opaque(&[10, 0, 0, 3, 1, 0, b'x', 42, 0, 0, 0, 0]));
+        assert_eq!(external.external_nbt, [0; 16]);
+        assert!(external.valid());
         let mut p = ItemProperties::default();
         assert!(p.set_lore("Brasil 🇧🇷\nServidor"));
         p.color = Some(0xffffff);

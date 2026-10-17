@@ -27,7 +27,7 @@ def read(packet,at):
     ident=struct.unpack_from('>H',packet,at)[0]
     if ident==0:return AIR,at+2
     ident,count,data=struct.unpack_from('>HBH',packet,at);size=struct.unpack_from('<H',packet,at+5)[0]
-    assert size<=2048 and at+7+size<=len(packet)
+    assert size<=65535 and at+7+size<=len(packet)
     return (ident,count,data,packet[at+7:at+7+size]),at+7+size
 
 def content(client,window=0):

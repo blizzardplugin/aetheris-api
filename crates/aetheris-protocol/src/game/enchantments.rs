@@ -68,15 +68,27 @@ impl<'a> Nbt<'a> {
 pub(super) fn decode(
     bytes: &[u8],
 ) -> Result<([u8; 25], [u8; 32], u32, aetheris_items::ItemProperties), ProtocolError> {
-    use aetheris_items::opaque_nbt::{fields, valid};
+    use aetheris_items::opaque_nbt::valid;
     if bytes.is_empty() {
         return decode_typed(bytes);
     }
-    if bytes.len() > 2048 || !valid(bytes) {
+    if bytes.len() > aetheris_items::MAX_ITEM_NBT || !valid(bytes) {
         return Err(DecodeError::Invalid.into());
     }
+    let (typed, extra) = partition(bytes);
+    let (levels, name, cost, mut p) = decode_typed(&typed)?;
+    if extra.len() > aetheris_items::MAX_OPAQUE_NBT {
+        p.external_nbt = aetheris_items::nbt_key(&extra);
+    } else if extra.len() > 4 && !p.set_opaque(&extra) {
+        return Err(DecodeError::Limit.into());
+    }
+    Ok((levels, name, cost, p))
+}
+pub(super) fn partition(bytes: &[u8]) -> (Vec<u8>, Vec<u8>) {
+    use aetheris_items::opaque_nbt::fields;
     let mut typed = vec![10, 0, 0];
     let mut extra = vec![10, 0, 0];
+    let mut extra_display = Vec::new();
     for f in fields(bytes) {
         if f.name == "display" && f.kind == 10 {
             let mut display = vec![10, 0, 0];
@@ -90,7 +102,10 @@ pub(super) fn decode(
                     extra_fields.extend(child.bytes);
                 }
             }
-            for (out, children) in [(&mut typed, typed_fields), (&mut extra, extra_fields)] {
+            for (out, children) in [
+                (&mut typed, typed_fields),
+                (&mut extra_display, extra_fields),
+            ] {
                 if !children.is_empty() {
                     out.extend([10, 7, 0]);
                     out.extend(b"display");
@@ -117,12 +132,9 @@ pub(super) fn decode(
         }
     }
     typed.push(0);
+    extra.extend(extra_display);
     extra.push(0);
-    let (levels, name, cost, mut p) = decode_typed(&typed)?;
-    if extra.len() > 4 && !p.set_opaque(&extra) {
-        return Err(DecodeError::Limit.into());
-    }
-    Ok((levels, name, cost, p))
+    (typed, extra)
 }
 fn decode_typed(
     bytes: &[u8],
@@ -463,6 +475,12 @@ pub(super) fn encode_item(item: ItemStack) -> Vec<u8> {
                 text(&mut out, aetheris_items::block_name(*id).unwrap_or("air"));
             }
         }
+    }
+    if p.external_nbt != [0; 16] {
+        // Internal-only deferred field. Type 255 is invalid in input NBT and
+        // must be resolved against this world's document library before enqueue.
+        out.push(255);
+        out.extend(p.external_nbt);
     }
     out.push(0);
     if p.opaque_len > 0 {

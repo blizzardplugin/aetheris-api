@@ -23,6 +23,34 @@ manifest = "/caminho/PluginConvertido/plugin.toml"
 module = "/caminho/PluginConvertido/plugin.wasm"
 ```
 
+## Instalação inteira sem lista de plugins
+
+```bash
+python tools/php-migrate/aetheris-php batch /backup/plugins --out /tmp/plugins-convertidos
+```
+
+O modo `batch` usa o compilador avançado automaticamente. Descobre pastas com `plugin.yml`, PHARs e ZIPs no diretório de plugins, cria um snapshot consistente, analisa cada projeto e gera WASM somente para plugins integralmente aceitos pelo compilador. Não precisa fornecer nomes. Um plugin inválido/incompatível não impede analisar os demais. Códigos PHP e stubs PHAR nunca são executados.
+
+Saídas:
+
+- `conversion-report.json`: resultado/diagnóstico por plugin, conflitos de nomes/comandos, dependências indisponíveis/cíclicas, hashes dos originais e dos artefatos.
+- `plugins/NNN/{plugin.toml,plugin.wasm,plugin.wat}`: módulos convertidos; nenhum stub para código recusado. Originais e LICENSE/NOTICE são conservados.
+- `server-plugins.toml`: entradas dos módulos convertidos na ordem de dependências, para incorporar à configuração do servidor. O host repete a validação com seus módulos instalados. O limite atual é 16 módulos WASM por instância; acima disso o relatório aponta a cota e o arquivo de ativação fica vazio.
+- `data/<Nome>/`: dados das pastas históricas identificadas pelo nome do manifesto, separados dos PHARs/fontes. Configurações escalares `config.yml` existentes são incorporadas sobre os defaults na compilação. Dados/configs de plugins recusados também são preservados para portabilidade posterior. `world_data_import_ready` indica se o conjunto cabe nas cotas do importador de mundos.
+- `originals/`: snapshot completo da instalação, inclusive arquivos sem conversor.
+
+Para aplicar os dados identificados ao mundo novo:
+
+```bash
+./target/release/aetheris-cli world migrate --format anvil --source /backup/world \
+  --plugins-data /tmp/plugins-convertidos/data --players /backup/players \
+  --identities /backup/identidades.json --destination /tmp/mundo-convertido --check --json
+```
+
+Fonte parada, destino novo e fora da árvore original. Cotas do snapshot de lote: 256 plugins, 16384 arquivos, 128 MiB; os limites de cada projeto permanecem abaixo. Código 2 também informa conversão parcial ou limite de instalação; consulte o relatório antes de instalar. Configuração incorporada exige reconversão para alterações externas posteriores; escrita de config pelo código PHP continua diagnosticada como não implementada.
+
+`batch` automatiza a tentativa sobre todos os projetos encontrados. Não transforma APIs desconhecidas, economia/bancos de terceiros ou PHP arbitrário em comportamento equivalente. O relatório separa os módulos gerados dos bloqueados e da preservação de arquivos. A ponte `sdk::legacy::LegacyData` oferece leitura/escrita durável para plugins portados explicitamente; ela não transpila por si só chamadas PHP de filesystem/config.
+
 ## Modo básico
 
 Sem `--advanced`, conserva o subconjunto inicial: uma classe principal, lifecycle com Logger::info literal e comandos/aliases com mensagens literais. `examples/HelloBR` continua coberto e compatível. Descrições de comandos e autoria são preservadas no relatório.

@@ -61,7 +61,14 @@ impl DurableBatch {
             .iter()
             .flat_map(|(_, s)| s.slots.iter().chain(&s.armor))
             .any(|i| i.properties.opaque_len > 0);
-        let mut bytes = if opaque {
+        let document = self
+            .inventories
+            .iter()
+            .flat_map(|(_, s)| s.slots.iter().chain(&s.armor))
+            .any(|i| i.properties.external_nbt != [0; 16]);
+        let mut bytes = if document {
+            b"AETX0008".to_vec()
+        } else if opaque {
             b"AETX0007".to_vec()
         } else if properties {
             b"AETX0006".to_vec()
@@ -108,7 +115,9 @@ impl DurableBatch {
                     bytes.extend(item.repair_cost.to_be_bytes());
                 }
                 if properties {
-                    if opaque {
+                    if document {
+                        bytes.extend(item.properties.to_document_bytes());
+                    } else if opaque {
                         bytes.extend(item.properties.to_extended_bytes());
                     } else {
                         bytes.extend(item.properties.to_bytes());
@@ -157,18 +166,22 @@ impl DurableBatch {
                 && &bytes[..8] != b"AETX0004"
                 && &bytes[..8] != b"AETX0005"
                 && &bytes[..8] != b"AETX0006"
-                && &bytes[..8] != b"AETX0007")
+                && &bytes[..8] != b"AETX0007"
+                && &bytes[..8] != b"AETX0008")
             || crc32fast::hash(&bytes[..bytes.len() - 4])
                 != u32::from_be_bytes(bytes[bytes.len() - 4..].try_into().expect("CRC"))
         {
             return Err(StorageError::Journal);
         }
-        let opaque = &bytes[..8] == b"AETX0007";
+        let document = &bytes[..8] == b"AETX0008";
+        let opaque = document || &bytes[..8] == b"AETX0007";
         let properties = opaque || &bytes[..8] == b"AETX0006";
         let worked = properties || &bytes[..8] == b"AETX0005";
         let named = worked || &bytes[..8] == b"AETX0004";
         let extended = named || &bytes[..8] == b"AETX0003";
-        let stride = if opaque {
+        let stride = if document {
+            66 + aetheris_items::DOCUMENT_PROPERTY_BYTES
+        } else if opaque {
             66 + aetheris_items::EXTENDED_PROPERTY_BYTES
         } else if properties {
             66 + aetheris_items::PROPERTY_BYTES
@@ -269,7 +282,7 @@ impl DurableBatch {
             &bytes[..8] == b"AETX0002"
         };
         if has_simulation {
-            let len = reader.count(16 * 1024 * 1024 + 16)?;
+            let len = reader.count((simulation::MAX_BYTES + 16) as u32)?;
             result.simulation = Some(SimulationSnapshot::decode(reader.take(len as usize)?)?);
         }
         if reader.at != reader.bytes.len() || result.encode()? != bytes {
@@ -308,7 +321,44 @@ impl<'a> Reader<'a> {
     }
 }
 impl ChunkStore {
+    fn validate_batch_documents(&self, batch: &DurableBatch) -> Result<(), StorageError> {
+        let items = batch
+            .inventories
+            .iter()
+            .flat_map(|(_, s)| s.slots.iter().chain(&s.armor))
+            .chain(
+                batch
+                    .containers
+                    .iter()
+                    .flat_map(|(_, cs)| cs.iter().flat_map(|c| &c.items)),
+            );
+        let referenced: Vec<_> = items
+            .filter(|i| {
+                i.properties.book_id != 0
+                    || i.properties.map_id != 0
+                    || i.properties.external_nbt != [0; 16]
+            })
+            .collect();
+        if referenced.is_empty() {
+            return Ok(());
+        }
+        let existing;
+        let simulation = if let Some(s) = &batch.simulation {
+            s
+        } else {
+            existing = self.load_simulation()?;
+            &existing
+        };
+        if referenced
+            .iter()
+            .any(|i| !simulation.documents.contains(i.properties))
+        {
+            return Err(StorageError::Simulation);
+        }
+        Ok(())
+    }
     fn apply_batch(&self, batch: &DurableBatch) -> Result<(), StorageError> {
+        self.validate_batch_documents(batch)?;
         for chunk in &batch.chunks {
             self.save(chunk)?;
         }
@@ -331,6 +381,7 @@ impl ChunkStore {
         if self.root.join(JOURNAL).try_exists()? {
             return Err(StorageError::Journal);
         }
+        self.validate_batch_documents(batch)?;
         let bytes = batch.encode()?;
         atomic_write(&self.root, &self.root.join(JOURNAL), &bytes)?;
         self.apply_batch(batch)
@@ -617,6 +668,7 @@ mod dynamic_recovery_tests {
                 count: 1,
                 data: 0,
             },
+            experience: None,
             owner: 0,
             owner_key: None,
             delay: 10,
@@ -743,7 +795,7 @@ mod dynamic_recovery_tests {
             b"AESM0004",
             b"AESM0005",
             b"AESM0006",
-            b"AESM0012",
+            b"AESM0013",
         ] {
             assert!(
                 SimulationSnapshot::decode(&envelope(&state, version)).is_err(),
@@ -1322,6 +1374,7 @@ mod document_recovery_tests {
         frame.items[0] = map;
         frame.burn = 6;
         let documents = Documents {
+            item_nbt: Vec::new(),
             books: vec![BookDocument {
                 id: 1,
                 owner: [0; 17],
@@ -1479,6 +1532,7 @@ mod document_recovery_tests {
             health: 5,
             age: 0,
             item: batch.inventories[0].1.slots[0],
+            experience: None,
             owner: 0,
             owner_key: None,
             delay: 10,
@@ -1559,5 +1613,130 @@ mod opaque_recovery_tests {
         downgrade[n..].copy_from_slice(&crc.to_be_bytes());
         assert!(SimulationSnapshot::decode(&downgrade).is_err());
         assert!(!root.join("pending.aetx").exists());
+    }
+}
+
+#[cfg(test)]
+mod large_nbt_recovery_tests {
+    use super::*;
+    #[test]
+    fn large_item_documents_recover_all_slots_atomically_and_reject_missing_content_and_downgrades()
+    {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("world");
+        let store = ChunkStore::open(&root, 0).unwrap();
+        let pos = ChunkPos { x: 0, z: 0 };
+        let mut raw = vec![10, 0, 0, 8, 1, 0, b'p'];
+        raw.extend(24000u16.to_le_bytes());
+        raw.extend(vec![128; 24000]);
+        raw.push(0);
+        let doc = NbtDocument {
+            key: aetheris_items::nbt_key(&raw),
+            bytes: raw,
+        };
+        assert!(doc.valid());
+        let mut item = StoredItem {
+            id: 267,
+            count: 1,
+            ..Default::default()
+        };
+        item.properties.external_nbt = doc.key;
+        let mut inv = InventorySnapshot {
+            slots: [StoredItem::default(); 36],
+            armor: [StoredItem::default(); 4],
+            hotbar: [None; 9],
+            selected: 0,
+            vitals: None,
+        };
+        inv.slots[0] = item;
+        let mut chunk = Chunk::flat(pos);
+        chunk
+            .set_block(2, 4, 2, aetheris_world::Block { id: 54, data: 0 })
+            .unwrap();
+        let mut chest = BlockContainer::empty([2, 4, 2], ContainerKind::Chest);
+        chest.items[0] = item;
+        let mut state = SimulationSnapshot::default();
+        state.documents.item_nbt.push(doc.clone());
+        let batch = DurableBatch {
+            chunks: vec![chunk],
+            inventories: vec![([0; 17], inv.clone())],
+            containers: vec![(pos, vec![chest.clone()])],
+            simulation: Some(state.clone()),
+        };
+        let encoded = batch.encode().unwrap();
+        assert_eq!(&encoded[..8], b"AETX0008");
+        std::fs::write(root.join("pending.aetx"), &encoded).unwrap();
+        drop(store);
+        let store = ChunkStore::open(&root, 0).unwrap();
+        assert_eq!(store.load_inventory([0; 17]).unwrap().unwrap(), inv);
+        assert_eq!(store.load_containers(pos).unwrap(), vec![chest]);
+        assert_eq!(store.load_simulation().unwrap(), state);
+        assert_eq!(
+            &std::fs::read(root.join("containers_0_0.aect")).unwrap()[..8],
+            b"AECT0007"
+        );
+        assert_eq!(
+            &std::fs::read(root.join("simulation.aesm")).unwrap()[..8],
+            b"AESM0012"
+        );
+        store.check_integrity().unwrap();
+        let simulation = state.encode().unwrap();
+        for (bytes, header) in [(encoded, b"AETX0007"), (simulation, b"AESM0011")] {
+            let mut bad = bytes;
+            bad[..8].copy_from_slice(header);
+            let n = bad.len() - 4;
+            let crc = crc32fast::hash(&bad[..n]);
+            bad[n..].copy_from_slice(&crc.to_be_bytes());
+            if header == b"AETX0007" {
+                assert!(DurableBatch::decode(&bad).is_err());
+            } else {
+                assert!(SimulationSnapshot::decode(&bad).is_err());
+            }
+        }
+        let mut broken = state.clone();
+        broken.documents.item_nbt[0].bytes[10] ^= 1;
+        assert!(!broken.valid());
+        store
+            .save_simulation(&SimulationSnapshot::default())
+            .unwrap();
+        assert!(store.check_integrity().is_err());
+        assert!(doc.bytes.len() > 512);
+    }
+}
+
+#[cfg(test)]
+mod nbt_snapshot_size_tests {
+    use super::*;
+    #[test]
+    fn a_valid_nbt_library_larger_than_sixteen_megabytes_recovers_from_its_journal() {
+        let mut state = SimulationSnapshot::default();
+        for index in 0..150u8 {
+            let mut bytes = vec![10, 0, 0, 7, 1, 0, b'p'];
+            bytes.extend(32000u32.to_le_bytes());
+            bytes.extend(vec![255; 32000]);
+            bytes[11] = index;
+            bytes.push(0);
+            state.documents.item_nbt.push(NbtDocument {
+                key: aetheris_items::nbt_key(&bytes),
+                bytes,
+            });
+        }
+        assert!(state.valid());
+        assert!(state.encode().unwrap().len() > 16 * 1024 * 1024);
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("world");
+        let store = ChunkStore::open(&root, 0).unwrap();
+        let bytes = DurableBatch {
+            simulation: Some(state.clone()),
+            ..Default::default()
+        }
+        .encode()
+        .unwrap();
+        std::fs::write(root.join("pending.aetx"), bytes).unwrap();
+        drop(store);
+        let store = ChunkStore::open(&root, 0).unwrap();
+        assert_eq!(store.load_simulation().unwrap(), state);
+        assert!(!root.join("pending.aetx").exists());
+        store.check_integrity().unwrap();
     }
 }

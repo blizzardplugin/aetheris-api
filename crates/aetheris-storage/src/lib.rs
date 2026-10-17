@@ -6,7 +6,10 @@ mod ecology;
 mod equine;
 mod history;
 mod legacy;
-pub use legacy::{LegacyEntityState, LegacyNpc, LegacyPluginFile, LegacySpawner, LegacyState};
+pub use legacy::{
+    LegacyEntityState, LegacyNbtRecord, LegacyNpc, LegacyPluginFile, LegacySpawner, LegacyState,
+    LegacyTile,
+};
 mod inventory;
 pub use history::{ScheduledBlockTick, StoredSign};
 mod journal;
@@ -117,7 +120,7 @@ impl ChunkStore {
     pub fn upgrade_simulation(&self) -> Result<(), StorageError> {
         let state = self.load_simulation()?;
         let mut bytes = state.encode()?;
-        if &bytes[..8] != b"AESM0011" {
+        if &bytes[..8] != b"AESM0011" && &bytes[..8] != b"AESM0012" {
             bytes[..8].copy_from_slice(b"AESM0010");
         }
         let n = bytes.len() - 4;
@@ -291,4 +294,4 @@ mod tests {
 }
 
 mod documents;
-pub use documents::{BookDocument, Documents, MAX_BOOKS, MAX_MAPS, MapDocument};
+pub use documents::{BookDocument, Documents, MAX_BOOKS, MAX_MAPS, MapDocument, NbtDocument};

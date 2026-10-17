@@ -13,14 +13,19 @@ from .emitter import emit, write_output
 
 def run(argv=None):
     parser = argparse.ArgumentParser(description="Analisa/transpila um subconjunto explícito de plugins PocketMine 2.0.0 sem executar PHP.")
-    parser.add_argument("operation", choices=["analyze", "transpile"])
+    parser.add_argument("operation", choices=["analyze", "transpile", "batch"])
     parser.add_argument("source")
     parser.add_argument("--out", help="diretório novo, fora da pasta de entrada")
     parser.add_argument("--advanced", action="store_true", help="compilador modular com estado/eventos/tarefas; rejeita APIs sem equivalente")
     arguments = parser.parse_args(argv)
-    if (arguments.operation == "transpile") != bool(arguments.out):
-        parser.error("transpile exige --out; analyze não grava artefatos")
+    if (arguments.operation in ("transpile", "batch")) != bool(arguments.out):
+        parser.error("transpile/batch exigem --out; analyze não grava artefatos")
     try:
+        if arguments.operation == "batch":
+            from .batch import convert_installation
+            report, status = convert_installation(arguments.source, arguments.out)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return status
         files, manifest = read_project(arguments.source)
         report, program = analyze(files, manifest, advanced=arguments.advanced)
         from pathlib import Path

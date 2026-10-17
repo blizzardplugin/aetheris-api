@@ -387,6 +387,10 @@ pub struct Capabilities {
     pub players_read: bool,
     /// Leitura dos blocos no snapshot corrente, sem I/O nem geração sob demanda.
     pub world_read: bool,
+    /// Read/write imported data only within the module's own historical plugin namespace.
+    pub legacy_data: bool,
+    /// Read indexed historical NBT extensions and content-addressed item documents.
+    pub historical_nbt: bool,
     /// Autoriza registro e execução de comandos.
     pub commands: bool,
     /// Permite solicitar comandos nativos em nome do jogador corrente, sem elevar privilégios.
@@ -463,6 +467,8 @@ impl Manifest {
             && self.runtime == runtime
             && (!self.permissions.server_commands
                 || (runtime == "wasm" && self.permissions.commands))
+            && (!(self.permissions.legacy_data || self.permissions.historical_nbt)
+                || runtime == "wasm")
             && !self.permissions.filesystem
             && self.dependencies.len() <= 16
             && self

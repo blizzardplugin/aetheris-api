@@ -274,7 +274,9 @@ fn prior_work_metadata_roundtrips_and_malformed_extensions_fail_closed() {
 
 #[path = "../sdk/rust/src/item_properties.rs"]
 mod item_properties;
-pub use item_properties::{ItemProperties, EXTENDED_PROPERTY_BYTES, PROPERTY_BYTES};
+pub use item_properties::{
+    ItemProperties, DOCUMENT_PROPERTY_BYTES, EXTENDED_PROPERTY_BYTES, PROPERTY_BYTES,
+};
 #[test]
 fn item_property_records_preserve_full_identity_for_players_world_and_maximum_batches() {
     fn record(id: u16, p: ItemProperties) -> Vec<u8> {
@@ -393,5 +395,55 @@ fn opaque_inventory_and_world_extensions_conserve_bytes_and_reject_downgrades() 
     bytes.pop();
     assert!(InventoryTransaction::parse(&bytes).is_err());
     world.pop();
+    assert!(WorldTransaction::parse(&world).is_err());
+}
+
+#[test]
+fn external_item_documents_roundtrip_player_and_world_events_without_truncation() {
+    let mut properties = ItemProperties::default();
+    properties.external_nbt = [7; 16];
+    let record = |id: u16, p: ItemProperties| {
+        let mut b = vec![0; 66];
+        b[..2].copy_from_slice(&id.to_le_bytes());
+        b[2] = u8::from(id != 0);
+        b.extend(p.to_document_bytes());
+        b
+    };
+    let empty = record(0, Default::default());
+    let full = record(267, properties);
+    let mut inventory = vec![11, 253, 0xe1, 0, 0];
+    inventory.extend(&empty);
+    inventory.extend(&full);
+    assert_eq!(
+        InventoryTransaction::parse(&inventory)
+            .unwrap()
+            .changes()
+            .next()
+            .unwrap()
+            .after
+            .properties
+            .external_nbt,
+        [7; 16]
+    );
+    let mut world = vec![253, 0xe1];
+    for coordinate in [2i32, 4, 3] {
+        world.extend(coordinate.to_le_bytes());
+    }
+    world.push(0);
+    world.extend(empty);
+    world.extend(full);
+    assert_eq!(
+        WorldTransaction::parse(&world)
+            .unwrap()
+            .changes()
+            .next()
+            .unwrap()
+            .after
+            .properties,
+        properties
+    );
+    inventory[1] = 254;
+    assert!(InventoryTransaction::parse(&inventory).is_err());
+    world[0] = 254;
     assert!(WorldTransaction::parse(&world).is_err());
 }

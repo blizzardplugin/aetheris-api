@@ -140,6 +140,12 @@ pub struct Report {
     pub spawners: usize,
     /// Historical plugin-data files available from the runtime host API.
     pub plugin_files: usize,
+    /// Additional tile fields available to clients and the native runtime.
+    pub historical_tiles: usize,
+    /// Large additional item-NBT compounds in the active document library.
+    pub item_nbt_documents: usize,
+    /// Indexed additional historical compounds; preserved fields do not implement PHP behavior.
+    pub retained_nbt_records: usize,
     /// Arquivos preservados byte a byte.
     pub archive: Vec<ArchivedFile>,
     /// Semânticas deliberadamente distintas que exigem avaliação do operador.
@@ -350,6 +356,24 @@ fn world_metadata(
     } else {
         required(&roots[0], "Data")?
     };
+    let canonical = nbt::encode_from(data, little)?;
+    let normalized = parse_many(&canonical, true)?;
+    historical::retain_unknown(
+        &normalized[0],
+        &[
+            "RandomSeed",
+            "SpawnX",
+            "SpawnY",
+            "SpawnZ",
+            "Time",
+            "raining",
+            "rainTime",
+            "thundering",
+            "thunderTime",
+        ],
+        state,
+        String::from("world/level"),
+    )?;
     let seed = checked(value(data, "RandomSeed", i64::MAX)?, "seed i32")?;
     let spawn = [
         value(data, "SpawnX", i64::MAX)? as f32 + 0.5,
@@ -643,7 +667,7 @@ pub fn migrate(opts: &Options) -> Result<Report> {
         containers: 0,
         signs: 0,
         ticks: 0,
-        players: 0, npcs: 0, spawners: 0, plugin_files: 0,
+        players: 0, npcs: 0, spawners: 0, plugin_files: 0, historical_tiles: 0, item_nbt_documents: 0, retained_nbt_records: 0,
         archive: {let mut all=files;all.extend(associated_files);all.sort_by(|a,b|a.path.cmp(&b.path));if all.len()>opts.limits.files||all.iter().map(|f|f.bytes).sum::<u64>()>opts.limits.source_bytes{return Err(fail("combined snapshot exceeds limits"));}all},
         policies: vec![
             "Arquivo histórico integral preservado; CRC32 detecta corrupção, não autentica os dados.".into(),
@@ -682,6 +706,9 @@ pub fn migrate(opts: &Options) -> Result<Report> {
     report.npcs = snapshot.legacy.npcs.len();
     report.spawners = snapshot.legacy.spawners.len();
     report.plugin_files = snapshot.legacy.plugins.len();
+    report.historical_tiles = snapshot.legacy.tiles.len();
+    report.item_nbt_documents = snapshot.documents.item_nbt.len();
+    report.retained_nbt_records = snapshot.legacy.nbt_records.len();
     report.signs = snapshot.signs.len();
     report.entities = snapshot.entities.len();
     report.ticks = snapshot.fluid_ticks.len() + snapshot.scheduled_ticks.len();

@@ -1,3 +1,7 @@
+# Continuação de 17/10/2026
+
+O conversor agora processa uma instalação inteira com `batch`, identifica PHARs/ZIPs/pastas, incorpora configurações escalares existentes e exporta dados por namespace. Relata conflitos/dependências/recusas por plugin e gera módulos compatíveis sem executar PHP. O runtime/SDK ganhou leitura e escrita de dados históricos com journal e leitura de NBT indexado. Uso e cotas em [README do conversor](../../tools/php-migrate/README.md); evidência atual em [historical-completion.json](../validation/historical-completion.json). Os registros abaixo são históricos; não descrevem o subconjunto atual nem restringem a publicação autorizada nesta continuação.
+
 # Integração de 16/10/2026
 
 As ferramentas abaixo foram conciliadas com a revisão atual de main e os módulos oficiais. O conversor agora aceita PHAR e possui modo modular avançado com classe/helper, estado, argumentos, configuração escalar, eventos/prioridades e tasks executáveis. Os registros seguintes descrevem a entrega inicial; os limites atualizados estão em tools/php-migrate/README.md e docs/validation/all-features-integration.json. As condições básicas de R$ 50/pagamento único/não compartilhamento foram consolidadas em LICENSE; emissão, faturamento e controle central continuam pendentes.

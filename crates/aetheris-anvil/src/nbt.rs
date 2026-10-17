@@ -176,18 +176,20 @@ impl<'a> Parser<'a> {
                         break;
                     }
                     let name = self.string()?;
-                    if matches!(
-                        name,
-                        "Palette"
-                            | "palette"
-                            | "BlockStates"
-                            | "block_states"
-                            | "ModernPalette"
-                            | "sections"
-                            | "Heightmaps"
-                            | "DataVersion"
-                            | "biomes"
-                    ) {
+                    if !binary
+                        && matches!(
+                            name,
+                            "Palette"
+                                | "palette"
+                                | "BlockStates"
+                                | "block_states"
+                                | "ModernPalette"
+                                | "sections"
+                                | "Heightmaps"
+                                | "DataVersion"
+                                | "biomes"
+                        )
+                    {
                         return Err(AnvilError::Unsupported(
                             "terreno moderno com paleta ou heightmap",
                         ));

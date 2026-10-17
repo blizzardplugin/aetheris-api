@@ -197,3 +197,17 @@ pub fn binary<'a>(tag: &Tag<'a>) -> Result<&'a [u8]> {
         _ => Err(Error::Data("binary NBT value expected".into())),
     }
 }
+
+/// PocketMine Entity::saveNBT wrote CustomNameVisible as StringTag ("1"/"").
+pub fn historical_bool(tag: &Tag<'_>, name: &str, default: bool) -> Result<bool> {
+    match field(tag, name)? {
+        None => Ok(default),
+        Some(Tag::String("1")) => Ok(true),
+        Some(Tag::String("" | "0")) => Ok(false),
+        Some(v) => match integer(v)? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(Error::Data(format!("boolean histórico inválido: {name}"))),
+        },
+    }
+}

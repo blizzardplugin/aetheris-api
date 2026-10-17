@@ -280,11 +280,7 @@ fn simulation(metrics: Metrics, inputs: SimulationInputs) -> Result<(), ServerEr
         for (owner, error) in report.failures {
             tracing::error!(owner=owner.0,%error,"event_error");
         }
-        for (plugin, error) in game
-            .plugin_manager()
-            .expect("runtime instalado")
-            .tick(clock.tick())
-        {
+        for (plugin, error) in game.tick_plugins(clock.tick()) {
             metrics.plugin_errors.inc();
             tracing::error!(%plugin,%error,"{}",locale.get("plugin_error"));
         }

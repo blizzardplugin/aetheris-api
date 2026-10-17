@@ -9,6 +9,7 @@ commands = true
 events = true
 players_read = true
 world_read = true
+historical_nbt = true
 [limits]
 memory_mb = 4
 # O parser de snapshots de 32768 bytes usa o mesmo teto do observador oficial.

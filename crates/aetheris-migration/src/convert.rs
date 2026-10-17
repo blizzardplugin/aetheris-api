@@ -58,9 +58,11 @@ pub(crate) fn containers(
             continue;
         }
         if name == "Sign" {
-            known(
+            crate::historical::retain_unknown(
                 tag,
                 &["id", "x", "y", "z", "Text1", "Text2", "Text3", "Text4"],
+                simulation,
+                format!("tile/{}/{}/{}", p[0], p[1], p[2]),
             )?;
             let mut lines: [String; 4] = std::array::from_fn(|_| String::new());
             for (n, line) in lines.iter_mut().enumerate() {
@@ -80,7 +82,12 @@ pub(crate) fn containers(
             continue;
         }
         if name == "Music" || name == "NoteBlock" {
-            known(tag, &["id", "x", "y", "z", "note"])?;
+            crate::historical::retain_unknown(
+                tag,
+                &["id", "x", "y", "z", "note"],
+                simulation,
+                format!("tile/{}/{}/{}", p[0], p[1], p[2]),
+            )?;
             let note = checked(value(tag, "note", 0)?, "note")?;
             if b.id != 25 || note > 24 {
                 return Err(Error::Data("note block incompatível".into()));
@@ -93,6 +100,9 @@ pub(crate) fn containers(
             });
             continue;
         }
+        if crate::historical::passive_tile(tag, p, b.id, simulation)? {
+            continue;
+        }
         let Some(kind) = ContainerKind::from_block(b.id) else {
             return Err(Error::Unsupported(format!("tile {name} no bloco {}", b.id)));
         };
@@ -102,7 +112,7 @@ pub(crate) fn containers(
                 b.id
             )));
         }
-        known(
+        crate::historical::retain_unknown(
             tag,
             &[
                 "id",
@@ -117,7 +127,13 @@ pub(crate) fn containers(
                 "TransferCooldown",
                 "pairx",
                 "pairz",
+                "CustomName",
+                "Item",
+                "ItemRotation",
+                "ItemDropChance",
             ],
+            simulation,
+            format!("tile/{}/{}/{}", p[0], p[1], p[2]),
         )?;
         if field(tag, "pairx")?.is_some() != field(tag, "pairz")?.is_some() {
             return Err(Error::Data("par de baú incompleto".into()));
@@ -134,7 +150,43 @@ pub(crate) fn containers(
             // A simulação forma o par pela adjacência e orientação; itens permanecem por metade.
         }
         let mut c = BlockContainer::empty(p, kind);
-        c.items = items(tag, kind.slots(), simulation, identities)?;
+        if kind == ContainerKind::ItemFrame {
+            if !optional_list(tag, "Items")?.is_empty() {
+                return Err(Error::Data("ItemFrame usa Item, não Items".into()));
+            }
+            if let Some(i) = field(tag, "Item")? {
+                c.items[0] = item(i, simulation, identities)?;
+                if c.items[0].count > 1 {
+                    return Err(Error::Data("moldura com pilha maior que um".into()));
+                }
+            }
+            c.burn = checked(value(tag, "ItemRotation", 0)?, "ItemRotation")?;
+            if c.burn > 7 {
+                return Err(Error::Data("rotação de moldura inválida".into()));
+            }
+            let chance = field(tag, "ItemDropChance")?
+                .map(number)
+                .transpose()?
+                .unwrap_or(1.);
+            if !(0. ..=1.).contains(&chance) {
+                return Err(Error::Data("probabilidade de drop inválida".into()));
+            }
+        } else {
+            if ["Item", "ItemRotation", "ItemDropChance"]
+                .iter()
+                .any(|name| field(tag, name).ok().flatten().is_some())
+            {
+                return Err(Error::Data("campos de moldura em outro recipiente".into()));
+            }
+            c.items = items(tag, kind.slots(), simulation, identities)?;
+        }
+        crate::historical::tile_fields(
+            tag,
+            p,
+            b.id,
+            simulation,
+            &["CustomName", "ItemDropChance"],
+        )?;
         if kind == ContainerKind::Furnace {
             c.burn = checked(value(tag, "BurnTime", 0)?, "BurnTime")?;
             c.burn_total = checked(value(tag, "MaxTime", i64::from(c.burn))?, "MaxTime")?;
@@ -202,7 +254,9 @@ pub(crate) fn kind(id: &Tag<'_>) -> Result<u8> {
         "Husk" => 47,
         "WitherSkeleton" => 48,
         "PrimedTnt" | "PrimedTNT" => 65,
-        "FallingSand" => 69,
+        "FallingSand" | "FallingBlock" => 66,
+        "XPOrb" => 69,
+        "ThrownPotion" => 86,
         "Arrow" => 80,
         "Snowball" => 81,
         "Egg" => 82,
@@ -242,7 +296,8 @@ pub(crate) fn entities(
         if snapshot.entities.len() >= MAX_ENTITIES {
             return Err(Error::Data("cota global de entidades".into()));
         }
-        known(
+        let nbt_key = format!("entity/{}", crate::historical::entity_id(snapshot)?);
+        crate::historical::retain_unknown(
             tag,
             &[
                 "id",
@@ -258,8 +313,6 @@ pub(crate) fn entities(
                 "Age",
                 "PickupDelay",
                 "Item",
-                "Owner",
-                "Thrower",
                 "ActiveEffects",
                 "Color",
                 "Sheared",
@@ -284,7 +337,12 @@ pub(crate) fn entities(
                 "ArmorItem",
                 "ChestedHorse",
                 "Armor",
+                "Experience",
+                "PotionId",
+                "Potion",
             ],
+            snapshot,
+            nbt_key,
         )?;
         let kind = kind(required(tag, "id")?)?;
         for (name, permitted) in [
@@ -307,9 +365,12 @@ pub(crate) fn entities(
             ("carried", kind == 38),
             ("carriedData", kind == 38),
             ("Fuse", kind == 65),
-            ("TileID", kind == 69),
-            ("Tile", kind == 69),
-            ("Data", kind == 69),
+            ("TileID", kind == 66),
+            ("Tile", kind == 66),
+            ("Data", kind == 66),
+            ("Experience", kind == 69),
+            ("PotionId", kind == 86),
+            ("Potion", kind == 80),
             ("Owner", matches!(kind, 0 | 14 | 22..=25)),
             ("OwnerUUID", matches!(kind, 14 | 22..=25)),
             ("Thrower", kind == 0),
@@ -361,6 +422,7 @@ pub(crate) fn entities(
             )?,
             age: 0,
             item: StoredItem::default(),
+            experience: None,
             owner: 0,
             owner_key: None,
             delay: checked(value(tag, "PickupDelay", 0)?, "PickupDelay")?,
@@ -399,23 +461,58 @@ pub(crate) fn entities(
         }
         if kind == 0 {
             e.item = item(required(tag, "Item")?, snapshot, identities)?;
-            if identity(tag, identities)?.is_some() || field(tag, "Thrower")?.is_some() {
-                return Err(Error::Unsupported(
-                    "exclusividade Owner/Thrower de item dropado".into(),
-                ));
+            // The supplied PMMP Player pickup path does not enforce Owner/Thrower.
+            // Preserve names for ported plugins without inventing player authentication.
+            for name in ["Owner", "Thrower"] {
+                if let Some(v) = field(tag, name)? {
+                    let value = text(v)?;
+                    if value.len() > 128 || value.chars().any(char::is_control) {
+                        return Err(Error::Data("invalid item provenance name".into()));
+                    }
+                }
             }
         }
         if kind == 65 {
             e.delay = checked(value(tag, "Fuse", 80)?, "Fuse")?;
             e.age = 0;
         }
-        if kind == 69 {
+        if kind == 66 {
             e.item = StoredItem {
                 id: checked(value(tag, "TileID", value(tag, "Tile", 12)?)?, "TileID")?,
                 count: 1,
                 data: checked(value(tag, "Data", 0)?, "Data")?,
                 ..Default::default()
             };
+        }
+        if kind == 69 {
+            let xp = checked(value(tag, "Experience", 0)?, "XPOrb.Experience")?;
+            e.experience = Some(xp);
+        }
+        if kind == 86 {
+            e.item = StoredItem {
+                id: 438,
+                count: 1,
+                data: checked(value(tag, "PotionId", 0)?, "PotionId")?,
+                ..Default::default()
+            };
+        }
+        if kind == 80 {
+            e.item = StoredItem {
+                id: 262,
+                count: 1,
+                ..Default::default()
+            };
+            e.health = (motion.iter().map(|v| v * v).sum::<f32>().sqrt() * 2.)
+                .ceil()
+                .clamp(1., 255.) as u8;
+            if historical_bool(tag, "OnGround", false)? {
+                e.flags |= 2;
+            }
+        }
+        if kind == 80 && value(tag, "Potion", 0)? != 0 {
+            return Err(Error::Unsupported(
+                "tipped historical arrows require an explicit effect contract".into(),
+            ));
         }
         if let Some(v) = e.vehicle.as_mut() {
             v.yaw = rotation[0].rem_euclid(360.);

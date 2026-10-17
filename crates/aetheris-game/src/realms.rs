@@ -171,12 +171,14 @@ impl Game {
         if name == self.active_realm {
             return true;
         }
+        self.commit_legacy_plugins();
         let Some(mut next) = self.realms.remove(name) else {
             return false;
         };
         next.swap(self);
         self.realms
             .insert(std::mem::replace(&mut self.active_realm, name.into()), next);
+        self.prepare_legacy_plugins();
         true
     }
     pub(super) fn activate_player(&mut self, id: ConnectionId) {

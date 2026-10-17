@@ -117,7 +117,7 @@ impl ChunkStore {
                 .ok_or("chunk ausente durante verificação")?;
             chunks += 1;
         }
-        self.load_simulation().map_err(|e| e.to_string())?;
+        let simulation = self.load_simulation().map_err(|e| e.to_string())?;
         for entry in std::fs::read_dir(&self.root).map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
             let name = entry.file_name().to_string_lossy().into_owned();
@@ -134,19 +134,35 @@ impl ChunkStore {
                     z: parts[2].parse().map_err(|_| "z inválido")?,
                 };
                 let raw = bytes(&entry.path(), 1048576)?;
-                super::containers::decode(pos, &raw).map_err(|e| e.to_string())?;
+                let containers = super::containers::decode(pos, &raw).map_err(|e| e.to_string())?;
+                if containers
+                    .iter()
+                    .flat_map(|c| &c.items)
+                    .any(|i| !simulation.documents.contains(i.properties))
+                {
+                    return Err(format!("referência a documento ausente: {name}"));
+                }
             }
         }
         let players = player_files(&self.root)?;
         for (name, _) in &players {
-            self.load_inventory(
-                super::inventory::key_from_filename(
-                    name.strip_prefix("players/").expect("prefixo validado"),
+            let inventory = self
+                .load_inventory(
+                    super::inventory::key_from_filename(
+                        name.strip_prefix("players/").expect("prefixo validado"),
+                    )
+                    .expect("nome validado"),
                 )
-                .expect("nome validado"),
-            )
-            .map_err(|e| e.to_string())?
-            .ok_or("inventário ausente durante verificação")?;
+                .map_err(|e| e.to_string())?
+                .ok_or("inventário ausente durante verificação")?;
+            if inventory
+                .slots
+                .iter()
+                .chain(&inventory.armor)
+                .any(|i| !simulation.documents.contains(i.properties))
+            {
+                return Err(format!("referência a documento ausente: {name}"));
+            }
         }
         Ok(format!(
             "Integridade validada: metadados, {chunks} chunks do overlay e {} inventários",

@@ -1,6 +1,27 @@
 //! Resident Slapper NPCs and spawners; data is owned by the normal world journal.
 use super::*;
 use aetheris_storage::LegacyNpc;
+pub(super) fn indexed_nbt(
+    state: &aetheris_storage::SimulationSnapshot,
+) -> aetheris_plugin_wasm::LegacyData {
+    let mut records: BTreeMap<String, Arc<[u8]>> = state
+        .legacy
+        .nbt_records
+        .iter()
+        .map(|r| (r.key.clone(), Arc::from(r.bytes.as_slice())))
+        .collect();
+    for doc in &state.documents.item_nbt {
+        let key = format!(
+            "item/{}",
+            doc.key
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+        );
+        records.insert(key, Arc::from(doc.bytes.as_slice()));
+    }
+    Arc::new(records)
+}
 fn uuid(entity: u64) -> [u8; 16] {
     let mut out = *b"AETHNPC000000000";
     out[8..].copy_from_slice(&entity.to_be_bytes());
@@ -35,6 +56,154 @@ impl Game {
             .iter()
             .find(|f| f.path == path)
             .map(|f| f.bytes.as_slice())
+    }
+    /// Replace or create a historical plugin file within the normal world transaction.
+    pub fn set_legacy_plugin_data(&mut self, path: &str, bytes: Vec<u8>) -> Result<(), String> {
+        self.commit_legacy_plugins();
+        let mut candidate = self.dynamics.legacy.clone();
+        if let Some(file) = candidate.plugins.iter_mut().find(|f| f.path == path) {
+            file.bytes = bytes;
+        } else {
+            candidate.plugins.push(aetheris_storage::LegacyPluginFile {
+                path: path.to_owned(),
+                bytes,
+            });
+        }
+        if !candidate.valid() {
+            return Err("historical plugin data quota/path".into());
+        }
+        self.dynamics.plugin_data = Arc::new(
+            candidate
+                .plugins
+                .iter()
+                .map(|f| (f.path.clone(), Arc::from(f.bytes.as_slice())))
+                .collect(),
+        );
+        self.dynamics.legacy = candidate;
+        self.dynamics.dirty = true;
+        Ok(())
+    }
+    pub(super) fn prepare_legacy_plugins(&mut self) {
+        if let Some(plugins) = &mut self.plugins {
+            plugins.set_legacy_data(self.dynamics.plugin_data.clone());
+            plugins.set_historical_nbt(self.dynamics.historical_nbt.clone());
+        }
+    }
+    pub(super) fn commit_legacy_plugins(&mut self) {
+        let writes = self
+            .plugins
+            .as_mut()
+            .map(|p| p.drain_legacy_data())
+            .unwrap_or_default();
+        if !writes.is_empty() {
+            let mut candidate = self.dynamics.legacy.clone();
+            for write in writes {
+                if let Some(file) = candidate.plugins.iter_mut().find(|f| f.path == write.path) {
+                    file.bytes = write.bytes;
+                } else {
+                    candidate.plugins.push(aetheris_storage::LegacyPluginFile {
+                        path: write.path,
+                        bytes: write.bytes,
+                    });
+                }
+            }
+            if candidate.valid() {
+                self.dynamics.plugin_data = Arc::new(
+                    candidate
+                        .plugins
+                        .iter()
+                        .map(|f| (f.path.clone(), Arc::from(f.bytes.as_slice())))
+                        .collect(),
+                );
+                self.dynamics.legacy = candidate;
+                self.dynamics.dirty = true;
+            } else {
+                tracing::error!("historical plugin write transaction invalid");
+                self.metrics.plugin_errors.inc();
+            }
+        }
+        self.prepare_legacy_plugins();
+    }
+    /// Read canonical additional NBT by entity/tile/player/map/book/world key or item/<128-bit hex hash>.
+    pub fn historical_nbt(&self, key: &str) -> Option<&[u8]> {
+        self.dynamics.historical_nbt.get(key).map(|b| b.as_ref())
+    }
+    /// Historical additional tile fields in the active world, independent of the source archive.
+    pub fn legacy_tile_nbt(&self, position: [i32; 3]) -> Option<&[u8]> {
+        self.dynamics
+            .legacy
+            .tiles
+            .iter()
+            .find(|t| {
+                t.position == position
+                    && self
+                        .world
+                        .resident_block(position)
+                        .is_some_and(|b| b.id == t.block)
+            })
+            .map(|t| t.nbt.as_slice())
+    }
+    pub(super) fn legacy_tile_number(&self, position: [i32; 3], name: &str) -> Option<f64> {
+        aetheris_items::opaque_nbt::fields(self.legacy_tile_nbt(position)?)
+            .find(|f| f.name == name)?
+            .number()
+    }
+    pub(super) fn legacy_frame_drop(&self, position: [i32; 3]) -> bool {
+        let chance = self
+            .legacy_tile_number(position, "ItemDropChance")
+            .unwrap_or(1.);
+        chance >= 1. || (chance > 0. && (random::next() as f64 / u64::MAX as f64) < chance)
+    }
+    pub(super) fn legacy_plant(&self, position: [i32; 3]) -> Option<ItemStack> {
+        let id = self.legacy_tile_number(position, "item")? as u16;
+        if id == 0 {
+            return None;
+        }
+        let data = self
+            .legacy_tile_number(position, "mData")
+            .or_else(|| self.legacy_tile_number(position, "data"))
+            .unwrap_or(0.) as u16;
+        Some(ItemStack {
+            id,
+            count: 1,
+            data,
+            ..Default::default()
+        })
+    }
+    pub(super) fn step_legacy_falling(&mut self, e: &mut aetheris_storage::StoredEntity) -> bool {
+        if e.age >= 6000 || e.position[1] < 0. {
+            return false;
+        }
+        if !self.integrate_entity(e, 0.98, 0.98) {
+            return true;
+        }
+        let position = e.position.map(|v| v.floor() as i32);
+        let Some(before) = self.world.resident_block(position) else {
+            return true;
+        };
+        if before.id == 0 {
+            let changes = vec![aetheris_plugin_api::block_updates::BlockChange {
+                position,
+                before: [0, 0],
+                after: [e.item.id as u8, e.item.data as u8],
+            }];
+            return !self.farm_commit(
+                None,
+                aetheris_plugin_api::block_updates::BlockUpdateCause::Support,
+                changes,
+                None,
+                Vec::new(),
+            );
+        }
+        self.spawn_item(
+            inventory::item(e.item),
+            Position {
+                x: e.position[0],
+                y: e.position[1],
+                z: e.position[2],
+            },
+        )
+        .is_none()
     }
     pub(crate) fn legacy_invulnerable(&self, id: u64) -> bool {
         self.dynamics
@@ -554,6 +723,191 @@ mod tests {
         g.tick_legacy();
         assert_eq!(g.dynamics.entities[&e].health, health);
         assert!(g.dynamics.snapshot().legacy.entities[0].invulnerable);
+        g.shutdown().unwrap();
+    }
+}
+
+#[cfg(test)]
+mod completion_tests {
+    use super::*;
+    use crate::tests::{joined, setup};
+    use aetheris_storage::{BlockContainer, ChunkStore, ContainerKind, LegacyTile};
+    #[test]
+    fn php_plugin_files_read_write_and_disable_changes_survive_the_world_journal() {
+        let (dir, mut g, _network) = setup();
+        g.set_legacy_plugin_data("Compat/state.bin", b"old".to_vec())
+            .unwrap();
+        assert!(g.set_legacy_plugin_data("../escape", vec![]).is_err());
+        let mut manifest: aetheris_plugin_api::Manifest =
+            toml::from_str(include_str!("../../../plugins/hello-world/plugin.toml")).unwrap();
+        manifest.name = "Compat".into();
+        manifest.permissions.legacy_data = true;
+        let wasm=br#"(module
+        (import "aetheris" "register_command" (func $register (param i32 i32) (result i32)))
+        (import "aetheris" "legacy_data_write" (func $write (param i32 i32 i32 i32) (result i32)))
+        (import "aetheris" "legacy_data_read" (func $read (param i32 i32 i32 i32 i32) (result i32)))
+        (memory (export "memory") 1)
+        (data (i32.const 0) "historic") (data (i32.const 32) "state.bin")
+        (data (i32.const 64) "new") (data (i32.const 96) "closed.bin") (data (i32.const 128) "done")
+        (func (export "on_load"))
+        (func (export "on_enable") i32.const 0 i32.const 8 call $register drop
+            i32.const 32 i32.const 9 i32.const 0 i32.const 256 i32.const 3 call $read i32.const 3 i32.ne if unreachable end
+            i32.const 256 i32.load8_u i32.const 111 i32.ne if unreachable end)
+        (func (export "on_command") (param i32) i32.const 32 i32.const 9 i32.const 64 i32.const 3 call $write i32.const 0 i32.ne if unreachable end)
+        (func (export "on_disable") i32.const 96 i32.const 10 i32.const 128 i32.const 4 call $write i32.const 0 i32.ne if unreachable end)
+        (func (export "on_unload")) (func (export "on_error")))"#;
+        let mut manager = PluginManager::new().unwrap();
+        manager.set_legacy_data(g.dynamics.plugin_data.clone());
+        manager.install(manifest, wasm).unwrap();
+        g.install_plugins(manager).unwrap();
+        g.execute_command(
+            None,
+            aetheris_plugin_api::commands::Invocation::parse("historic").unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            g.legacy_plugin_data("Compat/state.bin"),
+            Some(b"new".as_slice())
+        );
+        g.shutdown().unwrap();
+        let store = ChunkStore::open_existing(&dir.path().join("world")).unwrap();
+        let state = store.load_simulation().unwrap();
+        assert_eq!(
+            state
+                .legacy
+                .plugins
+                .iter()
+                .find(|f| f.path == "Compat/state.bin")
+                .unwrap()
+                .bytes,
+            b"new"
+        );
+        assert_eq!(
+            state
+                .legacy
+                .plugins
+                .iter()
+                .find(|f| f.path == "Compat/closed.bin")
+                .unwrap()
+                .bytes,
+            b"done"
+        );
+        store.check_integrity().unwrap();
+    }
+    #[test]
+    fn falling_sand_lands_as_a_block_and_xp_orbs_credit_their_own_value() {
+        let (_dir, mut g, _n) = setup();
+        let eid = g
+            .new_entity(
+                66,
+                [6.5, 7., 6.5],
+                [0.; 3],
+                ItemStack {
+                    id: 12,
+                    count: 1,
+                    data: 1,
+                    ..Default::default()
+                },
+                0,
+            )
+            .unwrap();
+        for _ in 0..100 {
+            g.tick_entities();
+            if !g.dynamics.entities.contains_key(&eid) {
+                break;
+            }
+        }
+        assert!(!g.dynamics.entities.contains_key(&eid));
+        assert_eq!(g.world.block(6, 4, 6).unwrap(), Block { id: 12, data: 1 });
+        let id = ConnectionId(1901);
+        joined(&mut g, id);
+        let p = g.players[&id].position;
+        let orb = g
+            .new_entity(69, [p.x, p.y, p.z], [0.; 3], ItemStack::default(), 0)
+            .unwrap();
+        g.dynamics.entities.get_mut(&orb).unwrap().experience = Some(5000);
+        g.tick_entities();
+        assert_eq!(g.players[&id].experience, 5000);
+        assert!(!g.dynamics.entities.contains_key(&orb));
+        g.shutdown().unwrap();
+    }
+    #[test]
+    fn historical_frame_drop_chance_and_passive_tile_packets_use_active_fields() {
+        let (_dir, mut g, _n) = setup();
+        let id = ConnectionId(1902);
+        joined(&mut g, id);
+        let pos = [2, 4, 2];
+        g.world
+            .set_block(2, 4, 2, Block { id: 199, data: 0 })
+            .unwrap();
+        let mut frame = BlockContainer::empty(pos, ContainerKind::ItemFrame);
+        frame.items[0] = aetheris_storage::StoredItem {
+            id: 264,
+            count: 1,
+            ..Default::default()
+        };
+        frame.burn = 7;
+        g.containers
+            .entry(ChunkPos { x: 0, z: 0 })
+            .or_default()
+            .push(frame);
+        let mut nbt = vec![10, 0, 0, 5, 14, 0];
+        nbt.extend(b"ItemDropChance");
+        nbt.extend(0f32.to_le_bytes());
+        nbt.push(0);
+        g.dynamics.legacy.tiles.push(LegacyTile {
+            position: pos,
+            block: 199,
+            kind: "ItemFrame".into(),
+            nbt,
+        });
+        let packet = g.tile_packet(pos).unwrap();
+        assert!(packet.windows(14).any(|b| b == b"ItemDropChance"));
+        assert!(g.container_break_items(pos).is_empty());
+        g.drop_frame_item(
+            id,
+            pos,
+            ItemStack {
+                id: 264,
+                count: 1,
+                ..Default::default()
+            },
+        );
+        assert_eq!(g.container_at(pos).unwrap().items[0].id, 0);
+        assert!(
+            !g.dynamics
+                .entities
+                .values()
+                .any(|e| e.kind == 0 && e.item.id == 264)
+        );
+        let pot = [3, 4, 2];
+        g.world
+            .set_block(3, 4, 2, Block { id: 140, data: 0 })
+            .unwrap();
+        let mut nbt = vec![10, 0, 0, 2, 4, 0];
+        nbt.extend(b"item");
+        nbt.extend(38i16.to_le_bytes());
+        nbt.extend([3, 5, 0]);
+        nbt.extend(b"mData");
+        nbt.extend(4i32.to_le_bytes());
+        nbt.push(0);
+        g.dynamics.legacy.tiles.push(LegacyTile {
+            position: pot,
+            block: 140,
+            kind: "FlowerPot".into(),
+            nbt,
+        });
+        assert_eq!(g.legacy_plant(pot).unwrap().data, 4);
+        assert!(
+            g.tile_packet(pot)
+                .unwrap()
+                .windows(9)
+                .any(|b| b == b"FlowerPot")
+        );
+        g.world.set_block(3, 4, 2, Block::default()).unwrap();
+        g.publish_block(3, 4, 2, Block::default(), Some(Block { id: 140, data: 0 }));
+        assert!(g.legacy_tile_nbt(pot).is_none());
+        assert!(g.dynamics.snapshot().valid());
         g.shutdown().unwrap();
     }
 }

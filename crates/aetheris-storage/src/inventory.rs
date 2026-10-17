@@ -175,12 +175,15 @@ impl ChunkStore {
         if bytes.len() < SIZE || key[0] > 1 {
             return Err(StorageError::Inventory);
         }
-        let opaque = &bytes[..8] == b"AEIN0007";
+        let document = &bytes[..8] == b"AEIN0008";
+        let opaque = document || &bytes[..8] == b"AEIN0007";
         let properties = opaque || &bytes[..8] == b"AEIN0006";
         let worked = properties || &bytes[..8] == b"AEIN0005";
         let named = worked || &bytes[..8] == b"AEIN0004";
         let extended = named || &bytes[..8] == b"AEIN0003";
-        let stride = if opaque {
+        let stride = if document {
+            66 + aetheris_items::DOCUMENT_PROPERTY_BYTES
+        } else if opaque {
             66 + aetheris_items::EXTENDED_PROPERTY_BYTES
         } else if properties {
             66 + aetheris_items::PROPERTY_BYTES
@@ -310,7 +313,14 @@ impl ChunkStore {
             .iter()
             .chain(&snapshot.armor)
             .any(|i| i.properties.opaque_len > 0);
-        bytes.extend(if opaque {
+        let document = snapshot
+            .slots
+            .iter()
+            .chain(&snapshot.armor)
+            .any(|i| i.properties.external_nbt != [0; 16]);
+        bytes.extend(if document {
+            b"AEIN0008"
+        } else if opaque {
             b"AEIN0007"
         } else if properties {
             b"AEIN0006"
@@ -340,7 +350,9 @@ impl ChunkStore {
                 bytes.extend(item.repair_cost.to_be_bytes());
             }
             if properties {
-                if opaque {
+                if document {
+                    bytes.extend(item.properties.to_document_bytes());
+                } else if opaque {
                     bytes.extend(item.properties.to_extended_bytes());
                 } else {
                     bytes.extend(item.properties.to_bytes());
@@ -446,7 +458,9 @@ mod property_serde {
     use aetheris_items::{ItemProperties, PROPERTY_BYTES};
     use serde::{Deserialize, Deserializer, Serializer};
     pub fn serialize<S: Serializer>(value: &ItemProperties, s: S) -> Result<S::Ok, S::Error> {
-        let bytes = if value.opaque_len > 0 {
+        let bytes = if value.external_nbt != [0; 16] {
+            value.to_document_bytes().to_vec()
+        } else if value.opaque_len > 0 {
             value.to_extended_bytes().to_vec()
         } else {
             value.to_bytes().to_vec()
@@ -463,6 +477,7 @@ mod property_serde {
         if ![
             PROPERTY_BYTES * 2,
             aetheris_items::EXTENDED_PROPERTY_BYTES * 2,
+            aetheris_items::DOCUMENT_PROPERTY_BYTES * 2,
         ]
         .contains(&text.len())
             || !text

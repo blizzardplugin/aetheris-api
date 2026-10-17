@@ -5,3 +5,9 @@ edition = "2024"
 rust-version = "1.96"
 license = "LicenseRef-Aetheris-Proprietary"
 [workspace]
+
+[features]
+default = []
+nbt-hash = ["dep:sha2"]
+[dependencies]
+sha2 = { version = "0.10", default-features = false, optional = true }

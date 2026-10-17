@@ -188,3 +188,19 @@ O marcador **254** substitui 255 quando algum item contém NBT adicional; o head
 O item ocupa 877 bytes; uma diferença kind 6 ocupa 1756 e kind 7 ocupa 1767. Até 16 diferenças cabem no teto atual de **32768 bytes** de `event_read` / `Event::read`. Os formatos anteriores, inclusive o marcador 255, continuam legíveis e byte a byte iguais sem NBT adicional. O SDK valida 254, comprimento, estrutura e cauda antes de iterar; guests anteriores devem ser recompilados. Exemplos oficiais usam buffers de 32768 bytes. Os limites de manifesto, texto/comando e memória do módulo não mudam.
 
 O exemplo `sdk-example` usa agora execution_fuel=1000000, como o observador oficial, para processar o buffer de 32768 bytes e os registros ampliados. Essa é a cota explícita do manifesto do exemplo; cada plugin mantém sua própria cota e orçamento agregado. O cenário de migração integral inclui transferências reais com NBT adicional passando pelo guest compilado.
+
+## NBT externo e dados históricos
+
+O marcador **253** seleciona propriedades de **827 bytes**: 811 anteriores mais uma chave de conteúdo de 16 bytes. Chave zero significa ausência de NBT externo; chave não zero exige comprimento inline zero. O item ocupa 893 bytes; 16 diferenças continuam abaixo de 32768 bytes. Os layouts 254/811 e 255/297 continuam legíveis. `sdk::legacy::HistoricalNbt::item(hash, offset, buffer)` lê o composto adicional completo no mundo ativo, em faixas de até 4096 bytes; exige `historical_nbt = true`. `size(key)` / `read(key, ...)` também acessam extensões históricas de entidade/tile/perfil/mapa. Não são getters de atributos vivos, nem execução da semântica de campos desconhecidos.
+
+| Import `aetheris` | Assinatura i32 | Resultado |
+| --- | --- | --- |
+| `historical_nbt_size` | key_ptr, key_len | tamanho ou -1 |
+| `historical_nbt_read` | key_ptr, key_len, offset, dest_ptr, capacity | bytes copiados ou -1 |
+| `legacy_data_size` | path_ptr, path_len | tamanho ou -1 |
+| `legacy_data_read` | path_ptr, path_len, offset, dest_ptr, capacity | bytes copiados ou -1 |
+| `legacy_data_write` | path_ptr, path_len, data_ptr, data_len | 0 para proposta aceita; -1 em erro |
+
+`legacy_data = true` permite ler/substituir arquivos apenas sob o nome do próprio manifesto. Caminhos são relativos, sem segmentos vazios, `.`/`..`, controles, barra invertida ou drive. Não há I/O de filesystem no callback. Limites: 1024 arquivos, 1 MiB por arquivo, 4 MiB por mundo; até 16 tentativas de escrita/1 MiB por callback, incluindo tentativas rejeitadas, e 1024 chamadas/4 MiB solicitados de leitura para as APIs históricas. As cotas são conferidas antes da cópia da memória guest e renovadas a cada callback/hook. O caminho completo `<manifesto>/<relativo>` tem até 256 bytes. Leitura após escrita no mesmo callback vê a proposta. Callback/hook com trap descarta suas escritas, inclusive quando on_unload posterior termina com sucesso. Escritas bem sucedidas são aplicadas pelo proprietário na transação do mundo. Confirmação da import não é ACK de fsync. SDK: `legacy::LegacyData::{size, read, write}`.
+
+Dados de callbacks de evento/comando pertencem ao mundo ativo; ticks globais e desligamento pertencem ao primário. A troca de mundo confirma propostas anteriores antes de trocar o contexto. Leituras sem capacidade não têm o import vinculado. `historical_nbt` é separado de `legacy_data` para não conceder acesso a metadados históricos de terceiros a um plugin autorizado apenas a seus arquivos.

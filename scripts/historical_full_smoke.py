@@ -39,11 +39,27 @@ def records(le):
     return npc, spawner+b'\0'
 
 
+def extra_tiles(le):
+    order = '<' if le else '>'
+    out = []
+    for x, block, name, fields in [
+        (6, 199, 'ItemFrame', tag(10, 'Item', tag(2, 'id', struct.pack(order+'h',264),le)+tag(2,'Damage',bytes(2),le)+tag(1,'Count',b'\x01',le)+b'\0',le)+tag(1,'ItemRotation',b'\x07',le)+tag(5,'ItemDropChance',struct.pack(order+'f',0.),le)),
+        (7, 140, 'FlowerPot', tag(2,'item',struct.pack(order+'h',38),le)+integer('mData',4,le)),
+        (8, 144, 'Skull', tag(1,'SkullType',b'\x03',le)+tag(1,'Rot',b'\x0c',le)),
+        (9, 118, 'Cauldron',tag(2,'PotionId',struct.pack(order+'h',5),le)+tag(1,'SplashPotion',b'\x01',le)+integer('CustomColor',0x123456,le)),
+        (10,151,'DLDetector',b''),
+        (11,116,'EnchantTable',text('CustomName','Mesa histórica',le)),
+    ]:
+        out.append((x,block,text('id',name,le)+integer('x',x,le)+integer('y',4,le)+integer('z',2,le)+fields+b'\0'))
+    return out
+
+
 def fixture(source, name, players, plugins):
     prepare(source, name)
     le = name == 'leveldb'
     entity, chest, sign, tick = history(le)
     npc, spawner = records(le)
+    tiles = extra_tiles(le)
     if not le:
         path = source/'region/r.0.0.mca'
         data = bytearray(path.read_bytes())
@@ -53,11 +69,14 @@ def fixture(source, name, players, plugins):
         raw = bytearray(zlib.decompress(data[at+5:at+4+size]))
         blocks = raw.index(b'\x07\0\x06Blocks')+13
         raw[blocks+(4 << 8)+(3 << 4)+3] = 52
+        raw[blocks+(4 << 8)+(1 << 4)+6] = 1
+        for x, block, _ in tiles:
+            raw[blocks+(4 << 8)+(2 << 4)+x] = block
         old = tag(9, 'Entities', b'\x0a'+struct.pack('>i', 1)+entity)
         new = tag(9, 'Entities', b'\x0a'+struct.pack('>i', 2)+entity+npc)
         raw = raw.replace(old, new)
         old = tag(9, 'TileEntities', b'\x0a'+struct.pack('>i', 2)+chest+sign)
-        new = tag(9, 'TileEntities', b'\x0a'+struct.pack('>i', 3)+chest+sign+spawner)
+        new = tag(9, 'TileEntities', b'\x0a'+struct.pack('>i', 3+len(tiles))+chest+sign+spawner+b''.join(tile for _,_,tile in tiles))
         assert old in raw
         compressed = zlib.compress(raw.replace(old, new))
         packet = struct.pack('>I', len(compressed)+1)+b'\x02'+compressed
@@ -75,12 +94,15 @@ def fixture(source, name, players, plugins):
         terrain[82176:] = struct.pack('>I', 0x01020304)*256
         for x, y, z, ident in [(2, 4, 2, 54), (3, 4, 2, 63), (8, 4, 8, 8), (3, 4, 3, 52)]:
             terrain[(x << 11)+(z << 7)+y] = ident
-        values = [(b'0', terrain), (b'1', compound(chest[:-1])+compound(sign[:-1])+compound(spawner[:-1])),
+        terrain[(6 << 11)+(1 << 7)+4] = 1
+        for x,block,_ in tiles:
+            terrain[(x << 11)+(2 << 7)+4] = block
+        values = [(b'0', terrain), (b'1', compound(chest[:-1])+compound(sign[:-1])+compound(spawner[:-1])+b''.join(compound(tile[:-1]) for _,_,tile in tiles)),
                   (b'2', compound(entity[:-1])+compound(npc[:-1])), (b'3', compound(tick[:-1]))]
         body = b''.join(b'\x01'+length(bytes(8)+key)+length(value) for key, value in values)
         (source/'db/000002.log').write_bytes(log_records([struct.pack('<QI', 100, len(values))+body]))
     # Real PHP profiles are zlib-compressed big-endian NBT; inventory mirror duplicates no items.
-    extra = integer('RepairCost', 7)+text('PluginOwner', 'Brasil')
+    extra = integer('RepairCost', 7)+text('PluginOwner', 'Brasil')+text('PluginPayload', 'abcdef'*4000)
     extra += tag(10, 'display', text('Name', 'Espada histórica')+integer('PluginColor', 9)+b'\0')
     def item(slot, ident, nbt=b'', mirror=False):
         out = tag(1, 'Slot', bytes([slot]))+tag(2, 'id', struct.pack('>h', ident))
@@ -110,7 +132,7 @@ def fixture(source, name, players, plugins):
 
 def state(dest):
     raw = (dest/'world/simulation.aesm').read_bytes()
-    assert raw[:8] == b'AESM0011'
+    assert raw[:8] == b'AESM0012'
     assert zlib.crc32(raw[:-4]) == struct.unpack('>I', raw[-4:])[0]
     return json.loads(raw[12:-4])
 
@@ -134,6 +156,7 @@ def run(binary, cli):
             assert not preview['published'] and not dest.exists()
             report = json.loads(subprocess.run(command, check=True, capture_output=True, text=True, timeout=90).stdout)
             assert (report['players'], report['npcs'], report['spawners'], report['plugin_files']) == (1, 1, 1, 1)
+            assert (report['historical_tiles'],report['item_nbt_documents']) == (6,1)
             assert before == [digests(p) for p in [source, players, plugins]]
             assert (dest/'archive/players/clientebr.dat').read_bytes() == (players/'clientebr.dat').read_bytes()
             initial = state(dest)
@@ -163,16 +186,19 @@ def run(binary, cli):
                     try:
                         process = start(binary, config, path, log)
                         wait_ready(process, admin)
-                        client = Client(udp)
+                        # Batch ACKs so 24 KiB item transfers do not flood the default 100 pps limit.
+                        client = Client(udp, ack_interval=0.02)
                         client.handshake()
                         client.application(login(key))
                         client.application(b'\x3d'+struct.pack('>i', 2))
                         client.until(lambda: any(p == b'\x02\0\0\0\x03' for p in client.records))
                         assert len(chunks(client)) == 25
                         client.until(lambda: content(client) is not None and any(p[0] == 0x0a and struct.unpack_from('>Q', p, 19)[0] == npc_id for p in client.records))
+                        client.until(lambda: all(any(p[0]==0x32 and name in p for p in client.records) for name in [b'FlowerPot',b'Skull',b'Cauldron',b'DLDetector',b'EnchantTable',b'ItemFrame']))
                         inv = content(client)
                         assert [i[0] for i in inv[:3]] == [267, 340, 358]
                         assert b'PluginOwner' in inv[0][3] and b'PluginColor' in inv[0][3] and b'Brasil' in inv[0][3]
+                        assert b'abcdef'*4000 in inv[0][3] and len(inv[0][3]) > 24000
                         if first is None:
                             first = inv
                         assert inv == first
@@ -188,6 +214,7 @@ def run(binary, cli):
                         marker = len(client.records)
                         client.application(b'\x21\x01'+struct.pack('>Q', npc_id))
                         client.until(lambda: any(p[:2] == b'\x07\0' and b'players=1' in p for p in client.records[marker:]))
+                        assert b'aetheris_rate_limited_packets_total 0\n' in http(admin, "/metrics")[1]
                     except Exception:
                         log.seek(0)
                         print(log.read())
@@ -206,6 +233,8 @@ def run(binary, cli):
                              'php_inventory_opaque_nbt_transfer_protocol_restart': 'PASS',
                              'slapper_skin_name_click_command_restart': 'PASS',
                              'compiled_wasm_sdk_opaque_transfers': 'PASS',
+                             'large_nbt_24kb_protocol_sdk_transfer_restart': 'PASS',
+                             'frames_and_passive_tiles_protocol_restart': 'PASS',
                              'books_maps_plugins_spawner_native_state': 'PASS',
                              'sources_and_archive_offline': 'PASS'}
     return {'result': 'PASS', 'formats': results, 'fixtures': 'Python independentes, PMMP API 2 / Slapper 1.3.0', 'original_client': 'NOT VERIFIED'}

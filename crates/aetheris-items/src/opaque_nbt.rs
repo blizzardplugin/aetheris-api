@@ -12,6 +12,21 @@ pub struct Field<'a> {
     /// Tag payload.
     pub payload: &'a [u8],
 }
+impl Field<'_> {
+    /// Finite numeric payload, without coercing text or reading outside a validated field.
+    pub fn number(&self) -> Option<f64> {
+        let n = match self.kind {
+            1 => f64::from(*self.payload.first()? as i8),
+            2 => f64::from(i16::from_le_bytes(self.payload.try_into().ok()?)),
+            3 => f64::from(i32::from_le_bytes(self.payload.try_into().ok()?)),
+            4 => i64::from_le_bytes(self.payload.try_into().ok()?) as f64,
+            5 => f64::from(f32::from_le_bytes(self.payload.try_into().ok()?)),
+            6 => f64::from_le_bytes(self.payload.try_into().ok()?),
+            _ => return None,
+        };
+        n.is_finite().then_some(n)
+    }
+}
 struct Reader<'a> {
     input: &'a [u8],
     at: usize,
@@ -33,11 +48,11 @@ impl<'a> Reader<'a> {
     }
     fn count(&mut self) -> Option<usize> {
         let n = i32::from_le_bytes(self.take(4)?.try_into().ok()?);
-        (0..=512).contains(&n).then_some(n as usize)
+        (0..=65535).contains(&n).then_some(n as usize)
     }
     fn payload(&mut self, kind: u8, depth: usize) -> Option<()> {
         self.tags += 1;
-        if depth > 16 || self.tags > 256 {
+        if depth > 16 || self.tags > 8192 {
             return None;
         }
         match kind {

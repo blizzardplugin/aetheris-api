@@ -44,6 +44,23 @@ pub extern "C" fn on_event(kind: i32, handle: i64) -> i32 {
         let Ok(transaction) = InventoryTransaction::parse(bytes) else {
             return 1;
         };
+        for change in transaction.changes() {
+            for item in [change.before, change.after] {
+                if item.properties.external_nbt != [0; 16] {
+                    let mut header = [0; 3];
+                    if aetheris_sdk::legacy::HistoricalNbt::item(
+                        item.properties.external_nbt,
+                        0,
+                        &mut header,
+                    ) != Ok(3)
+                        || header != [10, 0, 0]
+                    {
+                        return 1;
+                    }
+                    let _ = Logger::info("NBT histórico consultado pela API guest.");
+                }
+            }
+        }
         // Política opcional de exemplo: diamantes/capacete, tábuas por crafting e coleta de água.
         return i32::from(
             transaction.action() == InventoryAction::Bucket

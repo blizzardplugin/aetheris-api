@@ -110,7 +110,7 @@ impl Game {
             y: pos[1] as f32 + 0.2,
             z: pos[2] as f32 + 0.5 - d[2] as f32 * 0.2,
         };
-        if self.spawn_item(item, at).is_none() {
+        if self.legacy_frame_drop(pos) && self.spawn_item(item, at).is_none() {
             return;
         }
         let frame = self.container_at_mut(pos).expect("validado");

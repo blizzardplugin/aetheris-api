@@ -145,10 +145,69 @@ pub struct LegacyPluginFile {
     /// Exact file contents.
     pub bytes: Vec<u8>,
 }
+/// Additional tile fields sent to protocol 84 clients and retained after restart.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LegacyTile {
+    /// Global historical block position.
+    pub position: [i32; 3],
+    /// Block ID, preventing metadata from attaching to a replacement block.
+    pub block: u8,
+    /// Historical tile identifier.
+    pub kind: String,
+    /// LE compound with only additional fields; ID, coordinates and live items stay authoritative.
+    pub nbt: Vec<u8>,
+}
+impl LegacyTile {
+    /// Bounds and unique names; host-owned fields cannot be shadowed.
+    pub fn valid(&self) -> bool {
+        (0..128).contains(&self.position[1])
+            && self.position[0].unsigned_abs() <= 30_000_000
+            && self.position[2].unsigned_abs() <= 30_000_000
+            && matches!(
+                (self.kind.as_str(), self.block),
+                ("FlowerPot", 140)
+                    | ("Skull", 144)
+                    | ("Cauldron", 118)
+                    | ("DLDetector", 151 | 178)
+                    | ("Chest", 54 | 146)
+                    | ("Furnace", 61 | 62)
+                    | ("Hopper", 154)
+                    | ("Dropper", 125)
+                    | ("Dispenser", 23)
+                    | ("BrewingStand", 117)
+                    | ("EnchantTable", 116)
+                    | ("ItemFrame", 199)
+            )
+            && self.nbt.len() <= 65535
+            && aetheris_items::opaque_nbt::valid(&self.nbt)
+            && aetheris_items::opaque_nbt::fields(&self.nbt).all(|f| {
+                !matches!(
+                    f.name,
+                    "id" | "x" | "y" | "z" | "Item" | "ItemRotation" | "pairx" | "pairz"
+                ) && (f.name != "Items" || self.kind == "Cauldron")
+            })
+    }
+}
+/// Canonical fields without a built-in representation, indexed for explicitly ported plugins.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LegacyNbtRecord {
+    /// Stable entity, tile, player or map identifier; never a filesystem path.
+    pub key: String,
+    /// Additional LE compound; live modeled attributes are stored separately.
+    pub bytes: Vec<u8>,
+}
 /// Additional world data sharing the normal redo journal.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LegacyState {
+    /// Unmodeled historical fields available without the immutable source archive.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nbt_records: Vec<LegacyNbtRecord>,
+    /// Historical tile properties without a native container slot representation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tiles: Vec<LegacyTile>,
     /// Historical map IDs, including zero, mapped to positive runtime document IDs.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub map_ids: std::collections::BTreeMap<u64, u64>,
@@ -172,7 +231,9 @@ fn valid_position(p: [f32; 3]) -> bool {
 impl LegacyState {
     /// No extension preserves old snapshot encodings.
     pub fn is_empty(&self) -> bool {
-        self.map_ids.is_empty()
+        self.nbt_records.is_empty()
+            && self.tiles.is_empty()
+            && self.map_ids.is_empty()
             && self.npcs.is_empty()
             && self.spawners.is_empty()
             && self.entities.is_empty()
@@ -182,7 +243,44 @@ impl LegacyState {
     /// Enforces aggregate and per-record limits, including duplicate identities/paths.
     pub fn valid(&self) -> bool {
         use std::collections::BTreeSet;
-        self.map_ids.len() <= crate::MAX_MAPS
+        self.nbt_records.len() <= 8192
+            && self
+                .nbt_records
+                .iter()
+                .map(|r| r.bytes.len())
+                .sum::<usize>()
+                <= 4 * 1024 * 1024
+            && self.nbt_records.iter().all(|r| {
+                !r.key.is_empty()
+                    && r.key.len() <= 256
+                    && r.key
+                        .split('/')
+                        .all(|p| !p.is_empty() && p != "." && p != "..")
+                    && !r
+                        .key
+                        .bytes()
+                        .any(|b| b.is_ascii_control() || b == b'\\' || b == b':')
+                    && r.bytes.len() <= 65535
+                    && aetheris_items::opaque_nbt::valid(&r.bytes)
+            })
+            && self
+                .nbt_records
+                .iter()
+                .map(|r| &r.key)
+                .collect::<BTreeSet<_>>()
+                .len()
+                == self.nbt_records.len()
+            && self.tiles.len() <= 4096
+            && self.tiles.iter().all(LegacyTile::valid)
+            && self.tiles.iter().map(|t| t.nbt.len()).sum::<usize>() <= 4 * 1024 * 1024
+            && self
+                .tiles
+                .iter()
+                .map(|t| t.position)
+                .collect::<BTreeSet<_>>()
+                .len()
+                == self.tiles.len()
+            && self.map_ids.len() <= crate::MAX_MAPS
             && self
                 .map_ids
                 .values()
@@ -230,6 +328,7 @@ impl LegacyState {
                         .split('/')
                         .all(|s| !s.is_empty() && s != "." && s != "..")
                     && !f.path.contains('\\')
+                    && !f.path.bytes().any(|b| b.is_ascii_control() || b == b':')
                     && f.bytes.len() <= 1024 * 1024
             })
             && self

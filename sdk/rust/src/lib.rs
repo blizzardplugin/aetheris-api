@@ -4,6 +4,7 @@
 pub mod agriculture;
 pub mod explosion;
 mod inventory;
+pub mod legacy;
 pub mod weather;
 mod world_inventory;
 pub use inventory::{
@@ -29,6 +30,12 @@ unsafe extern "C" {
     fn player_position(handle: i64, ptr: i32, capacity: i32) -> i32;
     fn player_world(handle: i64) -> i64;
     fn world_block(world: i64, x: i32, y: i32, z: i32) -> i32;
+    fn historical_nbt_size(ptr: i32, len: i32) -> i32;
+    fn historical_nbt_read(ptr: i32, len: i32, offset: i32, destination: i32, capacity: i32)
+    -> i32;
+    fn legacy_data_size(ptr: i32, len: i32) -> i32;
+    fn legacy_data_read(ptr: i32, len: i32, offset: i32, destination: i32, capacity: i32) -> i32;
+    fn legacy_data_write(ptr: i32, len: i32, data: i32, size: i32) -> i32;
 }
 /// Operação rejeitada por capacidade, contexto, tamanho ou host.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -229,5 +236,9 @@ impl World {
 
 mod item_properties;
 pub use item_properties::{
-    EXTENDED_PROPERTY_BYTES, ItemProperties, MAX_OPAQUE_NBT, PROPERTY_BYTES, block_id, block_name,
+    DOCUMENT_PROPERTY_BYTES, EXTENDED_PROPERTY_BYTES, ItemProperties, MAX_ITEM_NBT, MAX_OPAQUE_NBT,
+    PROPERTY_BYTES, block_id, block_name, opaque_nbt,
 };
+
+#[cfg(feature = "nbt-hash")]
+pub use item_properties::nbt_key;

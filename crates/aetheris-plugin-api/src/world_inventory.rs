@@ -19,6 +19,9 @@ pub(crate) fn world_inventory_payload(
         return Err(GameplayEventError);
     }
     let mut seen = std::collections::BTreeSet::new();
+    let document = changes.iter().any(|c| {
+        c.before.properties.external_nbt != [0; 16] || c.after.properties.external_nbt != [0; 16]
+    });
     let opaque = changes
         .iter()
         .any(|c| c.before.properties.opaque_len > 0 || c.after.properties.opaque_len > 0);
@@ -44,7 +47,16 @@ pub(crate) fn world_inventory_payload(
             | if worked { 32 } else { 0 },
     ];
     if properties {
-        out.insert(0, if opaque { 254 } else { 255 });
+        out.insert(
+            0,
+            if document {
+                253
+            } else if opaque {
+                254
+            } else {
+                255
+            },
+        );
     }
     for c in changes {
         if !(1..128).contains(&c.position[1])
@@ -75,7 +87,9 @@ pub(crate) fn world_inventory_payload(
                 out.extend(i.repair_cost.to_le_bytes());
             }
             if properties {
-                if opaque {
+                if document {
+                    out.extend(i.properties.to_document_bytes());
+                } else if opaque {
                     out.extend(i.properties.to_extended_bytes());
                 } else {
                     out.extend(i.properties.to_bytes());

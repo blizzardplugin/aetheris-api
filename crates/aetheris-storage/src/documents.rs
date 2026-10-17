@@ -76,10 +76,31 @@ impl MapDocument {
             && self.pixels.iter().all(|p| *p == 0 || p & 255 == 255)
     }
 }
+/// Conteúdo NBT adicional de um item, compartilhado por hash sem aumentar cada slot.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NbtDocument {
+    /// Primeiros 128 bits de SHA-256 do compound canônico little-endian.
+    pub key: [u8; 16],
+    /// Compound completo, sem propriedades tipadas que possam sobrescrever o host.
+    pub bytes: Vec<u8>,
+}
+impl NbtDocument {
+    /// Verifica comprimento, integridade e estrutura antes da ativação.
+    pub fn valid(&self) -> bool {
+        self.bytes.len() <= aetheris_items::MAX_ITEM_NBT
+            && self.key != [0; 16]
+            && aetheris_items::nbt_key(&self.bytes) == self.key
+            && aetheris_items::opaque_nbt::valid_extensions(&self.bytes)
+    }
+}
 /// Biblioteca consistente, com cotas globais e IDs nunca reutilizados.
 #[derive(Clone, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Documents {
+    /// NBT histórico sem equivalente tipado; persistido na transação das custódias.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub item_nbt: Vec<NbtDocument>,
     /// Livros escritos, inclusive aqueles guardados em baús ou itens no chão.
     pub books: Vec<BookDocument>,
     /// Mapas compartilhados por suas cópias.
@@ -89,7 +110,15 @@ impl Documents {
     /// Valida limites agregados antes de ativar um mundo.
     pub fn valid(&self) -> bool {
         let mut ids = std::collections::BTreeSet::new();
-        self.books.len() <= MAX_BOOKS
+        self.item_nbt.len() <= 8192
+            && self.item_nbt.iter().map(|d| d.bytes.len()).sum::<usize>() <= 8 * 1024 * 1024
+            && {
+                let mut keys = std::collections::BTreeSet::new();
+                self.item_nbt
+                    .iter()
+                    .all(|d| d.valid() && keys.insert(d.key))
+            }
+            && self.books.len() <= MAX_BOOKS
             && self.maps.len() <= MAX_MAPS
             && self.books.iter().all(|b| b.valid() && ids.insert(b.id))
             && self.maps.iter().all(|m| m.valid() && ids.insert(m.id))
@@ -103,18 +132,23 @@ impl Documents {
     }
     /// Biblioteca vazia mantém os formatos anteriores byte a byte.
     pub fn is_empty(&self) -> bool {
-        self.books.is_empty() && self.maps.is_empty()
+        self.books.is_empty() && self.maps.is_empty() && self.item_nbt.is_empty()
     }
 }
 
 impl Documents {
     /// Referências de itens nunca apontam silenciosamente para texto ou mapas ausentes.
     pub fn contains(&self, properties: aetheris_items::ItemProperties) -> bool {
-        (properties.book_id == 0
+        (properties.external_nbt == [0; 16]
             || self
-                .books
+                .item_nbt
                 .iter()
-                .any(|b| b.id == properties.book_id && b.revision == properties.book_revision))
+                .any(|d| d.key == properties.external_nbt))
+            && (properties.book_id == 0
+                || self
+                    .books
+                    .iter()
+                    .any(|b| b.id == properties.book_id && b.revision == properties.book_revision))
             && (properties.map_id == 0 || self.maps.iter().any(|m| m.id == properties.map_id))
     }
 }

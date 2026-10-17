@@ -1265,6 +1265,7 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
             }
             "audit" => return Ok(self.admin.audit.iter().rev().take(10).cloned().collect()),
             _ if matches!(spec.origin, Origin::Wasm) => {
+                self.prepare_legacy_plugins();
                 let plugins = self.plugins.as_mut().ok_or("runtime indisponível")?;
                 for output in plugins.drain_output() {
                     tracing::info!(plugin=%output.plugin,message=%output.message,"plugin_output");
@@ -1285,6 +1286,7 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                     .map(|o| o.message)
                     .collect();
                 let requests = plugins.drain_server_commands();
+                self.commit_legacy_plugins();
                 for (actor, inv) in requests {
                     if self
                         .admin

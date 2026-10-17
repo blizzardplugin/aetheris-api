@@ -194,6 +194,32 @@ impl Game {
                 std::array::from_fn(|n| sign.lines[n].as_str()),
             );
         }
+        let legacy = self
+            .dynamics
+            .legacy
+            .tiles
+            .iter()
+            .find(|t| t.position == position)
+            .filter(|t| {
+                self.world
+                    .resident_block(position)
+                    .is_some_and(|b| b.id == t.block)
+            });
+        if let Some(tile) = legacy {
+            let mut packet = if let Some(c) = self.container_at(position) {
+                if c.kind == ContainerKind::ItemFrame {
+                    game::item_frame(position, inventory::item(c.items[0]), c.burn as u8)
+                } else {
+                    let pair = self.chest_pair(position).map(|p| [p[0], p[2]]);
+                    game::block_entity_named(position, c.kind.tile(), pair)
+                }
+            } else {
+                game::block_entity_named(position, &tile.kind, None)
+            };
+            packet.pop();
+            packet.extend(&tile.nbt[3..]);
+            return Some(packet);
+        }
         let c = self.container_at(position)?;
         if c.kind == ContainerKind::ItemFrame {
             return Some(game::item_frame(
@@ -239,6 +265,17 @@ impl Game {
                 .iter()
                 .filter(|s| ChunkPos::from_block(s.position[0], s.position[2]) == pos)
                 .filter_map(|s| self.tile_packet(s.position)),
+        );
+        packets.extend(
+            self.dynamics
+                .legacy
+                .tiles
+                .iter()
+                .filter(|t| {
+                    ChunkPos::from_block(t.position[0], t.position[2]) == pos
+                        && self.container_at(t.position).is_none()
+                })
+                .filter_map(|t| self.tile_packet(t.position)),
         );
         for packet in packets {
             if !self.send(id, packet) {
@@ -809,6 +846,12 @@ impl Game {
         }
     }
     pub(super) fn remove_container(&mut self, position: [i32; 3]) {
+        let count = self.dynamics.legacy.tiles.len();
+        self.dynamics
+            .legacy
+            .tiles
+            .retain(|t| t.position != position);
+        self.dynamics.dirty |= count != self.dynamics.legacy.tiles.len();
         self.furnace_positions.remove(&position);
         self.furnace_clock.remove(&position);
         let pair = self.chest_pair(position);
@@ -839,6 +882,13 @@ impl Game {
         }
     }
     pub(super) fn container_break_items(&self, position: [i32; 3]) -> Vec<ItemStack> {
+        if self
+            .container_at(position)
+            .is_some_and(|c| c.kind == aetheris_storage::ContainerKind::ItemFrame)
+            && !self.legacy_frame_drop(position)
+        {
+            return Vec::new();
+        }
         self.container_at(position).map_or_else(Vec::new, |c| {
             c.items
                 .iter()

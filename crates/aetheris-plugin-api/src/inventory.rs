@@ -75,15 +75,8 @@ impl ItemSnapshot {
                 && self.enchantments.iter().all(|level| *level <= 5)
         }
     }
-    fn write(
-        self,
-        bytes: &mut Vec<u8>,
-        extended: bool,
-        named: bool,
-        worked: bool,
-        properties: bool,
-        opaque: bool,
-    ) {
+    fn write(self, bytes: &mut Vec<u8>, extensions: [bool; 6]) {
+        let [extended, named, worked, properties, opaque, document] = extensions;
         bytes.extend(self.id.to_le_bytes());
         bytes.push(self.count);
         bytes.extend(self.data.to_le_bytes());
@@ -97,7 +90,9 @@ impl ItemSnapshot {
             bytes.extend(self.repair_cost.to_le_bytes());
         }
         if properties {
-            if opaque {
+            if document {
+                bytes.extend(self.properties.to_document_bytes());
+            } else if opaque {
                 bytes.extend(self.properties.to_extended_bytes());
             } else {
                 bytes.extend(self.properties.to_bytes());
@@ -124,6 +119,9 @@ pub(super) fn payload(
     if changes.is_empty() || changes.len() > MAX_INVENTORY_CHANGES {
         return Err(GameplayEventError);
     }
+    let document = changes.iter().any(|c| {
+        c.before.properties.external_nbt != [0; 16] || c.after.properties.external_nbt != [0; 16]
+    });
     let opaque = changes
         .iter()
         .any(|c| c.before.properties.opaque_len > 0 || c.after.properties.opaque_len > 0);
@@ -152,7 +150,16 @@ pub(super) fn payload(
             | if worked { 32 } else { 0 },
     ]);
     if properties {
-        bytes.insert(1, if opaque { 254 } else { 255 });
+        bytes.insert(
+            1,
+            if document {
+                253
+            } else if opaque {
+                254
+            } else {
+                255
+            },
+        );
     }
     for change in changes {
         let limit = match change.area {
@@ -169,12 +176,14 @@ pub(super) fn payload(
             return Err(GameplayEventError);
         }
         bytes.extend([change.area as u8, change.slot]);
-        change
-            .before
-            .write(&mut bytes, extended, named, worked, properties, opaque);
-        change
-            .after
-            .write(&mut bytes, extended, named, worked, properties, opaque);
+        change.before.write(
+            &mut bytes,
+            [extended, named, worked, properties, opaque, document],
+        );
+        change.after.write(
+            &mut bytes,
+            [extended, named, worked, properties, opaque, document],
+        );
     }
     Ok(bytes)
 }

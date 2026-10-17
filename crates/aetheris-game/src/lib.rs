@@ -578,11 +578,24 @@ impl Game {
         }
         self.admin.registry = registry;
         self.plugins = Some(plugins);
+        self.commit_legacy_plugins();
         Ok(())
     }
     /// Runtime do mesmo proprietário de simulação; código WASM recebe somente snapshots.
     pub fn plugin_manager(&mut self) -> Option<&mut PluginManager> {
         self.plugins.as_mut()
+    }
+    /// Runs global plugin tasks against the primary world's data and journals their successful writes.
+    pub fn tick_plugins(&mut self, tick: u64) -> Vec<(String, aetheris_plugin_wasm::PluginError)> {
+        self.activate_realm("default");
+        self.commit_legacy_plugins();
+        let errors = self
+            .plugins
+            .as_mut()
+            .map(|p| p.tick(tick))
+            .unwrap_or_default();
+        self.commit_legacy_plugins();
+        errors
     }
     /// Processos Lua ativos, para observabilidade sem IPC bloqueante.
     pub fn lua_active_count(&self) -> usize {
@@ -684,6 +697,7 @@ impl Game {
                 }
             }
         }
+        self.prepare_legacy_plugins();
         let snapshot = snapshot.map(|player| EngineSnapshot { player, blocks });
         let report = self
             .plugins
@@ -694,6 +708,7 @@ impl Game {
             self.metrics.plugin_errors.inc();
             tracing::error!(%plugin, %error, "{}", self.locale.get("plugin_error"));
         }
+        self.commit_legacy_plugins();
         report.cancelled
     }
     /// Jogadores com identidade aceita; transporte sozinho não aumenta este valor.
@@ -724,7 +739,32 @@ impl Game {
             tracing::error!(owner=owner.0,%error,"event_error");
         }
     }
+    fn resolve_packet(&self, packet: Arc<[u8]>) -> Option<Arc<[u8]>> {
+        if !matches!(
+            packet.first(),
+            Some(0x0a | 0x0d | 0x1b | 0x1c | 0x2c | 0x2e | 0x32)
+        ) {
+            return Some(packet);
+        }
+        game::resolve_item_documents(&packet, |key| {
+            self.dynamics
+                .documents
+                .item_nbt
+                .iter()
+                .find(|d| d.key == *key)
+                .map(|d| d.bytes.as_slice())
+        })
+        .map(Arc::from)
+        .map_err(|error| tracing::error!(%error, "invalid item NBT document"))
+        .ok()
+    }
     fn queue(&mut self, id: ConnectionId, packet: Arc<[u8]>) -> bool {
+        let Some(packet) = self.resolve_packet(packet) else {
+            return false;
+        };
+        self.queue_resolved(id, packet)
+    }
+    fn queue_resolved(&mut self, id: ConnectionId, packet: Arc<[u8]>) -> bool {
         if self.output.len() >= OUTPUT_MESSAGES || self.output_bytes + packet.len() > OUTPUT_BYTES {
             return false;
         }
@@ -743,13 +783,20 @@ impl Game {
         self.queue(id, Arc::from(packet))
     }
     fn send_many(&mut self, id: ConnectionId, packets: Vec<Vec<u8>>) -> bool {
+        let Some(packets) = packets
+            .into_iter()
+            .map(|p| self.resolve_packet(Arc::from(p)))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return false;
+        };
         let count = packets.len();
-        let size: usize = packets.iter().map(Vec::len).sum();
+        let size: usize = packets.iter().map(|p| p.len()).sum();
         if self.output.len() + count > OUTPUT_MESSAGES || self.output_bytes + size > OUTPUT_BYTES {
             return false;
         }
         for packet in packets {
-            self.send(id, packet);
+            self.queue_resolved(id, packet);
         }
         true
     }
@@ -898,6 +945,13 @@ impl Game {
         {
             return;
         }
+        let tile_count = self.dynamics.legacy.tiles.len();
+        self.dynamics.legacy.tiles.retain(|t| {
+            self.world
+                .resident_block(t.position)
+                .is_none_or(|b| b.id == t.block)
+        });
+        self.dynamics.dirty |= tile_count != self.dynamics.legacy.tiles.len();
         let count = self.dynamics.signs.len();
         self.dynamics.signs.retain(|s| {
             self.world
@@ -1100,6 +1154,15 @@ impl Game {
                     has_fluids,
                     containers,
                 } => {
+                    if containers
+                        .iter()
+                        .flat_map(|c| &c.items)
+                        .any(|i| !self.dynamics.documents.contains(i.properties))
+                    {
+                        return Err(GameError::Service(
+                            "contêiner com referência a documento ausente".into(),
+                        ));
+                    }
                     let pos = chunk.position();
                     self.loading.remove(&pos);
                     if !self.world.contains(pos) {
@@ -1755,6 +1818,13 @@ impl Game {
             packets.push((id, Arc::from(game::entity_flags(other.0, flags))));
             packets.push((id, Arc::from(game::armor_equipment(other.0, &armor))));
         }
+        let Some(packets) = packets
+            .into_iter()
+            .map(|(id, p)| self.resolve_packet(p).map(|p| (id, p)))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
         let bytes: usize = packets.iter().map(|(_, packet)| packet.len()).sum();
         if self.output.len() + packets.len() > OUTPUT_MESSAGES
             || self.output_bytes + bytes > OUTPUT_BYTES
@@ -1762,7 +1832,7 @@ impl Game {
             return;
         }
         for (recipient, packet) in packets {
-            self.queue(recipient, packet);
+            self.queue_resolved(recipient, packet);
         }
         self.players.get_mut(&id).expect("jogador existe").phase = Phase::Spawned;
         self.sync_weather(id);
@@ -2175,6 +2245,12 @@ impl Game {
         }
     }
     fn publish_block(&mut self, x: i32, y: u8, z: i32, block: Block, broken: Option<Block>) {
+        let tiles = self.dynamics.legacy.tiles.len();
+        self.dynamics
+            .legacy
+            .tiles
+            .retain(|t| t.position != [x, i32::from(y), z] || t.block == block.id);
+        self.dynamics.dirty |= tiles != self.dynamics.legacy.tiles.len();
         let count = self.dynamics.signs.len();
         self.dynamics
             .signs
@@ -2742,6 +2818,7 @@ impl Game {
     pub fn tick(&mut self, tick: u64) -> Result<(), GameError> {
         self.poll_realm_jobs();
         self.activate_realm("default");
+        self.commit_legacy_plugins();
         self.tick = tick;
         self.now = Instant::now();
         self.lua_results(tick);
@@ -2832,6 +2909,15 @@ impl Game {
     }
     /// Finaliza jogadores e drena gravações dentro de prazo, sem afirmar durabilidade se falhar.
     pub fn shutdown(&mut self) -> Result<(), GameError> {
+        self.activate_realm("default");
+        self.commit_legacy_plugins();
+        if let Some(plugins) = &mut self.plugins {
+            for error in plugins.shutdown() {
+                self.metrics.plugin_errors.inc();
+                tracing::error!(%error,"plugin shutdown failed");
+            }
+        }
+        self.commit_legacy_plugins();
         for (_, job) in self.realm_jobs.drain(..) {
             if let Ok(Ok(mut realm)) = job.join() {
                 let _ = realm.shutdown_workers();

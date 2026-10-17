@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "result": "PASS",
+  "observed_at_utc": "2026-10-17T13:26:14.204727+00:00",
+  "base": "8c8ed6a7b1ce57cce0f8933642ed9e9639f1c15a",
+  "publication": {
+    "authorized": true,
+    "destination": "origin/main",
+    "strategy": "normal fast-forward, no force push"
+  },
+  "reference": {
+    "pocketmine_url": "https://github.com/yToqst/PMMP-API-2.0.0-MCPE-0.15.10-",
+    "pocketmine_commit": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+    "slapper_tag": "1.3.0",
+    "slapper_commit": "ba88f9962f99d82bd59a55c79108ff231475a278"
+  },
+  "implemented": [
+    "Item NBT up to the protocol u16 slot limit, shared content-addressed documents and native/guest transfer identity.",
+    "Read/write namespaced historical plugin files with world journal persistence, per-callback quotas and rollback on traps, including lifecycle shutdown.",
+    "Indexed unknown historical entity/tile/profile/NPC/spawner/map/book/world NBT accessible through native and guest read APIs.",
+    "Native historical item frames, passive tile fields, variant drops; FallingSand 66, explicit XPOrb 69 experience and ThrownPotion 86 state.",
+    "Storage reference integrity, downgrade guards and atomic recovery of inventories, containers and large simulation documents.",
+    "Automatic PHP plugin batch discovery for folders, ZIP and native PHAR; independent compilation, actual scalar configuration, dependency/conflict checks and complete originals/data export."
+  ],
+  "formats": {
+    "inventory": "AEIN0008",
+    "containers": "AECT0007",
+    "journal": "AETX0008",
+    "simulation": "AESM0012",
+    "older_formats_readable": true
+  },
+  "validation": {
+    "official": {
+      "command": "source scripts/dev-env.sh; bash scripts/check.sh",
+      "exit_code": 0,
+      "workspace_rust_tests": 706,
+      "standalone_sdk_tests": 17,
+      "passing_scenario_outputs": 34
+    },
+    "independent": {
+      "command": "source scripts/dev-env.sh; bash tools/check-independent.sh --host-smoke",
+      "exit_code": 0,
+      "rust_tests": 7,
+      "php_python_tests": 40,
+      "server_scenarios": 3
+    },
+    "historical_full_smoke": {
+      "result": "PASS",
+      "formats": {
+        "anvil": {
+          "preview_no_destination": "PASS",
+          "sources_unchanged": "PASS",
+          "php_inventory_opaque_nbt_transfer_protocol_restart": "PASS",
+          "slapper_skin_name_click_command_restart": "PASS",
+          "compiled_wasm_sdk_opaque_transfers": "PASS",
+          "large_nbt_24kb_protocol_sdk_transfer_restart": "PASS",
+          "frames_and_passive_tiles_protocol_restart": "PASS",
+          "books_maps_plugins_spawner_native_state": "PASS",
+          "sources_and_archive_offline": "PASS"
+        },
+        "leveldb": {
+          "preview_no_destination": "PASS",
+          "sources_unchanged": "PASS",
+          "php_inventory_opaque_nbt_transfer_protocol_restart": "PASS",
+          "slapper_skin_name_click_command_restart": "PASS",
+          "compiled_wasm_sdk_opaque_transfers": "PASS",
+          "large_nbt_24kb_protocol_sdk_transfer_restart": "PASS",
+          "frames_and_passive_tiles_protocol_restart": "PASS",
+          "books_maps_plugins_spawner_native_state": "PASS",
+          "sources_and_archive_offline": "PASS"
+        }
+      },
+      "fixtures": "Python independentes, PMMP API 2 / Slapper 1.3.0",
+      "original_client": "NOT VERIFIED"
+    },
+    "php_host_smokes": [
+      {
+        "result": "PASS",
+        "binary_sha256": "ffbcfee38afa38af768b577495d181107043754d87b33e56b103d4e769f890a0",
+        "target": "public WASM ABI v1",
+        "generated_wasm_loaded_in_aetheris": "PASS",
+        "generated_wasm_sha256": "0c1dbd781a7736b9f2680478e575b5d8ac464f3eafeca9fd5ce2986373243ec2",
+        "signed_mcpe_login": "PASS",
+        "literal_commands_and_alias": "PASS",
+        "lifecycle_on_enable": "PASS",
+        "server_shutdown": "PASS",
+        "engine_files_modified": false,
+        "original_iphone": "NOT VERIFIED"
+      },
+      {
+        "result": "PASS",
+        "input": "signed native PHAR with deflate",
+        "source_classes": 3,
+        "real_wasm_load": "PASS",
+        "command_arguments_and_alias": "PASS",
+        "persistent_in_memory_counter": "PASS",
+        "configured_block_cancel_and_allowed_place": "PASS",
+        "chat_cancellation": "PASS",
+        "native_command_delegation": "PASS",
+        "world_block_and_player_name_snapshots": "PASS",
+        "repeating_task_real_ticks": "PASS",
+        "universal_php_compatibility": "NOT CLAIMED",
+        "original_iphone": "NOT VERIFIED",
+        "wasm_sha256": "0e6c50f9beac2e43fdc3c672a5c8e56b02ece2e8919af208c617e497420d8fad"
+      },
+      {
+        "result": "PASS",
+        "input": "automatic plugin installation batch",
+        "source_classes": 3,
+        "real_wasm_load": "PASS",
+        "command_arguments_and_alias": "PASS",
+        "persistent_in_memory_counter": "PASS",
+        "configured_block_cancel_and_allowed_place": "PASS",
+        "chat_cancellation": "PASS",
+        "native_command_delegation": "PASS",
+        "world_block_and_player_name_snapshots": "PASS",
+        "repeating_task_real_ticks": "PASS",
+        "universal_php_compatibility": "NOT CLAIMED",
+        "original_iphone": "NOT VERIFIED",
+        "wasm_sha256": "0fefa601babd9ee1646684e9d124c129f13c9cf6939ad05ba259a92869c1a780"
+      }
+    ],
+    "fixture_traffic": {
+      "issue": "Individual ACKs flooded the default 100 packets/s limit after adding 24 KiB transfers; 318 rate-limited datagrams observed in investigation.",
+      "correction": "Use the existing client ACK batching at 20 ms; final historical smoke asserts zero rate-limited datagrams in every format/restart.",
+      "server_limits_unchanged": true
+    },
+    "source_manifest": "historical-completion-sources.json",
+    "source_files": 451,
+    "artifacts_sha256": {
+      "target/release/aetheris-server": "ffbcfee38afa38af768b577495d181107043754d87b33e56b103d4e769f890a0",
+      "target/release/aetheris-cli": "03dacc6c411f7acd0b62982bf11294fcdd5dc48bae7f33b07442a628ee1e25a2",
+      "plugins/sdk-example/target/wasm32-unknown-unknown/release/aetheris_sdk_example.wasm": "0ab522fdb5514d942e1eb6927e29e8340777239785a4ecc97abed9eee97d2a99"
+    },
+    "logs": {
+      "historical-completion-check.txt": "c07d008eeb68c8629365ee7657a000b86869abcb9a711e0aa1d2e0a145faf622",
+      "historical-completion-independent.txt": "fe2c472fb8126710417940a9e5a344e882670e351273180bb33a5230be65a226"
+    }
+  },
+  "limits": [
+    "No operator worlds or third-party PHP projects were provided; validation uses independent fixtures and documented examples.",
+    "Unknown NBT fields are preserved and readable; preserving bytes does not execute the original plugin behavior. Endianness is normalized, with exact originals archived.",
+    "PHP arbitrary-code/database/economy compatibility is not universal; unsupported constructs are reported and no incomplete module is emitted.",
+    "Original Android/iPhone client and large production installations were not verified.",
+    "Passive historical tile rendering/persistence does not supply absent cauldron gameplay or unsupported entity species/states."
+  ]
+}

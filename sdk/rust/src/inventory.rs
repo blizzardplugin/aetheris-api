@@ -82,6 +82,7 @@ pub(crate) fn item(bytes: &[u8]) -> InventoryItem {
         properties: if [
             66 + crate::PROPERTY_BYTES,
             66 + crate::EXTENDED_PROPERTY_BYTES,
+            66 + crate::DOCUMENT_PROPERTY_BYTES,
         ]
         .contains(&bytes.len())
         {
@@ -143,9 +144,12 @@ impl<'a> InventoryTransaction<'a> {
     /// Confere tamanho, origem, áreas, slots exclusivos e itens canônicos.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
         let original_action = *bytes.first().ok_or(HostError)?;
-        let opaque = bytes.get(1) == Some(&254);
+        let document = bytes.get(1) == Some(&253);
+        let opaque = document || bytes.get(1) == Some(&254);
         let properties = opaque || bytes.get(1) == Some(&255);
-        let property_bytes = if opaque {
+        let property_bytes = if document {
+            crate::DOCUMENT_PROPERTY_BYTES
+        } else if opaque {
             crate::EXTENDED_PROPERTY_BYTES
         } else {
             crate::PROPERTY_BYTES

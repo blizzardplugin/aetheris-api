@@ -55,7 +55,26 @@ struct EventContext {
     payload: Vec<u8>,
     cancelled: bool,
 }
+/// Immutable active-world data shared without filesystem access during callbacks.
+pub type LegacyData = std::sync::Arc<BTreeMap<String, std::sync::Arc<[u8]>>>;
+/// Successful guest writes; the simulation owner commits these in its ordinary journal.
+#[derive(Debug)]
+pub struct LegacyDataWrite {
+    /// Full namespace/path, already checked against the manifest identity.
+    pub path: String,
+    /// Exact replacement bytes; an empty file is retained as an empty file.
+    pub bytes: Vec<u8>,
+}
 struct HostState {
+    historical_nbt: LegacyData,
+    io_calls: usize,
+    io_read_bytes: usize,
+    io_write_calls: usize,
+    io_write_bytes: usize,
+    legacy_data: LegacyData,
+    namespace: String,
+    staged_data: Vec<LegacyDataWrite>,
+    committed_data: Vec<LegacyDataWrite>,
     limits: StoreLimits,
     permissions: Capabilities,
     messages: Vec<String>,
@@ -79,6 +98,56 @@ fn text(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Option<String
         .map(str::to_owned)
 }
 
+fn charge_data_io(c: &mut Caller<'_, HostState>, read: usize, write: Option<usize>) -> bool {
+    let state = c.data_mut();
+    if state.io_calls >= 1024 {
+        return false;
+    }
+    state.io_calls += 1;
+    if state.io_read_bytes + read > 4 * 1024 * 1024 {
+        return false;
+    }
+    state.io_read_bytes += read;
+    if let Some(bytes) = write {
+        if state.io_write_calls >= 16 || state.io_write_bytes + bytes > 1024 * 1024 {
+            return false;
+        }
+        state.io_write_calls += 1;
+        state.io_write_bytes += bytes;
+    }
+    true
+}
+fn reset_data_io(state: &mut HostState) {
+    state.io_calls = 0;
+    state.io_read_bytes = 0;
+    state.io_write_calls = 0;
+    state.io_write_bytes = 0;
+}
+fn data_path(c: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Option<String> {
+    let path = text(c, ptr, len)?;
+    if path.len() > 255
+        || path
+            .bytes()
+            .any(|b| b.is_ascii_control() || b == b'\\' || b == b':')
+        || path
+            .split('/')
+            .any(|p| p.is_empty() || p == "." || p == "..")
+    {
+        return None;
+    }
+    let full = format!("{}/{}", c.data().namespace, path);
+    (full.len() <= 256).then_some(full)
+}
+fn data_bytes<'a>(state: &'a HostState, path: &str) -> Option<&'a [u8]> {
+    state
+        .staged_data
+        .iter()
+        .rev()
+        .chain(state.committed_data.iter().rev())
+        .find(|f| f.path == path)
+        .map(|f| f.bytes.as_slice())
+        .or_else(|| state.legacy_data.get(path).map(|b| b.as_ref()))
+}
 fn write_snapshot(c: &mut Caller<'_, HostState>, ptr: i32, capacity: i32, bytes: &[u8]) -> i32 {
     if ptr < 0 || !(0..=4096).contains(&capacity) || bytes.len() > capacity as usize {
         return -1;
@@ -109,6 +178,21 @@ pub struct Plugin {
 impl Plugin {
     /// Compila módulo limitado e executa load/enable. Não aceita artefatos serializados externos.
     pub fn load(engine: &Engine, manifest: Manifest, bytes: &[u8]) -> Result<Self, PluginError> {
+        Self::load_with_legacy_data(
+            engine,
+            manifest,
+            bytes,
+            LegacyData::default(),
+            LegacyData::default(),
+        )
+    }
+    fn load_with_legacy_data(
+        engine: &Engine,
+        manifest: Manifest,
+        bytes: &[u8],
+        legacy_data: LegacyData,
+        historical_nbt: LegacyData,
+    ) -> Result<Self, PluginError> {
         manifest
             .validate()
             .map_err(|e| PluginError::Contract(e.to_string()))?;
@@ -386,6 +470,163 @@ impl Plugin {
                 )
                 .map_err(runtime)?;
         }
+        if manifest.permissions.historical_nbt {
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "historical_nbt_size",
+                    |mut c: Caller<'_, HostState>, ptr: i32, len: i32| -> i32 {
+                        if !charge_data_io(&mut c, 0, None) {
+                            return -1;
+                        }
+                        let Some(key) = text(&mut c, ptr, len) else {
+                            return -1;
+                        };
+                        c.data()
+                            .historical_nbt
+                            .get(&key)
+                            .map_or(-1, |b| b.len() as i32)
+                    },
+                )
+                .map_err(runtime)?;
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "historical_nbt_read",
+                    |mut c: Caller<'_, HostState>,
+                     ptr: i32,
+                     len: i32,
+                     offset: i32,
+                     destination: i32,
+                     capacity: i32|
+                     -> i32 {
+                        if offset < 0
+                            || !(0..=4096).contains(&capacity)
+                            || !charge_data_io(&mut c, capacity as usize, None)
+                        {
+                            return -1;
+                        }
+                        let Some(key) = text(&mut c, ptr, len) else {
+                            return -1;
+                        };
+                        let Some(data) = c.data().historical_nbt.get(&key) else {
+                            return -1;
+                        };
+                        let Some(bytes) = data.get(offset as usize..) else {
+                            return -1;
+                        };
+                        let bytes = bytes[..bytes.len().min(capacity as usize)].to_vec();
+                        write_snapshot(&mut c, destination, capacity, &bytes)
+                    },
+                )
+                .map_err(runtime)?;
+        }
+        if manifest.permissions.legacy_data {
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "legacy_data_size",
+                    |mut c: Caller<'_, HostState>, ptr: i32, len: i32| -> i32 {
+                        if !charge_data_io(&mut c, 0, None) {
+                            return -1;
+                        }
+                        let Some(path) = data_path(&mut c, ptr, len) else {
+                            return -1;
+                        };
+                        data_bytes(c.data(), &path).map_or(-1, |b| b.len() as i32)
+                    },
+                )
+                .map_err(runtime)?;
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "legacy_data_read",
+                    |mut c: Caller<'_, HostState>,
+                     ptr: i32,
+                     len: i32,
+                     offset: i32,
+                     destination: i32,
+                     capacity: i32|
+                     -> i32 {
+                        if offset < 0
+                            || !(0..=4096).contains(&capacity)
+                            || !charge_data_io(&mut c, capacity as usize, None)
+                        {
+                            return -1;
+                        }
+                        let Some(path) = data_path(&mut c, ptr, len) else {
+                            return -1;
+                        };
+                        let Some(bytes) = data_bytes(c.data(), &path) else {
+                            return -1;
+                        };
+                        let Some(bytes) = bytes.get(offset as usize..) else {
+                            return -1;
+                        };
+                        let bytes = bytes[..bytes.len().min(capacity as usize)].to_vec();
+                        write_snapshot(&mut c, destination, capacity, &bytes)
+                    },
+                )
+                .map_err(runtime)?;
+            linker
+                .func_wrap(
+                    "aetheris",
+                    "legacy_data_write",
+                    |mut c: Caller<'_, HostState>,
+                     ptr: i32,
+                     len: i32,
+                     data: i32,
+                     size: i32|
+                     -> i32 {
+                        if data < 0
+                            || !(0..=1024 * 1024).contains(&size)
+                            || c.data().staged_data.len() >= 16
+                            || !charge_data_io(&mut c, 0, Some(size as usize))
+                        {
+                            return -1;
+                        }
+                        let Some(path) = data_path(&mut c, ptr, len) else {
+                            return -1;
+                        };
+                        let Some(memory) = c.get_export("memory").and_then(|e| e.into_memory())
+                        else {
+                            return -1;
+                        };
+                        let Some(end) = (data as usize).checked_add(size as usize) else {
+                            return -1;
+                        };
+                        let Some(bytes) = memory.data(&c).get(data as usize..end) else {
+                            return -1;
+                        };
+                        let bytes = bytes.to_vec();
+                        let mut proposal = c.data().legacy_data.as_ref().clone();
+                        for change in c.data().committed_data.iter().chain(&c.data().staged_data) {
+                            proposal.insert(
+                                change.path.clone(),
+                                std::sync::Arc::from(change.bytes.as_slice()),
+                            );
+                        }
+                        proposal.insert(path.clone(), std::sync::Arc::from(bytes.as_slice()));
+                        if proposal.len() > 1024
+                            || proposal.values().map(|b| b.len()).sum::<usize>() > 4 * 1024 * 1024
+                            || c.data()
+                                .staged_data
+                                .iter()
+                                .map(|f| f.bytes.len())
+                                .sum::<usize>()
+                                + bytes.len()
+                                > 1024 * 1024
+                        {
+                            return -1;
+                        }
+                        c.data_mut()
+                            .staged_data
+                            .push(LegacyDataWrite { path, bytes });
+                        0
+                    },
+                )
+                .map_err(runtime)?;
+        }
         let limits = StoreLimitsBuilder::new()
             .memory_size(manifest.limits.memory_mb as usize * 1024 * 1024)
             .instances(1)
@@ -397,6 +638,15 @@ impl Plugin {
         let mut store = Store::new(
             engine,
             HostState {
+                historical_nbt,
+                io_calls: 0,
+                io_read_bytes: 0,
+                io_write_calls: 0,
+                io_write_bytes: 0,
+                legacy_data,
+                namespace: manifest.name.clone(),
+                staged_data: Vec::new(),
+                committed_data: Vec::new(),
                 limits,
                 permissions: manifest.permissions.clone(),
                 messages: Vec::new(),
@@ -466,18 +716,33 @@ impl Plugin {
         Ok(plugin)
     }
     fn hook(&mut self, name: &str) -> Result<(), PluginError> {
+        reset_data_io(self.store.data_mut());
         self.store
             .set_fuel(self.manifest.limits.execution_fuel)
             .map_err(runtime)?;
-        self.instance
+        let result = self
+            .instance
             .get_typed_func::<(), ()>(&mut self.store, name)
-            .map_err(runtime)?
-            .call(&mut self.store, ())
             .map_err(runtime)
+            .and_then(|hook| hook.call(&mut self.store, ()).map_err(runtime));
+        if result.is_ok() {
+            self.commit_data();
+        } else {
+            self.store.data_mut().staged_data.clear();
+        }
+        result
+    }
+    fn commit_data(&mut self) {
+        let writes = std::mem::take(&mut self.store.data_mut().staged_data);
+        self.store.data_mut().committed_data.extend(writes);
     }
     fn fail(&mut self) {
         self.enabled = false;
+        self.store.data_mut().staged_data.clear();
+        let prior = std::mem::take(&mut self.store.data_mut().committed_data);
         let _ = self.hook("on_error");
+        self.store.data_mut().staged_data.clear();
+        self.store.data_mut().committed_data = prior;
         // Destruction of the store releases all memory even if cleanup itself traps.
         self.store.data_mut().commands.clear();
         self.store.data_mut().tick = false;
@@ -503,6 +768,7 @@ impl Plugin {
                 "orçamento agregado por tick não cobre outra chamada".into(),
             ));
         }
+        reset_data_io(self.store.data_mut());
         self.store.set_fuel(allowance).map_err(runtime)?;
         Ok(allowance)
     }
@@ -517,6 +783,8 @@ impl Plugin {
             .saturating_sub(allowance.saturating_sub(remaining));
         if result.is_err() {
             self.fail();
+        } else {
+            self.commit_data();
         }
         result
     }
@@ -615,9 +883,27 @@ impl Plugin {
     }
 }
 
+fn publish_data(data: &mut LegacyData, pending: &mut Vec<LegacyDataWrite>, plugin: &mut Plugin) {
+    for write in std::mem::take(&mut plugin.store.data_mut().committed_data) {
+        std::sync::Arc::make_mut(data).insert(
+            write.path.clone(),
+            std::sync::Arc::from(write.bytes.as_slice()),
+        );
+        if let Some(prior) = pending.iter_mut().find(|p| p.path == write.path) {
+            *prior = write;
+        } else {
+            pending.push(write);
+        }
+    }
+    plugin.store.data_mut().legacy_data = data.clone();
+}
+
 /// Supervisor com engine compartilhado e stores independentes.
 pub struct PluginManager {
     engine: Engine,
+    legacy_data: LegacyData,
+    pending_data: Vec<LegacyDataWrite>,
+    historical_nbt: LegacyData,
     profile: BTreeMap<String, (u64, u64)>,
     plugins: BTreeMap<String, Plugin>,
     current_tick: Option<u64>,
@@ -630,11 +916,36 @@ impl PluginManager {
         config.consume_fuel(true).max_wasm_stack(256 * 1024);
         Ok(Self {
             engine: Engine::new(&config).map_err(runtime)?,
+            legacy_data: LegacyData::default(),
+            pending_data: Vec::new(),
+            historical_nbt: LegacyData::default(),
             profile: BTreeMap::new(),
             plugins: BTreeMap::new(),
             current_tick: None,
             event_callbacks_remaining: MAX_EVENT_CALLBACKS_PER_TICK,
         })
+    }
+    /// Binds the active world's immutable data before load or callback; namespaces stay isolated.
+    pub fn set_legacy_data(&mut self, data: LegacyData) {
+        self.legacy_data = data.clone();
+        for plugin in self.plugins.values_mut() {
+            plugin.store.data_mut().legacy_data = data.clone();
+        }
+    }
+    /// Selects the active world's indexed NBT; guests need the separate read capability.
+    pub fn set_historical_nbt(&mut self, data: LegacyData) {
+        self.historical_nbt = data.clone();
+        for plugin in self.plugins.values_mut() {
+            plugin.store.data_mut().historical_nbt = data.clone();
+        }
+    }
+    /// Drains only successful writes. Callback failures discard their own changes.
+    pub fn drain_legacy_data(&mut self) -> Vec<LegacyDataWrite> {
+        let mut writes = std::mem::take(&mut self.pending_data);
+        for p in self.plugins.values_mut() {
+            writes.extend(std::mem::take(&mut p.store.data_mut().committed_data));
+        }
+        writes
     }
     /// Lê módulo/manifesto e carrega; erros são propagados ao operador.
     pub fn load_files(&mut self, manifest: &Path, module: &Path) -> Result<(), PluginError> {
@@ -660,7 +971,13 @@ impl PluginManager {
         if !self.plugins.contains_key(&manifest.name) && self.plugins.len() >= 16 {
             return Err(PluginError::Contract("máximo 16 plugins".into()));
         }
-        let mut candidate = Plugin::load(&self.engine, manifest, bytes)?;
+        let mut candidate = Plugin::load_with_legacy_data(
+            &self.engine,
+            manifest,
+            bytes,
+            self.legacy_data.clone(),
+            self.historical_nbt.clone(),
+        )?;
         let conflict = self
             .plugins
             .iter()
@@ -682,6 +999,11 @@ impl PluginManager {
             .plugins
             .remove(&candidate.manifest.name)
             .and_then(|mut old| old.shutdown().err());
+        publish_data(
+            &mut self.legacy_data,
+            &mut self.pending_data,
+            &mut candidate,
+        );
         self.plugins
             .insert(candidate.manifest.name.clone(), candidate);
         if let Some(error) = cleanup_error {
@@ -701,7 +1023,9 @@ impl PluginManager {
                 continue;
             }
             let start = std::time::Instant::now();
+            p.store.data_mut().legacy_data = self.legacy_data.clone();
             let result = p.tick(tick);
+            publish_data(&mut self.legacy_data, &mut self.pending_data, p);
             let entry = self.profile.entry(name.clone()).or_default();
             entry.0 += 1;
             entry.1 = entry.1.saturating_add(start.elapsed().as_nanos() as u64);
@@ -795,11 +1119,14 @@ impl PluginManager {
             }
             self.event_callbacks_remaining -= 1;
             let start = std::time::Instant::now();
-            let result = self
+            let plugin = self
                 .plugins
                 .get_mut(&name)
-                .expect("assinatura pertence a módulo presente")
-                .gameplay(kind, event.player(), &payload, snapshot, report.cancelled);
+                .expect("assinatura pertence a módulo presente");
+            plugin.store.data_mut().legacy_data = self.legacy_data.clone();
+            let result =
+                plugin.gameplay(kind, event.player(), &payload, snapshot, report.cancelled);
+            publish_data(&mut self.legacy_data, &mut self.pending_data, plugin);
             let entry = self.profile.entry(name.clone()).or_default();
             entry.0 += 1;
             entry.1 = entry.1.saturating_add(start.elapsed().as_nanos() as u64);
@@ -834,7 +1161,9 @@ impl PluginManager {
                 continue;
             }
             let start = std::time::Instant::now();
+            p.store.data_mut().legacy_data = self.legacy_data.clone();
             let result = p.command(name);
+            publish_data(&mut self.legacy_data, &mut self.pending_data, p);
             let entry = self.profile.entry(owner.clone()).or_default();
             entry.0 += 1;
             entry.1 = entry.1.saturating_add(start.elapsed().as_nanos() as u64);
@@ -934,11 +1263,14 @@ impl PluginManager {
     }
     /// Desliga todos os plugins; stores são destruídos mesmo com traps.
     pub fn shutdown(&mut self) -> Vec<PluginError> {
-        let errors = self
-            .plugins
-            .values_mut()
-            .filter_map(|p| p.shutdown().err())
-            .collect();
+        let mut errors = Vec::new();
+        for plugin in self.plugins.values_mut() {
+            plugin.store.data_mut().legacy_data = self.legacy_data.clone();
+            if let Err(error) = plugin.shutdown() {
+                errors.push(error);
+            }
+            publish_data(&mut self.legacy_data, &mut self.pending_data, plugin);
+        }
         self.plugins.clear();
         errors
     }
@@ -1454,5 +1786,207 @@ mod snapshot_tests {
         manifest.permissions.players_read = false;
         let mut manager = PluginManager::new().unwrap();
         assert!(manager.install(manifest, module.as_bytes()).is_err());
+    }
+}
+
+#[cfg(test)]
+mod historical_data_tests {
+    use super::*;
+    fn manifest() -> Manifest {
+        let mut m: Manifest =
+            toml::from_str(include_str!("../../../plugins/hello-world/plugin.toml")).unwrap();
+        m.name = "Compat".into();
+        m.permissions.legacy_data = true;
+        m.commands.clear();
+        m
+    }
+    fn module(command: &str, enable: &str) -> String {
+        format!(
+            r#"(module
+        (import "aetheris" "register_command" (func $register (param i32 i32) (result i32)))
+        (import "aetheris" "legacy_data_size" (func $size (param i32 i32) (result i32)))
+        (import "aetheris" "legacy_data_read" (func $read (param i32 i32 i32 i32 i32) (result i32)))
+        (import "aetheris" "legacy_data_write" (func $write (param i32 i32 i32 i32) (result i32)))
+        (import "aetheris" "log" (func $log (param i32 i32) (result i32)))
+        (memory (export "memory") 20)
+        (data (i32.const 0) "historic") (data (i32.const 32) "state.bin")
+        (data (i32.const 64) "../Other/secret") (data (i32.const 96) "new")
+        (func (export "on_load"))
+        (func (export "on_enable") i32.const 0 i32.const 8 call $register drop {enable})
+        (func (export "on_command") (param i32) {command})
+        (func (export "on_disable")) (func (export "on_unload")) (func (export "on_error")))"#
+        )
+    }
+    #[test]
+    fn imported_bytes_are_available_during_enable_and_writes_stay_in_the_manifest_namespace() {
+        let long_path = "a".repeat(200);
+        let mut manager = PluginManager::new().unwrap();
+        manager.set_legacy_data(std::sync::Arc::new(BTreeMap::from([
+            (
+                format!("Compat/{long_path}"),
+                std::sync::Arc::from(b"old".as_slice()),
+            ),
+            (
+                "Compat/state.bin".into(),
+                std::sync::Arc::from(b"old".as_slice()),
+            ),
+            (
+                "Other/secret".into(),
+                std::sync::Arc::from(b"secret".as_slice()),
+            ),
+        ])));
+        let enable = "i32.const 32 i32.const 9 i32.const 0 i32.const 256 i32.const 3 call $read i32.const 3 i32.ne if unreachable end i32.const 256 i32.const 3 call $log drop";
+        let body = "i32.const 64 i32.const 15 call $size i32.const -1 i32.ne if unreachable end i32.const 32 i32.const 9 i32.const 96 i32.const 3 call $write i32.const 0 i32.ne if unreachable end i32.const 32 i32.const 9 i32.const 0 i32.const 256 i32.const 3 call $read i32.const 3 i32.ne if unreachable end i32.const 256 i32.const 3 call $log drop";
+        let enable = format!(
+            "i32.const 512 i32.const 200 call $size i32.const 3 i32.ne if unreachable end {enable}"
+        );
+        let code = module(body, &enable).replace(
+            "(memory (export \"memory\") 20)",
+            &format!("(memory (export \"memory\") 20) (data (i32.const 512) \"{long_path}\")"),
+        );
+        manager.install(manifest(), code.as_bytes()).unwrap();
+        assert_eq!(manager.drain_output()[0].message, "old");
+        manager.command("historic").unwrap();
+        assert_eq!(manager.drain_output()[0].message, "new");
+        let writes = manager.drain_legacy_data();
+        assert_eq!(writes.len(), 1);
+        assert_eq!(writes[0].path, "Compat/state.bin");
+        assert_eq!(writes[0].bytes, b"new");
+    }
+    #[test]
+    fn failed_callbacks_and_candidates_never_commit_writes_and_capability_is_required() {
+        let write = "i32.const 32 i32.const 9 i32.const 96 i32.const 3 call $write drop";
+        let mut manager = PluginManager::new().unwrap();
+        let mut denied = manifest();
+        denied.permissions.legacy_data = false;
+        assert!(
+            manager
+                .install(denied, module(write, "").as_bytes())
+                .is_err()
+        );
+        assert!(
+            manager
+                .install(
+                    manifest(),
+                    module("", &format!("{write} unreachable")).as_bytes()
+                )
+                .is_err()
+        );
+        assert!(manager.drain_legacy_data().is_empty());
+        manager
+            .install(
+                manifest(),
+                module(&format!("{write} unreachable"), "").as_bytes(),
+            )
+            .unwrap();
+        assert!(manager.command("historic").is_err());
+        assert!(manager.drain_legacy_data().is_empty());
+        assert_eq!(manager.active_count(), 0);
+    }
+    #[test]
+    fn a_failed_disable_hook_cannot_commit_through_a_successful_unload_hook() {
+        let write =
+            "i32.const 32 i32.const 9 i32.const 96 i32.const 3 call $write drop unreachable";
+        let code = module("", "").replace(
+            "(func (export \"on_disable\"))",
+            &format!("(func (export \"on_disable\") {write})"),
+        );
+        let mut manager = PluginManager::new().unwrap();
+        manager.install(manifest(), code.as_bytes()).unwrap();
+        assert_eq!(manager.shutdown().len(), 1);
+        assert!(manager.drain_legacy_data().is_empty());
+    }
+    #[test]
+    fn repeated_reads_are_bounded_and_a_later_callback_gets_a_fresh_allowance() {
+        let mut manager = PluginManager::new().unwrap();
+        manager.set_legacy_data(std::sync::Arc::new(BTreeMap::from([(
+            "Compat/state.bin".into(),
+            std::sync::Arc::from(vec![b'z'; 1024 * 1024]),
+        )])));
+        let body = "(local $count i32) loop $again i32.const 32 i32.const 9 i32.const 0 i32.const 256 i32.const 4096 call $read i32.const 4096 i32.ne if unreachable end local.get $count i32.const 1 i32.add local.tee $count i32.const 1024 i32.lt_u br_if $again end i32.const 32 i32.const 9 i32.const 0 i32.const 256 i32.const 4096 call $read i32.const -1 i32.ne if unreachable end";
+        manager
+            .install(manifest(), module(body, "").as_bytes())
+            .unwrap();
+        assert!(manager.command("historic").unwrap());
+        assert!(manager.command("historic").unwrap());
+        assert_eq!(manager.active_count(), 1);
+        assert!(manager.drain_legacy_data().is_empty());
+    }
+    #[test]
+    fn rejected_writes_consume_the_callback_budget_and_the_next_callback_can_progress() {
+        let mut manager = PluginManager::new().unwrap();
+        let files = (0..3)
+            .map(|i| {
+                (
+                    format!("Other/{i}.bin"),
+                    std::sync::Arc::from(vec![0; 1024 * 1024]),
+                )
+            })
+            .chain([(
+                String::from("Compat/state.bin"),
+                std::sync::Arc::from(vec![0; 1024 * 1024]),
+            )])
+            .collect();
+        manager.set_legacy_data(std::sync::Arc::new(files));
+        let body = "global.get $once i32.eqz if i32.const 1 global.set $once i32.const 64 i32.const 15 i32.const 0 i32.const 1048576 call $write i32.const -1 i32.ne if unreachable end i32.const 32 i32.const 9 i32.const 96 i32.const 3 call $write i32.const -1 i32.ne if unreachable end else i32.const 32 i32.const 9 i32.const 96 i32.const 3 call $write i32.const 0 i32.ne if unreachable end end";
+        let code = module(body, "").replace(
+            "(memory (export \"memory\") 20)",
+            "(memory (export \"memory\") 20) (global $once (mut i32) (i32.const 0))",
+        );
+        manager.install(manifest(), code.as_bytes()).unwrap();
+        assert!(manager.command("historic").unwrap());
+        assert!(manager.drain_legacy_data().is_empty());
+        assert!(manager.command("historic").unwrap());
+        let changes = manager.drain_legacy_data();
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].bytes, b"new");
+    }
+    #[test]
+    fn writes_observe_aggregate_quota_across_plugins_and_callback_reads_after_write() {
+        let mut manager = PluginManager::new().unwrap();
+        let files = (0..4)
+            .map(|i| {
+                (
+                    format!("Other/{i}.bin"),
+                    std::sync::Arc::from(vec![0; 1024 * 1024]),
+                )
+            })
+            .collect();
+        manager.set_legacy_data(std::sync::Arc::new(files));
+        let body = "i32.const 32 i32.const 9 i32.const 96 i32.const 3 call $write i32.const -1 i32.ne if unreachable end";
+        manager
+            .install(manifest(), module(body, "").as_bytes())
+            .unwrap();
+        assert!(manager.command("historic").unwrap());
+        assert!(manager.drain_legacy_data().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod historical_nbt_tests {
+    use super::*;
+    #[test]
+    fn large_indexed_nbt_is_read_in_chunks_and_requires_its_own_capability() {
+        let mut manager = PluginManager::new().unwrap();
+        manager.set_historical_nbt(std::sync::Arc::new(BTreeMap::from([(
+            "entity/123".into(),
+            std::sync::Arc::from(vec![b'Q'; 24000]),
+        )])));
+        let wasm=br#"(module
+          (import "aetheris" "historical_nbt_size" (func $size (param i32 i32) (result i32)))
+          (import "aetheris" "historical_nbt_read" (func $read (param i32 i32 i32 i32 i32) (result i32)))
+          (import "aetheris" "log" (func $log (param i32 i32) (result i32)))
+          (memory (export "memory") 1) (data (i32.const 0) "entity/123")
+          (func (export "on_load")
+            i32.const 0 i32.const 10 call $size i32.const 24000 i32.ne if unreachable end
+            i32.const 0 i32.const 10 i32.const 23000 i32.const 256 i32.const 6 call $read i32.const 6 i32.ne if unreachable end
+            i32.const 256 i32.const 6 call $log drop)
+          (func (export "on_enable")) (func (export "on_disable")) (func (export "on_unload")) (func (export "on_error")))"#;
+        let mut manifest: Manifest =
+            toml::from_str(include_str!("../../../plugins/hello-world/plugin.toml")).unwrap();
+        assert!(manager.install(manifest.clone(), wasm).is_err());
+        manifest.permissions.historical_nbt = true;
+        manager.install(manifest, wasm).unwrap();
+        assert_eq!(manager.drain_output()[0].message, "QQQQQQ");
     }
 }

@@ -5,10 +5,10 @@ Contrato integrado sobre `5b40850`; a autoridade é o codec de `crates/aetheris-
 | Envelope | Formatos aceitos | Escrita atual |
 | --- | --- | --- |
 | Chunk | AECH0001 | AECH0001, terreno em colunas históricas 16×16×128 |
-| Inventário | AEIN0001..0007 | Formato necessário aos campos: vitais, encantamentos, nome, RepairCost e propriedades tipadas; 0006 quando há propriedades; 0007 quando há NBT adicional |
-| Contêineres | AECT0001..0006 | 0006 quando há NBT adicional; 0005 quando há propriedades; formatos anteriores conforme os campos presentes |
-| Journal | AETX0001..0007 | 0007 quando inventários têm NBT adicional; formato necessário ao lote; snapshot de simulação e contêineres conservam seus próprios envelopes |
-| Simulação | AESM0001..0011, com validação semântica | 0011 para dados históricos adicionais/NBT opaco; 0010 para ecologia, placas/prazos e suas combinações; caso contrário, formato necessário ao estado |
+| Inventário | AEIN0001..0008 | Formato necessário aos campos: vitais, encantamentos, nome, RepairCost e propriedades tipadas; 0006 quando há propriedades; 0007 para NBT inline; 0008 para referência externa |
+| Contêineres | AECT0001..0007 | 0007 para referência externa; 0006 para NBT inline; 0005 quando há propriedades; formatos anteriores conforme os campos presentes |
+| Journal | AETX0001..0008 | 0008 quando inventários referenciam NBT externo; 0007 para NBT inline; formato necessário ao lote; snapshot de simulação e contêineres conservam seus próprios envelopes |
+| Simulação | AESM0001..0012, com validação semântica | 0012 para NBT externo/indexado, tiles, falling blocks ou XP explícito; 0011 para dados históricos adicionais/NBT inline; 0010 para ecologia, placas/prazos e suas combinações; caso contrário, formato necessário ao estado |
 
 ## Colisão histórica de versões AESM
 
@@ -22,7 +22,7 @@ Duas frentes usaram os números 8 e 9 antes da conciliação. O leitor atual pre
 
 Estado que exige extensões das duas frentes sob 8/9 é recusado, mesmo com CRC válido. Arquivos antigos sem essa combinação continuam legíveis. Formatos 1..7 também são lidos conforme os requisitos semânticos do payload; o leitor não aceita qualquer estado só porque o cabeçalho é reconhecido.
 
-`aetheris-cli world migrate --format aetheris` valida e recupera exclusivamente a cópia, reescrevendo seu snapshot como AESM0010 ou AESM0011 quando necessário. O escritor normal pode escolher um formato anterior quando o estado não exige as extensões novas. O upgrade preserva páginas, pixels, propriedades, inventários, custódias e prazos; isso não implica conversão de todo NBT estrangeiro.
+`aetheris-cli world migrate --format aetheris` valida e recupera exclusivamente a cópia, reescrevendo seu snapshot como AESM0010, AESM0011 ou AESM0012 quando necessário. O escritor normal pode escolher um formato anterior quando o estado não exige as extensões novas. O upgrade preserva páginas, pixels, propriedades, inventários, custódias e prazos; isso não implica conversão de todo NBT estrangeiro.
 
 ## Durabilidade e rollback
 
@@ -33,3 +33,5 @@ Antes de atualizar, preservar backup integral com o servidor parado, incluindo c
 Os resultados automatizados da conciliação estão no [relatório de bfc267d](../validation/migration-publication-review.json). Windows nativo, mundos reais do operador e falhas físicas de armazenamento seguem com aceitação própria.
 
 AESM0011 conserva Slapper (inclusive mochila completa), spawners, atributos de entidades, identidade histórica/mapas remapeados e dados de plugins. Propriedades novas ocupam 811 bytes, mantendo os 297 anteriores e NBT adicional com comprimento/cauda validados. A presença desses campos em um envelope antigo é recusada mesmo com CRC recalculado. Novos contratos em [MIGRATION.md](../world/MIGRATION.md); evidência em [historical-integral.json](../validation/historical-integral.json).
+
+AESM0012 amplia o estado histórico com biblioteca NBT por conteúdo e índice de extensões, campos de tiles, FallingSand 66 e XP explícito de XPOrb 69. Os registros de propriedade de 827 bytes acrescentam a chave de 16 bytes aos 811 anteriores. AEIN0008/AECT0007/AETX0008 selecionam esse layout; referências exigem documento íntegro no snapshot da mesma transação. O upgrade nativo conserva AESM0012 e não o reetiqueta como AESM0010. Continuação validada em [historical-completion.json](../validation/historical-completion.json).

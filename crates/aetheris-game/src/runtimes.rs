@@ -62,6 +62,8 @@ impl Game {
             })
             .collect::<Vec<_>>();
         let mut wasm = PluginManager::new().map_err(|e| GameError::Service(e.to_string()))?;
+        wasm.set_legacy_data(self.dynamics.plugin_data.clone());
+        wasm.set_historical_nbt(self.dynamics.historical_nbt.clone());
         let mut cursor = 0usize;
         let mut dependency_error = None;
         if !lua_files.is_empty() {

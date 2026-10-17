@@ -70,6 +70,7 @@ pub(crate) fn item(
             let author = field(extra, "author")?
                 .map(text)
                 .transpose()?
+                .filter(|name| !name.is_empty())
                 .unwrap_or("Historical author")
                 .to_owned();
             let title = field(extra, "title")?
@@ -82,12 +83,13 @@ pub(crate) fn item(
                 .find(|(n, _)| n.eq_ignore_ascii_case(&author))
                 .map(|(_, k)| *k)
                 .unwrap_or([0; 17]);
+            let signed = id == 387 || !title.is_empty();
             let doc = BookDocument {
                 id: document_id(s)?,
                 owner,
                 author,
                 title,
-                signed: id == 387 || field(extra, "title")?.is_some(),
+                signed,
                 pages,
                 generation: checked(value(extra, "generation", 0)?, "book.generation")?,
                 revision: 1,
@@ -95,6 +97,19 @@ pub(crate) fn item(
             if !doc.valid() {
                 return Err(data("historical book exceeds document contract"));
             }
+            // Preserve the source page representation, including extra compound
+            // fields, while the native document owns the active editable text.
+            let other: Vec<_> = fields(extra)?
+                .iter()
+                .filter_map(|(name, _)| {
+                    (!matches!(
+                        *name,
+                        "pages" | "author" | "title" | "generation" | "resolved"
+                    ))
+                    .then_some(*name)
+                })
+                .collect();
+            retain_unknown(extra, &other, s, format!("book/{}", doc.id))?;
             let mut p = aetheris_protocol::game::ItemStack::default().properties;
             p.book_id = doc.id;
             p.book_revision = 1;
@@ -140,6 +155,21 @@ pub(crate) fn item(
     let mut out =
         aetheris_protocol::game::item_with_nbt(id, count, if id == 340 { 0 } else { meta }, &nbt)
             .map_err(|e| Error::Data(format!("historical item: {e}")))?;
+    if out.properties.external_nbt != [0; 16] {
+        let bytes = aetheris_protocol::game::item_nbt_extensions(&nbt)
+            .map_err(|e| data(&format!("historical NBT: {e}")))?;
+        let key = out.properties.external_nbt;
+        if let Some(existing) = s.documents.item_nbt.iter().find(|d| d.key == key) {
+            if existing.bytes != bytes {
+                return Err(data("historical NBT hash collision"));
+            }
+        } else {
+            s.documents.item_nbt.push(NbtDocument { key, bytes });
+            if !s.documents.valid() {
+                return Err(data("historical NBT document quota"));
+            }
+        }
+    }
     if properties.book_id != 0 {
         out.properties.book_id = properties.book_id;
         out.properties.book_revision = 1;
@@ -359,6 +389,31 @@ pub(crate) fn npc(
             "Slapper Scale requires a protocol84 scale contract".into(),
         ));
     }
+    retain_unknown(
+        tag,
+        &[
+            "id",
+            "Pos",
+            "Motion",
+            "Rotation",
+            "Inventory",
+            "SelectedInventorySlot",
+            "Skin",
+            "CustomName",
+            "NameVisibility",
+            "MenuName",
+            "Commands",
+            "Scale",
+            "Health",
+            "Fire",
+            "Air",
+            "FallDistance",
+            "OnGround",
+            "Invulnerable",
+        ],
+        s,
+        format!("entity/{}", npc.id),
+    )?;
     s.legacy.npcs.push(npc);
     Ok(())
 }
@@ -388,6 +443,25 @@ pub(crate) fn spawner(
     if !out.valid() {
         return Err(data("spawner limits/species invalid"));
     }
+    retain_unknown(
+        tag,
+        &[
+            "id",
+            "x",
+            "y",
+            "z",
+            "EntityId",
+            "Delay",
+            "MinSpawnDelay",
+            "MaxSpawnDelay",
+            "SpawnCount",
+            "MaxNearbyEntities",
+            "RequiredPlayerRange",
+            "SpawnRange",
+        ],
+        s,
+        format!("tile/{}/{}/{}", p[0], p[1], p[2]),
+    )?;
     s.legacy.spawners.push(out);
     Ok(())
 }
@@ -414,7 +488,7 @@ pub(crate) fn entity_state(
             .transpose()?
             .unwrap_or("")
             .to_owned(),
-        name_visible: value(tag, "CustomNameVisible", 1)? != 0,
+        name_visible: historical_bool(tag, "CustomNameVisible", true)?,
         invulnerable: value(tag, "Invulnerable", 0)? != 0,
     };
     if state.rotation != [0.; 2]
@@ -516,6 +590,28 @@ pub(crate) fn profiles(
                     .unwrap_or_else(|| name.to_owned());
             }
         }
+        retain_unknown(
+            tag,
+            &[
+                "Inventory",
+                "SelectedInventorySlot",
+                "Health",
+                "foodLevel",
+                "foodSaturationLevel",
+                "foodExhaustionLevel",
+                "XpTotal",
+                "XpLevel",
+                "XpP",
+                "XpSeed",
+                "ActiveEffects",
+                "Fire",
+            ],
+            s,
+            format!(
+                "player/{}",
+                key.iter().map(|b| format!("{b:02x}")).collect::<String>()
+            ),
+        )?;
         store.save_inventory(key, &inv)?;
         let mut effects = Vec::new();
         for e in optional_list(tag, "ActiveEffects")? {
@@ -616,6 +712,20 @@ fn load_map(tag: &Tag<'_>, fallback: Option<u64>, s: &mut SimulationSnapshot) ->
     if !doc.valid() || s.documents.maps.iter().any(|m| m.id == id) {
         return Err(data("invalid/duplicate historical map"));
     }
+    retain_unknown(
+        tag,
+        &[
+            "mapId",
+            "map_uuid",
+            "colors",
+            "dimension",
+            "xCenter",
+            "zCenter",
+            "scale",
+        ],
+        s,
+        format!("map/{id}"),
+    )?;
     s.legacy.map_ids.insert(source_id, id);
     s.documents.maps.push(doc);
     Ok(())
@@ -647,7 +757,9 @@ pub(crate) fn maps(root: &std::path::Path, s: &mut SimulationSnapshot) -> Result
         };
         // PocketMine files are BE NBT; numeric fields are parsed before pixel projection.
         let tag = aetheris_anvil::nbt::parse(&raw)?;
-        load_map(&tag, Some(id), s)?;
+        let canonical = encode_from(&tag, false)?;
+        let tags = aetheris_anvil::nbt::parse_many(&canonical, true)?;
+        load_map(&tags[0], Some(id), s)?;
     }
     Ok(())
 }
@@ -672,6 +784,148 @@ pub(crate) fn database_maps(
                 String::from_utf8_lossy(&key)
             )));
         }
+    }
+    Ok(())
+}
+
+pub(crate) fn tile_fields(
+    tag: &Tag<'_>,
+    position: [i32; 3],
+    block: u8,
+    s: &mut SimulationSnapshot,
+    selected: &[&str],
+) -> Result<()> {
+    let kind = text(required(tag, "id")?)?.to_owned();
+    let mut bytes = vec![10, 0, 0];
+    for (name, value) in fields(tag)? {
+        if selected.contains(name) {
+            if *name == "CustomName" {
+                let name = text(value)?;
+                if name.len() > 256 || name.chars().any(char::is_control) {
+                    return Err(data("tile CustomName inválido"));
+                }
+            }
+            bytes.extend(named(name, value)?);
+        }
+    }
+    bytes.push(0);
+    if bytes.len() == 4
+        && !matches!(
+            kind.as_str(),
+            "FlowerPot" | "Skull" | "Cauldron" | "DLDetector"
+        )
+    {
+        return Ok(());
+    }
+    let tile = LegacyTile {
+        position,
+        block,
+        kind,
+        nbt: bytes,
+    };
+    if !tile.valid() {
+        return Err(data("campos adicionais da tile inválidos"));
+    }
+    s.legacy.tiles.push(tile);
+    Ok(())
+}
+pub(crate) fn passive_tile(
+    tag: &Tag<'_>,
+    position: [i32; 3],
+    block: u8,
+    s: &mut SimulationSnapshot,
+) -> Result<bool> {
+    let kind = text(required(tag, "id")?)?;
+    let selected: &[&str] = match kind {
+        "FlowerPot" if block == 140 => {
+            let id: u16 = checked(value(tag, "item", 0)?, "FlowerPot.item")?;
+            let meta: u16 = checked(
+                value(tag, "mData", value(tag, "data", 0)?)?,
+                "FlowerPot.mData",
+            )?;
+            if (id == 0 && meta != 0)
+                || (id != 0
+                    && (!matches!(id, 6 | 31 | 32 | 37..=40 | 81)
+                        || !aetheris_protocol::game::catalog::allowed(
+                            aetheris_protocol::game::ItemStack {
+                                id,
+                                count: 1,
+                                data: meta,
+                                ..Default::default()
+                            },
+                        )))
+            {
+                return Err(data("planta de vaso histórica inválida"));
+            }
+            &["item", "mData", "data"]
+        }
+        "Skull" if block == 144 => {
+            if !(0..=4).contains(&value(tag, "SkullType", 0)?)
+                || !(0..=15).contains(&value(tag, "Rot", 0)?)
+            {
+                return Err(data("cabeça histórica inválida"));
+            }
+            &["SkullType", "Rot"]
+        }
+        "Cauldron" if block == 118 => {
+            if !(-1..=36).contains(&value(tag, "PotionId", -1)?) {
+                return Err(data("poção histórica inválida"));
+            }
+            historical_bool(tag, "SplashPotion", false)?;
+            if let Some(color) = field(tag, "CustomColor")?
+                && !(0..=0xffffff).contains(&integer(color)?)
+            {
+                return Err(data("cor do caldeirão inválida"));
+            }
+            optional_list(tag, "Items")?;
+            &["PotionId", "SplashPotion", "CustomColor", "Items"]
+        }
+        "DLDetector" if matches!(block, 151 | 178) => &[],
+        "FlowerPot" | "Skull" | "Cauldron" | "DLDetector" => {
+            return Err(data("tile passiva diverge do bloco"));
+        }
+        _ => return Ok(false),
+    };
+    let mut allowed = vec!["id", "x", "y", "z"];
+    allowed.extend(selected);
+    // Creator is provenance written by the historical placer; not player authority.
+    retain_unknown(
+        tag,
+        &allowed,
+        s,
+        format!("tile/{}/{}/{}", position[0], position[1], position[2]),
+    )?;
+    tile_fields(tag, position, block, s, selected)?;
+    Ok(true)
+}
+
+pub(crate) fn retain_unknown(
+    tag: &Tag<'_>,
+    modeled: &[&str],
+    s: &mut SimulationSnapshot,
+    key: String,
+) -> Result<()> {
+    let mut bytes = vec![10, 0, 0];
+    for (name, value) in fields(tag)? {
+        if !modeled.contains(name) {
+            bytes.extend(named(name, value)?);
+        }
+    }
+    bytes.push(0);
+    if bytes.len() == 4 {
+        return Ok(());
+    }
+    if bytes.len() > 65535 || !aetheris_items::opaque_nbt::valid(&bytes) {
+        return Err(data(
+            "historical additional NBT exceeds indexed record contract",
+        ));
+    }
+    if s.legacy.nbt_records.iter().any(|r| r.key == key) {
+        return Err(data("duplicate historical NBT record"));
+    }
+    s.legacy.nbt_records.push(LegacyNbtRecord { key, bytes });
+    if !s.legacy.valid() {
+        return Err(data("historical indexed NBT quota"));
     }
     Ok(())
 }

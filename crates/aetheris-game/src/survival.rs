@@ -205,6 +205,8 @@ pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
     }
     let (id, data) = match block.id {
         199 => (389, 0),
+        140 => (390, 0),
+        144 => return None,
         55 => (331, 0),
         132 => (287, 0),
         50 => (50, 0),
@@ -346,9 +348,22 @@ impl Game {
             let held = self.players[&id].held_item();
             if let Some(agricultural) = self.agricultural_drops(position, block, held) {
                 drops.extend(agricultural);
+            } else if block.id == 144 {
+                let data = self.legacy_tile_number(position, "SkullType").unwrap_or(0.) as u16;
+                drops.push(ItemStack {
+                    id: 397,
+                    count: 1,
+                    data,
+                    ..Default::default()
+                });
             } else if let Some(drop) = drop_for(block, held) {
                 drops.push(drop);
             }
+        }
+        if block.id == 140
+            && let Some(plant) = self.legacy_plant(position)
+        {
+            drops.push(plant);
         }
         drops
     }

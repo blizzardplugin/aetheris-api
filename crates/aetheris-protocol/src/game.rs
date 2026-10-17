@@ -4,6 +4,13 @@ pub mod catalog;
 mod maps;
 pub use maps::{MapMarker, item_frame, map_item_data};
 mod enchantments;
+mod item_documents;
+pub use item_documents::resolve_item_documents;
+/// Canonical additional item fields, validated exactly as incoming inventory proposals.
+pub fn item_nbt_extensions(bytes: &[u8]) -> Result<Vec<u8>, ProtocolError> {
+    enchantments::decode(bytes)?;
+    Ok(enchantments::partition(bytes).1)
+}
 mod entities;
 use crate::ProtocolError;
 use aetheris_raknet::{DecodeError, Reader};
@@ -129,9 +136,6 @@ fn read_item(r: &mut Reader<'_>) -> Result<ItemStack, ProtocolError> {
     let data = r.be16()?;
     let nbt = r.take(2)?;
     let length = u16::from_le_bytes(nbt.try_into().expect("2 bytes"));
-    if length > 2048 {
-        return Err(DecodeError::Limit.into());
-    }
     let (enchantments, name, repair_cost, properties) =
         enchantments::decode(r.take(usize::from(length))?)?;
     if count == 0 || count > 64 || !properties.valid_for(id, count) {

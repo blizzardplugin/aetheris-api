@@ -25,6 +25,8 @@ mod species;
 #[cfg(test)]
 mod tests;
 pub(super) struct Dynamics {
+    pub historical_nbt: aetheris_plugin_wasm::LegacyData,
+    pub plugin_data: aetheris_plugin_wasm::LegacyData,
     pub legacy: aetheris_storage::LegacyState,
     pub legacy_tick: Option<u64>,
     pub legacy_spawner_cursor: usize,
@@ -132,6 +134,15 @@ impl Dynamics {
             }
         }
         Ok(Self {
+            historical_nbt: crate::legacy::indexed_nbt(&state),
+            plugin_data: std::sync::Arc::new(
+                state
+                    .legacy
+                    .plugins
+                    .iter()
+                    .map(|f| (f.path.clone(), std::sync::Arc::from(f.bytes.as_slice())))
+                    .collect(),
+            ),
             legacy: state.legacy,
             legacy_tick: None,
             npc_cooldowns: BTreeMap::new(),
@@ -210,7 +221,7 @@ impl Dynamics {
 fn supported(kind: u8) -> bool {
     kind == 0
         || mobs::definition(kind).is_some()
-        || matches!(kind, 65 | 68 | 69 | 77 | 80..=82 | 84 | 85 | 86 | 90 | 94 | 96..=98)
+        || matches!(kind, 65 | 66 | 68 | 69 | 77 | 80..=82 | 84 | 85 | 86 | 90 | 94 | 96..=98)
 }
 /// Todas as famílias de projétil compartilham a mesma cota, inclusive automação.
 pub(crate) fn projectile_kind(kind: u8) -> bool {
@@ -274,6 +285,7 @@ impl Game {
             ),
             age: 0,
             item: inventory::stored(item),
+            experience: None,
             owner,
             owner_key: self
                 .players
@@ -465,6 +477,18 @@ impl Game {
                 if !self.send_checked(id, packet) {
                     self.pending_kicks.insert(id);
                 }
+                if self.dynamics.entities[entity].kind == 66 {
+                    let falling = &self.dynamics.entities[entity];
+                    let mut metadata = vec![0x22];
+                    metadata.extend(entity.to_be_bytes());
+                    metadata.push(0x54);
+                    metadata.extend(
+                        (i32::from(falling.item.id) | (i32::from(falling.item.data) << 8))
+                            .to_le_bytes(),
+                    );
+                    metadata.push(0x7f);
+                    self.send_checked(id, metadata);
+                }
                 if self.dynamics.entities[entity].kind == 77 {
                     self.send_checked(
                         id,
@@ -577,7 +601,10 @@ impl Game {
         for player in players {
             if e.kind == 69 {
                 let p = self.players.get_mut(&player).expect("jogador existe");
-                p.experience = (p.experience + u32::from(e.health.max(1))).min(1_000_000);
+                p.experience = p
+                    .experience
+                    .saturating_add(e.experience.unwrap_or(u32::from(e.health.max(1))))
+                    .min(1_000_000);
                 self.entity_packet(id, game::take_item(id, player.0));
                 self.remove_world_entity(id);
                 self.checkpoint_extras();
@@ -764,6 +791,11 @@ impl Game {
                     || e.position[1] < 0.0
                     || (e.kind == 0 && !self.item_environment(&mut e))
                 {
+                    self.remove_world_entity(id);
+                    continue;
+                }
+            } else if e.kind == 66 {
+                if !self.step_legacy_falling(&mut e) {
                     self.remove_world_entity(id);
                     continue;
                 }

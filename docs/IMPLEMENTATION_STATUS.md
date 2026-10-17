@@ -1,5 +1,9 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Continuação da migração histórica sobre 8c8ed6a
+
+NBT extenso por biblioteca compartilhada, índice de extensões históricas, dados de plugins com leitura/escrita durável no SDK, tiles históricas e correções de FallingSand/XPOrb/ThrownPotion. Conversão PHP em lote identifica pastas/PHARs/ZIPs sem lista de nomes, aplica configurações escalares e relata conflitos, dependências e código sem equivalente. Contrato em [MIGRATION.md](world/MIGRATION.md), uso em [README do conversor](../tools/php-migrate/README.md) e resultados desta continuação em [historical-completion.json](validation/historical-completion.json). Preservação de bytes não equivale a executar regras desconhecidas; compatibilidade PHP universal e cliente original permanecem sem certificação. As seções seguintes registram entregas anteriores.
+
 ## Integração histórica com 5b40850 — publicação autorizada
 
 Atualização funcional sobre `bfc267d0551990cdaad79d3bf0c11ca0a93e4291` e incorporação da revisão documental `5b40850`, com resolução dos conflitos e preservação das entregas locais de líquidos/luz/física e crafting/fundição. Livro integrado: **469 receitas de crafting + 27 de fornalha**, mantendo o prefixo de 161 publicado.

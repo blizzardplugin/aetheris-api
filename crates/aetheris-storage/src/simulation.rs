@@ -2,7 +2,7 @@
 use super::*;
 /// Limite global de entidades persistentes por mundo.
 pub const MAX_ENTITIES: usize = 1024;
-const MAX_BYTES: usize = 32 * 1024 * 1024;
+pub(super) const MAX_BYTES: usize = 32 * 1024 * 1024;
 /// Efeito legado com duração em ticks de simulação (tempo offline não avança).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -193,6 +193,9 @@ pub struct StoredEntity {
     pub motion: [f32; 3],
     /// Vida atual para mobs.
     pub health: u8,
+    /// Explicit XP carried by historical orbs; absent keeps the old health-based value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub experience: Option<u32>,
     /// Tempo de vida em ticks.
     pub age: u32,
     /// Pilha de item, ou item do projétil/ovos.
@@ -235,7 +238,14 @@ fn armor_empty(armor: &[StoredItem; 4]) -> bool {
 impl StoredEntity {
     /// Validação estrutural antes de aceitar disco ou journal.
     pub fn valid(&self) -> bool {
-        self.vehicle.as_ref().is_none_or(|v| v.valid(self.kind))
+        self.experience
+            .is_none_or(|xp| self.kind == 69 && (1..=1_000_000).contains(&xp))
+            && (self.kind != 66
+                || (self.item.id > 0
+                    && self.item.id <= 255
+                    && self.item.count == 1
+                    && self.item.data < 16))
+            && self.vehicle.as_ref().is_none_or(|v| v.valid(self.kind))
             && self.armor.iter().enumerate().all(|(slot, i)| {
                 *i == StoredItem::default()
                     || (matches!(self.kind, 32 | 34 | 36 | 44 | 46 | 47 | 48)
@@ -263,7 +273,7 @@ impl StoredEntity {
             && self.hurt_ticks <= 20
             && self.owner_key.is_none_or(|key| key[0] <= 1)
             && self.id >= (1u64 << 63)
-            && matches!(self.kind, 0 | 10..=27 | 32..=48 | 65 | 68 | 69 | 77 | 80..=82 | 84 | 85 | 86 | 90 | 94 | 96..=98)
+            && matches!(self.kind, 0 | 10..=27 | 32..=48 | 65 | 66 | 68 | 69 | 77 | 80..=82 | 84 | 85 | 86 | 90 | 94 | 96..=98)
             && self
                 .position
                 .iter()
@@ -619,6 +629,15 @@ impl SimulationSnapshot {
             0
         }
     }
+    fn requires_v12(&self) -> bool {
+        !self.legacy.nbt_records.is_empty()
+            || !self.documents.item_nbt.is_empty()
+            || !self.legacy.tiles.is_empty()
+            || self
+                .entities
+                .iter()
+                .any(|e| e.kind == 66 || e.experience.is_some())
+    }
     fn requires_v11(&self) -> bool {
         !self.legacy.is_empty()
             || self.entities.iter().any(|e| {
@@ -716,7 +735,9 @@ impl SimulationSnapshot {
             return Err(StorageError::Simulation);
         }
         // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
-        let mut bytes = if self.requires_v11() {
+        let mut bytes = if self.requires_v12() {
+            b"AESM0012".to_vec()
+        } else if self.requires_v11() {
             b"AESM0011".to_vec()
         } else if self.requires_v10() {
             b"AESM0010".to_vec()
@@ -755,7 +776,8 @@ impl SimulationSnapshot {
                 && &bytes[..8] != b"AESM0008"
                 && &bytes[..8] != b"AESM0009"
                 && &bytes[..8] != b"AESM0010"
-                && &bytes[..8] != b"AESM0011")
+                && &bytes[..8] != b"AESM0011"
+                && &bytes[..8] != b"AESM0012")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -786,6 +808,7 @@ impl SimulationSnapshot {
         let mixed_v10 = state.requires_v10() && (state.requires_v8() || state.requires_v9());
         if !state.valid()
             || version < minimum
+            || (state.requires_v12() && version < 12)
             || (state.requires_v11() && version < 11)
             || (state.mixed_extensions() && version < 7)
             || (mixed_v10 && version < 10)
@@ -937,6 +960,7 @@ mod tests {
                 count: 1,
                 data: 0,
             },
+            experience: None,
             owner: 0,
             owner_key: None,
             delay: 10,

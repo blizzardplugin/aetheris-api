@@ -354,7 +354,7 @@ fn unsupported_tiles_unknown_fields_and_tick_limits_never_publish() {
         if bad == 1
             && let N::Compound(v) = &mut tiles[0]
         {
-            v.push(("PluginSecret".into(), N::Int(42)));
+            v.push(("BurnTime".into(), N::Int(-1)));
         }
         if bad == 2
             && let N::Compound(v) = &mut ticks[0]
@@ -398,6 +398,7 @@ fn native_upgrade_preserves_old_state_items_chunks_metadata_and_unknown_files() 
             health: 8,
             age: 0,
             item: StoredItem::default(),
+            experience: None,
             owner: 0,
             owner_key: None,
             delay: 0,
@@ -1110,4 +1111,317 @@ fn unsigned_php_book_without_author_stays_editable_by_its_explicit_profile_ident
         book.id
     );
     store.check_integrity().unwrap();
+}
+
+#[test]
+fn large_php_nbt_is_live_deduplicated_and_survives_independent_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = source(dir.path());
+    anvil(&source, vec![], vec![], vec![]);
+    let players = source.join("players");
+    fs::create_dir(&players).unwrap();
+    let extra = c(vec![
+        ("PluginPayload", s(&"abcdef".repeat(4000))),
+        (
+            "display",
+            c(vec![("Name", s("Historical")), ("PluginColor", N::Int(42))]),
+        ),
+    ]);
+    write_php_profile(
+        &players.join("brasil.dat"),
+        vec![
+            historical_item(9, 267, Some(extra.clone())),
+            historical_item(10, 267, Some(extra)),
+        ],
+    );
+    let mut opts = opts(&source, &dir.path().join("destination"), Format::Anvil);
+    opts.identities.insert("Brasil".into(), [0; 17]);
+    let report = migrate(&opts).unwrap();
+    assert_eq!(report.item_nbt_documents, 1);
+    // Reopen only the new world after the complete historical source is unavailable.
+    fs::rename(&source, dir.path().join("source-offline")).unwrap();
+    fs::rename(
+        dir.path().join("destination/archive"),
+        dir.path().join("archive-offline"),
+    )
+    .unwrap();
+    let store = ChunkStore::open_existing(&report.world).unwrap();
+    let state = store.load_simulation().unwrap();
+    let inventory = store.load_inventory([0; 17]).unwrap().unwrap();
+    assert_eq!(
+        inventory.slots[0].properties.external_nbt,
+        inventory.slots[1].properties.external_nbt
+    );
+    assert_ne!(inventory.slots[0].properties.external_nbt, [0; 16]);
+    assert!(state.documents.contains(inventory.slots[0].properties));
+    assert!(
+        state.documents.item_nbt[0]
+            .bytes
+            .windows(24)
+            .any(|b| b == b"abcdefabcdefabcdefabcdef")
+    );
+    store.check_integrity().unwrap();
+}
+#[test]
+fn reference_tiles_and_frame_item_rotation_drop_chance_are_converted() {
+    let pos = ChunkPos { x: 0, z: 0 };
+    let mut chunk = aetheris_world::Chunk::flat(pos);
+    let mut raw = Vec::new();
+    for (x, block, name, extra) in [
+        (
+            1,
+            140,
+            "FlowerPot",
+            vec![("item", N::Short(38)), ("mData", N::Int(4))],
+        ),
+        (
+            2,
+            144,
+            "Skull",
+            vec![("SkullType", N::Byte(3)), ("Rot", N::Byte(12))],
+        ),
+        (
+            3,
+            118,
+            "Cauldron",
+            vec![
+                ("PotionId", N::Short(5)),
+                ("SplashPotion", N::Byte(1)),
+                ("CustomColor", N::Int(0x123456)),
+            ],
+        ),
+        (4, 151, "DLDetector", vec![]),
+        (
+            5,
+            116,
+            "EnchantTable",
+            vec![("CustomName", s("Mesa histórica"))],
+        ),
+        (
+            6,
+            199,
+            "ItemFrame",
+            vec![
+                ("Item", historical_item(0, 264, None)),
+                ("ItemRotation", N::Byte(7)),
+                ("ItemDropChance", N::Float(0.)),
+            ],
+        ),
+    ] {
+        chunk
+            .set_block(x, 4, 2, Block { id: block, data: 0 })
+            .unwrap();
+        let mut fields = vec![
+            ("id", s(name)),
+            ("x", N::Int(i32::from(x))),
+            ("y", N::Int(4)),
+            ("z", N::Int(2)),
+        ];
+        fields.extend(extra);
+        raw.extend(c(fields).bytes(true));
+    }
+    let tags = aetheris_anvil::nbt::parse_many(&raw, true).unwrap();
+    let mut state = SimulationSnapshot::default();
+    let containers = convert::containers(&tags, &chunk, &mut state, &BTreeMap::new()).unwrap();
+    assert_eq!(containers.len(), 2);
+    let frame = containers
+        .iter()
+        .find(|c| c.kind == ContainerKind::ItemFrame)
+        .unwrap();
+    assert_eq!(frame.burn, 7);
+    assert_eq!(frame.items[0].id, 264);
+    assert_eq!(state.legacy.tiles.len(), 6);
+    assert!(state.valid());
+}
+#[test]
+fn falling_blocks_xp_and_potions_are_not_misclassified_and_php_name_visibility_is_text() {
+    let mut raw = Vec::new();
+    for (name, extra) in [
+        (
+            "FallingSand",
+            vec![("TileID", N::Int(12)), ("Data", N::Byte(1))],
+        ),
+        ("XPOrb", vec![("Experience", N::Int(5000))]),
+        ("ThrownPotion", vec![("PotionId", N::Short(5))]),
+        ("Arrow", vec![("Potion", N::Short(0))]),
+    ] {
+        let mut fields = vec![
+            ("id", s(name)),
+            (
+                "Pos",
+                N::List(6, vec![N::Double(2.5), N::Double(6.), N::Double(2.5)]),
+            ),
+            (
+                "Motion",
+                N::List(6, vec![N::Double(0.), N::Double(-0.1), N::Double(0.)]),
+            ),
+            ("CustomName", s("Historical")),
+            ("CustomNameVisible", s("")),
+        ];
+        fields.extend(extra);
+        raw.extend(c(fields).bytes(true));
+    }
+    let tags = aetheris_anvil::nbt::parse_many(&raw, true).unwrap();
+    let mut state = SimulationSnapshot::default();
+    convert::entities(&tags, ChunkPos { x: 0, z: 0 }, &mut state, &BTreeMap::new()).unwrap();
+    assert_eq!(
+        state.entities.iter().map(|e| e.kind).collect::<Vec<_>>(),
+        [66, 69, 86, 80]
+    );
+    assert_eq!(state.entities[0].item.id, 12);
+    assert_eq!(state.entities[1].experience, Some(5000));
+    assert_eq!(state.entities[2].item.id, 438);
+    assert_eq!(state.entities[3].item.id, 262);
+    assert!(state.legacy.entities.iter().all(|e| !e.name_visible));
+    assert!(state.valid());
+}
+
+#[test]
+fn unknown_plugin_nbt_and_item_provenance_are_indexed_without_authentication_or_silent_drop() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = source(dir.path());
+    let mut item_entity = entity();
+    if let N::Compound(fields) = &mut item_entity {
+        fields.retain(|(name, _)| {
+            !matches!(name.as_str(), "id" | "Health" | "Age" | "Color" | "Sheared")
+        });
+        fields.extend([
+            ("id".into(), s("Item")),
+            ("Health".into(), N::Short(5)),
+            ("Age".into(), N::Int(0)),
+            ("Item".into(), historical_item(0, 264, None)),
+        ]);
+        fields.extend([
+            ("Owner".into(), s("Brasil")),
+            ("Thrower".into(), s("Historical")),
+            (
+                "PluginState".into(),
+                c(vec![
+                    ("indices", N::Ints(vec![1, 0x12345678, -42])),
+                    ("binary", N::Bytes(vec![0, 128, 255])),
+                ]),
+            ),
+        ]);
+    }
+    let mut chest = tile();
+    if let N::Compound(fields) = &mut chest {
+        fields.push(("PluginSecret".into(), N::Int(42)));
+    }
+    anvil(&src, vec![item_entity], vec![chest], vec![]);
+    let report = migrate(&opts(&src, &dir.path().join("out"), Format::Anvil)).unwrap();
+    assert_eq!(report.retained_nbt_records, 2);
+    let store = ChunkStore::open_existing(&report.world).unwrap();
+    let state = store.load_simulation().unwrap();
+    assert_eq!(state.entities.len(), 1);
+    assert!(state.entities[0].owner_key.is_none());
+    let record = state
+        .legacy
+        .nbt_records
+        .iter()
+        .find(|r| r.key.starts_with("entity/"))
+        .unwrap();
+    let parsed = aetheris_anvil::nbt::parse_many(&record.bytes, true).unwrap();
+    assert_eq!(
+        crate::nbt::text(crate::nbt::required(&parsed[0], "Owner").unwrap()).unwrap(),
+        "Brasil"
+    );
+    assert!(
+        record
+            .bytes
+            .windows(4)
+            .any(|b| b == 0x12345678i32.to_le_bytes())
+    );
+    assert!(
+        state
+            .legacy
+            .nbt_records
+            .iter()
+            .any(|r| r.key == "tile/2/4/2")
+    );
+    store.check_integrity().unwrap();
+}
+
+#[test]
+fn book_page_compound_extensions_are_available_without_the_source_archive() {
+    let root = historical_item(
+        9,
+        387,
+        Some(c(vec![
+            ("author", s("Brasil")),
+            ("title", s("Memórias")),
+            ("generation", N::Int(1)),
+            (
+                "pages",
+                N::List(
+                    10,
+                    vec![c(vec![
+                        ("text", s("Legenda")),
+                        ("PluginPhoto", s("historical-photo")),
+                        ("Flags", N::Ints(vec![1, 0x12345678])),
+                    ])],
+                ),
+            ),
+        ])),
+    )
+    .bytes(true);
+    let tags = aetheris_anvil::nbt::parse_many(&root, true).unwrap();
+    let mut state = SimulationSnapshot::default();
+    let book = crate::historical::item(&tags[0], &mut state, &BTreeMap::new()).unwrap();
+    assert_eq!(state.documents.books[0].pages, ["Legenda"]);
+    let key = format!("book/{}", book.properties.book_id);
+    let retained = state
+        .legacy
+        .nbt_records
+        .iter()
+        .find(|r| r.key == key)
+        .unwrap();
+    assert!(retained.bytes.windows(16).any(|b| b == b"historical-photo"));
+    assert!(
+        retained
+            .bytes
+            .windows(4)
+            .any(|b| b == 0x12345678i32.to_le_bytes())
+    );
+    assert!(state.valid());
+    let draft = historical_item(
+        9,
+        340,
+        Some(c(vec![
+            ("title", s("")),
+            ("author", s("")),
+            ("pages", N::List(8, vec![s("Draft")])),
+        ])),
+    )
+    .bytes(true);
+    let draft = aetheris_anvil::nbt::parse_many(&draft, true).unwrap();
+    crate::historical::item(&draft[0], &mut state, &BTreeMap::new()).unwrap();
+    assert!(!state.documents.books[1].signed);
+    assert_eq!(state.documents.books[1].author, "Historical author");
+}
+#[test]
+fn unmodeled_world_metadata_is_indexed_with_correct_integer_array_endianness() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = source(dir.path());
+    let mut metadata = metadata();
+    if let N::Compound(fields) = &mut metadata {
+        fields.push((
+            "PluginWorld".into(),
+            c(vec![("values", N::Ints(vec![0x12345678]))]),
+        ));
+    }
+    let root = c(vec![("Data", metadata)]).bytes(false);
+    let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    gzip.write_all(&root).unwrap();
+    fs::write(src.join("level.dat"), gzip.finish().unwrap()).unwrap();
+    let mut state = SimulationSnapshot::default();
+    world_metadata(&src, Format::Anvil, &mut state).unwrap();
+    let record = &state.legacy.nbt_records[0];
+    assert_eq!(record.key, "world/level");
+    assert!(
+        record
+            .bytes
+            .windows(4)
+            .any(|b| b == 0x12345678i32.to_le_bytes())
+    );
+    assert!(state.valid());
 }

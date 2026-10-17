@@ -7,6 +7,8 @@ Atualização funcional sobre `bfc267d0551990cdaad79d3bf0c11ca0a93e4291` e incor
 Migração de perfis PHP/identidades, Slapper 1.3.0 API 2, spawners, atributos de entidades, livros/mapas e NBT adicional com persistência conjunta e leitura dos formatos anteriores. Dados de plugins disponíveis ao host; PHP precisa ser portado. Contrato e cotas em [MIGRATION.md](world/MIGRATION.md), evidência integrada em [historical-integral.json](validation/historical-integral.json). A instrução atual autoriza publicação no Git; as restrições de publicação e resultados das entregas anteriores abaixo são registros históricos. Cliente original e mundos reais do operador continuam sem validação nesta etapa.
 
 
+Continuação sobre `8c8ed6a`: NBT de slot até 65535 bytes por biblioteca compartilhada, índice de campos sem equivalente com acesso no SDK, leitura/escrita de dados de plugins no journal, tiles históricas e correção FallingSand/XPOrb/ThrownPotion. Conversor PHP em lote descobre pastas/PHARs/ZIPs e relata recusas/conflitos/dependências. [Contrato](world/MIGRATION.md) e [evidência](validation/historical-completion.json). Compatibilidade universal com PHP, mundos reais do operador e interface original continuam sem certificação.
+
 Estado consolidado sobre `bfc267d`. **Implementado**, **VERIFIED** e **PARTIAL** descrevem aspectos diferentes: existência do contrato, evidência de teste e cobertura do objetivo amplo. Uma aprovação sintética não homologa interface original ou capacidade comercial. O [estado de implementação](IMPLEMENTATION_STATUS.md) conserva a cronologia e as evidências de cada revisão.
 
 | Frente | O que já existe | Próxima porta de aceitação |

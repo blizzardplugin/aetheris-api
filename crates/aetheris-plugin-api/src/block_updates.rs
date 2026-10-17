@@ -56,6 +56,10 @@ pub enum BlockUpdateCause {
     EndermanPlace = 24,
     /// Abertura, fechamento e quebra de portas por navegação de criaturas.
     MobDoor = 25,
+    /// Conteúdo, cor ou nível de caldeirão.
+    Cauldron = 26,
+    /// Edição de texto de placa sem alterar seu bloco.
+    SignEdit = 27,
 }
 /// Estado anterior/posterior imutável; ambos usam IDs/metadata históricos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

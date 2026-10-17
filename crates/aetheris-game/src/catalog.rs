@@ -27,6 +27,8 @@ pub(crate) fn block(item: ItemStack) -> Option<aetheris_world::Block> {
     if allowed(item)
         && item.data == 0
         && let Some(id) = match item.id {
+            323 => Some(63),
+            380 => Some(118),
             379 => Some(117),
             389 => Some(199),
             331 => Some(55),

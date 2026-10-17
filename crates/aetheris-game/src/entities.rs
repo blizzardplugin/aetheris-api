@@ -3,6 +3,7 @@ use super::*;
 use aetheris_plugin_api::InventoryAction;
 use aetheris_storage::{MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StoredEntity};
 mod animals;
+mod curing;
 mod doors;
 #[cfg(test)]
 mod ecology_tests;
@@ -25,6 +26,7 @@ mod species;
 #[cfg(test)]
 mod tests;
 pub(super) struct Dynamics {
+    fishing_targets: BTreeMap<u64, fishing::FishingTarget>,
     pub historical_nbt: aetheris_plugin_wasm::LegacyData,
     pub plugin_data: aetheris_plugin_wasm::LegacyData,
     pub legacy: aetheris_storage::LegacyState,
@@ -134,6 +136,7 @@ impl Dynamics {
             }
         }
         Ok(Self {
+            fishing_targets: BTreeMap::new(),
             historical_nbt: crate::legacy::indexed_nbt(&state),
             plugin_data: std::sync::Arc::new(
                 state
@@ -517,6 +520,14 @@ impl Game {
                 {
                     self.pending_kicks.insert(id);
                 }
+                // Conversion and reconnect create a fresh client entity. Restore
+                // its effects after AddEntity as well as its equipment/metadata.
+                for effect in self.dynamics.entities[entity].effects.clone() {
+                    self.send_checked(
+                        id,
+                        game::mob_effect(*entity, 1, effect.id, effect.amplifier, effect.ticks),
+                    );
+                }
             }
             // Links must follow all AddEntity packets, including a restored mob passenger.
             if old != wanted {
@@ -552,6 +563,7 @@ impl Game {
         }
     }
     pub(crate) fn remove_world_entity(&mut self, id: u64) {
+        self.dynamics.fishing_targets.remove(&id);
         self.detach_vehicle(id);
         let carriers: Vec<_> = self
             .dynamics
@@ -812,6 +824,7 @@ impl Game {
                     continue;
                 }
                 self.mob_effect_tick(&mut e);
+                self.tick_zombie_cure(&mut e);
                 if e.health > 0 && !mounted.contains(&e.id) {
                     let before_counter = self
                         .dynamics

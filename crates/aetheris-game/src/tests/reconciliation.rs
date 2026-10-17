@@ -378,7 +378,10 @@ fn save_all_simulation_only_waits_for_its_commit_ack_and_captures_current_time()
     assert!(game.persisting);
     wait_until("confirmação do journal de simulação", || {
         game.results().unwrap();
-        !game.persisting
+        // Startup may still have a commit in flight. Progress the queued save-all
+        // as the real tick does, and wait for its own acknowledgement.
+        game.administration_tick();
+        !game.persisting && !game.admin.save_all_pending.contains("default")
     });
     assert!(!game.persisting);
     assert!(!game.admin.save_all_pending.contains("default"));

@@ -795,7 +795,7 @@ mod dynamic_recovery_tests {
             b"AESM0004",
             b"AESM0005",
             b"AESM0006",
-            b"AESM0013",
+            b"AESM0014",
         ] {
             assert!(
                 SimulationSnapshot::decode(&envelope(&state, version)).is_err(),

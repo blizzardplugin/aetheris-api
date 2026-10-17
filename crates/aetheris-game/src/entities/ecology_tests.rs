@@ -586,7 +586,12 @@ fn zombie_targets_villagers_infects_only_after_accepted_fatal_damage_and_respect
     e.delay = 0;
     g.village_raid(&mut e, None);
     assert_eq!(g.dynamics.entities[&v].kind, 44);
-    assert!(g.dynamics.entities[&v].mob.is_none());
+    assert!(
+        g.dynamics.entities[&v]
+            .mob
+            .as_ref()
+            .is_some_and(|m| m.villager.is_some())
+    );
     assert!(g.dynamics.snapshot().valid());
 }
 #[test]

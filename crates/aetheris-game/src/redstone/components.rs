@@ -60,7 +60,17 @@ impl Game {
         if b.id == 50 {
             return self.torch_support(p, b).unwrap_or(false);
         }
-        let d = if b.id == 199 {
+        let d = if b.id == 63 {
+            [0, -1, 0]
+        } else if b.id == 68 {
+            match b.data {
+                2 => [0, 0, 1],
+                3 => [0, 0, -1],
+                4 => [1, 0, 0],
+                5 => [-1, 0, 0],
+                _ => return false,
+            }
+        } else if b.id == 199 {
             crate::documents::frame_support(b.data)
         } else if flat(b.id) {
             [0, -1, 0]

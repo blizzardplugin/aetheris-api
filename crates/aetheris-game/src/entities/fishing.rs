@@ -1,6 +1,11 @@
 //! Legacy hook entity 77. Rewards and rod wear commit together through inventory events.
 use super::*;
 use crate::enchantments::Rng;
+#[derive(Clone, Copy)]
+pub(super) enum FishingTarget {
+    Entity(u64),
+    Player(ConnectionId, aetheris_storage::InventoryKey),
+}
 fn wait(level: u8, rng: &mut Rng) -> u16 {
     (100 + rng.below(501))
         .saturating_sub(u32::from(level.min(3)) * 100)
@@ -72,6 +77,7 @@ impl Game {
         let Some(slot) = p.hotbar[p.selected] else {
             return true;
         };
+        let p = &self.players[&id];
         let key = p.identity.as_ref().map(inventory::key);
         let hook = self
             .dynamics
@@ -85,12 +91,29 @@ impl Game {
                 return true;
             }
             let mut next = p.inventory;
-            let caught = hook.flags == 1 && hook.delay > 0;
+            let origin = coordinates(p.position);
+            let target = self
+                .dynamics
+                .fishing_targets
+                .get(&hook.id)
+                .copied()
+                .filter(|t| {
+                    self.fishing_target_position(*t)
+                        .is_some_and(|at| distance(origin, at) <= 32.)
+                });
+            let caught = target.is_none() && hook.flags == 1 && hook.delay > 0;
             let mut rng = Rng(random::next());
             if p.survival {
                 crate::survival::combat::wear(
                     &mut next[slot as usize],
-                    if caught {
+                    if let Some(target) = target {
+                        if matches!(target,FishingTarget::Entity(t) if self.dynamics.entities[&t].kind==0)
+                        {
+                            3
+                        } else {
+                            5
+                        }
+                    } else if caught {
                         1
                     } else if hook.motion == [0.0; 3] {
                         2
@@ -105,6 +128,24 @@ impl Game {
                 return true;
             }
             let changes = transactions::differences(&p.inventory, &next);
+            if let Some(target) = target {
+                let entity = match target {
+                    FishingTarget::Entity(e) => e,
+                    FishingTarget::Player(p, _) => p.0,
+                };
+                let mut event = EntityInteractEvent {
+                    player: id.0,
+                    entity,
+                    interaction: AnimalInteraction::FishingPull,
+                    cancelled: false,
+                };
+                let report = self.events.entity_interact.dispatch(&mut event);
+                event.cancelled |= !report.failures.is_empty();
+                self.report(report);
+                if event.cancelled {
+                    return true;
+                }
+            }
             if !changes.is_empty()
                 && !self.authorize_inventory(id, InventoryAction::Pickup, &changes)
             {
@@ -112,6 +153,9 @@ impl Game {
                 return true;
             }
             self.players.get_mut(&id).unwrap().inventory = next;
+            if let Some(target) = target {
+                self.pull_fishing_target(target, origin);
+            }
             self.remove_world_entity(hook.id);
             self.checkpoint_inventory(id);
             if caught {
@@ -154,10 +198,30 @@ impl Game {
         if distance(coordinates(p.position), e.position) > 32.0 || e.age >= 6000 {
             return false;
         }
+        if let Some(target) = self.dynamics.fishing_targets.get(&e.id).copied() {
+            if let Some(at) = self
+                .fishing_target_position(target)
+                .filter(|at| distance(coordinates(p.position), *at) <= 32.)
+            {
+                e.position = at;
+                e.motion = [0.; 3];
+                e.flags = 0;
+                e.delay = 0;
+                return true;
+            }
+            self.dynamics.fishing_targets.remove(&e.id);
+        }
         let cell = e.position.map(|v| v.floor() as i32);
         let Some(block) = self.world.resident_block(cell) else {
             return true;
         };
+        if let Some(target) = self.fishing_contact(e, e.position) {
+            self.dynamics.fishing_targets.insert(e.id, target);
+            e.motion = [0.; 3];
+            e.flags = 0;
+            e.delay = 0;
+            return true;
+        }
         if aetheris_world::water::is_water(block) {
             e.motion = [e.motion[0] * 0.5, 0.0, e.motion[2] * 0.5];
             if e.flags == 0 && e.delay > 0 {
@@ -193,11 +257,25 @@ impl Game {
                     e.motion = [0.0; 3];
                     return true;
                 };
-                if !aetheris_world::water::is_water(b) && b.id != 0 {
+                let local: [f32; 3] = std::array::from_fn(|i| next[i] - cell[i] as f32);
+                if !aetheris_world::water::is_water(b)
+                    && aetheris_world::blocks::collides(
+                        b,
+                        local.map(|v| v - 0.1),
+                        local.map(|v| v + 0.1),
+                    )
+                {
                     e.motion = [0.0; 3];
                     break;
                 }
                 e.position = next;
+                if let Some(target) = self.fishing_contact(e, next) {
+                    self.dynamics.fishing_targets.insert(e.id, target);
+                    e.motion = [0.; 3];
+                    e.flags = 0;
+                    e.delay = 0;
+                    return true;
+                }
                 if aetheris_world::water::is_water(b) {
                     break;
                 }
@@ -205,6 +283,102 @@ impl Game {
             e.motion = e.motion.map(|v| v * 0.95);
         }
         true
+    }
+    fn fishing_target_position(&self, target: FishingTarget) -> Option<[f32; 3]> {
+        match target {
+            FishingTarget::Entity(id) => self
+                .dynamics
+                .entities
+                .get(&id)
+                .filter(|e| {
+                    (e.kind == 0 || mobs::definition(e.kind).is_some()) && e.health > 0
+                        || e.vehicle.is_some()
+                })
+                .map(|e| [e.position[0], e.position[1] + 0.25, e.position[2]]),
+            FishingTarget::Player(id, key) => self
+                .players
+                .get(&id)
+                .filter(|p| {
+                    self.config.gameplay.pvp
+                        && p.survival
+                        && p.phase == Phase::Spawned
+                        && p.vitals.health > 0
+                        && p.identity.as_ref().map(inventory::key) == Some(key)
+                })
+                .map(|p| [p.position.x, p.position.y + 1., p.position.z]),
+        }
+    }
+    fn fishing_contact(&self, hook: &StoredEntity, point: [f32; 3]) -> Option<FishingTarget> {
+        if self.config.gameplay.pvp {
+            for (id, p) in &self.players {
+                if id.0 != hook.owner
+                    && p.survival
+                    && p.phase == Phase::Spawned
+                    && p.vitals.health > 0
+                    && (point[0] - p.position.x).abs() < 0.4
+                    && (point[2] - p.position.z).abs() < 0.4
+                    && (p.position.y..=p.position.y + 1.8).contains(&point[1])
+                    && let Some(key) = p.identity.as_ref().map(inventory::key)
+                {
+                    return Some(FishingTarget::Player(*id, key));
+                }
+            }
+        }
+        let owner = self.players.get(&ConnectionId(hook.owner))?;
+        self.dynamics
+            .entities
+            .values()
+            .find(|e| {
+                if e.id == hook.id
+                    || !owner.seen_entities.contains(&e.id)
+                    || !((e.kind == 0 || mobs::definition(e.kind).is_some()) && e.health > 0
+                        || e.vehicle.is_some())
+                {
+                    return false;
+                }
+                let (w, h) = animals::dimensions(e).unwrap_or(if e.kind == 0 {
+                    (0.25, 0.25)
+                } else {
+                    (1., 0.7)
+                });
+                (point[0] - e.position[0]).abs() < w / 2. + 0.1
+                    && (point[2] - e.position[2]).abs() < w / 2. + 0.1
+                    && (e.position[1]..=e.position[1] + h).contains(&point[1])
+            })
+            .map(|e| FishingTarget::Entity(e.id))
+    }
+    fn pull_fishing_target(&mut self, target: FishingTarget, origin: [f32; 3]) {
+        let Some(at) = self.fishing_target_position(target) else {
+            return;
+        };
+        let d: [f32; 3] = std::array::from_fn(|i| origin[i] - at[i]);
+        let length = d.iter().map(|v| v * v).sum::<f32>().sqrt();
+        let motion = [
+            (d[0] * 0.1).clamp(-4., 4.),
+            (d[1] * 0.1 + length.sqrt() * 0.08).clamp(-4., 4.),
+            (d[2] * 0.1).clamp(-4., 4.),
+        ];
+        match target {
+            FishingTarget::Entity(id) => {
+                if let Some(e) = self.dynamics.entities.get_mut(&id) {
+                    e.motion = motion;
+                    if mobs::definition(e.kind).is_some() {
+                        e.mob.get_or_insert_default().fishing_pull_ticks = 8;
+                    }
+                    self.dynamics.dirty = true;
+                }
+                self.entity_packet(id, game::entity_motion(id, motion));
+            }
+            FishingTarget::Player(id, _) => {
+                self.dismount(id);
+                self.leave_vehicle(id, false);
+                let p = self.players.get_mut(&id).unwrap();
+                p.impulse = motion;
+                p.jump_base = p.position.y;
+                self.send_checked(id, game::entity_motion(0, motion));
+                self.broadcast_others(id, game::entity_motion(id.0, motion));
+            }
+        }
     }
 }
 #[cfg(test)]
@@ -286,5 +460,106 @@ mod tests {
         assert!(game.players[&id].inventory[1..].iter().any(|i| i.id != 0));
         assert!((1..=6).contains(&game.players[&id].experience));
         game.shutdown().unwrap();
+    }
+}
+
+#[cfg(test)]
+mod pull_tests {
+    use super::*;
+    use aetheris_plugin_api::PluginId;
+    #[test]
+    fn hook_attaches_to_a_real_swept_target_vetoes_and_pulls_with_rod_wear_without_loot() {
+        let (_d, mut g, _) = crate::tests::setup();
+        let actor = ConnectionId(206);
+        crate::tests::joined(&mut g, actor);
+        let target = g
+            .spawn_mob(
+                13,
+                Position {
+                    x: 0.5,
+                    y: 4.,
+                    z: 3.,
+                },
+            )
+            .unwrap();
+        let p = g.players.get_mut(&actor).unwrap();
+        p.survival = true;
+        p.inventory = [Default::default(); 36];
+        p.inventory[0] = ItemStack {
+            id: 346,
+            count: 1,
+            ..Default::default()
+        };
+        p.selected = 0;
+        p.hotbar[0] = Some(0);
+        p.rotation = [0.; 3];
+        p.seen_entities.insert(target);
+        g.use_fishing_rod(actor);
+        let hook = g
+            .dynamics
+            .entities
+            .values()
+            .find(|e| e.kind == 77)
+            .unwrap()
+            .id;
+        let mut e = g.dynamics.entities[&hook].clone();
+        e.position = [0.5, 4.8, 1.5];
+        e.motion = [0., 0., 1.5];
+        assert!(g.step_fishing(&mut e));
+        assert!(
+            matches!(g.dynamics.fishing_targets.get(&hook),Some(FishingTarget::Entity(id)) if *id==target)
+        );
+        g.dynamics.entities.insert(hook, e);
+        g.events
+            .entity_interact
+            .register(PluginId(903), 0, false, |e| {
+                if e.interaction == AnimalInteraction::FishingPull {
+                    e.cancelled = true;
+                }
+                Ok(())
+            })
+            .unwrap();
+        g.use_fishing_rod(actor);
+        assert_eq!(g.players[&actor].inventory[0].data, 0);
+        assert!(g.dynamics.entities.contains_key(&hook));
+        g.events.entity_interact.remove_owner(PluginId(903));
+        g.use_fishing_rod(actor);
+        assert_eq!(g.players[&actor].inventory[0].data, 5);
+        assert!(!g.dynamics.entities.contains_key(&hook));
+        assert!(g.dynamics.entities[&target].motion[2] < 0.);
+        let mut pulled = g.dynamics.entities[&target].clone();
+        let before = pulled.position[2];
+        g.step_mob(&mut pulled);
+        assert!(pulled.position[2] < before - 0.1);
+        assert_eq!(pulled.mob.as_ref().unwrap().fishing_pull_ticks, 7);
+        assert!(pulled.valid());
+        assert_eq!(g.players[&actor].experience, 0);
+        assert!(g.players[&actor].inventory[1..].iter().all(|i| i.id == 0));
+        g.shutdown().unwrap();
+    }
+    #[test]
+    fn player_hook_respects_pvp_identity_and_creative_immunity() {
+        let (_d, mut g, _) = crate::tests::setup();
+        let a = ConnectionId(207);
+        let b = ConnectionId(208);
+        crate::tests::joined(&mut g, a);
+        crate::tests::joined(&mut g, b);
+        let key = inventory::key(g.players[&b].identity.as_ref().unwrap());
+        let target = FishingTarget::Player(b, key);
+        g.players.get_mut(&b).unwrap().survival = true;
+        assert!(g.fishing_target_position(target).is_none());
+        g.config.gameplay.pvp = true;
+        assert!(g.fishing_target_position(target).is_some());
+        let mut wrong = key;
+        wrong[16] ^= 1;
+        assert!(
+            g.fishing_target_position(FishingTarget::Player(b, wrong))
+                .is_none()
+        );
+        g.pull_fishing_target(target, [-2., 4., 0.5]);
+        assert!(g.players[&b].impulse[0] < 0.);
+        g.players.get_mut(&b).unwrap().survival = false;
+        assert!(g.fishing_target_position(target).is_none());
+        g.shutdown().unwrap();
     }
 }

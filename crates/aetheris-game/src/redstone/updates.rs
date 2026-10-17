@@ -28,7 +28,9 @@ impl Game {
                     continue;
                 }
                 let Some(b) = self.rs_block(p) else { continue };
-                if b.id == 199 {
+                if matches!(b.id, 63 | 68) {
+                    self.update_sign_support(p, b);
+                } else if b.id == 199 {
                     self.update_item_frame(p, b);
                 } else if b.id == 50 {
                     match self.torch_support(p, b) {

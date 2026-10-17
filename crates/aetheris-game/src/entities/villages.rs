@@ -539,7 +539,11 @@ impl Game {
                 {
                     victim.kind = 44;
                     victim.health = 20;
-                    victim.mob = None;
+                    let villager = victim.mob.take().and_then(|m| m.villager);
+                    victim.mob = Some(aetheris_storage::MobState {
+                        villager,
+                        ..Default::default()
+                    });
                     victim.animal = None;
                 }
                 if old != victim.kind {

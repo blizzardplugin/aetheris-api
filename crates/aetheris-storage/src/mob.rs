@@ -35,6 +35,12 @@ pub struct MobAttackState {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MobState {
+    /// Cura de zumbi-aldeão, em ticks residentes; offline não avança.
+    #[serde(default, skip_serializing_if = "is_zero_ticks")]
+    pub cure_ticks: u16,
+    /// Impulso do anzol antes de a navegação retomar o controle.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub fishing_pull_ticks: u8,
     /// Custódia física exclusiva; nenhuma pilha é simultaneamente bloco e item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carried: Option<[u8; 2]>,
@@ -75,17 +81,23 @@ pub struct MobState {
 fn is_zero(value: &u8) -> bool {
     *value == 0
 }
+fn is_zero_ticks(value: &u16) -> bool {
+    *value == 0
+}
 impl MobState {
     /// Rejeita combinações impossíveis antes de aceitar disco/journal.
     pub fn valid(&self, kind: u8) -> bool {
         matches!(kind, 10..=27 | 32..=48)
+            && self.cure_ticks <= 6000
+            && self.fishing_pull_ticks <= 8
+            && (self.cure_ticks == 0 || kind == 44)
             && self
                 .carried
                 .is_none_or(|[id, data]| kind == 38 && enderman_block(id, data))
             && self
                 .villager
                 .as_ref()
-                .is_none_or(|v| kind == 15 && v.valid())
+                .is_none_or(|v| matches!(kind, 15 | 44) && v.valid())
             && self
                 .door_break
                 .is_none_or(|d| matches!(kind, 32 | 44 | 47) && d.valid())

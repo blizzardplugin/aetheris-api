@@ -156,11 +156,11 @@ fn climate_block_causes_are_additive_and_unknown_values_remain_rejected() {
         b.extend(p.to_le_bytes());
     }
     b.extend([0, 0, 78, 0]);
-    for cause in [10, 11, 12, 19, 20, 21, 22, 23, 24, 25] {
+    for cause in [10, 11, 12, 19, 20, 21, 22, 23, 24, 25, 26, 27] {
         b[0] = cause;
         assert_eq!(agriculture::Agriculture::parse(&b).unwrap().cause(), cause);
     }
-    b[0] = 26;
+    b[0] = 28;
     assert!(agriculture::Agriculture::parse(&b).is_err());
 }
 
@@ -177,7 +177,7 @@ fn redstone_causes_preserve_existing_records_and_enforce_the_host_batch_limit() 
         assert_eq!(parsed.cause(), cause);
         assert_eq!(parsed.changes().next().unwrap().after, [33, 13]);
     }
-    bytes[0] = 26;
+    bytes[0] = 28;
     assert!(agriculture::Agriculture::parse(&bytes).is_err());
     let mut too_many = vec![13, 129, 0];
     for i in 0i32..129 {

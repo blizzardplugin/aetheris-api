@@ -120,7 +120,7 @@ impl ChunkStore {
     pub fn upgrade_simulation(&self) -> Result<(), StorageError> {
         let state = self.load_simulation()?;
         let mut bytes = state.encode()?;
-        if &bytes[..8] != b"AESM0011" && &bytes[..8] != b"AESM0012" {
+        if !matches!(&bytes[..8], b"AESM0011" | b"AESM0012" | b"AESM0013") {
             bytes[..8].copy_from_slice(b"AESM0010");
         }
         let n = bytes.len() - 4;

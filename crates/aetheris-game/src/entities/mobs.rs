@@ -146,6 +146,14 @@ impl Game {
         if e.health == 0 {
             return;
         }
+        if let Some(mob) = &mut e.mob
+            && mob.fishing_pull_ticks > 0
+        {
+            mob.fishing_pull_ticks -= 1;
+            let (w, h) = animals::dimensions(e).expect("mob validado");
+            self.integrate_entity(e, w, h);
+            return;
+        }
         if self.step_ridden(e) {
             return;
         }

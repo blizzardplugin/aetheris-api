@@ -1,5 +1,9 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Cura, anzol, placas e caldeirão
+
+Os quatro caminhos nativos estão implementados: cura com fraqueza/maçã e contador persistente; anzol com colisão/tração, custo e veto; colocação/edição de placas por BlockEntityData; caldeirão com baldes, garrafas, poções, tinturas e couro. **AESM0013** protege a conversão e a família infectada; causas WASM aditivas 26/27, sem renumerar as anteriores. [Contrato e limites](gameplay/LEGACY_INTERACTIONS.md), [evidência](validation/legacy-interactions.json). Validação: `scripts/check.sh` completo, 713 testes Rust e 17 parsers SDK; nova rodada nativa/Clippy e cenário UDP no binário final, além de 53 testes Python/7 Rust e quatro cenários reais do conversor. Interface original continua sem homologação nesta revisão.
+
 ## Transição reutilizável por cliente
 
 Comando `transition` e [skill salva](../.agents/skills/aetheris-client-transition/SKILL.md) reúnem conversão PHP em lote, perfis/identidades, preview/importação do mundo e configuração candidata portátil. Bloqueios geram tarefas de adaptação e impedem ativação da instalação incompleta. [Uso e limites](world/CLIENT_TRANSITION.md); [evidência](validation/client-transition.json). Ainda não foram fornecidos projetos de clientes: a rotina prepara cada caso futuro e orienta implementar/testar as equivalências reais, sem certificar APIs desconhecidas antecipadamente.

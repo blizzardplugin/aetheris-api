@@ -77,6 +77,9 @@ impl Game {
             )
     }
     pub(super) fn interact_creature(&mut self, id: ConnectionId, target: u64) -> bool {
+        if self.start_zombie_cure(id, target) {
+            return true;
+        }
         let Some(mut e) = self.dynamics.entities.get(&target).cloned() else {
             return false;
         };

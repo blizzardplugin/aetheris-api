@@ -629,6 +629,15 @@ impl SimulationSnapshot {
             0
         }
     }
+    fn requires_v13(&self) -> bool {
+        self.entities.iter().any(|e| {
+            e.mob.as_ref().is_some_and(|m| {
+                m.cure_ticks > 0
+                    || m.fishing_pull_ticks > 0
+                    || (e.kind == 44 && m.villager.is_some())
+            })
+        })
+    }
     fn requires_v12(&self) -> bool {
         !self.legacy.nbt_records.is_empty()
             || !self.documents.item_nbt.is_empty()
@@ -735,7 +744,9 @@ impl SimulationSnapshot {
             return Err(StorageError::Simulation);
         }
         // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
-        let mut bytes = if self.requires_v12() {
+        let mut bytes = if self.requires_v13() {
+            b"AESM0013".to_vec()
+        } else if self.requires_v12() {
             b"AESM0012".to_vec()
         } else if self.requires_v11() {
             b"AESM0011".to_vec()
@@ -777,7 +788,8 @@ impl SimulationSnapshot {
                 && &bytes[..8] != b"AESM0009"
                 && &bytes[..8] != b"AESM0010"
                 && &bytes[..8] != b"AESM0011"
-                && &bytes[..8] != b"AESM0012")
+                && &bytes[..8] != b"AESM0012"
+                && &bytes[..8] != b"AESM0013")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -807,6 +819,7 @@ impl SimulationSnapshot {
         // são encantamentos/documentos. Somente 10 representa ambos sem ambiguidade.
         let mixed_v10 = state.requires_v10() && (state.requires_v8() || state.requires_v9());
         if !state.valid()
+            || (state.requires_v13() && version < 13)
             || version < minimum
             || (state.requires_v12() && version < 12)
             || (state.requires_v11() && version < 11)
@@ -992,6 +1005,34 @@ mod tests {
         let bytes = state.encode().unwrap();
         assert_eq!(SimulationSnapshot::decode(&bytes).unwrap(), state);
         assert!(!String::from_utf8_lossy(&bytes).contains("\"animal\""));
+        let mut cure = state.clone();
+        cure.entities[0].kind = 44;
+        cure.entities[0].item = StoredItem::default();
+        cure.entities[0].mob = Some(MobState {
+            cure_ticks: 6000,
+            ..Default::default()
+        });
+        let current = cure.encode().unwrap();
+        assert_eq!(&current[..8], b"AESM0013");
+        assert_eq!(SimulationSnapshot::decode(&current).unwrap(), cure);
+        for old in [b"AESM0010", b"AESM0011", b"AESM0012"] {
+            let mut bytes = current.clone();
+            bytes[..8].copy_from_slice(old);
+            let n = bytes.len() - 4;
+            let crc = crc32fast::hash(&bytes[..n]);
+            bytes[n..].copy_from_slice(&crc.to_be_bytes());
+            assert!(SimulationSnapshot::decode(&bytes).is_err());
+        }
+        cure.entities[0].kind = 15;
+        assert!(!cure.valid());
+        let mob = cure.entities[0].mob.as_mut().unwrap();
+        mob.cure_ticks = 0;
+        mob.fishing_pull_ticks = 8;
+        let pulled = cure.encode().unwrap();
+        assert_eq!(&pulled[..8], b"AESM0013");
+        assert_eq!(SimulationSnapshot::decode(&pulled).unwrap(), cure);
+        cure.entities[0].mob.as_mut().unwrap().fishing_pull_ticks = 9;
+        assert!(!cure.valid());
         let mut with_mob = state.clone();
         with_mob.entities[0].kind = 14;
         with_mob.entities[0].mob = Some(MobState {

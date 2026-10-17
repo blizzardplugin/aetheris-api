@@ -31,6 +31,7 @@ fn required_pick_tier(id: u8) -> u8 {
         23
         | 116
         | 117
+        | 118
         | 125
         | 145
         | 154
@@ -204,6 +205,8 @@ pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         return None;
     }
     let (id, data) = match block.id {
+        63 | 68 => (323, 0),
+        118 => (380, 0),
         199 => (389, 0),
         140 => (390, 0),
         144 => return None,

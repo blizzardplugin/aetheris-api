@@ -1,0 +1,1412 @@
+{
+  "schema_version": 1,
+  "result": "PASS",
+  "observed_at_utc": "2026-10-17T23:54:43.330541+00:00",
+  "base": "fcce89e2cfd201c9eaf796cb01fcdb053c9ea8af",
+  "scope": [
+    "zombie-villager curing",
+    "hook entity attachment and physical pulling",
+    "native sign placement and editing",
+    "historical cauldron interactions"
+  ],
+  "reference": {
+    "repository": "https://github.com/yToqst/PMMP-API-2.0.0-MCPE-0.15.10-",
+    "commit": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+    "method": "Inert PHAR extraction; historical protocol/IDs/NBT researched without running or incorporating PHP. Cure/pull are native Aetheris rules."
+  },
+  "contract": "docs/gameplay/LEGACY_INTERACTIONS.md",
+  "simulation_schema": "AESM0013 only when cure, infected family or mob pull progress requires it",
+  "wasm_additive_block_causes": {
+    "Cauldron": 26,
+    "SignEdit": 27
+  },
+  "validation": {
+    "integrated": {
+      "command": "source scripts/dev-env.sh; bash scripts/check.sh",
+      "exit_code": 0,
+      "native_rust_tests": 713,
+      "sdk_parser_tests": 17,
+      "python_unit_tests": 42,
+      "json_scenario_outputs": 36
+    },
+    "final_native": {
+      "commands": [
+        "cargo clippy --locked --workspace --all-targets -- -D warnings",
+        "cargo test --locked --workspace"
+      ],
+      "exit_code": 0,
+      "rust_tests": 713,
+      "note": "Fresh final-source validation after effect restoration on AddEntity."
+    },
+    "release": {
+      "command": "cargo build --locked --release",
+      "exit_code": 0,
+      "server_sha256": "831b60675326f3a0caf40d012cffb388eced8ba48829bac15a32247f2da9bc2f"
+    },
+    "final_udp": {
+      "command": "python3 scripts/legacy_interactions_smoke.py",
+      "exit_code": 0,
+      "scenario": {
+        "result": "PASS",
+        "native_sign_edit_and_replay_rejection": "PASS",
+        "cauldron_bucket_bottle_dye_leather_wash_and_mismatch": "PASS",
+        "weakness_apple_cure_timer_and_restart": "PASS",
+        "actual_hook_collision_pull_and_wear": "PASS",
+        "inventory_and_world_restart": "PASS",
+        "fixture": "temporary world; final cure timer accelerated offline",
+        "original_client_visuals": "NOT VERIFIED"
+      },
+      "note": "Also checks nausea MobEffect after conversion; final build."
+    },
+    "independent": {
+      "command": "bash tools/check-independent.sh --host-smoke",
+      "exit_code": 0,
+      "python_tests": 53,
+      "rust_tests": 7,
+      "host_scenarios": [
+        {
+          "result": "PASS",
+          "binary_sha256": "831b60675326f3a0caf40d012cffb388eced8ba48829bac15a32247f2da9bc2f",
+          "target": "public WASM ABI v1",
+          "generated_wasm_loaded_in_aetheris": "PASS",
+          "generated_wasm_sha256": "0c1dbd781a7736b9f2680478e575b5d8ac464f3eafeca9fd5ce2986373243ec2",
+          "signed_mcpe_login": "PASS",
+          "literal_commands_and_alias": "PASS",
+          "lifecycle_on_enable": "PASS",
+          "server_shutdown": "PASS",
+          "engine_files_modified": false,
+          "original_iphone": "NOT VERIFIED"
+        },
+        {
+          "result": "PASS",
+          "input": "signed native PHAR with deflate",
+          "source_classes": 3,
+          "real_wasm_load": "PASS",
+          "command_arguments_and_alias": "PASS",
+          "persistent_in_memory_counter": "PASS",
+          "configured_block_cancel_and_allowed_place": "PASS",
+          "chat_cancellation": "PASS",
+          "native_command_delegation": "PASS",
+          "world_block_and_player_name_snapshots": "PASS",
+          "repeating_task_real_ticks": "PASS",
+          "universal_php_compatibility": "NOT CLAIMED",
+          "original_iphone": "NOT VERIFIED",
+          "wasm_sha256": "0e6c50f9beac2e43fdc3c672a5c8e56b02ece2e8919af208c617e497420d8fad"
+        },
+        {
+          "result": "PASS",
+          "input": "automatic plugin installation batch",
+          "source_classes": 3,
+          "real_wasm_load": "PASS",
+          "command_arguments_and_alias": "PASS",
+          "persistent_in_memory_counter": "PASS",
+          "configured_block_cancel_and_allowed_place": "PASS",
+          "chat_cancellation": "PASS",
+          "native_command_delegation": "PASS",
+          "world_block_and_player_name_snapshots": "PASS",
+          "repeating_task_real_ticks": "PASS",
+          "universal_php_compatibility": "NOT CLAIMED",
+          "original_iphone": "NOT VERIFIED",
+          "wasm_sha256": "0fefa601babd9ee1646684e9d124c129f13c9cf6939ad05ba259a92869c1a780"
+        },
+        {
+          "result": "PASS",
+          "scenario": "reusable customer transition",
+          "formats": {
+            "anvil": {
+              "portable_candidate_real_server_restart": "PASS",
+              "sources_and_historical_archive_offline": "PASS",
+              "php_profile_inventory_restored": "PASS",
+              "generated_php_modules_commands": "PASS",
+              "source_files_unchanged": "PASS",
+              "blocked_plugin_actionable_no_activation": "PASS",
+              "missing_identities_no_invention": "PASS"
+            },
+            "leveldb": {
+              "portable_candidate_real_server_restart": "PASS",
+              "sources_and_historical_archive_offline": "PASS",
+              "php_profile_inventory_restored": "PASS",
+              "generated_php_modules_commands": "PASS",
+              "source_files_unchanged": "PASS",
+              "blocked_plugin_actionable_no_activation": "PASS",
+              "missing_identities_no_invention": "PASS"
+            }
+          },
+          "binary_sha256": "831b60675326f3a0caf40d012cffb388eced8ba48829bac15a32247f2da9bc2f",
+          "customer_projects": "NOT PROVIDED",
+          "original_client": "NOT VERIFIED"
+        }
+      ]
+    },
+    "validation_repairs": [
+      "Cauldron item placement added to the dedicated block filter.",
+      "SDK unknown-cause fixtures now reject 28 while accepting 26/27.",
+      "Save-all fixture advances the queued request and waits for its own commit acknowledgement.",
+      "Mob navigation pauses for the physical hook impulse; active progress is persisted.",
+      "AddEntity restores existing effects after conversion/reconnect."
+    ]
+  },
+  "evidence_logs": {
+    "check": {
+      "path": "docs/validation/legacy-interactions-check.txt",
+      "sha256": "d02c07b42d2158702e8b6b1c3d291c8a2be364f4e831efe9ffc8492e71033042"
+    },
+    "native": {
+      "path": "docs/validation/legacy-interactions-native.txt",
+      "sha256": "b12f057ed9d48f811f7b3a9878a6a8d9b5665b001fff925fa857c8269a9363a3"
+    },
+    "independent": {
+      "path": "docs/validation/legacy-interactions-independent.txt",
+      "sha256": "cf37475ee3819cccb16d86f262fd6b1d8b1494b97b508ea6ecb6ec2c65756def"
+    }
+  },
+  "sources_sha256": "7163b1cc4c7449a6b857d6cd986319436cf1f622e05e1e2839dc65fa66e90a16",
+  "source_manifest": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "55582aba83b0f8c4722d172daac5845b05e0f26db23b365a07d29df16a494908"
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "f1b96846b201bf3f3addf4cbf0d91e074b2c5bf7aa67e2ef5c01f9eee7e9e217"
+    },
+    {
+      "path": "apps/aetheris-cli/Cargo.toml",
+      "sha256": "4a379284d86a53f86972eb9f36495687f38d3ed61be18dcbca051de134d10155"
+    },
+    {
+      "path": "apps/aetheris-cli/locales/en-US.toml",
+      "sha256": "1bbac23458ea5b2972d78727c4dfa3305253c229dfdf64442039c0b60ccefa9a"
+    },
+    {
+      "path": "apps/aetheris-cli/locales/pt-BR.toml",
+      "sha256": "713cdcb36f4a3c9ad7eaf4259f3510405baa5ecd5a65edd5ac4dccabd880f515"
+    },
+    {
+      "path": "apps/aetheris-cli/src/main.rs",
+      "sha256": "1951f5d5a918ee4138a078d9ac4b646efa202d86e7e53aaee9f0bf2ab995d397"
+    },
+    {
+      "path": "apps/aetheris-cli/src/world_inspect.rs",
+      "sha256": "0670b10227c665ccde063a56cc751a925cb5e1d74959047bf9a96e0e99f29800"
+    },
+    {
+      "path": "apps/aetheris-cli/src/world_migrate.rs",
+      "sha256": "e5384cf4a7dc207aff4e5431b11674e11109425c8c12d6521dd0b245e90c1ec6"
+    },
+    {
+      "path": "apps/aetheris-cli/tests/license_cli.rs",
+      "sha256": "c00ab6bd566800f4421c5dd931b3f7d0860677f861cd656b3ae5cd9db39adf07"
+    },
+    {
+      "path": "apps/aetheris-cli/tests/world_inspect.rs",
+      "sha256": "bc5785ebd9cef187c8319e158226cddb33de9f3bfa22dafa92f035604de0d1f3"
+    },
+    {
+      "path": "apps/aetheris-lua-worker/Cargo.toml",
+      "sha256": "6c7a353696ca4b992dc1f5692d91eac8f3eddabef1b00fc11335e867d7e89a88"
+    },
+    {
+      "path": "apps/aetheris-lua-worker/src/main.rs",
+      "sha256": "2648085444c6a4f8915e4d8f61a658a823fa819bdb96b957e26fd01a6cb96e70"
+    },
+    {
+      "path": "apps/aetheris-lua-worker/src/runner.rs",
+      "sha256": "895766fe277077116d7abc5f6bde9522bb65b4c1a01b6731a4d82b1a5cb5bdb6"
+    },
+    {
+      "path": "apps/aetheris-lua-worker/src/sandbox.rs",
+      "sha256": "7ff4d6bad0f54c627812ff2b2d684bab5e9502c61cc9d9cb5bad5fb8ace12da0"
+    },
+    {
+      "path": "apps/aetheris-lua-worker/tests/isolation.rs",
+      "sha256": "7ddd6fa39b9fc21ace968fb354d4bc56f37e6822a2f53d62177871eda9309de7"
+    },
+    {
+      "path": "apps/aetheris-server/Cargo.toml",
+      "sha256": "32b76e6ed5b4fee6e320ee5fd404ec89520e81cb7963ea0cb469aa3e7ef41c88"
+    },
+    {
+      "path": "apps/aetheris-server/src/main.rs",
+      "sha256": "959159e23372a7a88bad9a899c4c31ecf5f0e429d37789c527a87f17652e7ad2"
+    },
+    {
+      "path": "config/biomes.toml",
+      "sha256": "2370f3aaf7ba5801d05783159cedffa7d418b96f2dd1cb009823b7498075f489"
+    },
+    {
+      "path": "config/climate.toml",
+      "sha256": "29222208dfe6ee167ad93d35b48616c09d2a5b606c523b54c7303d003a6ac23f"
+    },
+    {
+      "path": "config/landscape.toml",
+      "sha256": "89a2c3b6830af039697688712de410b0beaad3b6679006ee017eee37c664bdfc"
+    },
+    {
+      "path": "config/licensing.example.toml",
+      "sha256": "45f171134857bbee592de823a6f79ff722c073d954f079c46085d451de9d19ee"
+    },
+    {
+      "path": "config/nature.toml",
+      "sha256": "c8f13be170541a8aeb8ad02c49eff92a34f42694cfcf917e15880cf21d8a760d"
+    },
+    {
+      "path": "config/server.toml",
+      "sha256": "a49f996dd1f324caa3a1f620c4bbe65663ad84b10a907776f892a706d8c2ab8a"
+    },
+    {
+      "path": "config/survival.toml",
+      "sha256": "c57509d81f85c578299aafbd04fa272d87b9c3f68eef815c583964acbc729528"
+    },
+    {
+      "path": "config/terrain.toml",
+      "sha256": "dd551988d6f3c6b4233efc23002ef5a0c993a8ca468e173c6bdc00f0deb410ae"
+    },
+    {
+      "path": "config/underground.toml",
+      "sha256": "97c767a62325ae2a7389d79067dc0d2c6d818b57be9c301271292d08bcfde9ec"
+    },
+    {
+      "path": "crates/aetheris-anvil/Cargo.toml",
+      "sha256": "448366565792889a33198bf1f2a4ce411eb9019231f787495c2ab60e07875b04"
+    },
+    {
+      "path": "crates/aetheris-anvil/src/lib.rs",
+      "sha256": "da04b2d56889cbc4e0e098c20f3aab9262e070b35ec32570d75410792a2b9e0e"
+    },
+    {
+      "path": "crates/aetheris-anvil/src/nbt.rs",
+      "sha256": "dea091992f7dd964c7df60ca6eb07de26e7bf15aa2729e1a26c95e6951a3e1d9"
+    },
+    {
+      "path": "crates/aetheris-anvil/tests/reader.rs",
+      "sha256": "8907cdcb4b87daa0a92b63d9db10aa9f956449c29d8636292c762cfa35eabf06"
+    },
+    {
+      "path": "crates/aetheris-auth/Cargo.toml",
+      "sha256": "a0685b61316f0abdc3544f14a2baaedba997af5a522a3948158503c9bf373170"
+    },
+    {
+      "path": "crates/aetheris-auth/src/lib.rs",
+      "sha256": "dc5d6dbdb949de4a6e9ff1e7cd3c86306d806aa93d92faa6483479d0e7b34d39"
+    },
+    {
+      "path": "crates/aetheris-core/Cargo.toml",
+      "sha256": "2a56f6842842319d40a6e9b194f122ae894397cedb1ba2091af6fafd79c32ec2"
+    },
+    {
+      "path": "crates/aetheris-core/src/config.rs",
+      "sha256": "4c55ec111bbf7502e39b8b2863995ac950a914991567d20819e449f456adc949"
+    },
+    {
+      "path": "crates/aetheris-core/src/lib.rs",
+      "sha256": "94d2c1caf3462601a278aca7d8acc49162dd518c98a7b3fc50240e6aeb253ecb"
+    },
+    {
+      "path": "crates/aetheris-core/src/locale.rs",
+      "sha256": "e1d47cfca903a2ad903b561b9a60a776a643cf336e7bf0c2c0e81e0c8da9d8b4"
+    },
+    {
+      "path": "crates/aetheris-core/src/management.rs",
+      "sha256": "693a4881a10e9d60f08586b80f1c3d2a1ddcb02601837487ed0ea9de2e755900"
+    },
+    {
+      "path": "crates/aetheris-core/src/tick.rs",
+      "sha256": "5c67ca53983431d4ec63341f7e6531b10b3295ef30b8d82c7943297ce0882806"
+    },
+    {
+      "path": "crates/aetheris-events/Cargo.toml",
+      "sha256": "12c80c61c2cfffa3c940a9bec164e7f99b537f50f8b808343e123b4dbedc38a2"
+    },
+    {
+      "path": "crates/aetheris-events/src/lib.rs",
+      "sha256": "bf146f5bf8d0ed613ef766eda40d709559e810a159438219d1cadf4c3784bb0c"
+    },
+    {
+      "path": "crates/aetheris-game/Cargo.toml",
+      "sha256": "213725183b8068395c186eb871807a930bb08e81e2c5a77f8c23e7b12b505b42"
+    },
+    {
+      "path": "crates/aetheris-game/src/administration.rs",
+      "sha256": "26e0f1880f3f015f9e81fa5d048a0262df22ec1a2b5cf52b6b728d75536b1351"
+    },
+    {
+      "path": "crates/aetheris-game/src/administration/permissions_tests.rs",
+      "sha256": "9410b7c2e95cefb4a1c68560faf8697afffce67b2b06df67c5aa93ce421498e6"
+    },
+    {
+      "path": "crates/aetheris-game/src/agriculture.rs",
+      "sha256": "49646df1a32938b28e4ac35c5af6f2b5ae3dd057ac9048268c33a4f2af66b8b5"
+    },
+    {
+      "path": "crates/aetheris-game/src/agriculture/fungi.rs",
+      "sha256": "b86d604677a49c456eda1b5fb4d51ba34507e666bebf818defa8e91f3e58b3d0"
+    },
+    {
+      "path": "crates/aetheris-game/src/agriculture/tests.rs",
+      "sha256": "d6eb0f72eeaebe677f73cab8c4730491f78d771339c431331937c6410296acba"
+    },
+    {
+      "path": "crates/aetheris-game/src/catalog.rs",
+      "sha256": "c34bf8146fc29e41f21367e0b9c5bcaedad30637aebf9bce6fba4383cc312cf2"
+    },
+    {
+      "path": "crates/aetheris-game/src/catalog_data.rs",
+      "sha256": "98cbda4199b951a43fdd9c0c62fbf6cffc8ab62acdd303bd1e0df5f8e479b257"
+    },
+    {
+      "path": "crates/aetheris-game/src/cauldrons.rs",
+      "sha256": "707e2eff9255330e634d631e736e67d32d3443dfe1130892333f3696d60a26a1"
+    },
+    {
+      "path": "crates/aetheris-game/src/containers.rs",
+      "sha256": "652a2bb9f7a810a6a74c4207c13c4677570b09360b35423bc4b571007bcca4ea"
+    },
+    {
+      "path": "crates/aetheris-game/src/containers/enchanting.rs",
+      "sha256": "7c8aff5f101444f221bc9067371b43dd3539ddd96a696d86e0ba5de1d182dfd2"
+    },
+    {
+      "path": "crates/aetheris-game/src/containers/enchanting/tests.rs",
+      "sha256": "2710b311f881e33a9af1ef4a94e20c36444cf6843a846395814bd835a74b6796"
+    },
+    {
+      "path": "crates/aetheris-game/src/containers/equines.rs",
+      "sha256": "65842997a25524e06a824f41169588bc6306eae515d5de711546cb7cb762331d"
+    },
+    {
+      "path": "crates/aetheris-game/src/containers/equines_tests.rs",
+      "sha256": "52ca6c0e21e971d2c33f5e96ad765a5959cc091c7eaa51cb398b97ee9f2433e9"
+    },
+    {
+      "path": "crates/aetheris-game/src/containers/furnace.rs",
+      "sha256": "422101615a2a37eb614b8d7dbc66491ecf7e5bc791cce8eb288bda9abc12039c"
+    },
+    {
+      "path": "crates/aetheris-game/src/containers/machine_tests.rs",
+      "sha256": "9e6de18aec0a841dfbd5ae36b99390de33255d025e76d3bfee7cb8d235258dab"
+    },
+    {
+      "path": "crates/aetheris-game/src/containers/machines.rs",
+      "sha256": "3a30efc06464e6d9ccb5dab1ada136d9f4b56aa04fbc605e0889bc0e0c3e5e91"
+    },
+    {
+      "path": "crates/aetheris-game/src/containers/stations.rs",
+      "sha256": "7d5ec7a9b633d7943c4b4c1054631d9e04be5adfe30e7615c7b3edc02e7e333c"
+    },
+    {
+      "path": "crates/aetheris-game/src/containers/temporary.rs",
+      "sha256": "e043417ebc2702359cba5a7468455cb9867ff9d34fe337784eb294f2fd10279b"
+    },
+    {
+      "path": "crates/aetheris-game/src/crafting.rs",
+      "sha256": "8f8055f987330f6d28554cf165afda4b7af5c593d4361e56481609d6664e0100"
+    },
+    {
+      "path": "crates/aetheris-game/src/crafting/book.rs",
+      "sha256": "56107e3095c95447f680666ab5c8adc91c464f2782b88c5dc3d1e4c8967a22cd"
+    },
+    {
+      "path": "crates/aetheris-game/src/documents.rs",
+      "sha256": "cc39858c12760d8d20227415cfa69aa64dcbb7c192e1c9b8920763c080108240"
+    },
+    {
+      "path": "crates/aetheris-game/src/documents/books.rs",
+      "sha256": "f33dcebff4e9fd1fff9e030b05739b59bb104f3abb16c4e169ef6ba995ba1f97"
+    },
+    {
+      "path": "crates/aetheris-game/src/documents/frames.rs",
+      "sha256": "f3beffe12be2aa17d9f31781decaf4bd41dacb0a946377aadf6421b19fbf0dea"
+    },
+    {
+      "path": "crates/aetheris-game/src/documents/maps.rs",
+      "sha256": "af901029c3cc606f07d89835490fea6e6c62019b531e6373b9bc4935565b3963"
+    },
+    {
+      "path": "crates/aetheris-game/src/documents/tests.rs",
+      "sha256": "3750f2e284d6dabc3c76a5c9772f3aa7162ea9f9f1c2b42bd34c38d024af4155"
+    },
+    {
+      "path": "crates/aetheris-game/src/effects.rs",
+      "sha256": "004c9a0c9562fee776166161eecefd3f1663217eaf0b6c999d32c485a81c7686"
+    },
+    {
+      "path": "crates/aetheris-game/src/effects/tests.rs",
+      "sha256": "173101ada5ebc1722df8a6cdad6a8be74eee521cb17d35dd30291afe56f35969"
+    },
+    {
+      "path": "crates/aetheris-game/src/enchantments.rs",
+      "sha256": "9b11646d7c08c438a8c487a843a665ec18af7539917878ff10b3eb57df52da10"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities.rs",
+      "sha256": "dac3b749b49f53335c37224cfa71f00e96c8160dc3554c3c825dbe012b36520b"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/animals.rs",
+      "sha256": "6dbc04ae4cc43bdbe2aea16a234a132d7ce469822baec39a39fe79ebd25d535e"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/animals/tests.rs",
+      "sha256": "5a08e7e3973ac860f3d437206527f553760d6a9a522cd269f7af6f0f65b8dde9"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/creatures.rs",
+      "sha256": "aeefac607701faa92fe958f7628acfbab09f2deac6a9b5fffb16a8076a6e85e0"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/creatures/tests.rs",
+      "sha256": "6f640af44497426bcdefe54bec938e271ab1accb4cfca0feeae6d9514b9d9376"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/curing.rs",
+      "sha256": "be2f5d8fbcdfc4912a06b01a3fdc7ecbfc9041a65b15e1c997db50e2703b6cdf"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/doors.rs",
+      "sha256": "7b23cb6013087eea6aabf6c37055eaa99f42800f2e6040e2a2d5d011fff2a3eb"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/ecology_tests.rs",
+      "sha256": "074d1e33e3ec8f46ba249a937cf536e631c71dca66b66502b754ce65d84fb2c8"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/enderman.rs",
+      "sha256": "9ecefe93b0fb813aa12a108f0af696aba03f4029ee1169a6ab4d22dae4852a0d"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/fishing.rs",
+      "sha256": "d72b59cacb988f853d24867096aa5e35ca496537c348203be0933f07d3a19124"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/mob_effects.rs",
+      "sha256": "d6b8b896923af84c3da0fa47695a3120bee29fe819d8564500c45cba58dab89c"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/mobility_tests.rs",
+      "sha256": "559e6fb0783f10867835053c0a3e9db97d78b7bfbc240955a4a8b6eb34b3af63"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/mobs.rs",
+      "sha256": "bbe2df41c2fe924aa35ff55bbc462f11b4ee0f28c1a87ebdc73ebc4a4a233a1f"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/navigation.rs",
+      "sha256": "55525a4dc994deb6939334da67365c6d633daa391cb1a394993baaf3870c84ee"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/projectiles.rs",
+      "sha256": "0309ca3c1db11681a72931406916a998d9f714c955b6d70200b49d74178272fa"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/ranged.rs",
+      "sha256": "d1fd2a528049f08b5e954716a2e5ef327c3ef2bb5103b2d5b1af14e586ea2239"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/riding.rs",
+      "sha256": "8c4171f875d37c0498671cdc97402a0bab862bf94623688cec1ec45e85c25094"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/species.rs",
+      "sha256": "130886f4ac76694e6c6a9626e788eeefacee121fb41f016af8f13aca63d78854"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/tests.rs",
+      "sha256": "88efa492cb6b32d23afe7b72de6b9679ea46b413794ece788bbecb6dd820a6a6"
+    },
+    {
+      "path": "crates/aetheris-game/src/entities/villages.rs",
+      "sha256": "0aadd0718841063960070be6a9e9058e681267e0e6b99f44e7c506e8a6655643"
+    },
+    {
+      "path": "crates/aetheris-game/src/historical_ticks.rs",
+      "sha256": "8e9e8561e9fecda5551364de603cf8537fc71562a1d6da63a1b43e3d14616b41"
+    },
+    {
+      "path": "crates/aetheris-game/src/input.rs",
+      "sha256": "a7bc1dba96deda714f3a61b4fad5e1136ae28bfca07f4e360ab9833f56c872fe"
+    },
+    {
+      "path": "crates/aetheris-game/src/inventory.rs",
+      "sha256": "6e550f4114d9c18ccd463429005aebffce1984084ea60b6e910e51dd220207e0"
+    },
+    {
+      "path": "crates/aetheris-game/src/legacy.rs",
+      "sha256": "f21f3f2a41c6d180563b539eb692766a8f53eadd378d993a257e987cd93501f2"
+    },
+    {
+      "path": "crates/aetheris-game/src/lib.rs",
+      "sha256": "8819a8a1d6396df7b3687c922eb0ed070afcd25751c4e4299a8948b026f3842e"
+    },
+    {
+      "path": "crates/aetheris-game/src/random.rs",
+      "sha256": "0c8c57a95068969b7176205ab3b0867760f2c23e87d3daec77b69d1007c3c438"
+    },
+    {
+      "path": "crates/aetheris-game/src/realms.rs",
+      "sha256": "8f627afd67cd75fe13e9b79c2c6d00455ae55e5613ff9af63d1d3e96893dbac2"
+    },
+    {
+      "path": "crates/aetheris-game/src/redstone.rs",
+      "sha256": "56ec10e6b24c024c14b4e460639dbaa2bd10220d6bba000eede47a727dbcb851"
+    },
+    {
+      "path": "crates/aetheris-game/src/redstone/components.rs",
+      "sha256": "8799dc9826531d6c0511632085955241ff3f734d8992603d5b94c8cee461c17d"
+    },
+    {
+      "path": "crates/aetheris-game/src/redstone/dispense.rs",
+      "sha256": "916559c06584a38332927b4b555b9efb43342d46bb7130858649d133a9de9e56"
+    },
+    {
+      "path": "crates/aetheris-game/src/redstone/explosions.rs",
+      "sha256": "244b0084e24068a1b2473af5660af13e66e1e367d86fb70fe9f750cb72c7197f"
+    },
+    {
+      "path": "crates/aetheris-game/src/redstone/piston_motion.rs",
+      "sha256": "5d55164dea03cdea364cb6013f6648afe86cbb1e044392bf94db3eaaa5308e1f"
+    },
+    {
+      "path": "crates/aetheris-game/src/redstone/pistons.rs",
+      "sha256": "429fa015a126c4725ccc11cbff6798a33274797c8b07556e4115934bce8be15b"
+    },
+    {
+      "path": "crates/aetheris-game/src/redstone/signal.rs",
+      "sha256": "f43f214b01688c788cc56c42d37628c633c62818f4a53175a32dcceae0e2a537"
+    },
+    {
+      "path": "crates/aetheris-game/src/redstone/tests.rs",
+      "sha256": "b5108ffdcc2ae5f69362cafc83bea029848bdc3b95bb5375eab10c0709e0636d"
+    },
+    {
+      "path": "crates/aetheris-game/src/redstone/updates.rs",
+      "sha256": "367089184a65a7aa04a2eae694e25f9dc3a4fa8beb5ee126fca33f887a41ecd1"
+    },
+    {
+      "path": "crates/aetheris-game/src/runtimes.rs",
+      "sha256": "108b320e4e4ca15be278b0afb984bc8f59f4878e0af546d5b3948a3480fc1346"
+    },
+    {
+      "path": "crates/aetheris-game/src/signs.rs",
+      "sha256": "4ea7b07e5e617293f5449fb34ef23c230594fa3efb3df5f37803ac2a0c46c675"
+    },
+    {
+      "path": "crates/aetheris-game/src/source.rs",
+      "sha256": "6d223368c7d1d83057d583155af7abfba9e1f6680cb48645d72cb6d3e34045f5"
+    },
+    {
+      "path": "crates/aetheris-game/src/survival.rs",
+      "sha256": "af67276c6c1420bcb6907459d02c030414556513bdcf9f39d0d29cc90a864558"
+    },
+    {
+      "path": "crates/aetheris-game/src/survival/combat.rs",
+      "sha256": "4fadb1d0980e5614108cd9e1bb741d7fa50cc2a80ebd4a00633dd07e02c4db4e"
+    },
+    {
+      "path": "crates/aetheris-game/src/survival/combat_tests.rs",
+      "sha256": "7c5d18e02eca99508c1cbb9d9297631c59750bf3bfa43d8a272e1b2a0e62c945"
+    },
+    {
+      "path": "crates/aetheris-game/src/survival/food.rs",
+      "sha256": "0fe0bcb17ad15b253493bb41df309e6d9cffbe8977f47f94e6383b792f2f9723"
+    },
+    {
+      "path": "crates/aetheris-game/src/survival/food_tests.rs",
+      "sha256": "141a4c90256339f6294e7317df4e095e1fd0fab6cba87d8c54f411286754b939"
+    },
+    {
+      "path": "crates/aetheris-game/src/tests.rs",
+      "sha256": "41fec757670ef608150b348a7bbf6daeb38e0fda0fd0d8f90f61ad087b88f453"
+    },
+    {
+      "path": "crates/aetheris-game/src/tests/chest_physics.rs",
+      "sha256": "2c36eb79db9ab2f3ac3db0861f77b553a3998660386fdf7f0d3379f1d4b9971c"
+    },
+    {
+      "path": "crates/aetheris-game/src/tests/containers.rs",
+      "sha256": "d74302d0f936c649bce5caecc654b1ead176eef99d34d1f2d0fed450fa2ef8fa"
+    },
+    {
+      "path": "crates/aetheris-game/src/tests/fluid_physics.rs",
+      "sha256": "c97ac4280ae9283e00da221697b36abb3dda0b417311bc47c3ade831bfb517c2"
+    },
+    {
+      "path": "crates/aetheris-game/src/tests/reconciliation.rs",
+      "sha256": "ad42ad8ae414d8f082f7f789d2c3592e2fafbf3e00c94b30c63d297c02e75554"
+    },
+    {
+      "path": "crates/aetheris-game/src/transactions.rs",
+      "sha256": "f0a16e4df54f18988f4e244631d084571df9487b862b97e0833f98fba6d758c5"
+    },
+    {
+      "path": "crates/aetheris-game/src/vehicles.rs",
+      "sha256": "92cb8c3ca7f0042eacdccdf498d7fd67db8b5d038d41c6570632d92dfcd3bb3e"
+    },
+    {
+      "path": "crates/aetheris-game/src/vehicles/tests.rs",
+      "sha256": "ab08a02b49800885e15c7e77786c564a0c8810e9682d7bba33ba3780f04917f4"
+    },
+    {
+      "path": "crates/aetheris-game/src/water.rs",
+      "sha256": "d6fd34560848be0195c673848ec3319caaaca9534d6c9cd52cca04126dc845c8"
+    },
+    {
+      "path": "crates/aetheris-game/src/weather.rs",
+      "sha256": "32ea11b61ca6588659ef2d499b446fbe57951af05237ba404645c0170be55a10"
+    },
+    {
+      "path": "crates/aetheris-game/src/weather/snow.rs",
+      "sha256": "de08396f96f51578b14ae2604258b2b6063b1187e76547871d2e971521bada73"
+    },
+    {
+      "path": "crates/aetheris-game/src/weather/snow/tests.rs",
+      "sha256": "34a2033a29eff6c6b511178b6db7ae85566098a5188d50419aacfeb2251e6d3f"
+    },
+    {
+      "path": "crates/aetheris-game/src/weather/tests.rs",
+      "sha256": "bb872d5fbec602d3d21cce296fb9a633f1c71ebcdeacf16f91fc1fe773414b03"
+    },
+    {
+      "path": "crates/aetheris-game/src/workers.rs",
+      "sha256": "107bd408d0ff6ea245286a488dc5dfc28dd195397f5ae6bcc605adec57173c42"
+    },
+    {
+      "path": "crates/aetheris-items/Cargo.toml",
+      "sha256": "019f0a9d7ed51d5ccbf28efd1e223a98f03651473c1bbbc16c0c2833e66793a9"
+    },
+    {
+      "path": "crates/aetheris-items/src/block_names.rs",
+      "sha256": "b65fc9bbced91a2a736abdc598a3cfa1456ae806d7dc9a4d19d666930c4760f1"
+    },
+    {
+      "path": "crates/aetheris-items/src/lib.rs",
+      "sha256": "57807862f8669295737643e197183d4552b55e6e3f1d9fc00430eabe21590abc"
+    },
+    {
+      "path": "crates/aetheris-items/src/opaque_nbt.rs",
+      "sha256": "a19e1a97d9b45dd5373cfba35671515018a945a1b80f9b2dcf2cf1f1ff543b46"
+    },
+    {
+      "path": "crates/aetheris-leveldb/Cargo.toml",
+      "sha256": "cce5e93badb30242e5b5c8a26de96160700ceaf2bc814cbe1b92251246d1041f"
+    },
+    {
+      "path": "crates/aetheris-leveldb/src/lib.rs",
+      "sha256": "b85e37843a6379710dd650539ff5fb5c669166874ee8d4b172a7d18ada9bcd57"
+    },
+    {
+      "path": "crates/aetheris-leveldb/src/records.rs",
+      "sha256": "e3c7400f2da770c20108c18654b5b5120de07d1dc6682e81365de68f5f49bda8"
+    },
+    {
+      "path": "crates/aetheris-leveldb/src/table.rs",
+      "sha256": "42acf1780ae6ca11db1581f3d366025cb00f60f74fcb1005eda2e0b712c2623c"
+    },
+    {
+      "path": "crates/aetheris-leveldb/src/tests.rs",
+      "sha256": "91436228fe2fbf29b90e98ed1f0c08950dc7b7251c8c7fcab89a92af6c067728"
+    },
+    {
+      "path": "crates/aetheris-licensing/Cargo.toml",
+      "sha256": "d188f6a790a06f43f1cf8d177aee668530416fa01df72ad85cc0e5a077ca7e03"
+    },
+    {
+      "path": "crates/aetheris-licensing/src/activation.rs",
+      "sha256": "aa4fe7e606bf1f2f54434c1795810b4687754390cadb70864e7c4ab71b695d0b"
+    },
+    {
+      "path": "crates/aetheris-licensing/src/lib.rs",
+      "sha256": "053123250796c16e0e98b2bc67449f67442949b30d874427d09280fd72e58d64"
+    },
+    {
+      "path": "crates/aetheris-licensing/src/store.rs",
+      "sha256": "e22f70ef2340c0b6ca2cc350e87171b0cc6b9d036bec3ced234af09423e3c2e3"
+    },
+    {
+      "path": "crates/aetheris-licensing/tests/signed_license.rs",
+      "sha256": "1040747bfb1a6e3ffcf0bcc532179250b4296ef38762694671ff04531d0e6991"
+    },
+    {
+      "path": "crates/aetheris-migration/Cargo.toml",
+      "sha256": "e39336976273beaa6e2b81528eb92cdf86398ce62aaba79078df49049dd4d505"
+    },
+    {
+      "path": "crates/aetheris-migration/src/convert.rs",
+      "sha256": "ba46903fcdf7c57c3477cda504f670a63003560383397dc6bd8849ad4aacd8fd"
+    },
+    {
+      "path": "crates/aetheris-migration/src/historical.rs",
+      "sha256": "4974808054456c85899c1a1fe11019a5e59b1adbf86d604af2a7355b0c85ab36"
+    },
+    {
+      "path": "crates/aetheris-migration/src/lib.rs",
+      "sha256": "edc987a7dc87814c2fafedee157a44cadc18ab3894ceb9c39ec580e5ba37a33b"
+    },
+    {
+      "path": "crates/aetheris-migration/src/nbt.rs",
+      "sha256": "15372a5e5fde897584117244c3e0e28292f3142a95f3e1733e099398893621f2"
+    },
+    {
+      "path": "crates/aetheris-migration/src/tests.rs",
+      "sha256": "4b8cd2e67fbafc07d4756a3b2abfcebc48b56d37c91810342175e7127fb021b4"
+    },
+    {
+      "path": "crates/aetheris-network/Cargo.toml",
+      "sha256": "4f31b020e1810d7a9a5a99db2b65a49829c4458445e69f1396fdc4f6727aa0ef"
+    },
+    {
+      "path": "crates/aetheris-network/src/bridge.rs",
+      "sha256": "5b0cc45ae126198346952144fc225b0496b37d735f0828de8e38967abfec1870"
+    },
+    {
+      "path": "crates/aetheris-network/src/lib.rs",
+      "sha256": "f7af83204307cbad1ee888b6ac86e669db8c237029f89da20a495447412f4c54"
+    },
+    {
+      "path": "crates/aetheris-observability/Cargo.toml",
+      "sha256": "d56df8370b1ce10091ec2e16ae98c874b5d8791fd95864647871287c1f28d279"
+    },
+    {
+      "path": "crates/aetheris-observability/src/lib.rs",
+      "sha256": "a882555b6bf704d01ecace61e93a658194618cd11cb2766a94a2d0dc8d434857"
+    },
+    {
+      "path": "crates/aetheris-plugin-api/Cargo.toml",
+      "sha256": "8df859bd6b1ba3e91d2efa6645ee7efae5ed50ee6a3d6208652592c7c0f0d9ff"
+    },
+    {
+      "path": "crates/aetheris-plugin-api/src/block_updates.rs",
+      "sha256": "057f5b00d63ea5c75f9d6c929fd636195aa60fca7f88fde1aec850754ccab638"
+    },
+    {
+      "path": "crates/aetheris-plugin-api/src/command_manifest.rs",
+      "sha256": "6e7e90ca8cc7eeb91a6d2d4dbb35e2add4c29768c5bdbf699ae07354bbfcb8ed"
+    },
+    {
+      "path": "crates/aetheris-plugin-api/src/commands.rs",
+      "sha256": "6a0650b26770b3f1e075aca8c856473ecf7a842fd9faa78ab6e86f563e154f18"
+    },
+    {
+      "path": "crates/aetheris-plugin-api/src/inventory.rs",
+      "sha256": "eb5ad325b67737234df19ffdc0369feba6acf6cb16717efabf76411f095d3cdd"
+    },
+    {
+      "path": "crates/aetheris-plugin-api/src/lib.rs",
+      "sha256": "00204ebceeebca49a852f03d49b3ff5d40a6fae90584056eb311e9666ee7eb99"
+    },
+    {
+      "path": "crates/aetheris-plugin-api/src/permissions.rs",
+      "sha256": "0faa6a0533aea3f5ce9915294bb18ccb53dfbf8294d3fce3ec602544bd2a265f"
+    },
+    {
+      "path": "crates/aetheris-plugin-api/src/weather.rs",
+      "sha256": "81fb5a352929dd8e04939031d17a8ba77f1e09c98b6fb158078715f266fdc26e"
+    },
+    {
+      "path": "crates/aetheris-plugin-api/src/world_inventory.rs",
+      "sha256": "a44fcf2d5b840319449c8ff43425ccba6f8a3d541b9c7d64b8d85f443bb9ef84"
+    },
+    {
+      "path": "crates/aetheris-plugin-lua/Cargo.toml",
+      "sha256": "c51d60413a65f625f2feabd6e841b6474a889192ac32cee2c7549e3c652f5326"
+    },
+    {
+      "path": "crates/aetheris-plugin-lua/src/lib.rs",
+      "sha256": "08fccb42bf453718e3eb59c5eea14489ebdd3d1daa68ac34185e49a2df4af9ee"
+    },
+    {
+      "path": "crates/aetheris-plugin-wasm/Cargo.toml",
+      "sha256": "e0b5e9cff68534ca5e998089ae4d10d0f797bbee4987efb848d2e6a180e11da5"
+    },
+    {
+      "path": "crates/aetheris-plugin-wasm/src/lib.rs",
+      "sha256": "68b7358a7388534094eedf8d78842fa367a09c9d4cb5c5dc917f60a68e336bc0"
+    },
+    {
+      "path": "crates/aetheris-plugin-wasm/tests/command_permissions.rs",
+      "sha256": "2aa9688d3181055339a1a7725514548dea10dca4524d0535867f1aba5b1240d5"
+    },
+    {
+      "path": "crates/aetheris-protocol/Cargo.toml",
+      "sha256": "979db0c1bf8b48f9fb64c1290baa7df73e7b57a073971ccbef81e4b57ef1aa79"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/game.rs",
+      "sha256": "ca620c7c75da5afe79672ed032a9001889c9b772f0785b2f4e673c0a17af3499"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/game/catalog.rs",
+      "sha256": "4c798f4f7e1826d4c49c9c74767aec9323d7880370f19e2870befaeca25a5ec8"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/game/catalog_data.rs",
+      "sha256": "d49d1cf0804199cdf920bb48f96e54f614f6d911b41b277222891be628cd5504"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/game/containers.rs",
+      "sha256": "5e48bfe9c1e8af736aa4dade26c6ec6769789313310cfb2160cc2a68eaa3ff34"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/game/crafting.rs",
+      "sha256": "fc7474304d10d95ae735eb118df46b86132f11eab84d3e2d4c0b5ef00cb9850e"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/game/enchantments.rs",
+      "sha256": "ab54d5107ac0a390d11e7d7f19b3f040277fdb4ce3b0269748218a732a77afec"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/game/entities.rs",
+      "sha256": "4d7d9fb5a7f0d5082aba26d0046762b518e31eefd347963cd0026504073de29c"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/game/item_documents.rs",
+      "sha256": "a8023d8da7b44b093191a5b40f0b1a2ae44b7ba8dbdadd5e32c794f25238d8ee"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/game/maps.rs",
+      "sha256": "89eb59147cb1f778f8f3858b77219d36dc80aa800a5e7ab74c9d1092eea6fcd8"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/game/signs.rs",
+      "sha256": "c0cfdd4a2079c43085835ee4cea66cb65f4ac35dc223a5cffd68943c68a35fe8"
+    },
+    {
+      "path": "crates/aetheris-protocol/src/lib.rs",
+      "sha256": "7332ea0fb8e2f358768ee19d20c5d32568b9f52339caa28697abe2c30b428608"
+    },
+    {
+      "path": "crates/aetheris-protocol/tests/parser_robustness.rs",
+      "sha256": "bba1b2b3137a4ab6809d1d4fbffb58e22136db26726a7ff3f84e2b36bcfd6619"
+    },
+    {
+      "path": "crates/aetheris-raknet/Cargo.toml",
+      "sha256": "e4f3d4b550f83fe039459732e8d5862cbedbc8b381cce788eee764f66a6bd40a"
+    },
+    {
+      "path": "crates/aetheris-raknet/benches/codec.rs",
+      "sha256": "bd2c3cf3574d583b1cd83c4c667488e4ebba9fa8c078738d20fccb16e00373ea"
+    },
+    {
+      "path": "crates/aetheris-raknet/src/frame.rs",
+      "sha256": "3d7a9761df3bf6bbfb397447bffcd731a8bf11099c12751cf8e4750154932794"
+    },
+    {
+      "path": "crates/aetheris-raknet/src/lib.rs",
+      "sha256": "00a45d4682186a283736cad565669feac39f4e0cc44475c73067d6972039bd07"
+    },
+    {
+      "path": "crates/aetheris-raknet/src/offline.rs",
+      "sha256": "a7db5cb9d229a304cbbfa16b4dbd806ba2e8c902bccad7cc291c2721b72d722f"
+    },
+    {
+      "path": "crates/aetheris-raknet/src/session.rs",
+      "sha256": "df93c378822d1af3d9cc2d62f65a5314ca3777cad23718b15b69a2e84fe5b74d"
+    },
+    {
+      "path": "crates/aetheris-scheduler/Cargo.toml",
+      "sha256": "266b9ff3dc808a78775a2a97a86d980d1db6754c03267ada15f4b967aa394244"
+    },
+    {
+      "path": "crates/aetheris-scheduler/src/lib.rs",
+      "sha256": "6dbfcedbaeeaaa2800ee4e4acc5ebecfed97ea9ff53797e205a668276d13d1bd"
+    },
+    {
+      "path": "crates/aetheris-storage/Cargo.toml",
+      "sha256": "f0bc5ce5dbd1be2be2449e1361b942ab2daabd82d53295a22b05d5e163d05729"
+    },
+    {
+      "path": "crates/aetheris-storage/src/backup.rs",
+      "sha256": "cb0cae141aef886702488409ff5b30c15a6d5f14cc79e01dab2083179b4c7c50"
+    },
+    {
+      "path": "crates/aetheris-storage/src/containers.rs",
+      "sha256": "97391989e3f0131d03298af85327962e4ade32f73c4fef5700a8dad3f232e535"
+    },
+    {
+      "path": "crates/aetheris-storage/src/documents.rs",
+      "sha256": "883fdd4f5df812c970fbd6126cdd24fffc76e786ed9209751155835ff63db0ff"
+    },
+    {
+      "path": "crates/aetheris-storage/src/ecology.rs",
+      "sha256": "055e0ab081673bafdb9896928e9926971880ae28b70b923ff7987723880e85fb"
+    },
+    {
+      "path": "crates/aetheris-storage/src/equine.rs",
+      "sha256": "22deed5100cbaa6e2b626ee33145960b4c6c55ed2bbce967ee9340ebb9965a33"
+    },
+    {
+      "path": "crates/aetheris-storage/src/history.rs",
+      "sha256": "d8f96c1878056b4e18b048c9874ef6758065a7835b08bfec04d3b8d9dfefe1ff"
+    },
+    {
+      "path": "crates/aetheris-storage/src/inventory.rs",
+      "sha256": "dcd487da83972f35ae5498e12afcb3c5b4a993d2018a978fcbdf1aa6ec6c2f20"
+    },
+    {
+      "path": "crates/aetheris-storage/src/journal.rs",
+      "sha256": "c8e31d8ff3b42808d6872a5d12f9cf5a93e49132ad41ef638c13c6e7d352043b"
+    },
+    {
+      "path": "crates/aetheris-storage/src/legacy.rs",
+      "sha256": "e11bc40dce9644673631cf7239852f484e293785dba71c2550576867efe40d50"
+    },
+    {
+      "path": "crates/aetheris-storage/src/lib.rs",
+      "sha256": "14d7fdb7424153d8cc784c417b1d46fd18e327b73be58e5ee208db5ff242b740"
+    },
+    {
+      "path": "crates/aetheris-storage/src/mob.rs",
+      "sha256": "2f31becff7f45a4495627e436e6b2277274f3821ceb7021044d9ef731e92a9ba"
+    },
+    {
+      "path": "crates/aetheris-storage/src/simulation.rs",
+      "sha256": "31d010d38beb635ddae29b94087b20fc17dda020a5c7b4c2dcdc394d29db32a6"
+    },
+    {
+      "path": "crates/aetheris-world/Cargo.toml",
+      "sha256": "42723d40330568b110485b5e95451286475fa37ef21f8f48c97c60a1ad2c7eea"
+    },
+    {
+      "path": "crates/aetheris-world/examples/generation_bench.rs",
+      "sha256": "c70ba4c6e4064b05d3d297bbd9e48b0af5995e5e5dd86887077366a299be0b9a"
+    },
+    {
+      "path": "crates/aetheris-world/examples/landscape_probe.rs",
+      "sha256": "200070fa7608a7f704c75a49f50db9ddac469a87ade8d6131f89dc21666426be"
+    },
+    {
+      "path": "crates/aetheris-world/examples/nature_probe.rs",
+      "sha256": "fced3e0971a0ad8186d5f482b2689691b022594b8f4937c1b8f739c6b82a5ee2"
+    },
+    {
+      "path": "crates/aetheris-world/src/agriculture.rs",
+      "sha256": "344650096750dadd5a75ca1d969da9412274f02101778cdab28602014990570f"
+    },
+    {
+      "path": "crates/aetheris-world/src/biomes.rs",
+      "sha256": "91e01fffbfb57574f18b5cfd8804023a6c549aa3ac5c3ea1d40bcc51a4a4a960"
+    },
+    {
+      "path": "crates/aetheris-world/src/blocks.rs",
+      "sha256": "4cedfb10b8592fedd695a213d8d9245884b1974450fe3ab8c0d68dfbf9333680"
+    },
+    {
+      "path": "crates/aetheris-world/src/blocks/tests_chest.rs",
+      "sha256": "d77a8c7cac1da06cd01ab68b4fa91d837b8eff5ca89ae7236a90fe80f9c81930"
+    },
+    {
+      "path": "crates/aetheris-world/src/climate.rs",
+      "sha256": "8b5701f6b3a3b6cbd60ab450c9f6a1766f7b267977c1365115578287f932a5f5"
+    },
+    {
+      "path": "crates/aetheris-world/src/climate/tests.rs",
+      "sha256": "386fcc10efd025d94085a852b3f745653301130d975520f2220009883c034b29"
+    },
+    {
+      "path": "crates/aetheris-world/src/explosion.rs",
+      "sha256": "c197df24a565699af558e9cac364df4355a6c9715b3fec28c5e4b60be4644707"
+    },
+    {
+      "path": "crates/aetheris-world/src/fire.rs",
+      "sha256": "4a9a63449e7efbe4a293a0af3dfec6dd2001006a38cdc80eec71e55b066b8060"
+    },
+    {
+      "path": "crates/aetheris-world/src/fluid_index.rs",
+      "sha256": "95787b4c6b4f8dcdbe8a640b01ec26c2c1d70a5047b9f4592c7bc048b7816c2a"
+    },
+    {
+      "path": "crates/aetheris-world/src/landscape.rs",
+      "sha256": "08744dcf514494e75a5245ee2a80cc3e37b1b78b9ebdaebec9772c4799f4c218"
+    },
+    {
+      "path": "crates/aetheris-world/src/lib.rs",
+      "sha256": "1793bfd7ac053bf7524848b82403b609de84f2e72b34c91ceab6441ae02b5965"
+    },
+    {
+      "path": "crates/aetheris-world/src/lighting.rs",
+      "sha256": "a95380e4728e27a887104707b6dd01d4fbeaf1b7a348e8c5ea13787ad4f1799a"
+    },
+    {
+      "path": "crates/aetheris-world/src/medium.rs",
+      "sha256": "edce74118822d1d538975dfed45b71de9d14977341a32a092be574147fe8a159"
+    },
+    {
+      "path": "crates/aetheris-world/src/moving.rs",
+      "sha256": "05bf6445faf9d062c791a4ecf4d1bd8d1138a08fc6ee1c2a0f3155f9a2b62f85"
+    },
+    {
+      "path": "crates/aetheris-world/src/nature.rs",
+      "sha256": "3a48844c86d2935faa902f4a099ad2313a3593ad98c723ae8682a7be988b8b42"
+    },
+    {
+      "path": "crates/aetheris-world/src/noise3.rs",
+      "sha256": "dab357d67d85bd27302c0f6c9b87f643aad298c3e1e73c536602ee983964c888"
+    },
+    {
+      "path": "crates/aetheris-world/src/rails.rs",
+      "sha256": "c23a83e5a91df54a8479d612a3b23efeaacb3a5b082006eda0fbda3f5da59de6"
+    },
+    {
+      "path": "crates/aetheris-world/src/redstone.rs",
+      "sha256": "5a74eaff382151812edfcf371c5049b135562196aef2952af36a4f577dd68be6"
+    },
+    {
+      "path": "crates/aetheris-world/src/terrain.rs",
+      "sha256": "a054e037fe4ead808497a5f1e34acbbab20d018c135c7b7909dd58b0d231cf5e"
+    },
+    {
+      "path": "crates/aetheris-world/src/underground.rs",
+      "sha256": "b07a5ee4d547ac8d06db628f6cf5287139ed8adbe4699529b6d1a9d39cbd126b"
+    },
+    {
+      "path": "crates/aetheris-world/src/updates.rs",
+      "sha256": "afe77409ec04a4fa7de3d695c07f5103b526e9aefd5f818a5635884174bcb694"
+    },
+    {
+      "path": "crates/aetheris-world/src/water.rs",
+      "sha256": "65cbf8bdc174d4ef33d7dc5e43a6da52820a37aae09e2982102733833a3d44de"
+    },
+    {
+      "path": "plugins/admin-bridge/plugin.toml",
+      "sha256": "3ad62f505ba29bd3ab14a7502427877aa08819a1b438ce59eafc6b677ed80745"
+    },
+    {
+      "path": "plugins/example-events/plugin.toml",
+      "sha256": "71ee564a9af5258c3999080b507b486f76d97671d173e12da5fced1730387d3c"
+    },
+    {
+      "path": "plugins/hello-world/plugin.toml",
+      "sha256": "e943e0bc93b6ba71a3de862798078c10648c205d0d26df8d92fa1fdc413f8384"
+    },
+    {
+      "path": "plugins/lua-hello-world/plugin.toml",
+      "sha256": "0825d2d60ae8d570a6faad91980df29881de8d4e6b742bdf29b5bf5b3ac885e5"
+    },
+    {
+      "path": "plugins/permission-example/plugin.toml",
+      "sha256": "4b26fda9dee025f42d9bc88aaad8ad67f9a4148a219d982249c859b6c94a9dc8"
+    },
+    {
+      "path": "plugins/sdk-example/Cargo.lock",
+      "sha256": "f24d4b50ad24466251315a1ba3ba146aacbf0df76788ca194f570699cca40ce5"
+    },
+    {
+      "path": "plugins/sdk-example/Cargo.toml",
+      "sha256": "3d5850336ab2018a9c9d57fbad35d0b705deec3afa53569dcc1315266f1f1588"
+    },
+    {
+      "path": "plugins/sdk-example/plugin.toml",
+      "sha256": "d1fbb0625d4b9adfd208f37a1d1b2ece18aeda09b8c6b761a93996ad07d62314"
+    },
+    {
+      "path": "plugins/sdk-example/src/lib.rs",
+      "sha256": "79d841c3625b301ee7e9c63157ba52dfc68cd10f3ba315f146743882e58ec89e"
+    },
+    {
+      "path": "plugins/survival-observer/Cargo.lock",
+      "sha256": "8d6348133af0d407fcf61a63fe3d35ed76d9ee343f2574d0f89648c2c9bc1a08"
+    },
+    {
+      "path": "plugins/survival-observer/Cargo.toml",
+      "sha256": "e7c087c6e49e0f20c9000c08d3f1b68b6c22da5f6bec8a24c002665eddf8d31f"
+    },
+    {
+      "path": "plugins/survival-observer/plugin.toml",
+      "sha256": "b55c450ea6e7d5361ac983a612c070d75aa78ef9cb8d01cc448976d52fd1c517"
+    },
+    {
+      "path": "plugins/survival-observer/src/lib.rs",
+      "sha256": "0529f594b1c98be947a0f54dd42c9f8b044169f27ac09812e7006093e815db57"
+    },
+    {
+      "path": "scripts/agriculture_smoke.py",
+      "sha256": "ad7ea7353d47e80f75b7d0e5b0429072dce2d983db05dd8eef79f6ecc967c7f5"
+    },
+    {
+      "path": "scripts/animals_smoke.py",
+      "sha256": "aa30aeaf66e740c3b5186b6facc8862a583b4db8b7854a26c107782e2c4df169"
+    },
+    {
+      "path": "scripts/benchmark.py",
+      "sha256": "0691c93e2f17a04f54610646876aaca4802df31a17054f2e0ec84f54f91ac807"
+    },
+    {
+      "path": "scripts/books_maps_smoke.py",
+      "sha256": "d0b85f474f877cc4704351025af12920d5bf11422472dd5d4d1d8e527e5d0390"
+    },
+    {
+      "path": "scripts/builtin_plugins_smoke.py",
+      "sha256": "2774bebfc216c18cf69c3078e856ad6f35708b7e675911d5d3f147aab6fd7eec"
+    },
+    {
+      "path": "scripts/catalog_smoke.py",
+      "sha256": "4f19df896f7c02d0ef48d5ad66dc6790ab042c95fd7afdd6cfb58e19ea0cfe65"
+    },
+    {
+      "path": "scripts/check.sh",
+      "sha256": "b5ba537fdbf59cb169bf038aa8fa4c2a28d6b1abb3adfbd2f82f9ed03f9b5455"
+    },
+    {
+      "path": "scripts/client_transport_test.py",
+      "sha256": "91f95516301a0348afc7e53f248ca9b129c9e113c82503ccdc1c609f502e4d58"
+    },
+    {
+      "path": "scripts/compatibility_capture.py",
+      "sha256": "3382d8bca58599af28f989d34edb05facec6d6f34b67cd30f64e67e65ad7f1b3"
+    },
+    {
+      "path": "scripts/compatibility_capture_test.py",
+      "sha256": "d918e813432257732ff93e6deabb76ab66ba1c9a6de05755af6dd525e713184c"
+    },
+    {
+      "path": "scripts/compatibility_relay_smoke.py",
+      "sha256": "a8e674b59e9784282386decc9db2fb844502f88274a0525407e793ee197156b3"
+    },
+    {
+      "path": "scripts/containers_survival_smoke.py",
+      "sha256": "96b3b82e992143a49a19628bc2ee414e2be1a3c1993e44b513c7f0c2d9cdda9e"
+    },
+    {
+      "path": "scripts/crafting_smelting_smoke.py",
+      "sha256": "29059aaaf91b0c74a0976b0863f3e91c30b51f8fc6e1a95f71340d0523d6082e"
+    },
+    {
+      "path": "scripts/dev-env.sh",
+      "sha256": "fcb4680a63855c0314b6cc6e57134049936cafeae3679a22e826cf7cedc7af98"
+    },
+    {
+      "path": "scripts/docker_smoke.py",
+      "sha256": "05894b5efd4d55be9bd4b64024973145c239cc90767e51f5a2ce542aa4763f7a"
+    },
+    {
+      "path": "scripts/docker_survival_smoke.py",
+      "sha256": "ef61840acba1ab10efcde352736d8f1edde89087d728eab50d65461a86957a06"
+    },
+    {
+      "path": "scripts/ecology_smoke.py",
+      "sha256": "915c3b261a8d9f3ea1ce16727b887b498997c88187b27367da95f2ed8df06a4d"
+    },
+    {
+      "path": "scripts/enchantments_fishing_smoke.py",
+      "sha256": "c956e4188bcf2fdf8a2190fb53e5c5763e6e4b061a3d8c45e6442bb84f73b02d"
+    },
+    {
+      "path": "scripts/equine_equipment_smoke.py",
+      "sha256": "98980bfc2d65cfea6e84083c75cfe4a62aedc4a7f6ce9ae5d714c7bf3c89ca5f"
+    },
+    {
+      "path": "scripts/fluid_physics_smoke.py",
+      "sha256": "a6c83cbcb86521fd16781d31dd8c94480d1e0c5addff6c6e3cd6985869943ff6"
+    },
+    {
+      "path": "scripts/gameplay_latency.py",
+      "sha256": "e2060029d721437938d28b2d86598df85c6ff729b00ca943defea294fba07127"
+    },
+    {
+      "path": "scripts/historical_full_smoke.py",
+      "sha256": "65dc3af5f478ee55036ede5ea9b4227fcce3f11a7de86cfcabdf486287cd4416"
+    },
+    {
+      "path": "scripts/historical_world_smoke.py",
+      "sha256": "93fe18ab3ccb9013043e315225d71b2afa557e98f2ee0b255c65e4bf14197d4a"
+    },
+    {
+      "path": "scripts/import_legacy_recipes.py",
+      "sha256": "aff28ef31f956cb1b3907fb1acb2753bdac11533e63c0e46934fc52b4732a792"
+    },
+    {
+      "path": "scripts/inventory_crafting_smoke.py",
+      "sha256": "c7007c5d0c37e6749a0899b9de9653186bab8840b601a5121f44479987df44f1"
+    },
+    {
+      "path": "scripts/inventory_events_smoke.py",
+      "sha256": "f45a3d6ff4cc2675425095b10535f17dfc9465e90cb96df37f9e1e0cbc857af7"
+    },
+    {
+      "path": "scripts/landscape_smoke.py",
+      "sha256": "39cf15d72554e190841c6d8784f12a627d480756a2bd0af6ae97bbfa344d015a"
+    },
+    {
+      "path": "scripts/legacy_interactions_smoke.py",
+      "sha256": "fde50c6b53bf25fc86733e05f8ecc0ace2ea9eb32e09678c83111864c770ad2f"
+    },
+    {
+      "path": "scripts/local_login_smoke.py",
+      "sha256": "71550f0f11cd24818bfaf07a532ae5f38d30ccd159198ebda8644e08d8f38753"
+    },
+    {
+      "path": "scripts/login_diagnostics.py",
+      "sha256": "56c8c83c81c4c9160798eb7548ee5bc3f263bbc69890b26612408a05f5bd88a1"
+    },
+    {
+      "path": "scripts/login_diagnostics_test.py",
+      "sha256": "2f063f2d16397d914116c7bdb9ad7bf0a01bd367de5980a061116d1c3cae1fd1"
+    },
+    {
+      "path": "scripts/mcpe_smoke.py",
+      "sha256": "337186d97af76bda4949f38b33e608dd46c265c8d93e9332e7b0ed97acf26973"
+    },
+    {
+      "path": "scripts/mechanics_smoke.py",
+      "sha256": "3ef86e5d968d3fb4a455f9430ee2b917168b7aeca9c063adb0c55d29ec485abd"
+    },
+    {
+      "path": "scripts/migration_smoke.py",
+      "sha256": "fb094674dc25a191061b2b320e2db30052f90ec45580ce5cce7e6975304e759b"
+    },
+    {
+      "path": "scripts/mobility_smoke.py",
+      "sha256": "1f647eccb70be789af854c6dee48662fc88143bc2875d416377af07606a40194"
+    },
+    {
+      "path": "scripts/mobs_fixture_test.py",
+      "sha256": "3f6e025f0ce36b3883df0a621185b12d46371712992e767aa38df9350a136473"
+    },
+    {
+      "path": "scripts/mobs_smoke.py",
+      "sha256": "fd9781f86d0f217a5f96ded419680e35695b87798ed7a24398ea2fa4bd619d99"
+    },
+    {
+      "path": "scripts/nature_smoke.py",
+      "sha256": "c41371f2e0b18f13a0150a2d22ec57c78e83e0e3f361268e86d670ae277c35d5"
+    },
+    {
+      "path": "scripts/packet_diagnostics.py",
+      "sha256": "551d2620fe1e58f006d6e1ba804a2c8cbb57cafafa30e482a055e9810783abcb"
+    },
+    {
+      "path": "scripts/packet_diagnostics_docker_smoke.py",
+      "sha256": "ca3e0ec3e0fd56c1372d84102eedbaa744a076296631e4fc30b8bb2dddf65afe"
+    },
+    {
+      "path": "scripts/packet_diagnostics_test.py",
+      "sha256": "2381d9564cf872eba392afeb73b7b36f20b42106fe2f8b7c649fc0d38bc0974a"
+    },
+    {
+      "path": "scripts/plugin_gameplay_smoke.py",
+      "sha256": "f8c17edd67afc026a0707634e18aacfa3e52fc2eb62a55e423c4c7f23ba8eb57"
+    },
+    {
+      "path": "scripts/plugin_permissions_smoke.py",
+      "sha256": "3c633b975b34d11d4b2afc019b1b9af51eb04c86d623b6e8dc1335fd4d859d96"
+    },
+    {
+      "path": "scripts/pterodactyl.sh",
+      "sha256": "6761fb979d3a4697d683a93eb38eaf7c4c6e94b6c774124e7cf504a7ad51b9bd"
+    },
+    {
+      "path": "scripts/redstone_smoke.py",
+      "sha256": "8e3660917d046281a9a015473ebb31574326c79a56956a669a9e1384cdafe019"
+    },
+    {
+      "path": "scripts/sdk_lua_smoke.py",
+      "sha256": "19ac1e9917b362c510abc74f9bbde8596312e48ad6a0a449c760a027c43623eb"
+    },
+    {
+      "path": "scripts/sdk_parser_tests.rs",
+      "sha256": "13bb490c49124ff14583ad8d5f1b69b10a61cad8d0611f26bcf22f0edeb04501"
+    },
+    {
+      "path": "scripts/setup.sh",
+      "sha256": "63020ea7647274491186cb5dca8e4a7090279400e8513abd644fc14fe8482df8"
+    },
+    {
+      "path": "scripts/smoke.py",
+      "sha256": "21aacedaf31b39a10b0d92da2249a90031b0457fc39a9a394128393f2438e6c6"
+    },
+    {
+      "path": "scripts/snow_biomes_smoke.py",
+      "sha256": "8cbc970753c9df3a1e2eda3ac8c37a5609010776f43c88df5d9302f4a8e3f58f"
+    },
+    {
+      "path": "scripts/start.sh",
+      "sha256": "afd12d4241e696a512041b6031de80c720e3801da9dd4816d5b60290064d5421"
+    },
+    {
+      "path": "scripts/stress.py",
+      "sha256": "f8b49bb6023a0cd387bbbf8456f6250a0025335e261e007ed8f7fec22d7feca8"
+    },
+    {
+      "path": "scripts/survival_progress_smoke.py",
+      "sha256": "ed9df4e069980475d017290dd073e38f9bcb8298a4598cbb8f55c5bef7094af8"
+    },
+    {
+      "path": "scripts/survival_systems_smoke.py",
+      "sha256": "5c0ff10691ff83c5b498ef860f5255876f9e70e8b3b83d0da890501a0504e6d7"
+    },
+    {
+      "path": "scripts/terrain_smoke.py",
+      "sha256": "65ef7289107b8057fd88728736d170b4f5acfcc44e6561b3dcc69caaeb12fea1"
+    },
+    {
+      "path": "scripts/update_compatibility.py",
+      "sha256": "bb563250e69c18b83831887fcecefdbecc1e8999bd5b5fb4b44bb5367733e263"
+    },
+    {
+      "path": "scripts/update_item_properties.py",
+      "sha256": "ebb777fdc0ae5ba289f1815a9d978d0bde46477a2e57555197a0bd21cb5392f7"
+    },
+    {
+      "path": "scripts/water_smoke.py",
+      "sha256": "fbcaa633c8e12037632369324f8a5c6cfaa112d2c3e54b5dbae4c102c3c3a051"
+    },
+    {
+      "path": "scripts/weather_smoke.py",
+      "sha256": "433228b10710a1d791d7cfb3a6f4c5d8c124c56c337e11ffbb369727d2a64c62"
+    },
+    {
+      "path": "sdk/rust/Cargo.lock",
+      "sha256": "b7e58df47a66a0775db4195c66ffbede7e19ba33168dd115906b9dab01849484"
+    },
+    {
+      "path": "sdk/rust/Cargo.toml",
+      "sha256": "8c5021761e91b132947bcdec38d8989e236401a678b7c79219ef318b843fbeee"
+    },
+    {
+      "path": "sdk/rust/src/agriculture.rs",
+      "sha256": "d2641def5bdac5e746eac3e67ff379b0a4e63d593c1eb8b0ccfc6e196f63d0f2"
+    },
+    {
+      "path": "sdk/rust/src/block_names.rs",
+      "sha256": "b65fc9bbced91a2a736abdc598a3cfa1456ae806d7dc9a4d19d666930c4760f1"
+    },
+    {
+      "path": "sdk/rust/src/explosion.rs",
+      "sha256": "ff91a3a73dc6bca8ff6bb4023ff7687bfa38d1a002adcd58c5d98db1a2e2b717"
+    },
+    {
+      "path": "sdk/rust/src/inventory.rs",
+      "sha256": "4d8c84f47500ab625d283684fcea480e9e44ed29094d20973741412feb1ad39a"
+    },
+    {
+      "path": "sdk/rust/src/item_properties.rs",
+      "sha256": "29b66b338d6cfde8b807a0c42df3d0ce6d5d1258c2ee25a1fe1e299ede300144"
+    },
+    {
+      "path": "sdk/rust/src/legacy.rs",
+      "sha256": "5f8eb986ffaf8bea335f6cfb172e6498bb228038cb082011a30994e7a90b39d6"
+    },
+    {
+      "path": "sdk/rust/src/lib.rs",
+      "sha256": "a49f959412ef9d01449c7177e14a1eed4d87fc0f5f6b184de58b2b6c9c546192"
+    },
+    {
+      "path": "sdk/rust/src/opaque_nbt.rs",
+      "sha256": "a19e1a97d9b45dd5373cfba35671515018a945a1b80f9b2dcf2cf1f1ff543b46"
+    },
+    {
+      "path": "sdk/rust/src/weather.rs",
+      "sha256": "a276c333b6f1f5b73b6012e4e9b02fba341174a049cdeb3521b0a5df1303a6d7"
+    },
+    {
+      "path": "sdk/rust/src/world_inventory.rs",
+      "sha256": "00cdd1c484150bb56ccaa136bed67d978a0feb7d59cea09a6eb960a75a0aad01"
+    }
+  ],
+  "limits": {
+    "original_client_visuals": "NOT VERIFIED",
+    "customer_worlds": "NOT PROVIDED",
+    "fixture_cure_completion": "Only final timer accelerated in stopped temporary world; production timer remains 3600..6000 loaded ticks.",
+    "operator_server": "Not restarted or modified."
+  }
+}

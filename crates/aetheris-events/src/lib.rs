@@ -69,9 +69,30 @@ pub enum EntityInteraction {
     Equipment,
     /// Fixar baú de carga em burro/mula adulto.
     Chest,
+    /// Início da conversão de zumbi-aldeão por maçã dourada.
+    Cure,
+    /// Recolhimento de anzol preso a uma entidade.
+    FishingPull,
 }
 /// Nome legado preservado para plugins nativos existentes.
 pub type AnimalInteraction = EntityInteraction;
+/// Texto de placa proposto pelo cliente e revalidado após os listeners.
+#[derive(Debug)]
+pub struct SignChangeEvent {
+    /// Conexão que colocou a placa.
+    pub player: u64,
+    /// Posição autoritativa da placa.
+    pub position: [i32; 3],
+    /// Quatro linhas limitadas; plugins nativos podem substituir o texto.
+    pub lines: [String; 4],
+    /// Veto preserva o texto anterior.
+    pub cancelled: bool,
+}
+impl Event for SignChangeEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
 /// Interação antes de alterar animal/inventário; só o cancelamento modifica a decisão.
 #[derive(Debug)]
 pub struct EntityInteractEvent {

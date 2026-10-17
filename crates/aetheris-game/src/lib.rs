@@ -3,6 +3,7 @@ mod administration;
 mod agriculture;
 mod catalog;
 mod catalog_data;
+mod cauldrons;
 mod containers;
 mod crafting;
 mod documents;
@@ -17,6 +18,7 @@ mod random;
 mod realms;
 mod redstone;
 mod runtimes;
+mod signs;
 mod source;
 mod survival;
 #[cfg(test)]
@@ -75,6 +77,8 @@ pub enum GameError {
 }
 /// Buses nativos tipados; não há referência mutável a memória do engine no ABI WASM.
 pub struct GameEvents {
+    /// Texto de placa antes da gravação e transmissão.
+    pub sign_change: EventManager<SignChangeEvent>,
     /// Clima antes de alterar estado, chuva física ou efeitos de rede.
     pub weather: EventManager<WeatherChangeEvent>,
     /// Lotes de plantio, solo, crescimento e fertilização.
@@ -115,6 +119,7 @@ pub struct GameEvents {
 impl Default for GameEvents {
     fn default() -> Self {
         Self {
+            sign_change: EventManager::new(256, 32),
             weather: EventManager::new(256, 32),
             agriculture: EventManager::new(1024, 64),
             join: EventManager::new(1024, 64),
@@ -162,6 +167,7 @@ struct Player {
     hotbar: [Option<u8>; 9],
     selected: usize,
     workbench: Option<[i32; 3]>,
+    sign_editor: Option<([i32; 3], u64)>,
     container: Option<containers::OpenContainer>,
     station: Option<aetheris_storage::StationInventory>,
     next_window: u8,
@@ -242,6 +248,7 @@ impl Player {
             hotbar: std::array::from_fn(|index| Some(index as u8)),
             selected: 0,
             workbench: None,
+            sign_editor: None,
             container: None,
             station: None,
             next_window: 2,
@@ -1333,6 +1340,9 @@ impl Game {
             return;
         }
         match packet {
+            ClientPacket::SignEdit { position, lines } if phase == Phase::Spawned => {
+                self.edit_sign(id, position, lines)
+            }
             ClientPacket::Disconnect => self.kick(id, "disconnected"),
             ClientPacket::Login(bytes) if phase == Phase::AwaitingLogin => {
                 if bytes.len() > 256 * 1024
@@ -2245,6 +2255,15 @@ impl Game {
         }
     }
     fn publish_block(&mut self, x: i32, y: u8, z: i32, block: Block, broken: Option<Block>) {
+        if broken.is_some_and(|b| matches!(b.id, 63 | 68)) {
+            for p in self.players.values_mut() {
+                if p.sign_editor
+                    .is_some_and(|(at, _)| at == [x, i32::from(y), z])
+                {
+                    p.sign_editor = None;
+                }
+            }
+        }
         let tiles = self.dynamics.legacy.tiles.len();
         self.dynamics
             .legacy
@@ -2423,6 +2442,9 @@ impl Game {
         if self.use_item_frame(id, use_item) {
             return;
         }
+        if self.use_cauldron(id, use_item) {
+            return;
+        }
         let p = &self.players[&id];
         let sneaking = p.flags & game::ENTITY_FLAG_SNEAKING != 0;
         if expected.id == 383
@@ -2488,7 +2510,8 @@ impl Game {
             return;
         }
         let Some(mut placed) = catalog::block(expected).filter(|b| {
-            aetheris_world::blocks::simple_placement(b.id)
+            matches!(b.id, 63 | 68 | 118)
+                || aetheris_world::blocks::simple_placement(b.id)
                 || aetheris_world::redstone::tracked(b.id)
                 || aetheris_storage::ContainerKind::from_block(b.id).is_some()
         }) else {
@@ -2531,6 +2554,17 @@ impl Game {
         if matches!(placed.id, 23 | 54 | 146 | 61 | 125 | 154) {
             let direction = ((placement_yaw.rem_euclid(360.0) / 90.0 + 0.5).floor() as usize) % 4;
             placed.data = [2, 5, 3, 4][direction];
+        }
+        if placed.id == 63 {
+            if use_item.face == 0 || self.dynamics.signs.len() >= 4096 {
+                return;
+            }
+            if use_item.face >= 2 {
+                placed.id = 68;
+                placed.data = use_item.face;
+            } else {
+                placed.data = (((placement_yaw + 180.).rem_euclid(360.) / 22.5).round() as u8) & 15;
+            }
         }
         if placed.id == 69 {
             placed.data = match use_item.face {
@@ -2629,6 +2663,9 @@ impl Game {
         if !(1..128).contains(&y) {
             return;
         }
+        if placed.id == 118 && !self.cauldron_capacity([x, y, z]) {
+            return;
+        }
         if !self.action_allowed(id, use_item.x, use_item.y as u8, use_item.z) {
             self.restore_block(id, x, y as u8, z);
             return;
@@ -2641,7 +2678,7 @@ impl Game {
             self.restore_block(id, x, y as u8, z);
             return;
         }
-        if placed.id == 50 && !self.rs_placement_supported([x, y, z], placed) {
+        if matches!(placed.id, 50 | 63 | 68) && !self.rs_placement_supported([x, y, z], placed) {
             self.restore_block(id, x, y as u8, z);
             return;
         }
@@ -2713,6 +2750,20 @@ impl Game {
             }
             self.wire.remove(&ChunkPos::from_block(x, z));
             self.publish_block(x, y as u8, z, placed, None);
+            if placed.id == 118 {
+                self.add_cauldron([x, y, z]);
+            }
+            if matches!(placed.id, 63 | 68) {
+                self.dynamics.signs.push(aetheris_storage::StoredSign {
+                    position: [x, y, z],
+                    block: placed.id,
+                    lines: Default::default(),
+                });
+                self.dynamics.dirty = true;
+                self.players.get_mut(&id).unwrap().sign_editor =
+                    Some(([x, y, z], self.tick.saturating_add(1200)));
+                self.publish_container_tile([x, y, z]);
+            }
             if aetheris_storage::ContainerKind::from_block(placed.id).is_some() {
                 self.add_container(
                     [x, y, z],

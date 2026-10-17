@@ -1,6 +1,6 @@
 # Catálogo e mecânicas — MCPE 0.15.10
 
-Estado consolidado da implementação publicada em `bfc267d`. Esta matriz substitui as listas de pendências das primeiras entregas. **O conjunto de todas as mecânicas vanilla permanece PARTIAL**; um recurso implementado abaixo corresponde ao contrato vinculado, sem certificar todas as regras do executável original.
+Estado consolidado, incluindo as interações de cura, anzol, placas e caldeirão sobre `fcce89e`. Esta matriz substitui as listas de pendências das primeiras entregas. **O conjunto de todas as mecânicas vanilla permanece PARTIAL**; um recurso implementado abaixo corresponde ao contrato vinculado, sem certificar todas as regras do executável original.
 
 ## Origem e contagem
 
@@ -22,8 +22,9 @@ O catálogo compartilhado por gameplay e migração está em `crates/aetheris-pr
 | Água, lava e fogo | Baldes, fontes/fluxos, retração, regeneração de fontes de água, mistura água/lava, ignição e prazos persistentes | Física integral de natação/entidades e equivalência completa do algoritmo original não certificadas; [mecânicas](MECHANICS_CONTINUATION.md) |
 | Redstone e pistões | Circuitos, comparadores, repetidores, fontes/receptores, pistões/slime, máquinas, notificações e movimento de blocos | Não reproduz quirks de Java nem garante convergência instantânea sob saturação; [redstone](REDSTONE.md) |
 | Veículos e montarias | Barcos, vagões, cargas, assentos, controle autoritativo, equinos/porcos e equipamento persistente | Gestos, vínculos, metadados e janelas precisam de reteste original; [montaria](MOBILITY_AND_COMBAT.md) e [equipamento](EQUINE_EQUIPMENT.md) |
-| Criaturas e ecologia | Domesticação, alimentação/criação por espécie, lã/tosa, navegação, ataques, bloco carregado de enderman, aldeias/portas e explosões | IA integral não certificada; cura de zumbi-aldeão não implementada; [ecologia](ECOLOGY.md) |
-| Pesca | Boia histórica 77, dono, lançamento/recolhimento, mordida, loot/XP/desgaste e encantamentos | Puxar entidades com anzol não implementado; visual no iPhone não homologado |
+| Criaturas e ecologia | Domesticação, alimentação/criação por espécie, lã/tosa, navegação, ataques, bloco carregado de enderman, aldeias/portas e explosões | Cura de zumbi-aldeão implementada; IA integral não certificada; [ecologia](ECOLOGY.md) |
+| Pesca | Boia histórica 77, dono, lançamento/recolhimento, mordida, loot/XP/desgaste e encantamentos | Tração de entidades implementada; visual no iPhone não homologado |
+| Placas e caldeirão | Editor nativo autorizado após colocação; baldes/garrafas/poções, tinturas e couro com conservação | [Contrato](LEGACY_INTERACTIONS.md); interface original não homologada |
 | Livros, mapas e propriedades | Livros por chat/API, mapas RGBA/UUID, molduras, lore/cor/Unbreakable/filtros e custódia persistente | NBT adicional validado até 512 bytes; sem BookEdit posterior ou modo Adventure; [contrato](BOOKS_MAPS_AND_ITEM_PROPERTIES.md) |
 | Eventos e segurança | Decisões implementadas consultam hooks nativos/WASM, cotas e validação antes do commit | Nem todo evento nativo tem equivalente WASM; [API](../POCKETMINE_COMPATIBILITY.md) |
 

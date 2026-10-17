@@ -2,6 +2,7 @@
 /// Catálogo numérico legado comum ao gameplay e à migração.
 pub mod catalog;
 mod maps;
+mod signs;
 pub use maps::{MapMarker, item_frame, map_item_data};
 mod enchantments;
 mod item_documents;
@@ -167,6 +168,13 @@ fn put_item(out: &mut Vec<u8>, item: ItemStack) {
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum ClientPacket {
+    /// Quatro linhas da interface histórica; não concede escrita genérica de NBT.
+    SignEdit {
+        /// Cabeçalho de coordenadas BE32, conferido também contra o NBT.
+        position: [i32; 3],
+        /// Texto UTF-8 validado, sem controles e até 256 bytes por linha.
+        lines: [String; 4],
+    },
     /// Solicitação de mapa 0x3c; UUID signed long BE não negativo, zero é mapa vazio.
     MapInfo(u64),
     /// Retirada de item de moldura, pacote 0x3f.
@@ -444,6 +452,10 @@ pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
     let mut r = Reader::new(bytes);
     let id = r.u8()?;
     let packet = match id {
+        0x32 => {
+            let position = [r.be32()? as i32, r.be32()? as i32, r.be32()? as i32];
+            return signs::decode(position, &bytes[13..]);
+        }
         1 => return Ok(ClientPacket::Login(bytes.to_vec())),
         5 => {
             string(&mut r, 512)?;

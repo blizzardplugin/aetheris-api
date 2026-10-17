@@ -373,6 +373,7 @@ impl Game {
         let mut p = self.players.remove(&id).ok_or("jogador indisponível")?;
         p.position = target;
         p.workbench = None;
+        p.sign_editor = None;
         p.container = None;
         p.seen_entities.clear();
         p.sent.clear();

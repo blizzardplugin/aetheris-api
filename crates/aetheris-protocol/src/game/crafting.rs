@@ -116,6 +116,8 @@ mod tests {
         put_item(
             &mut event,
             ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 17,
@@ -127,6 +129,8 @@ mod tests {
         put_item(
             &mut event,
             ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 5,
@@ -155,6 +159,8 @@ mod tests {
             width: 0,
             height: 0,
             input: vec![ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 17,
@@ -162,6 +168,8 @@ mod tests {
                 data: 0,
             }],
             output: ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 5,

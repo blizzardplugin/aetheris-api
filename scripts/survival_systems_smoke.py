@@ -27,7 +27,7 @@ def read(packet,at):
     ident=struct.unpack_from('>H',packet,at)[0]
     if ident==0:return AIR,at+2
     ident,count,data=struct.unpack_from('>HBH',packet,at);size=struct.unpack_from('<H',packet,at+5)[0]
-    assert size<=512 and at+7+size<=len(packet)
+    assert size<=2048 and at+7+size<=len(packet)
     return (ident,count,data,packet[at+7:at+7+size]),at+7+size
 
 def content(client,window=0):
@@ -57,19 +57,25 @@ def enchantment_offers(client):
     assert count in (0,3)
     for _ in range(count):
         cost=struct.unpack_from('>I',packet,at)[0];at+=4
-        n=packet[at];at+=1;assert n==1
-        ident,power=struct.unpack_from('>II',packet,at);at+=8
+        n=packet[at];at+=1;assert 0<=n<=25
+        entries=[]
+        for _ in range(n):
+            ident,power=struct.unpack_from('>II',packet,at);at+=8;entries.append((ident,power))
         size=struct.unpack_from('>H',packet,at)[0];at+=2+size
-        offers.append((cost,ident,power))
+        offers.append((cost,entries))
     assert at==len(packet)-1
     return offers
 
 def choose_enchantment(client,window,index=0,success=True):
     client.until(lambda:len(enchantment_offers(client))==3)
-    _,ident,power=enchantment_offers(client)[index]
+    offers=enchantment_offers(client)
+    if not offers[index][1]: index=next(i for i,o in enumerate(offers) if o[1])
+    _,entries=offers[index]
     current=content(client,window)[0]
-    tags=bytes([10,0,0,9,4,0])+b'ench'+bytes([10])+struct.pack('<I',1)
-    tags+=bytes([2,2,0])+b'id'+struct.pack('<H',ident)+bytes([2,3,0])+b'lvl'+struct.pack('<H',power)+bytes(2)
+    tags=bytes([10,0,0,9,4,0])+b'ench'+bytes([10])+struct.pack('<I',len(entries))
+    for ident,power in sorted(entries):
+        tags+=bytes([2,2,0])+b'id'+struct.pack('<H',ident)+bytes([2,3,0])+b'lvl'+struct.pack('<H',power)+bytes(1)
+    tags+=bytes(1)
     proposed=(403 if current[0]==340 else current[0],1,current[2],tags)
     slot(client,window,0,proposed)
     if success:client.until(lambda:content(client,window)[0]==proposed)
@@ -90,12 +96,21 @@ def confirm_anvil(client,window):
 def rename_anvil(client,window,text):
     original=content(client,window)[0]
     value=text.encode('utf-8');assert len(value)<=32
-    tags=original[3][:-1] if original[3] else bytes([10,0,0])
-    tags+=bytes([10,7,0])+b'display'+bytes([8,4,0])+b'Name'+struct.pack('<H',len(value))+value+bytes(2)
+    cost_tag=bytes([3,10,0])+b'RepairCost'
+    original_tags=original[3][:-1] if original[3] else bytes([10,0,0])
+    prior=b''
+    if cost_tag in original_tags:
+        at=original_tags.index(cost_tag);prior=original_tags[at:];original_tags=original_tags[:at]
+    tags=original_tags
+    tags+=bytes([10,7,0])+b'display'+bytes([8,4,0])+b'Name'+struct.pack('<H',len(value))+value+bytes(1)+prior+bytes(1)
     named=(*original[:3],tags)
-    # A forged zero RepairCost is advisory; the authoritative cost still reduces XP.
-    proposal=tags[:-1]+bytes([3,10,0])+b'RepairCost'+bytes(5)
-    client.application(b'\x30\xff'+struct.pack('>I',0)+bytes(16)+struct.pack('>II',0,1)+raw((*original[:3],proposal)))
+    # Client output must retain authoritative prior work; forged zero is rejected.
+    if prior:
+        forged=tags.replace(prior, cost_tag+bytes(4))
+        slot_before=content(client,window)[0]
+        client.application(b'\x30\xff'+struct.pack('>I',0)+bytes(16)+struct.pack('>II',0,1)+raw((*original[:3],forged)))
+        barrier(client);assert content(client,window)[0]==slot_before
+    client.application(b'\x30\xff'+struct.pack('>I',0)+bytes(16)+struct.pack('>II',0,1)+raw(named))
     client.until(lambda:named in content(client) and content(client,window)[0]==AIR)
     barrier(client)
     return named
@@ -171,7 +186,7 @@ def run(binary):
                 for index,value in initial.items():propose(client,value,slot=index)
                 barrier(client);shutdown()
                 # Offline fixture only: seed XP with the actual AESM envelope and both length/CRC checks.
-                statefile=path/'world/simulation.aesm';data=statefile.read_bytes();assert data[:8] in (b'AESM0003',b'AESM0004',b'AESM0005',b'AESM0007') and struct.unpack_from('>I',data,8)[0]==len(data)-16 and zlib.crc32(data[:-4])==struct.unpack_from('>I',data,len(data)-4)[0]
+                statefile=path/'world/simulation.aesm';data=statefile.read_bytes();assert data[:8] in (b'AESM0003',b'AESM0004',b'AESM0005',b'AESM0007',b'AESM0008') and struct.unpack_from('>I',data,8)[0]==len(data)-16 and zlib.crc32(data[:-4])==struct.unpack_from('>I',data,len(data)-4)[0]
                 state=json.loads(data[12:-4]);assert len(state['players'])==1;state['players'][0]['experience']=100
                 payload=json.dumps(state,separators=(',',':')).encode();data=data[:8]+struct.pack('>I',len(payload))+payload;statefile.write_bytes(data+struct.pack('>I',zlib.crc32(data)))
                 manifest=path/'guard.toml';manifest.write_text('name="WorldGuard"\nversion="1"\nauthor="Aetheris tests"\ndescription="Cancela automação sem falso jogador"\napi_version=1\nruntime="wasm"\n[permissions]\nevents=true\n[limits]\nmemory_mb=2\nexecution_fuel=100000\n')
@@ -193,10 +208,10 @@ def run(binary):
                     assert content(client,window)[0][0]==267 and content(client,window)[1][0]==351
                 finally:other.close()
                 choose_enchantment(client,window)
-                enchanted=move_item(client,window,0,0,0,1);assert level(enchanted[3],9)==1;close(client,window)
+                enchanted=move_item(client,window,0,0,0,1);assert enchanted[3] and any(level(enchanted[3],e)>0 for e in range(25));close(client,window)
                 window=open_window(client,(4,4,2),5,3);move_item(client,0,0,window,0,1);move_item(client,0,10,window,1,2)
                 client.until(lambda:content(client,window)[2][0]==267)
-                repaired=confirm_anvil(client,window);assert repaired[2]==0 and level(repaired[3],9)==1
+                repaired=confirm_anvil(client,window);assert repaired[2]==0 and repaired[3] and b'RepairCost' in repaired[3]
                 move_item(client,0,0,window,0,1);renamed=rename_anvil(client,window,'Espada brasileira');close(client,window)
                 assert renamed in content(client)
                 equip(client,4);marker=len(client.records);client.application(b'\x29\x00'+raw(stack(264,2)))
@@ -238,7 +253,7 @@ def run(binary):
                 client.until(lambda:any(p[0]==0x0b and struct.unpack_from('>I',p,9)[0]==80 for p in client.records[marker:]))
                 window=open_window(client,(4,4,0),7,9);move_item(client,0,9,window,0,1);close(client,window);marker=len(client.records);use(client,5,4,0,equip(client,0))
                 client.until(lambda:any(p[0]==0x0d and read(p,9)[0][0]==262 for p in client.records[marker:]))
-                expected=content(client)[0];shutdown();launch(survival);assert content(client)[0]==expected and level(expected[3],9)==1
+                expected=content(client)[0];shutdown();launch(survival);assert content(client)[0]==expected and b'RepairCost' in expected[3]
                 shutdown();state=json.loads(statefile.read_bytes()[12:-4]);assert any(e['id']==cow and 0<e['health']<10 for e in state['entities']);assert not state['players'][0]['effects'];assert not (path/'world/pending.aetx').exists()
                 log.flush();text=Path(log.name).read_text();assert 'SDK inventory enchantments parsed' in text and 'SDK world transaction parsed, actor zero' in text
                 return {'result':'PASS','wasm_system_actor_zero_and_owned_station_veto_xp_conservation':'PASS','legacy_enchantment_offers_choice_and_veto':'PASS','two_clients_private_station_isolation':'PASS','private_stations_anvil_preview_rename_window_255_and_restart':'PASS','physical_drop_pickup_and_joint_restart':'PASS','spawn_egg_mob_combat_loot_xp':'PASS','charged_bow_authoritative_hit_and_ammo_consumption':'PASS','poison_potion_and_milk_residue':'PASS','brewing_400_ticks_and_progress':'PASS','hopper_chest_item_conservation':'PASS','dispenser_and_dropper_lever_activation':'PASS','original_iphone_ui':'NOT VERIFIED','vanilla_gameplay_parity':'NOT CERTIFIED'}

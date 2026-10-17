@@ -1,4 +1,6 @@
 //! Formatos fixos MCPE 84. Nenhum varint, subchunk ou resource-pack moderno.
+mod maps;
+pub use maps::{MapMarker, item_frame, map_item_data};
 mod enchantments;
 mod entities;
 use crate::ProtocolError;
@@ -41,6 +43,10 @@ impl Position {
 /// Item histórico com tags tipadas; validade do catálogo pertence à simulação.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ItemStack {
+    /// Propriedades de apresentação, restrições e referências persistentes.
+    pub properties: aetheris_items::ItemProperties,
+    /// Penalidade de trabalhos anteriores, autoritativa; zero em itens sem trabalho.
+    pub repair_cost: u32,
     /// Nome UTF-8 de até 32 bytes, preenchido com zeros; vazio usa o nome padrão.
     pub name: [u8; 32],
     /// Níveis dos encantamentos legados 0..24; zero indica ausência.
@@ -54,8 +60,24 @@ pub struct ItemStack {
 }
 impl ItemStack {
     /// Identidade completa da pilha; quantidade não participa da comparação.
-    pub fn identity(self) -> (u16, u16, [u8; 25], [u8; 32]) {
-        (self.id, self.data, self.enchantments, self.name)
+    pub fn identity(
+        self,
+    ) -> (
+        u16,
+        u16,
+        [u8; 25],
+        [u8; 32],
+        u32,
+        aetheris_items::ItemProperties,
+    ) {
+        (
+            self.id,
+            self.data,
+            self.enchantments,
+            self.name,
+            self.repair_cost,
+            self.properties,
+        )
     }
 }
 fn i32(r: &mut Reader<'_>) -> Result<i32, ProtocolError> {
@@ -102,14 +124,17 @@ fn read_item(r: &mut Reader<'_>) -> Result<ItemStack, ProtocolError> {
     let data = r.be16()?;
     let nbt = r.take(2)?;
     let length = u16::from_le_bytes(nbt.try_into().expect("2 bytes"));
-    if length > 512 {
+    if length > 2048 {
         return Err(DecodeError::Limit.into());
     }
-    let (enchantments, name) = enchantments::decode(r.take(usize::from(length))?)?;
-    if count == 0 || count > 64 {
+    let (enchantments, name, repair_cost, properties) =
+        enchantments::decode(r.take(usize::from(length))?)?;
+    if count == 0 || count > 64 || !properties.valid_for(id, count) {
         return Err(DecodeError::Invalid.into());
     }
     Ok(ItemStack {
+        properties,
+        repair_cost,
         id,
         count,
         data,
@@ -122,15 +147,26 @@ fn put_item(out: &mut Vec<u8>, item: ItemStack) {
     if item.id != 0 {
         out.push(item.count);
         out.extend(item.data.to_be_bytes());
-        let tags = enchantments::encode(item.enchantments, item.name);
+        let tags = enchantments::encode_item(item);
         out.extend((tags.len() as u16).to_le_bytes());
         out.extend(tags);
     }
 }
 
 /// Input suportado. Variantes desconhecidas nunca são silenciosamente consumidas.
+// Variante de armadura limitada a 1,5 KiB: decodificação local evita heap por pacote.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum ClientPacket {
+    /// Solicitação de mapa 0x3c; UUID signed long BE não negativo, zero é mapa vazio.
+    MapInfo(u64),
+    /// Retirada de item de moldura, pacote 0x3f.
+    FrameDrop {
+        /// Posição da moldura.
+        position: [i32; 3],
+        /// Espelho do item, nunca autoridade para criá-lo.
+        item: ItemStack,
+    },
     /// Envelope de login ainda não verificado.
     Login(Vec<u8>),
     /// Raio desejado de chunks.
@@ -518,6 +554,26 @@ pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
                 read_item(&mut r)?,
             ],
         },
+        0x3f => {
+            let position = [i32(&mut r)?, i32(&mut r)?, i32(&mut r)?];
+            if !(1..128).contains(&position[1])
+                || position[0].unsigned_abs() > 1_000_000
+                || position[2].unsigned_abs() > 1_000_000
+            {
+                return Err(DecodeError::Invalid.into());
+            }
+            ClientPacket::FrameDrop {
+                position,
+                item: read_item(&mut r)?,
+            }
+        }
+        0x3c => {
+            let id = r.be64()?;
+            if id > i64::MAX as u64 {
+                return Err(DecodeError::Invalid.into());
+            }
+            ClientPacket::MapInfo(id)
+        }
         0x2c => ClientPacket::ContainerSlot(ContainerSlot {
             window: r.u8()?,
             slot: r.be16()?,
@@ -903,6 +959,8 @@ mod tests {
             slot: 10,
             hotbar_hint: 1,
             item: ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 3,

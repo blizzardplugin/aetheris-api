@@ -42,7 +42,9 @@ fn drop_id(b: Block) -> u16 {
 }
 impl Game {
     pub(crate) fn rs_placement_supported(&self, p: [i32; 3], b: Block) -> bool {
-        let d = if flat(b.id) {
+        let d = if b.id == 199 {
+            crate::documents::frame_support(b.data)
+        } else if flat(b.id) {
             [0, -1, 0]
         } else if matches!(b.id, 69 | 75..=77 | 131 | 143) {
             attachment(b)

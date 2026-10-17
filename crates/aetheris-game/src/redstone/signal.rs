@@ -242,6 +242,13 @@ impl Game {
     pub(super) fn rs_analog(&self, p: [i32; 3]) -> Option<u8> {
         let b = self.rs_signal_block(p)?;
         if let Some(c) = self.container_at(p) {
+            if c.kind == aetheris_storage::ContainerKind::ItemFrame {
+                return Some(if c.items[0].id == 0 {
+                    0
+                } else {
+                    c.burn as u8 + 1
+                });
+            }
             let mut items: Vec<_> = c.items.to_vec();
             if c.kind == aetheris_storage::ContainerKind::Chest
                 && let Some(pair) = self.chest_pair(p)

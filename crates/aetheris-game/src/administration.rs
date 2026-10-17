@@ -177,6 +177,11 @@ fn usage(name: &str) -> &str {
         "help" => "help [página|comando]",
         "time" => "time <set|add|start|stop|query> [valor]",
         "weather" => "weather <clear|rain|storm|thunder|query> [segundos] [mundo]",
+        "book" => "book new|read [N]|page N texto|add texto|append texto|delete N|sign título|copy",
+        "map" => "map create|info|copy|zoom",
+        "itemproperty" => {
+            "itemproperty lore texto|color RRGGBB/clear|unbreakable true/false|can-destroy blocos|can-place-on blocos"
+        }
         "difficulty" => "difficulty <0..3>",
         "spawnpoint" => "spawnpoint [jogador] [x y z]",
         "setworldspawn" => "setworldspawn [x y z]",
@@ -207,7 +212,11 @@ impl Administration {
         let access_path = root.join("access.json");
         let (persistence, state) = Persistence::start(root)?;
         let mut registry = CommandRegistry::default();
-        let core: [(&str, &[&str]); 34] = [
+        let core: [(&str, &[&str]); 38] = [
+            ("book", &[]),
+            ("map", &[]),
+            ("iteminfo", &[]),
+            ("itemproperty", &[]),
             ("op", &[]),
             ("deop", &[]),
             ("gamemode", &["gm"]),
@@ -248,7 +257,11 @@ impl Administration {
                 name: name.into(),
                 aliases: aliases.iter().map(|s| s.to_string()).collect(),
                 permission: format!("aetheris.command.{name}"),
-                default: if ["help", "list", "tell", "me", "version", "status"].contains(&name) {
+                default: if [
+                    "help", "list", "tell", "me", "version", "status", "book", "map", "iteminfo",
+                ]
+                .contains(&name)
+                {
                     PermissionDefault::Everyone
                 } else if ["op", "deop", "reload"].contains(&name) {
                     PermissionDefault::Console
@@ -643,6 +656,11 @@ impl Game {
             return Err(format!("Uso: /{}", spec.usage));
         }
         let result: Result<String, String> = match spec.name.as_str() {
+            "book" => self.book_command(sender.ok_or("use no jogo")?, &args),
+            "map" => self.map_command(sender.ok_or("use no jogo")?, &args),
+            "iteminfo" => self.item_info(sender.ok_or("use no jogo")?),
+            "itemproperty" => self.item_property(sender.ok_or("use no jogo")?, &args),
+
             "op" | "deop" | "ban" | "pardon" | "ban-ip" | "pardon-ip" | "whitelist" => {
                 let mut state = self.admin.state.clone();
                 let n = args
@@ -821,6 +839,8 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                     .map_or(Ok(1), |s| s.parse::<u8>())
                     .map_err(|_| "quantidade inválida")?;
                 let stack = ItemStack {
+                    properties: Default::default(),
+                    repair_cost: 0,
                     name: [0; 32],
                     enchantments: [0; 25],
                     id: item_id,
@@ -861,6 +881,8 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                         let present = if slot.id == 0 { 0 } else { slot.count };
                         let add = remaining.min(max - present);
                         *slot = ItemStack {
+                            properties: Default::default(),
+                            repair_cost: 0,
                             name: [0; 32],
                             enchantments: [0; 25],
                             id: item_id,

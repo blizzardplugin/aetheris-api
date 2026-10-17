@@ -61,7 +61,7 @@ pub(super) fn insert(slots: &mut [ItemStack], item: ItemStack) -> bool {
     let mut remaining = item.count;
     for slot in slots.iter_mut() {
         if slot.identity() == item.identity() {
-            let take = remaining.min(catalog::max_stack(item.id).saturating_sub(slot.count));
+            let take = remaining.min(catalog::stack_limit(item).saturating_sub(slot.count));
             slot.count += take;
             remaining -= take;
         }
@@ -71,7 +71,7 @@ pub(super) fn insert(slots: &mut [ItemStack], item: ItemStack) -> bool {
     }
     for slot in slots {
         if slot.id == 0 {
-            let take = remaining.min(catalog::max_stack(item.id));
+            let take = remaining.min(catalog::stack_limit(item));
             *slot = ItemStack {
                 count: take,
                 ..item
@@ -184,6 +184,13 @@ impl Game {
             return None;
         }
         let c = self.container_at(position)?;
+        if c.kind == ContainerKind::ItemFrame {
+            return Some(game::item_frame(
+                position,
+                inventory::item(c.items[0]),
+                c.burn as u8,
+            ));
+        }
         let pair = (c.kind == ContainerKind::Chest)
             .then(|| self.chest_pair(position))
             .flatten()
@@ -285,6 +292,9 @@ impl Game {
         let Some(kind) = self.container_at(position).map(|c| c.kind) else {
             return false;
         };
+        if kind == ContainerKind::ItemFrame {
+            return false;
+        }
         if !self.action_allowed(id, position[0], position[1] as u8, position[2]) {
             return true;
         }
@@ -421,6 +431,9 @@ impl Game {
         };
         self.anvil_preview(id, &mut items);
         let mut packets = vec![game::container_content(window, &items).expect("conteúdo limitado")];
+        if let Some(cost) = self.anvil_cost(id) {
+            packets.push(game::container_data(window, 0, cost));
+        }
         if let Some(position) = self.players[&id]
             .container
             .as_ref()

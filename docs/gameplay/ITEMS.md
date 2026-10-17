@@ -28,7 +28,7 @@ Somente itens de bloco com ID <=255 e colocação implementada podem alterar o m
 | Equipar/remover/espelhar armadura criativa | IMPLEMENTED; defesa/desgaste e encantamentos básicos em survival opt-in; sem todos os poderes |
 | Ferramentas: tempo, desgaste e coleta | PARTIAL; mineração temporizada, tiers/drops básicos e desgaste; eficiência básica, sem tabela vanilla integral |
 | Survival: saúde, fome e consumo | PARTIAL; queda, afogamento, fome, alimentação/regen e respawn com inventário mantido; efeitos especiais/mobs e combate completo pendentes; melee/PvP básico opt-in implementado |
-| Crafting | PARTIAL; 141 receitas, bancada e commit atômico; livro vanilla integral/UI iOS não certificados |
+| Crafting | PARTIAL; 161 receitas, bancada e commit atômico; livro vanilla integral/UI iOS não certificados |
 | Fundição | PARTIAL; entrada/combustível/saída, receitas básicas, 200 ticks, progresso e restart; sem XP/todas as receitas |
 | Bigorna e encantamento | PARTIAL; bigorna privada com preview, confirmação e renomeação limitada; mesa com três ofertas, escolha, estantes e XP; UI iOS NOT VERIFIED |
 | Poções, efeitos e projéteis | PARTIAL; efeitos/poções/leite/arco e projéteis implementados conforme SURVIVAL_SYSTEMS; sem equivalência de todas as regras |

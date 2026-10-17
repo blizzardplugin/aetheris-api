@@ -80,6 +80,8 @@ pub fn creature_explosion(at: Position) -> Vec<u8> {
 /// Oferta histórica: nível mínimo, um encantamento e nome rúnico.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EnchantmentOffer {
+    /// Additional compatible enchantments in the same offer (primary remains above).
+    pub additional: [u8; 25],
     /// Nível mínimo exigido, distinto dos níveis cobrados.
     pub cost: u32,
     /// ID histórico 0..24.
@@ -91,7 +93,12 @@ pub struct EnchantmentOffer {
 pub fn enchantment_offers(offers: &[EnchantmentOffer]) -> Result<Vec<u8>, ProtocolError> {
     if ![0, 3].contains(&offers.len())
         || offers.iter().any(|o| {
-            o.cost > 30 || o.cost == 0 || o.enchantment > 24 || !(1..=5).contains(&o.level)
+            o.cost > 30
+                || (o.cost == 0 && (o.level != 0 || o.enchantment != 0 || o.additional != [0; 25]))
+                || (o.cost > 0 && !(1..=5).contains(&o.level))
+                || o.enchantment > 24
+                || o.additional.iter().any(|l| *l > 5)
+                || o.additional[usize::from(o.enchantment.min(24))] > 0
         })
     {
         return Err(DecodeError::Invalid.into());
@@ -99,9 +106,23 @@ pub fn enchantment_offers(offers: &[EnchantmentOffer]) -> Result<Vec<u8>, Protoc
     let mut entry = vec![offers.len() as u8];
     for (index, offer) in offers.iter().enumerate() {
         entry.extend(offer.cost.to_be_bytes());
-        entry.push(1);
-        entry.extend(u32::from(offer.enchantment).to_be_bytes());
-        entry.extend(u32::from(offer.level).to_be_bytes());
+        entry.push(
+            u8::from(offer.level > 0) + offer.additional.iter().filter(|l| **l > 0).count() as u8,
+        );
+        if offer.level > 0 {
+            entry.extend(u32::from(offer.enchantment).to_be_bytes());
+            entry.extend(u32::from(offer.level).to_be_bytes());
+        }
+        for (id, level) in offer
+            .additional
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(_, l)| *l > 0)
+        {
+            entry.extend((id as u32).to_be_bytes());
+            entry.extend(u32::from(level).to_be_bytes());
+        }
         put_string(
             &mut entry,
             ["Aetheris I", "Aetheris II", "Aetheris III"][index],
@@ -313,6 +334,7 @@ mod tests {
     #[test]
     fn enchantment_list_has_bounded_three_offers_entry_size_and_does_not_clean_recipes() {
         let offers = [EnchantmentOffer {
+            additional: [0; 25],
             cost: 3,
             enchantment: 9,
             level: 1,
@@ -341,6 +363,8 @@ mod tests {
             z: -2.0,
         };
         let item = ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 264,
@@ -453,6 +477,16 @@ pub fn equine_metadata(entity: u64, tamed: bool, saddled: bool, chested: bool) -
     out.extend(entity.to_be_bytes());
     out.push((2 << 5) | 16);
     out.extend(flags.to_be_bytes());
+    out.push(0x7f);
+    out
+}
+
+/// Historical Projectile::DATA_SHOOTER_ID (17), metadata type LONG (7), little endian.
+pub fn projectile_owner(entity: u64, owner: u64) -> Vec<u8> {
+    let mut out = vec![0x22];
+    out.extend(entity.to_be_bytes());
+    out.push((7 << 5) | 17);
+    out.extend(owner.to_le_bytes());
     out.push(0x7f);
     out
 }

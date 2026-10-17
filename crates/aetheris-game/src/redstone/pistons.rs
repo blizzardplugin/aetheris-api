@@ -1,7 +1,7 @@
 use super::*;
 type PushPlan = (BTreeMap<[i32; 3], Block>, BTreeSet<[i32; 3]>);
 fn fragile(b: Block) -> bool {
-    matches!(b.id,6|27|28|31|32|37..=40|50|51|55|59|63|65|66|68..=70|72|75..=78|83|93|94|104..=106|111|115|126|127|131|132|140..=143|147..=150|171|175|244|64|71|193..=197)
+    matches!(b.id,6|27|28|31|32|37..=40|50|51|55|59|63|65|66|68..=70|72|75..=78|83|93|94|104..=106|111|115|126|127|131|132|140..=143|147..=150|171|175|244|64|71|193..=197|199)
 }
 fn movable(b: Block) -> bool {
     b.id != 7
@@ -146,6 +146,9 @@ impl Game {
                         .collect()
                 });
             drops.extend(harvested.into_iter().map(|it| (q, it)));
+            if old.id == 199 {
+                drops.extend(self.container_break_items(q).into_iter().map(|it| (q, it)));
+            }
         }
         for (&q, &block) in &moving {
             let Some(dest) = offset(q, movement) else {
@@ -279,6 +282,20 @@ impl Game {
                 }
             }
         }
+        for p in &broken {
+            if let Some(c) = self
+                .container_at(*p)
+                .filter(|c| c.kind == aetheris_storage::ContainerKind::ItemFrame)
+                && c.items[0].id != 0
+            {
+                inventory_changes.push(aetheris_plugin_api::WorldInventoryChange {
+                    position: *p,
+                    slot: 0,
+                    before: transactions::item(inventory::item(c.items[0])),
+                    after: Default::default(),
+                });
+            }
+        }
         if !inventory_changes
             .chunks(16)
             .all(|batch| self.world_inventory_allowed(batch))
@@ -297,6 +314,14 @@ impl Game {
         };
         if !self.farm_commit_projected(None, Cause::Piston, changes, drops) {
             return false;
+        }
+        for p in &broken {
+            if self
+                .container_at(*p)
+                .is_some_and(|c| c.kind == aetheris_storage::ContainerKind::ItemFrame)
+            {
+                self.remove_container(*p);
+            }
         }
         for (old, _) in &containers {
             self.remove_container(*old);

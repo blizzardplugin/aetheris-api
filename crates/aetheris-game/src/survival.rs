@@ -106,7 +106,7 @@ fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
     } else {
         required_pick_tier(block.id) > 0 && pick_tier(item.id) > 0
     };
-    let speed = if suitable {
+    let mut speed = if suitable {
         match item.id {
             269..=271 => 2.0,
             273..=275 => 4.0,
@@ -118,10 +118,14 @@ fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
     } else {
         1.0
     };
+    if speed > 1.0 && item.enchantments[15] > 0 {
+        speed += f32::from(item.enchantments[15].min(5)).powi(2) + 1.0;
+    }
     let harvest = pick_tier(item.id) >= required_pick_tier(block.id);
     Some(hardness * if harvest { 1.5 } else { 5.0 } / speed)
 }
 pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
+    let held = crate::enchantments::active(held);
     if matches!(block.id, 64 | 71 | 193..=197) && block.data & 8 != 0 {
         return None;
     }
@@ -147,11 +151,42 @@ pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
     if block.id == 79 && held.enchantments[16] == 0 {
         return None;
     }
-    if held.enchantments[16] > 0 && !matches!(block.id, 0 | 7 | 8..=11 | 54 | 61 | 62) {
+    if pick_tier(held.id) < required_pick_tier(block.id) {
+        return None;
+    }
+    if held.enchantments[16] > 0
+        && matches!(
+            block.id,
+            1 | 2
+                | 13
+                | 16
+                | 18
+                | 20
+                | 21
+                | 30
+                | 47
+                | 56
+                | 73
+                | 74
+                | 79
+                | 80
+                | 82
+                | 89
+                | 99
+                | 100
+                | 103
+                | 110
+                | 129
+                | 153
+                | 161
+        )
+    {
         let item = ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
-            id: u16::from(block.id),
+            id: u16::from(if block.id == 74 { 73 } else { block.id }),
             count: 1,
             data: u16::from(if matches!(block.id, 17 | 18 | 161 | 162) {
                 block.data & 3
@@ -168,6 +203,7 @@ pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         return None;
     }
     let (id, data) = match block.id {
+        199 => (389, 0),
         55 => (331, 0),
         132 => (287, 0),
         75 | 76 => (76, 0),
@@ -213,6 +249,8 @@ pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         _ => (u16::from(block.id), u16::from(block.data)),
     };
     let item = ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id,
@@ -224,17 +262,24 @@ pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         },
         data,
     };
-    let item = if matches!(block.id, 16 | 21 | 56 | 73 | 74 | 89 | 103 | 129 | 153) {
-        ItemStack {
-            count: item
-                .count
-                .saturating_mul(held.enchantments[18] + 1)
-                .min(catalog::max_stack(item.id)),
-            ..item
+    let mut item = item;
+    let fortune = u64::from(held.enchantments[18].min(3));
+    item.count = match block.id {
+        16 | 56 | 129 | 153 => (random::next() % (fortune + 2)).saturating_sub(1) as u8 + 1,
+        21 => {
+            (4 + (random::next() % 5) as u8)
+                * ((random::next() % (fortune + 2)).saturating_sub(1) as u8 + 1)
         }
-    } else {
-        item
+        73 | 74 => 4 + (random::next() % 2) as u8 + (random::next() % (fortune + 1)) as u8,
+        89 => (2 + (random::next() % 3) as u8 + (random::next() % (fortune + 1)) as u8).min(4),
+        103 => (3 + (random::next() % 5) as u8 + (random::next() % (fortune + 1)) as u8).min(9),
+        13 if random::next().is_multiple_of([10, 7, 4, 1][fortune as usize]) => {
+            item.id = 318;
+            1
+        }
+        _ => item.count,
     };
+
     catalog::allowed(item).then_some(item)
 }
 impl Game {
@@ -255,10 +300,24 @@ impl Game {
         let Some(seconds) = mining_seconds(block, held) else {
             return;
         };
-        let efficiency = held.enchantments[15];
         let speed = (1.0 + 0.2 * f32::from(self.effect_level(id, 3)))
             * 0.3f32.powi(i32::from(self.effect_level(id, 4)));
-        let seconds = seconds / (speed * (1.0 + f32::from(efficiency).powi(2))).max(0.001);
+        let mut seconds = seconds / speed.max(0.001);
+        let position_now = self.players[&id].position;
+        let underwater = self
+            .world
+            .resident_block([
+                position_now.x.floor() as i32,
+                (position_now.y + EYE_HEIGHT).floor() as i32,
+                position_now.z.floor() as i32,
+            ])
+            .is_some_and(aetheris_world::water::is_water);
+        if underwater && self.players[&id].armor[0].enchantments[8] == 0 {
+            seconds *= 5.0;
+        }
+        if !self.grounded(position_now) {
+            seconds *= 5.0;
+        }
         let p = self.players.get_mut(&id).expect("jogador existe");
         if p.mining
             .as_ref()
@@ -563,6 +622,7 @@ impl Game {
         let Some(damage) = self.prepare_damage(id, amount, cause) else {
             return;
         };
+        let original_armor = self.players[&id].armor;
         if matches!(
             cause,
             DamageCause::MobAttack { .. } | DamageCause::Explosion
@@ -571,6 +631,9 @@ impl Game {
             return;
         }
 
+        if let DamageCause::MobAttack { attacker } = cause {
+            self.player_thorns_from(id, attacker, original_armor);
+        }
         self.commit_damage(id, damage);
         if let DamageCause::MobAttack { attacker } = cause {
             self.remember_mob_threat(id, attacker);
@@ -779,7 +842,9 @@ impl Game {
                 .is_ok_and(aetheris_world::water::is_water);
             let p = self.players.get_mut(&id).expect("jogador existe");
             if submerged && !p.effects.iter().any(|e| e.id == 13) {
-                p.air = p.air.saturating_sub(1);
+                if random::next().is_multiple_of(u64::from(p.armor[0].enchantments[6].min(3)) + 1) {
+                    p.air = p.air.saturating_sub(1);
+                }
             } else {
                 p.air = 300;
             }
@@ -872,6 +937,8 @@ mod tests {
         p.survival = true;
         p.vitals.food = 10;
         p.inventory[0] = ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 297,
@@ -915,6 +982,8 @@ mod tests {
             drop_for(
                 Block { id: 49, data: 0 },
                 ItemStack {
+                    properties: Default::default(),
+                    repair_cost: 0,
                     name: [0; 32],
                     enchantments: [0; 25],
                     id: 270,
@@ -928,6 +997,8 @@ mod tests {
             drop_for(
                 Block { id: 1, data: 3 },
                 ItemStack {
+                    properties: Default::default(),
+                    repair_cost: 0,
                     name: [0; 32],
                     enchantments: [0; 25],
                     id: 270,
@@ -936,6 +1007,8 @@ mod tests {
                 }
             ),
             Some(ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 1,
@@ -995,6 +1068,8 @@ mod tests {
         game.hurt(id, 20, DamageCause::Fall);
         assert_eq!(game.players[&id].vitals.health, 20);
         let full = ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 325,
@@ -1017,6 +1092,8 @@ mod tests {
         assert_eq!(
             game.players[&id].inventory[0],
             ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 325,
@@ -1033,3 +1110,64 @@ mod tests {
 mod combat_tests;
 #[cfg(test)]
 mod food_tests;
+
+#[cfg(test)]
+mod enchanting_power_tests {
+    use super::*;
+    #[test]
+    fn aqua_affinity_respiration_and_silk_touch_are_effective() {
+        let (_dir, mut game, _side) = crate::tests::setup();
+        let id = ConnectionId(1596);
+        crate::tests::joined(&mut game, id);
+        let p = game.players.get_mut(&id).unwrap();
+        p.survival = true;
+        p.position = Position {
+            x: 0.5,
+            y: 4.0,
+            z: 0.5,
+        };
+        p.inventory[0] = ItemStack {
+            id: 278,
+            count: 1,
+            ..Default::default()
+        };
+        p.hotbar[0] = Some(0);
+        p.selected = 0;
+        game.world
+            .set_block(0, 5, 0, Block { id: 9, data: 0 })
+            .unwrap();
+        game.world
+            .set_block(1, 4, 0, Block { id: 1, data: 0 })
+            .unwrap();
+        game.start_mining(id, [1, 4, 0]);
+        let wet = game.players[&id].mining.as_ref().unwrap().duration;
+        let p = game.players.get_mut(&id).unwrap();
+        p.mining = None;
+        p.armor[0] = ItemStack {
+            id: 310,
+            count: 1,
+            ..Default::default()
+        };
+        p.armor[0].enchantments[8] = 1;
+        p.armor[0].enchantments[6] = 3;
+        game.start_mining(id, [1, 4, 0]);
+        let affinity = game.players[&id].mining.as_ref().unwrap().duration;
+        assert!(wet >= affinity * 4);
+        for tick in 1..101 {
+            game.tick = tick;
+            game.tick_survival();
+        }
+        assert!(game.players[&id].air > 240);
+        let mut tool = ItemStack {
+            id: 278,
+            count: 1,
+            ..Default::default()
+        };
+        tool.enchantments[16] = 1;
+        tool.enchantments[18] = 3;
+        for _ in 0..100 {
+            assert_eq!(drop_for(Block { id: 13, data: 0 }, tool).unwrap().id, 13);
+        }
+        game.shutdown().unwrap();
+    }
+}

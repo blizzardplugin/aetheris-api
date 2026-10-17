@@ -23,7 +23,7 @@ def interact(client, eid):
         distance = math.hypot(dx, dz)
         if distance <= 1.8 and abs(y-at[1]) < 1.0:
             break
-        step = min(0.16, max(0.0, distance-1.5))
+        step = min(0.24, max(0.0, distance-1.5))
         proposed = (at[0]+dx/max(distance, 0.01)*step, 4.0, at[2]+dz/max(distance, 0.01)*step)
         marker = len(client.records)
         pose(client, *proposed)
@@ -35,7 +35,7 @@ def interact(client, eid):
         else:
             at = proposed
     else:
-        raise AssertionError('Não alcançou a criatura dentro do orçamento de caminhada da fixture')
+        raise AssertionError(f'Não alcançou a criatura dentro do orçamento de caminhada da fixture: actor={at}, target={(x,y,z)}, distance={distance}')
     client.mob_actor_position = at
     client.application(b'\x21\x01'+struct.pack('>Q', eid))
     barrier(client)

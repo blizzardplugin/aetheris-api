@@ -112,6 +112,8 @@ impl Game {
                 slot,
                 before: transactions::item(held),
                 after: transactions::item(ItemStack {
+                    properties: Default::default(),
+                    repair_cost: 0,
                     name: [0; 32],
                     enchantments: [0; 25],
                     id: 325,
@@ -141,6 +143,8 @@ impl Game {
                 let player = self.players.get_mut(&id).expect("jogador existe");
                 if let Some(slot) = player.hotbar[player.selected] {
                     player.inventory[slot as usize] = ItemStack {
+                        properties: Default::default(),
+                        repair_cost: 0,
                         name: [0; 32],
                         enchantments: [0; 25],
                         id: 325,

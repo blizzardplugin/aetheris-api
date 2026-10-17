@@ -91,6 +91,8 @@ impl Game {
         let at = [p.position.x, p.position.y + EYE_HEIGHT - 0.1, p.position.z];
         let item = if kind == 80 {
             ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 262,
@@ -116,11 +118,20 @@ impl Game {
                 .get_mut(&entity)
                 .expect("projétil criado");
             e.health = if kind == 80 {
-                ((speed * 2.0).ceil() as u8).saturating_add(held.enchantments[19] * 2)
+                (speed
+                    * 2.0
+                    * (1.0
+                        + if held.enchantments[19] > 0 {
+                            0.25 * (f32::from(held.enchantments[19].min(5)) + 1.0)
+                        } else {
+                            0.0
+                        }))
+                .ceil() as u8
             } else {
                 0
             };
-            e.flags = u8::from(!self.players[&id].survival || held.enchantments[22] > 0);
+            e.flags = u8::from(!self.players[&id].survival || held.enchantments[22] > 0)
+                | (held.enchantments[20].min(2) << 2);
             if held.enchantments[21] > 0 {
                 e.fire_ticks = 100;
             }
@@ -175,6 +186,8 @@ impl Game {
                 if e.kind == 80 && e.flags & 1 == 0 {
                     let _ = self.spawn_item(
                         ItemStack {
+                            properties: Default::default(),
+                            repair_cost: 0,
                             name: [0; 32],
                             enchantments: [0; 25],
                             id: 262,
@@ -235,6 +248,18 @@ impl Game {
                         != before
                         && self.players.contains_key(&target)
                     {
+                        if e.fire_ticks > 0 {
+                            self.ignite_enchanted_player(target, 100);
+                        }
+                        self.knockback_player(
+                            target,
+                            [
+                                self.players[&target].position.x - e.motion[0],
+                                self.players[&target].position.y,
+                                self.players[&target].position.z - e.motion[2],
+                            ],
+                            0.4 + 0.6 * f32::from((e.flags >> 2) & 3),
+                        );
                         for effect in &e.effects {
                             self.apply_effect(target, effect.id, effect.ticks, effect.amplifier);
                         }
@@ -290,9 +315,14 @@ impl Game {
                     if self.dynamics.entities[&target].hurt_ticks > 0 {
                         return false;
                     }
+                    let original_armor = self.dynamics.entities[&target].armor;
                     let mut event = EntityDamageEvent {
                         entity: target,
-                        amount: Self::mob_armor_damage(&self.dynamics.entities[&target], damage),
+                        amount: crate::enchantments::mob_protection(
+                            &self.dynamics.entities[&target],
+                            Self::mob_armor_damage(&self.dynamics.entities[&target], damage),
+                            Some(4),
+                        ),
                         cause: DamageCause::Projectile { attacker: e.owner },
                         cancelled: false,
                     };
@@ -318,6 +348,10 @@ impl Game {
                         }
                         let equipment =
                             game::armor_equipment(target, &mob.armor.map(inventory::item));
+                        let length = e.motion[0].hypot(e.motion[2]).max(0.01);
+                        let punch = 0.6 * f32::from((e.flags >> 2) & 3);
+                        mob.motion[0] += e.motion[0] / length * punch;
+                        mob.motion[2] += e.motion[2] / length * punch;
                         mob.hurt_ticks = 10;
                         if e.fire_ticks > 0 {
                             mob.fire_ticks = 100;
@@ -325,6 +359,14 @@ impl Game {
                         self.dynamics.dirty = true;
                         self.entity_packet(target, game::entity_event(target, 2));
                         self.entity_packet(target, equipment);
+                        if e.owner < (1 << 63)
+                            && e.owner_key.is_some()
+                            && self.players.get(&ConnectionId(e.owner)).is_some_and(|p| {
+                                p.identity.as_ref().map(inventory::key) == e.owner_key
+                            })
+                        {
+                            self.mob_thorns_from(target, ConnectionId(e.owner), original_armor);
+                        }
                         self.provoke_mob(target, e.owner, e.owner_key);
                         for effect in &e.effects {
                             self.apply_mob_effect(
@@ -429,7 +471,8 @@ impl Game {
         {
             return;
         }
-        let mut armor = self.players[&target].armor;
+        let original_armor = self.players[&target].armor;
+        let mut armor = original_armor;
         let reduced = raw;
         for item in &mut armor {
             crate::survival::combat::wear(item, u16::from((raw / 4).max(1)));
@@ -456,9 +499,11 @@ impl Game {
             return;
         }
         self.players.get_mut(&target).expect("jogador existe").armor = armor;
+        self.player_thorns_from(target, owner, original_armor);
         self.commit_damage(target, amount);
         self.remember_mob_threat(target, owner);
         self.knockback_player(target, from, 0.4);
+        let armor = self.players[&target].armor;
         self.send_checked(target, game::armor_equipment(0, &armor));
         self.broadcast_others(target, game::armor_equipment(target.0, &armor));
     }

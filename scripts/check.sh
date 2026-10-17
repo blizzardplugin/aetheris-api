@@ -10,17 +10,30 @@ cargo build --locked --manifest-path plugins/sdk-example/Cargo.toml --target was
 cargo fmt --manifest-path plugins/survival-observer/Cargo.toml -- --check
 cargo clippy --locked --manifest-path plugins/survival-observer/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
 cargo build --locked --manifest-path plugins/survival-observer/Cargo.toml --target wasm32-unknown-unknown --release
+if [[ -n "${CARGO_TARGET_DIR:-}" ]]; then
+  for guest in sdk-example survival-observer; do
+    case "$guest" in
+      sdk-example) module=aetheris_sdk_example ;;
+      survival-observer) module=aetheris_survival_observer ;;
+    esac
+    guest_output="plugins/$guest/target/wasm32-unknown-unknown/release"
+    mkdir -p "$guest_output"
+    cp "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/$module.wasm" "$guest_output/$module.wasm"
+  done
+fi
 rustfmt --check scripts/sdk_parser_tests.rs
 sdk_test_binary="$(mktemp /tmp/aetheris-sdk-parser.XXXXXX)"
 trap 'rm -f "$sdk_test_binary"' EXIT
 rustc --edition=2024 --test scripts/sdk_parser_tests.rs -o "$sdk_test_binary"
 "$sdk_test_binary"
+python3 scripts/update_item_properties.py --check
 python3 scripts/update_compatibility.py --check
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo build --locked --release
 python3 scripts/smoke.py
+python3 scripts/books_maps_smoke.py
 python3 scripts/mcpe_smoke.py
 python3 scripts/builtin_plugins_smoke.py
 python3 scripts/plugin_permissions_smoke.py
@@ -53,3 +66,4 @@ python3 scripts/login_diagnostics_test.py
 python3 scripts/packet_diagnostics_test.py
 python3 scripts/client_transport_test.py
 python3 scripts/compatibility_relay_smoke.py
+python3 scripts/enchantments_fishing_smoke.py

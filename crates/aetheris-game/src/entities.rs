@@ -3,6 +3,7 @@ use super::*;
 use aetheris_plugin_api::InventoryAction;
 use aetheris_storage::{MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StoredEntity};
 mod animals;
+mod fishing;
 pub(crate) fn is_baby(e: &StoredEntity) -> bool {
     animals::baby(e)
 }
@@ -19,6 +20,11 @@ mod species;
 #[cfg(test)]
 mod tests;
 pub(super) struct Dynamics {
+    pub documents: aetheris_storage::Documents,
+    pub map_requests: BTreeMap<ConnectionId, VecDeque<(u64, u8)>>,
+    pub map_cooldowns: BTreeMap<(ConnectionId, u64), u64>,
+    pub map_turn: usize,
+    pub map_send_cursor: Option<ConnectionId>,
     pub block_updates: Vec<[i32; 3]>,
     pub circuit_frame: Option<u64>,
     pub circuit_advanced: BTreeSet<[i32; 3]>,
@@ -98,6 +104,11 @@ impl Dynamics {
             }
         }
         Ok(Self {
+            documents: state.documents,
+            map_requests: BTreeMap::new(),
+            map_cooldowns: BTreeMap::new(),
+            map_turn: 0,
+            map_send_cursor: None,
             block_updates: state.block_updates,
             circuit_frame: None,
             circuit_advanced: BTreeSet::new(),
@@ -135,6 +146,7 @@ impl Dynamics {
     }
     pub fn snapshot(&self) -> SimulationSnapshot {
         SimulationSnapshot {
+            documents: self.documents.clone(),
             block_updates: self.block_updates.clone(),
             fluid_random: self.fluid_random,
             pistons: self.pistons.clone(),
@@ -150,7 +162,7 @@ impl Dynamics {
 fn supported(kind: u8) -> bool {
     kind == 0
         || mobs::definition(kind).is_some()
-        || matches!(kind, 65 | 68 | 69 | 80..=82 | 84 | 85 | 86 | 90 | 94 | 96..=98)
+        || matches!(kind, 65 | 68 | 69 | 77 | 80..=82 | 84 | 85 | 86 | 90 | 94 | 96..=98)
 }
 /// Todas as famílias de projétil compartilham a mesma cota, inclusive automação.
 pub(crate) fn projectile_kind(kind: u8) -> bool {
@@ -185,6 +197,7 @@ impl Game {
         if self.dynamics.entities.len() >= MAX_ENTITIES
             || !supported(kind)
             || !catalog::allowed(item)
+            || !self.dynamics.documents.contains(item.properties)
             || (projectile_kind(kind)
                 && self
                     .dynamics
@@ -274,6 +287,7 @@ impl Game {
                 key,
                 effects: p.effects.clone(),
                 experience: p.experience,
+                enchanting_seed: p.enchanting_seed,
                 absorption: p.absorption,
                 fire_ticks: p.fire_ticks,
                 station: p.station.clone(),
@@ -378,6 +392,12 @@ impl Game {
                 };
                 if !self.send_checked(id, packet) {
                     self.pending_kicks.insert(id);
+                }
+                if self.dynamics.entities[entity].kind == 77 {
+                    self.send_checked(
+                        id,
+                        game::projectile_owner(*entity, self.dynamics.entities[entity].owner),
+                    );
                 }
                 let armor = self.dynamics.entities[entity].armor.map(inventory::item);
                 if armor.iter().any(|i| i.id != 0)
@@ -684,7 +704,20 @@ impl Game {
                 }
                 self.mob_effect_tick(&mut e);
                 if e.health > 0 && !mounted.contains(&e.id) {
+                    let before_counter = self
+                        .dynamics
+                        .entities
+                        .get(&id)
+                        .map_or(e.health, |v| v.health);
                     self.step_mob(&mut e);
+                    let after_counter = self
+                        .dynamics
+                        .entities
+                        .get(&id)
+                        .map_or(before_counter, |v| v.health);
+                    e.health = e
+                        .health
+                        .saturating_sub(before_counter.saturating_sub(after_counter));
                     let def = mobs::definition(e.kind).expect("mob validado");
                     if !def.flying {
                         let peak = self
@@ -712,6 +745,11 @@ impl Game {
                             }
                         }
                     }
+                }
+            } else if e.kind == 77 {
+                if !self.step_fishing(&mut e) {
+                    self.remove_world_entity(id);
+                    continue;
                 }
             } else if !self.step_projectile(&mut e) {
                 self.remove_world_entity(id);

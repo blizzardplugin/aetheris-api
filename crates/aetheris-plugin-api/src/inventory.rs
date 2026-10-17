@@ -47,6 +47,10 @@ pub enum InventoryArea {
 /// Item somente leitura, com nome e encantamentos tipados.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ItemSnapshot {
+    /// Propriedades de apresentação, restrições e referências persistentes.
+    pub properties: aetheris_items::ItemProperties,
+    /// Penalidade de trabalhos anteriores, autoritativa; zero em itens sem trabalho.
+    pub repair_cost: u32,
     /// Nome UTF-8 de até 32 bytes, preenchido com zeros; vazio usa o nome padrão.
     pub name: [u8; 32],
     /// Níveis dos encantamentos legados 0..24; zero indica ausência.
@@ -63,13 +67,22 @@ impl ItemSnapshot {
         if self.id == 0 {
             self == Self::default()
         } else {
-            self.id <= 511
+            self.properties.valid_for(self.id, self.count)
+                && self.id <= 511
+                && self.repair_cost <= i32::MAX as u32
                 && valid_name(&self.name)
                 && (1..=64).contains(&self.count)
                 && self.enchantments.iter().all(|level| *level <= 5)
         }
     }
-    fn write(self, bytes: &mut Vec<u8>, extended: bool, named: bool) {
+    fn write(
+        self,
+        bytes: &mut Vec<u8>,
+        extended: bool,
+        named: bool,
+        worked: bool,
+        properties: bool,
+    ) {
         bytes.extend(self.id.to_le_bytes());
         bytes.push(self.count);
         bytes.extend(self.data.to_le_bytes());
@@ -78,6 +91,12 @@ impl ItemSnapshot {
         }
         if named {
             bytes.extend(self.name);
+        }
+        if worked {
+            bytes.extend(self.repair_cost.to_le_bytes());
+        }
+        if properties {
+            bytes.extend(self.properties.to_bytes());
         }
     }
 }
@@ -100,9 +119,17 @@ pub(super) fn payload(
     if changes.is_empty() || changes.len() > MAX_INVENTORY_CHANGES {
         return Err(GameplayEventError);
     }
-    let named = changes
-        .iter()
-        .any(|c| c.before.name != [0; 32] || c.after.name != [0; 32]);
+    let properties = changes.iter().any(|c| {
+        c.before.properties != Default::default() || c.after.properties != Default::default()
+    });
+    let worked = properties
+        || changes
+            .iter()
+            .any(|c| c.before.repair_cost > 0 || c.after.repair_cost > 0);
+    let named = worked
+        || changes
+            .iter()
+            .any(|c| c.before.name != [0; 32] || c.after.name != [0; 32]);
     let extended = named
         || changes
             .iter()
@@ -111,8 +138,14 @@ pub(super) fn payload(
     let mut bytes = Vec::with_capacity(2 + changes.len() * 12);
     bytes.extend([
         action as u8,
-        changes.len() as u8 | if extended { 128 } else { 0 } | if named { 64 } else { 0 },
+        changes.len() as u8
+            | if extended { 128 } else { 0 }
+            | if named { 64 } else { 0 }
+            | if worked { 32 } else { 0 },
     ]);
+    if properties {
+        bytes.insert(1, 255);
+    }
     for change in changes {
         let limit = match change.area {
             InventoryArea::Backpack => 36,
@@ -128,8 +161,12 @@ pub(super) fn payload(
             return Err(GameplayEventError);
         }
         bytes.extend([change.area as u8, change.slot]);
-        change.before.write(&mut bytes, extended, named);
-        change.after.write(&mut bytes, extended, named);
+        change
+            .before
+            .write(&mut bytes, extended, named, worked, properties);
+        change
+            .after
+            .write(&mut bytes, extended, named, worked, properties);
     }
     Ok(bytes)
 }
@@ -150,6 +187,8 @@ mod tests {
             slot: 53,
             before: ItemSnapshot::default(),
             after: ItemSnapshot {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 264,
@@ -176,6 +215,8 @@ mod tests {
             area: InventoryArea::Backpack,
             slot: 2,
             before: ItemSnapshot {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 17,
@@ -183,6 +224,8 @@ mod tests {
                 data: 0,
             },
             after: ItemSnapshot {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 5,
@@ -219,6 +262,8 @@ mod tests {
                 InventoryAction::Crafting,
                 &[InventoryChange {
                     after: ItemSnapshot {
+                        properties: Default::default(),
+                        repair_cost: 0,
                         name: [0; 32],
                         enchantments: [0; 25],
                         id: 0,

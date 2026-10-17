@@ -113,6 +113,8 @@ mod tests {
     const POS: [i32; 3] = [2, 4, 2];
     fn item(id: u16, count: u8, data: u16) -> ItemStack {
         ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             id,
             count,
             data,
@@ -328,7 +330,13 @@ mod tests {
         game.craft(id, req.clone());
         let charged = game.players[&id].experience;
         assert!(charged < xp);
-        assert_eq!(game.players[&id].inventory[0], item(267, 1, 0));
+        assert_eq!(
+            game.players[&id].inventory[0],
+            ItemStack {
+                repair_cost: 1,
+                ..item(267, 1, 0)
+            }
+        );
         assert_eq!(
             game.players[&id].station.as_ref().unwrap().items[1].count,
             2
@@ -341,7 +349,10 @@ mod tests {
         let store = ChunkStore::open(&dir.path().join("world"), 0).unwrap();
         assert_eq!(
             store.load_inventory(key).unwrap().unwrap().slots[0],
-            inventory::stored(item(267, 1, 0))
+            inventory::stored(ItemStack {
+                repair_cost: 1,
+                ..item(267, 1, 0)
+            })
         );
         let state = store.load_simulation().unwrap();
         let p = state.players.iter().find(|p| p.key == key).unwrap();
@@ -382,10 +393,9 @@ mod tests {
             output: vec![named],
         };
         let xp = game.players[&id].experience;
-        let level = stations::level(xp);
         game.craft(id, req.clone());
         assert_eq!(game.players[&id].inventory[0], named);
-        let charged = xp - (stations::xp_at(level) - stations::xp_at(level - 1));
+        let charged = stations::spend_levels(xp, 1).unwrap();
         assert_eq!(game.players[&id].experience, charged);
         game.craft(id, req);
         assert_eq!(game.players[&id].experience, charged);
@@ -471,5 +481,104 @@ mod tests {
         assert_eq!(game.players[&id].experience, xp);
         assert_eq!(game.players[&id].station, before);
         game.shutdown().unwrap();
+    }
+    #[test]
+    fn forty_level_limit_is_survival_only_and_forged_work_is_refused() {
+        let (_dir, mut game, _side) = setup();
+        station(&mut game, ContainerKind::Anvil);
+        let id = ConnectionId(1590);
+        joined(&mut game, id);
+        game.open_container(id, POS);
+        let p = game.players.get_mut(&id).unwrap();
+        p.survival = true;
+        p.station.as_mut().unwrap().items = vec![
+            inventory::stored(ItemStack {
+                repair_cost: 63,
+                ..item(267, 1, 100)
+            }),
+            inventory::stored(item(265, 4, 0)),
+            Default::default(),
+        ];
+        game.grant_experience(id, 10000);
+        let before = game.players[&id].station.clone();
+        let xp = game.players[&id].experience;
+        let mut output = ItemStack {
+            repair_cost: 127,
+            ..item(267, 1, 0)
+        };
+        let req = |out| game::CraftingEvent {
+            window: 255,
+            kind: 0,
+            uuid: [0; 16],
+            input: vec![],
+            output: vec![out],
+        };
+        game.craft(id, req(output));
+        assert_eq!(game.players[&id].station, before);
+        assert_eq!(game.players[&id].experience, xp);
+        game.players.get_mut(&id).unwrap().survival = false;
+        output.repair_cost = 0;
+        game.craft(id, req(output));
+        assert_eq!(game.players[&id].station, before);
+        output.repair_cost = 127;
+        game.craft(id, req(output));
+        assert!(game.players[&id].inventory.contains(&output));
+        assert_eq!(game.players[&id].experience, xp);
+        game.shutdown().unwrap();
+    }
+    #[test]
+    fn anvil_wear_preserves_orientation_breaks_and_removes_the_container() {
+        let (_dir, mut game, _side) = setup();
+        let id = ConnectionId(1591);
+        joined(&mut game, id);
+        game.players.get_mut(&id).unwrap().survival = true;
+        game.grant_experience(id, 1_000_000);
+        let mut uses = 0;
+        let mut damage = 0;
+        for _ in 0..300 {
+            if game.container_at(POS).is_none() {
+                station(&mut game, ContainerKind::Anvil);
+                game.world
+                    .set_block(2, 4, 2, Block { id: 145, data: 3 })
+                    .unwrap();
+                damage = 0;
+            }
+            game.open_container(id, POS);
+            game.players
+                .get_mut(&id)
+                .unwrap()
+                .station
+                .as_mut()
+                .unwrap()
+                .items = vec![
+                inventory::stored(item(267, 1, 100)),
+                inventory::stored(item(265, 4, 0)),
+                Default::default(),
+            ];
+            game.players.get_mut(&id).unwrap().inventory = [ItemStack::default(); 36];
+            let req = request(&game, id);
+            game.now += Duration::from_secs(1);
+            game.craft(id, req);
+            uses += 1;
+            let b = game.world.resident_block(POS).unwrap();
+            if b.id == 0 {
+                assert!(game.container_at(POS).is_none());
+                assert!(game.players[&id].container.is_none());
+                assert!(
+                    game.players[&id]
+                        .inventory
+                        .iter()
+                        .any(|i| i.id == 267 && i.repair_cost == 1)
+                );
+                assert!(uses >= 3);
+                game.shutdown().unwrap();
+                return;
+            }
+            assert_eq!(b.data & 3, 3);
+            assert!(b.data >> 2 >= damage);
+            damage = b.data >> 2;
+            game.close_container(id, false);
+        }
+        panic!("anvil did not wear in 300 confirmed uses");
     }
 }

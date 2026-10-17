@@ -16,7 +16,7 @@ A substituição atômica usa arquivo temporário, fsync, rename e fsync do dire
 
 ## Crafting implementado
 
-Livro próprio com **141 receitas**, IDs/quantidades históricos: seis madeiras em tábuas, gravetos, bancada, baú, lajes, escadas, tigelas, cinco ferramentas por madeira; ferramentas de pedra/ferro/ouro/diamante; fornalha, tochas de carvão/carvão vegetal, arenito, tijolos, pão, açúcar, lã e escadas de mão. Criar um item não implica que suas outras mecânicas estejam prontas: baús e fornalhas possuem armazenamento/fundição básica; outros usos de itens podem continuar pendentes.
+Livro próprio com **161 receitas**, IDs/quantidades históricos: seis madeiras em tábuas, gravetos, bancada, baú, lajes, escadas, tigelas, cinco ferramentas por madeira; ferramentas de pedra/ferro/ouro/diamante; fornalha, tochas de carvão/carvão vegetal, arenito, tijolos, pão, açúcar, lã e escadas de mão. Criar um item não implica que suas outras mecânicas estejam prontas: baús e fornalhas possuem armazenamento/fundição básica; outros usos de itens podem continuar pendentes.
 
 Receitas shaped e shapeless têm UUIDs próprios, são anunciadas no login e aceitam uma operação por evento. O servidor confere UUID, tipo, grade/ingredientes, resultado, quantidade, materiais existentes e capacidade final. Grades shaped de nove slots aceitam translação e espelhamento; a forma compacta também é aceita. Ingredientes têm quantidade unitária por célula. A transação opera numa cópia de 36 slots e só confirma após inserir todo o resultado. Sem material, sem bancada exigida, resultado adulterado ou inventário cheio: nenhum item é consumido ou criado e o cliente recebe correção.
 

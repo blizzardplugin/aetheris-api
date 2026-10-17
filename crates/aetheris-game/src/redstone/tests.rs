@@ -1462,3 +1462,45 @@ fn transported_tiles_do_not_overwrite_moving_block_nbt_and_return_after_arrival(
     assert_eq!(g.container_at([8, 10, 3]).unwrap().items[0].count, 5);
     g.shutdown().unwrap();
 }
+#[test]
+fn piston_breaks_frame_with_its_full_item_properties_in_one_authorized_transaction() {
+    let (_d, mut g, _n) = setup();
+    let frame = [3, 4, 2];
+    put(&mut g, [1, 4, 2], 33, 5);
+    put(&mut g, [2, 4, 2], 1, 0);
+    put(&mut g, frame, 199, 3);
+    g.add_container(frame, aetheris_storage::ContainerKind::ItemFrame);
+    let mut displayed = item(276, 1, 0);
+    displayed.properties.unbreakable = true;
+    assert!(displayed.properties.set_lore("API brasileira"));
+    g.container_at_mut(frame).unwrap().items[0] = inventory::stored(displayed);
+    g.events
+        .world_inventory
+        .register(PluginId(904), 0, false, |e| {
+            e.cancelled = true;
+            Ok(())
+        })
+        .unwrap();
+    g.rs_piston([1, 4, 2], Block { id: 33, data: 5 }, true);
+    assert!(g.container_at(frame).is_some());
+    assert!(g.dynamics.entities.is_empty());
+    g.events.world_inventory.remove_owner(PluginId(904));
+    g.rs_piston([1, 4, 2], Block { id: 33, data: 5 }, true);
+    assert!(g.container_at(frame).is_none());
+    assert_eq!(
+        g.dynamics
+            .entities
+            .values()
+            .filter(|e| e.item == inventory::stored(displayed))
+            .count(),
+        1
+    );
+    assert_eq!(
+        g.dynamics
+            .entities
+            .values()
+            .filter(|e| e.item.id == 389)
+            .count(),
+        1
+    );
+}

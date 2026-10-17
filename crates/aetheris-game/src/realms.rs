@@ -390,6 +390,7 @@ impl Game {
         p.vitals = fresh.vitals;
         p.effects.clear();
         p.experience = 0;
+        p.enchanting_seed = fresh.enchanting_seed;
         p.absorption = 0;
         p.fire_ticks = 0;
         p.station = None;

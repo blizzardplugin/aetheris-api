@@ -46,6 +46,10 @@ pub enum BlockUpdateCause {
     Graze = 19,
     /// Blocos frágeis atingidos pela explosão limitada de creeper.
     MobExplosion = 20,
+    /// Desgaste confirmado de bigorna, com itens/XP na mesma decisão.
+    Anvil = 21,
+    /// Inserção, rotação ou retirada de item em moldura.
+    ItemFrame = 22,
 }
 /// Estado anterior/posterior imutável; ambos usam IDs/metadata históricos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -45,7 +45,8 @@ pub fn sky_opacity(id: u8) -> u8 {
         | 140..=143
         | 147..=150
         | 171
-        | 175 => 0,
+        | 175
+        | 199 => 0,
         18 | 161 => 1,
         8..=11 | 79 => 2,
         _ => 15,
@@ -119,7 +120,8 @@ fn shape_test(block: Block, intersects: impl Fn([f32; 3], [f32; 3]) -> bool) -> 
         | 140..=143
         | 147
         | 148
-        | 175 => false,
+        | 175
+        | 199 => false,
         29 | 33 if block.data & 8 != 0 => {
             let d = crate::redstone::facing(block.data);
             let axis = if d[0] != 0 {

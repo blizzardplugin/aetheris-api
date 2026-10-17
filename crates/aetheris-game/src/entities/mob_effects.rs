@@ -122,14 +122,25 @@ impl Game {
             e.fire_ticks = 0;
         }
         if !immune && (medium.lava || medium.fire) {
-            e.fire_ticks = if medium.lava { 300 } else { 160 };
+            let level = e
+                .armor
+                .iter()
+                .map(|i| i.enchantments[1].min(4))
+                .max()
+                .unwrap_or(0);
+            e.fire_ticks =
+                (if medium.lava { 300 } else { 160 }) * (100 - 15 * u16::from(level)) / 100;
         }
         if e.fire_ticks > 0 {
             e.fire_ticks -= 1;
             if self.tick.is_multiple_of(if medium.lava { 10 } else { 20 }) && !immune {
                 let mut event = EntityDamageEvent {
                     entity: e.id,
-                    amount: if medium.lava { 4 } else { 1 },
+                    amount: crate::enchantments::mob_protection(
+                        e,
+                        if medium.lava { 4 } else { 1 },
+                        Some(1),
+                    ),
                     cause: DamageCause::Fire,
                     cancelled: false,
                 };

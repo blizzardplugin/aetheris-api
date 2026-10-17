@@ -36,7 +36,7 @@ O tick calcula estados em memória. Codificação, escrita, fsync e recuperaçã
 
 Bigorna e mesa de encantamento usam custódia privada e confirmação explícita; contrato atualizado em [STATION_INTERFACES.md](STATION_INTERFACES.md). A mensagem de cada estação explica seu contrato. O servidor não aceita NBT arbitrário: lista `ench` e `display.Name` tipadas e limitadas, com IDs 0..24 e níveis limitados. Pilhas/transações com tags diferentes não são equivalentes. Nem todo encantamento desse catálogo possui efeito de gameplay: o suporte de transporte/persistência não implica implementação de todos os poderes.
 
-Há 141 receitas anunciadas, incluindo máquinas, ferramentas básicas, armaduras e ingredientes. Isso não representa todo o livro vanilla. As 101 posições anteriores preservam seus identificadores; novas receitas são acrescentadas.
+Há 161 receitas anunciadas, incluindo máquinas, ferramentas básicas, armaduras e ingredientes. Isso não representa todo o livro vanilla. As 101 posições anteriores preservam seus identificadores; novas receitas são acrescentadas.
 
 ## API compartilhada e cancelamento
 

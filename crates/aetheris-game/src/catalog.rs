@@ -41,6 +41,8 @@ pub(crate) fn durability(id: u16) -> Option<u16> {
     Some(match id {
         259 => 65,
         261 => 385,
+        346 => 65,
+        398 => 26,
         359 => 239,
         268..=271 | 290 => 60,
         272..=275 | 291 => 132,
@@ -80,7 +82,9 @@ pub(crate) fn allowed(item: ItemStack) -> bool {
     {
         return false;
     }
-    if item.enchantments.iter().any(|level| *level > 5)
+    if !item.properties.valid_for(item.id, item.count)
+        || item.repair_cost > i32::MAX as u32
+        || item.enchantments.iter().any(|level| *level > 5)
         || (item.enchantments != [0; 25]
             && durability(item.id).is_none()
             && !matches!(item.id, 261 | 346 | 359 | 403))
@@ -103,6 +107,8 @@ pub(crate) fn creative() -> Vec<ItemStack> {
         for data in 0..64 {
             if mask & (1u64 << data) != 0 {
                 items.push(ItemStack {
+                    properties: Default::default(),
+                    repair_cost: 0,
                     name: [0; 32],
                     enchantments: [0; 25],
                     id,
@@ -120,6 +126,7 @@ pub(crate) fn block(item: ItemStack) -> Option<aetheris_world::Block> {
         && item.data == 0
         && let Some(id) = match item.id {
             379 => Some(117),
+            389 => Some(199),
             331 => Some(55),
             287 => Some(132),
             356 => Some(93),
@@ -147,6 +154,15 @@ pub(crate) fn armor_slot(id: u16) -> Option<usize> {
     }
     (298..=317).contains(&id).then(|| ((id - 298) % 4) as usize)
 }
+/// Documentos editáveis não podem compartilhar uma pilha.
+pub(crate) fn stack_limit(item: ItemStack) -> u8 {
+    if item.properties.book_id != 0 {
+        1
+    } else {
+        max_stack(item.id)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -175,6 +191,8 @@ mod tests {
         assert_eq!(max_stack(325), 1);
         assert!(
             block(ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 264,
@@ -184,6 +202,8 @@ mod tests {
             .is_none()
         );
         assert!(allowed(ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 264,
@@ -191,6 +211,8 @@ mod tests {
             data: 0
         }));
         assert!(!allowed(ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 276,
@@ -198,6 +220,8 @@ mod tests {
             data: 0
         }));
         assert!(!allowed(ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 510,
@@ -205,6 +229,8 @@ mod tests {
             data: 0
         }));
         assert!(!allowed(ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 35,
@@ -212,6 +238,8 @@ mod tests {
             data: 16
         }));
         assert!(!allowed(ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 1,

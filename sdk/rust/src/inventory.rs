@@ -50,6 +50,10 @@ pub enum InventoryArea {
 /// Item do snapshot, com nome e encantamentos tipados.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InventoryItem {
+    /// Propriedades de apresentação, restrições e referências persistentes.
+    pub properties: crate::ItemProperties,
+    /// Penalidade de trabalhos anteriores, autoritativa; zero em itens sem trabalho.
+    pub repair_cost: u32,
     /// Nome UTF-8 de até 32 bytes, preenchido com zeros; vazio usa o nome padrão.
     pub name: [u8; 32],
     /// Níveis dos encantamentos legados 0..24; zero indica ausência.
@@ -75,7 +79,17 @@ pub struct InventoryChange {
 }
 pub(crate) fn item(bytes: &[u8]) -> InventoryItem {
     InventoryItem {
-        name: if bytes.len() == 62 {
+        properties: if bytes.len() == 66 + crate::PROPERTY_BYTES {
+            crate::ItemProperties::from_bytes(&bytes[66..]).unwrap_or_default()
+        } else {
+            Default::default()
+        },
+        repair_cost: if bytes.len() >= 66 {
+            u32::from_le_bytes(bytes[62..66].try_into().expect("work"))
+        } else {
+            0
+        },
+        name: if bytes.len() >= 62 {
             bytes[30..62].try_into().expect("name")
         } else {
             [0; 32]
@@ -106,7 +120,9 @@ pub(crate) fn valid(item: InventoryItem) -> bool {
     if item.id == 0 {
         item == InventoryItem::default()
     } else {
-        item.id <= 511
+        item.properties.valid_for(item.id, item.count)
+            && item.id <= 511
+            && item.repair_cost <= i32::MAX as u32
             && valid_name(&item.name)
             && (1..=64).contains(&item.count)
             && item.enchantments.iter().all(|level| *level <= 5)
@@ -121,11 +137,32 @@ pub struct InventoryTransaction<'a> {
 impl<'a> InventoryTransaction<'a> {
     /// Confere tamanho, origem, áreas, slots exclusivos e itens canônicos.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
+        let original_action = *bytes.first().ok_or(HostError)?;
+        let properties = bytes.get(1) == Some(&255);
+        let bytes = if properties {
+            bytes.get(1..).ok_or(HostError)?
+        } else {
+            bytes
+        };
+        if bytes.len() < 2 {
+            return Err(HostError);
+        }
         let named = bytes.get(1).is_some_and(|b| b & 64 != 0);
         if named && bytes[1] & 128 == 0 {
             return Err(HostError);
         }
-        let stride = if named {
+        let worked = bytes.get(1).is_some_and(|b| b & 32 != 0);
+        if worked && !named {
+            return Err(HostError);
+        }
+        if properties && bytes[1] & 224 != 224 {
+            return Err(HostError);
+        }
+        let stride = if properties {
+            134 + 2 * crate::PROPERTY_BYTES
+        } else if worked {
+            134
+        } else if named {
             126
         } else if bytes.get(1).is_some_and(|b| b & 128 != 0) {
             62
@@ -133,12 +170,16 @@ impl<'a> InventoryTransaction<'a> {
             12
         };
         if bytes.len() < 2
-            || !(1..=16).contains(&(bytes[1] & 63))
-            || bytes.len() != 2 + usize::from(bytes[1] & 63) * stride
+            || !(1..=16).contains(&(bytes[1] & 31))
+            || bytes.len() != 2 + usize::from(bytes[1] & 31) * stride
         {
             return Err(HostError);
         }
-        let action = match bytes[0] {
+        let action = match if properties {
+            original_action
+        } else {
+            bytes[0]
+        } {
             1 => InventoryAction::Creative,
             2 => InventoryAction::Crafting,
             3 => InventoryAction::Bucket,
@@ -165,6 +206,17 @@ impl<'a> InventoryTransaction<'a> {
                     }
             {
                 return Err(HostError);
+            }
+            if properties {
+                for offset in [68, 134 + crate::PROPERTY_BYTES] {
+                    if crate::ItemProperties::from_bytes(
+                        &record[offset..offset + crate::PROPERTY_BYTES],
+                    )
+                    .is_none()
+                    {
+                        return Err(HostError);
+                    }
+                }
             }
             let change = change(record);
             if change.before == change.after

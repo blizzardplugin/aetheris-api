@@ -280,7 +280,7 @@ impl Plugin {
                     "aetheris",
                     "event_read",
                     |mut c: Caller<'_, HostState>, ptr: i32, capacity: i32| -> i32 {
-                        if ptr < 0 || !(0..=4096).contains(&capacity) {
+                        if ptr < 0 || !(0..=16384).contains(&capacity) {
                             return -1;
                         }
                         let Some(memory) = c.get_export("memory").and_then(|e| e.into_memory())
@@ -1115,6 +1115,8 @@ mod tests {
             area: InventoryArea::Backpack,
             slot: 0,
             before: ItemSnapshot {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 1,
@@ -1122,6 +1124,8 @@ mod tests {
                 data: 0,
             },
             after: ItemSnapshot {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 264,

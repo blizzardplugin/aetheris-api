@@ -10,6 +10,16 @@ const SIZE: usize = 8 + 17 + 40 * 5 + 9 + 1 + 4;
 /// Item persistente com tags tipadas; a simulação verifica o catálogo ao carregar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StoredItem {
+    /// Propriedades de apresentação, restrições e referências persistentes.
+    #[serde(
+        default,
+        with = "property_serde",
+        skip_serializing_if = "properties_empty"
+    )]
+    pub properties: aetheris_items::ItemProperties,
+    /// Penalidade de trabalhos anteriores, autoritativa; zero em itens sem trabalho.
+    #[serde(default, skip_serializing_if = "zero_work")]
+    pub repair_cost: u32,
     /// Nome UTF-8 de até 32 bytes, preenchido com zeros; vazio usa o nome padrão.
     #[serde(default, skip_serializing_if = "empty_name")]
     pub name: [u8; 32],
@@ -23,6 +33,9 @@ pub struct StoredItem {
     /// Metadata/damage.
     pub data: u16,
 }
+fn zero_work(value: &u32) -> bool {
+    *value == 0
+}
 fn empty_name(name: &[u8; 32]) -> bool {
     *name == [0; 32]
 }
@@ -32,7 +45,9 @@ impl StoredItem {
         if self.id == 0 {
             self == Self::default()
         } else {
-            self.id <= 511
+            self.properties.valid_for(self.id, self.count)
+                && self.id <= 511
+                && self.repair_cost <= i32::MAX as u32
                 && valid_name(&self.name)
                 && (1..=64).contains(&self.count)
                 && self.enchantments.iter().all(|level| *level <= 5)
@@ -156,13 +171,19 @@ impl ChunkStore {
             Err(error) => return Err(error.into()),
         };
         let mut bytes = Vec::new();
-        file.take((SIZE + 2288) as u64).read_to_end(&mut bytes)?;
+        file.take(20000).read_to_end(&mut bytes)?;
         if bytes.len() < SIZE || key[0] > 1 {
             return Err(StorageError::Inventory);
         }
-        let named = &bytes[..8] == b"AEIN0004";
+        let properties = &bytes[..8] == b"AEIN0006";
+        let worked = properties || &bytes[..8] == b"AEIN0005";
+        let named = worked || &bytes[..8] == b"AEIN0004";
         let extended = named || &bytes[..8] == b"AEIN0003";
-        let stride = if named {
+        let stride = if properties {
+            66 + aetheris_items::PROPERTY_BYTES
+        } else if worked {
+            66
+        } else if named {
             62
         } else if extended {
             30
@@ -197,22 +218,35 @@ impl ChunkStore {
         }
         let items: Vec<_> = bytes[25..item_end]
             .chunks_exact(stride)
-            .map(|item| StoredItem {
-                name: if named {
-                    item[30..62].try_into().expect("nome")
-                } else {
-                    [0; 32]
-                },
-                id: u16::from_be_bytes([item[0], item[1]]),
-                count: item[2],
-                data: u16::from_be_bytes([item[3], item[4]]),
-                enchantments: if extended {
-                    item[5..30].try_into().expect("25 níveis")
-                } else {
-                    [0; 25]
-                },
+            .map(|item| {
+                Ok(StoredItem {
+                    properties: if properties {
+                        aetheris_items::ItemProperties::from_bytes(&item[66..])
+                            .ok_or(StorageError::Inventory)?
+                    } else {
+                        Default::default()
+                    },
+                    repair_cost: if worked {
+                        u32::from_be_bytes(item[62..66].try_into().expect("work"))
+                    } else {
+                        0
+                    },
+                    name: if named {
+                        item[30..62].try_into().expect("nome")
+                    } else {
+                        [0; 32]
+                    },
+                    id: u16::from_be_bytes([item[0], item[1]]),
+                    count: item[2],
+                    data: u16::from_be_bytes([item[3], item[4]]),
+                    enchantments: if extended {
+                        item[5..30].try_into().expect("25 níveis")
+                    } else {
+                        [0; 25]
+                    },
+                })
             })
-            .collect();
+            .collect::<Result<Vec<_>, StorageError>>()?;
         let vitals_at = item_end + 10 + usize::from(extended);
         let snapshot = InventorySnapshot {
             slots: items[..36].try_into().expect("slots"),
@@ -244,11 +278,23 @@ impl ChunkStore {
         #[cfg(unix)]
         File::open(&self.root)?.sync_all()?;
         let mut bytes = Vec::with_capacity(SIZE);
-        let named = snapshot
+        let properties = snapshot
             .slots
             .iter()
             .chain(&snapshot.armor)
-            .any(|i| i.name != [0; 32]);
+            .any(|i| i.properties != Default::default());
+        let worked = properties
+            || snapshot
+                .slots
+                .iter()
+                .chain(&snapshot.armor)
+                .any(|i| i.repair_cost > 0);
+        let named = worked
+            || snapshot
+                .slots
+                .iter()
+                .chain(&snapshot.armor)
+                .any(|i| i.name != [0; 32]);
         let extended = named
             || snapshot.vitals.is_some_and(|v| v.health > 20)
             || snapshot
@@ -256,7 +302,11 @@ impl ChunkStore {
                 .iter()
                 .chain(&snapshot.armor)
                 .any(|i| i.enchantments != [0; 25]);
-        bytes.extend(if named {
+        bytes.extend(if properties {
+            b"AEIN0006"
+        } else if worked {
+            b"AEIN0005"
+        } else if named {
             b"AEIN0004"
         } else if extended {
             b"AEIN0003"
@@ -275,6 +325,12 @@ impl ChunkStore {
             }
             if named {
                 bytes.extend(item.name);
+            }
+            if worked {
+                bytes.extend(item.repair_cost.to_be_bytes());
+            }
+            if properties {
+                bytes.extend(item.properties.to_bytes());
             }
         }
         bytes.extend(snapshot.hotbar.map(|entry| entry.unwrap_or(255)));
@@ -302,6 +358,8 @@ mod tests {
     fn snapshot() -> InventorySnapshot {
         InventorySnapshot {
             slots: [StoredItem {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 1,
@@ -364,5 +422,39 @@ mod tests {
         invalid.hotbar[1] = Some(1);
         invalid.slots[0].count = 65;
         assert!(!invalid.valid());
+    }
+}
+
+fn properties_empty(p: &aetheris_items::ItemProperties) -> bool {
+    *p == Default::default()
+}
+mod property_serde {
+    use aetheris_items::{ItemProperties, PROPERTY_BYTES};
+    use serde::{Deserialize, Deserializer, Serializer};
+    pub fn serialize<S: Serializer>(value: &ItemProperties, s: S) -> Result<S::Ok, S::Error> {
+        let bytes = value.to_bytes();
+        use core::fmt::Write;
+        let mut text = String::with_capacity(PROPERTY_BYTES * 2);
+        for b in bytes {
+            write!(&mut text, "{b:02x}").expect("String");
+        }
+        s.serialize_str(&text)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<ItemProperties, D::Error> {
+        let text = String::deserialize(d)?;
+        if text.len() != PROPERTY_BYTES * 2
+            || !text
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
+            return Err(serde::de::Error::custom("propriedades inválidas"));
+        }
+        let mut bytes = [0; PROPERTY_BYTES];
+        for (i, byte) in bytes.iter_mut().enumerate() {
+            *byte = u8::from_str_radix(&text[i * 2..i * 2 + 2], 16)
+                .map_err(serde::de::Error::custom)?;
+        }
+        ItemProperties::from_bytes(&bytes)
+            .ok_or_else(|| serde::de::Error::custom("propriedades inválidas"))
     }
 }

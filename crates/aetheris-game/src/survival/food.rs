@@ -45,6 +45,8 @@ pub(super) fn value(item: ItemStack) -> Option<Food> {
         hunger,
         saturation,
         residue: (bowl || item.id == 373 || item.id == 325).then_some(ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: if bowl {

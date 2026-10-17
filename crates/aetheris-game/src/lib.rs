@@ -5,7 +5,9 @@ mod catalog;
 mod catalog_data;
 mod containers;
 mod crafting;
+mod documents;
 mod effects;
+mod enchantments;
 mod entities;
 mod input;
 mod inventory;
@@ -17,6 +19,7 @@ mod source;
 mod survival;
 #[cfg(test)]
 mod tests;
+pub use documents::BookEdit;
 mod transactions;
 mod vehicles;
 mod water;
@@ -175,6 +178,7 @@ struct Player {
     vehicle_input_tick: u64,
     fire_ticks: u16,
     experience: u32,
+    enchanting_seed: u64,
     using_item: Option<(ItemStack, Instant)>,
     impulse: [f32; 3],
     air: u16,
@@ -200,6 +204,8 @@ impl Player {
                 break;
             }
             inventory[slot] = ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: id as u16,
@@ -250,6 +256,7 @@ impl Player {
             vehicle_input_tick: 0,
             fire_ticks: 0,
             experience: 0,
+            enchanting_seed: 0,
             using_item: None,
             impulse: [0.0; 3],
             air: 300,
@@ -1104,7 +1111,12 @@ impl Game {
                     }
                     self.wire.retain(|pos, _| self.world.contains(*pos));
                     if !self.containers.contains_key(&pos) {
-                        if !containers::validate_chunk(&mut self.world, pos, &containers) {
+                        if !containers::validate_chunk(&mut self.world, pos, &containers)
+                            || containers
+                                .iter()
+                                .flat_map(|c| &c.items)
+                                .any(|i| !self.dynamics.documents.contains(i.properties))
+                        {
                             return Err(GameError::Service(
                                 "contêiner incompatível com terreno/catálogo; arquivos preservados"
                                     .into(),
@@ -1329,6 +1341,12 @@ impl Game {
                 } else {
                     self.break_block(id, x, y, z);
                 }
+            }
+            ClientPacket::FrameDrop { position, item } if phase == Phase::Spawned => {
+                self.drop_frame_item(id, position, item);
+            }
+            ClientPacket::MapInfo(map) if matches!(phase, Phase::Streaming | Phase::Spawned) => {
+                self.request_map(id, map);
             }
             ClientPacket::UseItem(use_item) if phase == Phase::Spawned => {
                 self.place_block(id, use_item)
@@ -1892,6 +1910,39 @@ impl Game {
             (f64::from(to.y) - f64::from(from.y)).abs(),
         )
     }
+    fn enchanted_movement_cost(
+        &self,
+        id: ConnectionId,
+        from: Position,
+        to: Position,
+    ) -> (f64, f64) {
+        let (horizontal, vertical) = Self::movement_cost(from, to);
+        let p = &self.players[&id];
+        let water = p.survival
+            && self
+                .world
+                .resident_block([
+                    from.x.floor() as i32,
+                    from.y.floor() as i32,
+                    from.z.floor() as i32,
+                ])
+                .is_some_and(aetheris_world::water::is_water);
+        let factor = if water {
+            let level = f64::from(p.armor[3].enchantments[7].min(3));
+            let ground = self
+                .world
+                .resident_block([
+                    from.x.floor() as i32,
+                    (from.y - 0.05).floor() as i32,
+                    from.z.floor() as i32,
+                ])
+                .is_some_and(|b| b.id != 0 && !aetheris_world::water::is_water(b));
+            0.2 + (0.546 - 0.2) * level / 3.0 * if ground { 1.0 } else { 0.5 }
+        } else {
+            1.0
+        };
+        (horizontal / factor, vertical)
+    }
     fn move_player(&mut self, id: ConnectionId, m: Movement) {
         if self.riding_movement(id, m) {
             return;
@@ -1917,7 +1968,8 @@ impl Game {
         }
         p.horizontal.refill(self.now);
         p.vertical.refill(self.now);
-        let (horizontal, vertical) = Self::movement_cost(from, to);
+        let (horizontal, vertical) = self.enchanted_movement_cost(id, from, to);
+        let p = &self.players[&id];
         if m.entity != 0
             || m.mode != 0
             || !p.horizontal.permits(horizontal)
@@ -1943,7 +1995,7 @@ impl Game {
             },
             event.cancelled,
         );
-        let (horizontal, vertical) = Self::movement_cost(from, event.to);
+        let (horizontal, vertical) = self.enchanted_movement_cost(id, from, event.to);
         let p = self.players.get(&id).expect("jogador existe");
         if event.cancelled
             || !p.horizontal.permits(horizontal)
@@ -2242,6 +2294,10 @@ impl Game {
             self.kick(id, "invalid_packet");
             return;
         }
+        if self.use_item_frame(id, use_item) {
+            return;
+        }
+        let p = &self.players[&id];
         let sneaking = p.flags & game::ENTITY_FLAG_SNEAKING != 0;
         if expected.id == 383
             && use_item.face <= 5
@@ -2254,6 +2310,9 @@ impl Game {
                 },
             )
         {
+            return;
+        }
+        if use_item.face == 255 && self.use_fishing_rod(id) {
             return;
         }
         if use_item.face == 255 && self.start_projectile(id) {
@@ -2284,6 +2343,9 @@ impl Game {
         {
             self.players.get_mut(&id).expect("jogador existe").workbench =
                 Some([use_item.x, use_item.y, use_item.z]);
+            return;
+        }
+        if self.use_document(id, expected) {
             return;
         }
         if self.use_snow(id, use_item) {
@@ -2422,6 +2484,15 @@ impl Game {
                 _ => return,
             }
         };
+        if placed.id == 199 {
+            placed.data = match use_item.face {
+                2 => 1,
+                3 => 0,
+                4 => 2,
+                5 => 3,
+                _ => return,
+            };
+        }
         let Some(x) = use_item.x.checked_add(dx) else {
             return;
         };
@@ -2643,6 +2714,7 @@ impl Game {
         self.tick_survival();
         self.tick_effects();
         self.tick_entities();
+        self.tick_documents();
         self.tick_impulses();
         self.tick_neighbor_updates();
         self.disconnect_overloaded_players();

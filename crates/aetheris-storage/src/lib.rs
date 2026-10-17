@@ -251,3 +251,6 @@ mod tests {
         ChunkStore::open(dir.path(), 0).unwrap();
     }
 }
+
+mod documents;
+pub use documents::{BookDocument, Documents, MAX_BOOKS, MAX_MAPS, MapDocument};

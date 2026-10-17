@@ -1536,5 +1536,7 @@ mod containers;
 
 #[path = "tests/chest_physics.rs"]
 mod chest_physics;
+#[path = "tests/fluid_physics.rs"]
+mod fluid_physics;
 #[path = "tests/reconciliation.rs"]
 mod reconciliation;

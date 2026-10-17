@@ -4,56 +4,20 @@ use aetheris_storage::*;
 use aetheris_world::{Chunk, ChunkPos};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) fn item(tag: &Tag<'_>) -> Result<StoredItem> {
-    known(tag, &["id", "Count", "Damage", "Slot", "TrueSlot", "tag"])?;
-    let mut result = StoredItem {
-        id: checked(value(tag, "id", 0)?, "item.id")?,
-        count: checked(value(tag, "Count", 0)?, "item.Count")?,
-        data: checked(value(tag, "Damage", 0)?, "item.Damage")?,
-        ..Default::default()
-    };
-    if let Some(extra) = field(tag, "tag")? {
-        known(extra, &["ench", "display", "RepairCost"])?;
-        // Penalidades de reparo não têm equivalente persistente no motor.
-        if value(extra, "RepairCost", 0)? != 0 {
-            return Err(Error::Unsupported("RepairCost de item".into()));
-        }
-        for enchant in optional_list(extra, "ench")? {
-            known(enchant, &["id", "lvl"])?;
-            let id: usize = checked(value(enchant, "id", -1)?, "ench.id")?;
-            let level: u8 = checked(value(enchant, "lvl", -1)?, "ench.lvl")?;
-            if id >= 25 || level == 0 || level > 5 || result.enchantments[id] != 0 {
-                return Err(Error::Data("encantamento inválido/duplicado".into()));
-            }
-            result.enchantments[id] = level;
-        }
-        if let Some(display) = field(extra, "display")? {
-            known(display, &["Name"])?;
-            if let Some(name) = field(display, "Name")? {
-                let name = text(name)?;
-                if name.len() > 32 || name.chars().any(char::is_control) {
-                    return Err(Error::Unsupported("nome de item fora do contrato".into()));
-                }
-                result.name[..name.len()].copy_from_slice(name.as_bytes());
-            }
-        }
-    }
-    if !result.valid()
-        || !aetheris_protocol::game::catalog::allowed(aetheris_protocol::game::ItemStack {
-            id: result.id,
-            count: result.count,
-            data: result.data,
-            name: result.name,
-            enchantments: result.enchantments,
-            repair_cost: result.repair_cost,
-            properties: result.properties,
-        })
-    {
-        return Err(Error::Data("item não canônico".into()));
-    }
-    Ok(result)
+pub(crate) fn item(
+    tag: &Tag<'_>,
+    snapshot: &mut SimulationSnapshot,
+    identities: &BTreeMap<String, InventoryKey>,
+) -> Result<StoredItem> {
+    crate::historical::item(tag, snapshot, identities)
 }
-fn items(tag: &Tag<'_>, count: usize) -> Result<Vec<StoredItem>> {
+
+fn items(
+    tag: &Tag<'_>,
+    count: usize,
+    snapshot: &mut SimulationSnapshot,
+    identities: &BTreeMap<String, InventoryKey>,
+) -> Result<Vec<StoredItem>> {
     let mut out = vec![StoredItem::default(); count];
     let mut seen = BTreeSet::new();
     for entry in optional_list(tag, "Items")? {
@@ -61,7 +25,7 @@ fn items(tag: &Tag<'_>, count: usize) -> Result<Vec<StoredItem>> {
         if slot >= count || !seen.insert(slot) {
             return Err(Error::Data("slot inválido/duplicado".into()));
         }
-        out[slot] = item(entry)?;
+        out[slot] = item(entry, snapshot, identities)?;
     }
     Ok(out)
 }
@@ -69,6 +33,7 @@ pub(crate) fn containers(
     records: &[Tag<'_>],
     chunk: &Chunk,
     simulation: &mut SimulationSnapshot,
+    identities: &BTreeMap<String, InventoryKey>,
 ) -> Result<Vec<BlockContainer>> {
     if records.len() > 1024 {
         return Err(Error::Data("cota de contêineres por chunk".into()));
@@ -88,6 +53,10 @@ pub(crate) fn containers(
                 p[2].rem_euclid(16) as u8,
             )
             .map_err(|e| Error::Data(e.to_string()))?;
+        if matches!(name, "MobSpawner" | "MonsterSpawner") {
+            crate::historical::spawner(tag, p, b.id, simulation)?;
+            continue;
+        }
         if name == "Sign" {
             known(
                 tag,
@@ -165,7 +134,7 @@ pub(crate) fn containers(
             // A simulação forma o par pela adjacência e orientação; itens permanecem por metade.
         }
         let mut c = BlockContainer::empty(p, kind);
-        c.items = items(tag, kind.slots())?;
+        c.items = items(tag, kind.slots(), simulation, identities)?;
         if kind == ContainerKind::Furnace {
             c.burn = checked(value(tag, "BurnTime", 0)?, "BurnTime")?;
             c.burn_total = checked(value(tag, "MaxTime", i64::from(c.burn))?, "MaxTime")?;
@@ -190,7 +159,7 @@ pub(crate) fn containers(
     }
     Ok(out)
 }
-fn kind(id: &Tag<'_>) -> Result<u8> {
+pub(crate) fn kind(id: &Tag<'_>) -> Result<u8> {
     let Tag::String(name) = id else {
         let id: u8 = checked(integer(id)?, "entity.id")?;
         return Ok(if id == 64 { 0 } else { id });
@@ -265,6 +234,11 @@ pub(crate) fn entities(
     identities: &BTreeMap<String, InventoryKey>,
 ) -> Result<()> {
     for tag in records {
+        if field(tag, "id")?.is_some_and(|t| matches!(t,Tag::String(s) if s.starts_with("Slapper")))
+        {
+            crate::historical::npc(tag, snapshot, identities, pos)?;
+            continue;
+        }
         if snapshot.entities.len() >= MAX_ENTITIES {
             return Err(Error::Data("cota global de entidades".into()));
         }
@@ -363,19 +337,11 @@ pub(crate) fn entities(
         } else {
             vec![0.; 2]
         };
-        if value(tag, "Invulnerable", 0)? != 0 {
-            return Err(Error::Unsupported("entidade invulnerável".into()));
-        }
-        if let Some(name) = field(tag, "CustomName")?
-            && !text(name)?.is_empty()
-        {
-            return Err(Error::Unsupported("CustomName de entidade".into()));
-        }
         // Rotação de mobs e estados transitórios de colisão não pertencem ao save Aetheris;
         // permanecem no arquivo histórico e constam na política do relatório.
         let age = value(tag, "Age", 0)?;
         let mut e = StoredEntity {
-            id: (1u64 << 63) + 1 + snapshot.entities.len() as u64,
+            id: crate::historical::entity_id(snapshot)?,
             kind,
             position,
             motion,
@@ -432,7 +398,7 @@ pub(crate) fn entities(
             e.age = checked(age, "Age")?;
         }
         if kind == 0 {
-            e.item = item(required(tag, "Item")?)?;
+            e.item = item(required(tag, "Item")?, snapshot, identities)?;
             if identity(tag, identities)?.is_some() || field(tag, "Thrower")?.is_some() {
                 return Err(Error::Unsupported(
                     "exclusividade Owner/Thrower de item dropado".into(),
@@ -453,7 +419,7 @@ pub(crate) fn entities(
         }
         if let Some(v) = e.vehicle.as_mut() {
             v.yaw = rotation[0].rem_euclid(360.);
-            v.items = items(tag, v.items.len())?;
+            v.items = items(tag, v.items.len(), snapshot, identities)?;
         }
         for effect in optional_list(tag, "ActiveEffects")? {
             known(
@@ -498,7 +464,7 @@ pub(crate) fn entities(
             {
                 let chested = value(tag, "ChestedHorse", 0)? != 0;
                 let saddle = field(tag, "SaddleItem")?
-                    .map(item)
+                    .map(|t| item(t, snapshot, identities))
                     .transpose()?
                     .unwrap_or_else(|| {
                         if m.saddled == Some(true) {
@@ -512,10 +478,10 @@ pub(crate) fn entities(
                         }
                     });
                 let armor = field(tag, "ArmorItem")?
-                    .map(item)
+                    .map(|t| item(t, snapshot, identities))
                     .transpose()?
                     .unwrap_or_default();
-                let cargo = items(tag, if chested { 15 } else { 0 })?;
+                let cargo = items(tag, if chested { 15 } else { 0 }, snapshot, identities)?;
                 m.saddled = (saddle.id != 0).then_some(true);
                 m.equipment = Some(EquineEquipment {
                     saddle,
@@ -539,14 +505,22 @@ pub(crate) fn entities(
                 return Err(Error::Data("Armor deve conter quatro slots".into()));
             }
             for (slot, n) in armor.iter().enumerate() {
-                e.armor[slot] = item(n)?;
+                e.armor[slot] = item(n, snapshot, identities)?;
             }
         }
-        if field(tag, "Equipment")?.is_some() {
-            return Err(Error::Unsupported(
-                "layout Equipment de entidade; nenhum equipamento foi descartado".into(),
-            ));
+        if let Some(equipment) = field(tag, "Equipment")? {
+            let equipment = list(equipment)?;
+            if equipment.len() != 5 {
+                return Err(Error::Data(
+                    "Equipment requires hand and four armor slots".into(),
+                ));
+            }
+            e.item = item(&equipment[0], snapshot, identities)?;
+            for (slot, t) in equipment[1..].iter().enumerate() {
+                e.armor[slot] = item(t, snapshot, identities)?;
+            }
         }
+        crate::historical::entity_state(tag, &e, snapshot)?;
         if !e.valid() {
             return Err(Error::Data(format!(
                 "entidade {kind} incompatível com limites do motor"

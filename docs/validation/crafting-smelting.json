@@ -1,0 +1,153 @@
+{
+  "status": "LOCAL IMPLEMENTATION; full official runner PASS",
+  "date_utc": "2026-10-16T23:04:35.545433+00:00",
+  "base_commit": "7716cefaf29abbe1fbcf1db39c7faa102d572de0",
+  "publication": {
+    "commit_created": false,
+    "push": false,
+    "pull_request": false,
+    "deployment": false
+  },
+  "reference": {
+    "repository": "yToqst/PMMP-API-2.0.0-MCPE-0.15.10-",
+    "commit": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+    "file": "src/pocketmine/resources/recipes.json",
+    "sha256": "2d87d07dcc4236615e20756751038871fa5508cfb281dac1ca7359582b2ce07c"
+  },
+  "catalog": {
+    "previous_crafting_count_in_source": 158,
+    "previous_identifiers_preserved": true,
+    "reference_crafting_definitions": 313,
+    "normalized_reference_coverage": "PASS",
+    "crafting_recipes": 467,
+    "furnace_recipes": 27,
+    "combined_entries": 494,
+    "normalizations": [
+      [
+        28,
+        "one ingredient per occupied shaped cell; source repeats aggregate ingredient count"
+      ],
+      [
+        30,
+        "one ingredient per occupied shaped cell; source repeats aggregate ingredient count"
+      ],
+      [
+        32,
+        "one ingredient per occupied shaped cell; source repeats aggregate ingredient count"
+      ],
+      [
+        34,
+        "one ingredient per occupied shaped cell; source repeats aggregate ingredient count"
+      ],
+      [
+        36,
+        "one ingredient per occupied shaped cell; source repeats aggregate ingredient count"
+      ],
+      [
+        38,
+        "one ingredient per occupied shaped cell; source repeats aggregate ingredient count"
+      ],
+      [
+        40,
+        "one ingredient per occupied shaped cell; source repeats aggregate ingredient count"
+      ],
+      [
+        42,
+        "one ingredient per occupied shaped cell; source repeats aggregate ingredient count"
+      ],
+      [
+        116,
+        "beetroot crop ID 244 corrected to beetroot item 457 (CraftingManager::registerFood)"
+      ],
+      [
+        266,
+        "enchanted golden apple uses dedicated ID 466 and canonical inventory metadata zero"
+      ],
+      [
+        273,
+        "button block orientation normalized to inventory item metadata zero"
+      ],
+      [
+        274,
+        "button block orientation normalized to inventory item metadata zero"
+      ]
+    ]
+  },
+  "rust": {
+    "command": "cargo test --locked --workspace",
+    "passed": 579,
+    "failed": 0,
+    "ignored": 0
+  },
+  "checks": {
+    "rustfmt": "PASS",
+    "clippy_workspace_all_targets_deny_warnings": "PASS",
+    "release_build": "PASS",
+    "sdk_parser_tests_passed": 11,
+    "guest_wasm_fmt_clippy_build": "PASS",
+    "compatibility_report_current": "PASS",
+    "reference_importer_check": "PASS",
+    "git_diff_check": "PASS",
+    "validated_sources_unchanged": "PASS"
+  },
+  "functional": {
+    "result": "PASS",
+    "crafting_recipes": 467,
+    "furnace_recipes": 27,
+    "book_sha256": "1079f3b2f174e3854b725e213773534a978e16cd2527ac9716a53d9bc98ee684",
+    "mixed_wood_and_cake_remainders": "PASS",
+    "damage_derived_repair": "PASS",
+    "forged_output_and_material_replay": "PASS",
+    "real_survival_smelting": "PASS",
+    "partial_extraction_xp_and_replay": "PASS",
+    "wasm_veto_items_and_xp": "PASS",
+    "cooking_progress_and_items_xp_restart": "PASS",
+    "original_ios": "NOT VERIFIED",
+    "official_runner": "PASS"
+  },
+  "full_official_runner": {
+    "command": "bash scripts/check.sh",
+    "status": "PASS",
+    "log": "/tmp/aetheris-check-crafting-smelting.log",
+    "exit_code": 0,
+    "log_sha256": "606ba38dc6aa5f934e77ec504c52d277d13cb7fb70e06fa6e265410bfc8d8e0e",
+    "workspace_rust_passed": 579,
+    "sdk_parser_rust_passed": 11,
+    "python_unittest_counts": [
+      3,
+      11,
+      14,
+      9,
+      5
+    ],
+    "all_functional_scenarios": "PASS"
+  },
+  "binary_sha256": "d038ff0046ae50b4546fe3df5238206b9bb869eaa356a29116f760e3a7b1aa2b",
+  "validated_source_sha256": {
+    "crates/aetheris-game/src/crafting.rs": "22695f53d46cffef4ea86ee1f7be99ee8c7ed8ada613a5303b13074c0f650c4d",
+    "crates/aetheris-game/src/crafting/book.rs": "971bc700ceac8b42061557efc6d193f29d8915b41664d6b0a91ffb9ca370f990",
+    "crates/aetheris-game/src/recipes_015.json": "26c8124f1a405cae12fc5474dd9dbaf02dea22b29fd7be1674a59b75b178b9b7",
+    "crates/aetheris-game/src/catalog.rs": "dce61fefa433a5d62bf3d865065310ab4b45301a472a3441e07d7a3c0c346c37",
+    "crates/aetheris-game/src/containers.rs": "1d699cdeee9739576ecccc1988eb3e313b6279703e9ebdceb7a1fc0ad8457c96",
+    "crates/aetheris-game/src/containers/furnace.rs": "09c56bae463b80eb62bf8e9ae0678b67f7421141293e812d91760cab44dd190d",
+    "crates/aetheris-game/src/containers/machines.rs": "93d4a0c5f1e9b1d9e90654da91dc09ca942bfea4bcb0f010a57fa030c9aeea60",
+    "crates/aetheris-game/src/containers/machine_tests.rs": "ecc18955a8780c52ac8614290f0d10e3803000362e06e678082fca6812d38498",
+    "crates/aetheris-game/src/vehicles.rs": "7bc1cecfe08ea8c164e9d70f3ea8e5061852061b2162635794ac14f3ea1f4b36",
+    "crates/aetheris-game/src/inventory.rs": "1e136f0249a7fc74d10a177b09f05282653e94dc59102c2bf2d8722c977e5264",
+    "crates/aetheris-game/src/tests/containers.rs": "5de9d8326f090ed1f1026a7895238777fe3992934e591676f0ff1e4f9d0c4831",
+    "crates/aetheris-protocol/src/game.rs": "ca0427b8966cb45ec900b479183a1748cb33e8a8b8f6298a301c29f264c7918b",
+    "crates/aetheris-protocol/src/game/crafting.rs": "c1d9951713077bc562ab7f032bbc5f76ed80b35474db7600e92177dd7ea791fb",
+    "scripts/inventory_crafting_smoke.py": "d95616c93d6a1e0d334249549cdcbd54bbe02b305a8700cd47b8a9550ecd848d",
+    "scripts/crafting_smelting_smoke.py": "4f1cd41a0a71333c85c14b315a5e6db981367f08f49b8dbc1f99276a5797a644",
+    "scripts/import_legacy_recipes.py": "aff28ef31f956cb1b3907fb1acb2753bdac11533e63c0e46934fc52b4732a792",
+    "scripts/docker_smoke.py": "05894b5efd4d55be9bd4b64024973145c239cc90767e51f5a2ce542aa4763f7a",
+    "scripts/check.sh": "202b9a11d452d4adcae2b9cf26bcd4e2236b2aa724ad53d291fb6f9a890fa54f",
+    "scripts/update_compatibility.py": "e2210de009ceaec9d3850537f15237080a7cf281843bc08eab812e2b48e55e35"
+  },
+  "limitations": [
+    "Original MCPE/iPhone interface and gestures NOT VERIFIED",
+    "Docker and Windows not rerun for this change",
+    "Legacy extraction XP policy, without a modern furnace XP bank",
+    "No specialized FurnaceBurn/FurnaceSmelt event; existing transactional hooks are used"
+  ]
+}

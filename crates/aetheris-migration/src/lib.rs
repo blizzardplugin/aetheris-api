@@ -1,6 +1,7 @@
 //! Migração offline transacional: origem imutável, arquivo histórico e destino exclusivo.
 //! Não autentica identidades nem infere equivalência de comportamentos entre motores.
 mod convert;
+mod historical;
 mod nbt;
 #[cfg(test)]
 mod tests;
@@ -83,6 +84,10 @@ pub struct Options {
     pub check_only: bool,
     /// Associação explícita de dono histórico para domínio+UUID do Aetheris.
     pub identities: BTreeMap<String, InventoryKey>,
+    /// Optional stopped PocketMine players directory, usually outside the world root.
+    pub players: Option<PathBuf>,
+    /// Optional stopped plugin-data directory; contents are retained for converted plugins.
+    pub plugin_data: Option<PathBuf>,
     /// Cotas verificadas antes e durante a operação.
     pub limits: Limits,
 }
@@ -127,6 +132,14 @@ pub struct Report {
     pub signs: usize,
     /// Temporizadores de fluido/fogo migrados.
     pub ticks: usize,
+    /// Explicitly associated PHP player inventories applied to the new save.
+    pub players: usize,
+    /// Slapper NPCs active in the new runtime.
+    pub npcs: usize,
+    /// Native spawners applied to the new runtime.
+    pub spawners: usize,
+    /// Historical plugin-data files available from the runtime host API.
+    pub plugin_files: usize,
     /// Arquivos preservados byte a byte.
     pub archive: Vec<ArchivedFile>,
     /// Semânticas deliberadamente distintas que exigem avaliação do operador.
@@ -382,7 +395,7 @@ fn commit_chunk(
     }
     let [entities, tiles, ticks] = records;
     convert::entities(entities, pos, state, &opts.identities)?;
-    let containers = convert::containers(tiles, &chunk, state)?;
+    let containers = convert::containers(tiles, &chunk, state, &opts.identities)?;
     report.containers += containers.len();
     convert::ticks(ticks, &chunk, state)?;
     if !state.valid() {
@@ -435,8 +448,10 @@ fn foreign(
                     {
                         return Err(Error::Unsupported("chunk não gerado/populado".into()));
                     }
-                    let tree = parse(&raw)?;
-                    let level = nbt::required(&tree, "Level")?;
+                    let original = parse(&raw)?;
+                    let canonical = nbt::encode_from(&original, false)?;
+                    let trees = parse_many(&canonical, true)?;
+                    let level = nbt::required(&trees[0], "Level")?;
                     commit_chunk(
                         store,
                         imported.chunk,
@@ -495,7 +510,13 @@ pub fn migrate(opts: &Options) -> Result<Report> {
     {
         return Err(fail("cotas inválidas"));
     }
-    if opts.identities.len() > 8192
+    let folded: std::collections::BTreeSet<_> = opts
+        .identities
+        .keys()
+        .map(|n| n.to_ascii_lowercase())
+        .collect();
+    if folded.len() != opts.identities.len()
+        || opts.identities.len() > 8192
         || opts
             .identities
             .iter()
@@ -546,8 +567,7 @@ pub fn migrate(opts: &Options) -> Result<Report> {
     let files = inventory(&source, &opts.limits)?;
     if opts.format != Format::Aetheris
         && files.iter().any(|f| {
-            f.path.starts_with("players/")
-                || f.path.starts_with("playerdata/")
+            f.path.starts_with("playerdata/")
                 || f.path.starts_with("DIM1/")
                 || f.path.starts_with("DIM-1/")
                 || f.path.starts_with("dimensions/")
@@ -566,6 +586,32 @@ pub fn migrate(opts: &Options) -> Result<Report> {
         return Err(fail(
             "origem mudou durante snapshot; pare o servidor/cliente",
         ));
+    }
+    let mut associated_files = Vec::new();
+    for (supplied, name) in [(&opts.players, "players"), (&opts.plugin_data, "plugins")] {
+        if let Some(path) = supplied {
+            if opts.format == Format::Aetheris {
+                return Err(fail(
+                    "native upgrade cannot replace historical associated sources",
+                ));
+            }
+            let canonical = fs::canonicalize(path)?;
+            if canonical.starts_with(&destination)
+                || destination.starts_with(&canonical)
+                || archive.join(name).exists()
+            {
+                return Err(fail("overlapping or duplicate associated source"));
+            }
+            let contents = inventory(&canonical, &opts.limits)?;
+            copy_files(&canonical, &archive.join(name), &contents)?;
+            if inventory(&canonical, &opts.limits)? != contents {
+                return Err(fail("associated source changed during snapshot"));
+            }
+            for mut file in contents {
+                file.path = format!("{name}/{}", file.path);
+                associated_files.push(file);
+            }
+        }
     }
     let world = temp.path().join("world");
     let mut state = SimulationSnapshot::default();
@@ -597,17 +643,29 @@ pub fn migrate(opts: &Options) -> Result<Report> {
         containers: 0,
         signs: 0,
         ticks: 0,
-        archive: files,
+        players: 0, npcs: 0, spawners: 0, plugin_files: 0,
+        archive: {let mut all=files;all.extend(associated_files);all.sort_by(|a,b|a.path.cmp(&b.path));if all.len()>opts.limits.files||all.iter().map(|f|f.bytes).sum::<u64>()>opts.limits.source_bytes{return Err(fail("combined snapshot exceeds limits"));}all},
         policies: vec![
             "Arquivo histórico integral preservado; CRC32 detecta corrupção, não autentica os dados.".into(),
             "Migração offline requer origem parada; não há merge com mundo existente.".into(),
         ],
     };
     if opts.format != Format::Aetheris {
+        historical::maps(&archive, &mut state)?;
+        if opts.format == Format::Leveldb {
+            historical::database_maps(
+                &aetheris_leveldb::Database::open(archive.join("db"))?,
+                &mut state,
+            )?;
+        }
         foreign(&archive, &store, opts, &mut state, &mut report)?;
+        report.players = historical::profiles(&archive, &store, &mut state, &opts.identities)?;
+        report.plugin_files = historical::plugin_data(&archive, &mut state)?;
+        report.npcs = state.legacy.npcs.len();
+        report.spawners = state.legacy.spawners.len();
         report.policies.push("Mundo migrado finito: chunks ausentes falham explicitamente; geração histórica não é reproduzida.".into());
-        report.policies.push("Rotação de mobs, Air/OnGround/FallDistance, aparência não modelada e metadados administrativos permanecem no arquivo histórico; colisão/IA usa regras do Aetheris.".into());
-        report.policies.push("level.dat é preservado; seed, spawn, hora e clima são aplicados. Players PHP, plugins, identidades, dimensões modernas e tiles sem conversão não são autenticados nem simulados pelo arquivo.".into());
+        report.policies.push("Rotação, Air/OnGround/FallDistance, nomes e invulnerabilidade convertidos no estado histórico; colisão/IA seguem o motor Aetheris.".into());
+        report.policies.push("Inventários por nome requerem associação explícita de domínio/UUID; arquivos de plugin ficam disponíveis ao host convertido, sem executar PHP. NPCs Slapper e spawners usam o runtime Aetheris.".into());
         store.commit(&DurableBatch {
             simulation: Some(state),
             ..Default::default()
@@ -621,6 +679,9 @@ pub fn migrate(opts: &Options) -> Result<Report> {
     store.upgrade_simulation()?;
     store.check_integrity().map_err(fail)?;
     let snapshot = store.load_simulation()?;
+    report.npcs = snapshot.legacy.npcs.len();
+    report.spawners = snapshot.legacy.spawners.len();
+    report.plugin_files = snapshot.legacy.plugins.len();
     report.signs = snapshot.signs.len();
     report.entities = snapshot.entities.len();
     report.ticks = snapshot.fluid_ticks.len() + snapshot.scheduled_ticks.len();

@@ -70,6 +70,7 @@ impl Game {
         let report = self.events.damage.dispatch(&mut event);
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
+        event.cancelled |= self.legacy_invulnerable(event.entity);
         if !event.cancelled
             && let Some(e) = self.dynamics.entities.get_mut(&entity)
         {
@@ -101,6 +102,7 @@ impl Game {
                 let report = self.events.damage.dispatch(&mut event);
                 event.cancelled |= !report.failures.is_empty();
                 self.report(report);
+                event.cancelled |= self.legacy_invulnerable(event.entity);
                 if !event.cancelled {
                     e.health = e.health.saturating_sub(event.amount);
                 }
@@ -147,6 +149,7 @@ impl Game {
                 let report = self.events.damage.dispatch(&mut event);
                 event.cancelled |= !report.failures.is_empty();
                 self.report(report);
+                event.cancelled |= self.legacy_invulnerable(event.entity);
                 if !event.cancelled {
                     e.health = e.health.saturating_sub(event.amount);
                 }

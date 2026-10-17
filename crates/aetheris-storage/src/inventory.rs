@@ -171,15 +171,18 @@ impl ChunkStore {
             Err(error) => return Err(error.into()),
         };
         let mut bytes = Vec::new();
-        file.take(20000).read_to_end(&mut bytes)?;
+        file.take(65536).read_to_end(&mut bytes)?;
         if bytes.len() < SIZE || key[0] > 1 {
             return Err(StorageError::Inventory);
         }
-        let properties = &bytes[..8] == b"AEIN0006";
+        let opaque = &bytes[..8] == b"AEIN0007";
+        let properties = opaque || &bytes[..8] == b"AEIN0006";
         let worked = properties || &bytes[..8] == b"AEIN0005";
         let named = worked || &bytes[..8] == b"AEIN0004";
         let extended = named || &bytes[..8] == b"AEIN0003";
-        let stride = if properties {
+        let stride = if opaque {
+            66 + aetheris_items::EXTENDED_PROPERTY_BYTES
+        } else if properties {
             66 + aetheris_items::PROPERTY_BYTES
         } else if worked {
             66
@@ -302,7 +305,14 @@ impl ChunkStore {
                 .iter()
                 .chain(&snapshot.armor)
                 .any(|i| i.enchantments != [0; 25]);
-        bytes.extend(if properties {
+        let opaque = snapshot
+            .slots
+            .iter()
+            .chain(&snapshot.armor)
+            .any(|i| i.properties.opaque_len > 0);
+        bytes.extend(if opaque {
+            b"AEIN0007"
+        } else if properties {
             b"AEIN0006"
         } else if worked {
             b"AEIN0005"
@@ -330,7 +340,11 @@ impl ChunkStore {
                 bytes.extend(item.repair_cost.to_be_bytes());
             }
             if properties {
-                bytes.extend(item.properties.to_bytes());
+                if opaque {
+                    bytes.extend(item.properties.to_extended_bytes());
+                } else {
+                    bytes.extend(item.properties.to_bytes());
+                }
             }
         }
         bytes.extend(snapshot.hotbar.map(|entry| entry.unwrap_or(255)));
@@ -432,7 +446,11 @@ mod property_serde {
     use aetheris_items::{ItemProperties, PROPERTY_BYTES};
     use serde::{Deserialize, Deserializer, Serializer};
     pub fn serialize<S: Serializer>(value: &ItemProperties, s: S) -> Result<S::Ok, S::Error> {
-        let bytes = value.to_bytes();
+        let bytes = if value.opaque_len > 0 {
+            value.to_extended_bytes().to_vec()
+        } else {
+            value.to_bytes().to_vec()
+        };
         use core::fmt::Write;
         let mut text = String::with_capacity(PROPERTY_BYTES * 2);
         for b in bytes {
@@ -442,14 +460,18 @@ mod property_serde {
     }
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<ItemProperties, D::Error> {
         let text = String::deserialize(d)?;
-        if text.len() != PROPERTY_BYTES * 2
+        if ![
+            PROPERTY_BYTES * 2,
+            aetheris_items::EXTENDED_PROPERTY_BYTES * 2,
+        ]
+        .contains(&text.len())
             || !text
                 .bytes()
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
         {
             return Err(serde::de::Error::custom("propriedades inválidas"));
         }
-        let mut bytes = [0; PROPERTY_BYTES];
+        let mut bytes = vec![0; text.len() / 2];
         for (i, byte) in bytes.iter_mut().enumerate() {
             *byte = u8::from_str_radix(&text[i * 2..i * 2 + 2], 16)
                 .map_err(serde::de::Error::custom)?;

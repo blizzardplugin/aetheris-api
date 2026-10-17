@@ -30,6 +30,18 @@ impl Game {
                 let Some(b) = self.rs_block(p) else { continue };
                 if b.id == 199 {
                     self.update_item_frame(p, b);
+                } else if b.id == 50 {
+                    match self.torch_support(p, b) {
+                        None => {
+                            if held.insert(p) {
+                                deferred.push(p);
+                            }
+                        }
+                        Some(false) => {
+                            self.wash_redstone(p, b, air());
+                        }
+                        Some(true) => {}
+                    }
                 } else if b.id == 55 {
                     if !wires {
                         self.rs_wires();

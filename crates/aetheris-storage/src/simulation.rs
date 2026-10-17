@@ -334,6 +334,9 @@ impl StoredCircuit {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SimulationSnapshot {
+    /// Historical NPCs, machines and plugin data, protected by AESM0011.
+    #[serde(default, skip_serializing_if = "crate::LegacyState::is_empty")]
+    pub legacy: crate::LegacyState,
     /// Placas migradas; AESM0010 preserva seu texto ao reiniciar.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub signs: Vec<StoredSign>,
@@ -378,6 +381,7 @@ fn default_time() -> u32 {
 impl Default for SimulationSnapshot {
     fn default() -> Self {
         Self {
+            legacy: Default::default(),
             signs: Vec::new(),
             scheduled_ticks: Vec::new(),
             mob_doors: Vec::new(),
@@ -404,7 +408,24 @@ impl SimulationSnapshot {
         let mut piston_bases = std::collections::BTreeSet::new();
         let mut moving_targets = std::collections::BTreeSet::new();
         let mut passengers = std::collections::BTreeSet::new();
-        self.signs.len() <= 4096
+        self.legacy.valid()
+            && self
+                .legacy
+                .map_ids
+                .values()
+                .all(|id| self.documents.maps.iter().any(|m| m.id == *id))
+            && self
+                .legacy
+                .npcs
+                .iter()
+                .flat_map(|n| n.equipment.iter().chain(&n.inventory))
+                .all(|i| self.documents.contains(i.properties))
+            && self
+                .legacy
+                .npcs
+                .iter()
+                .all(|n| !self.entities.iter().any(|e| e.id == n.id))
+            && self.signs.len() <= 4096
             && self.signs.iter().all(StoredSign::valid)
             && self
                 .signs
@@ -598,6 +619,28 @@ impl SimulationSnapshot {
             0
         }
     }
+    fn requires_v11(&self) -> bool {
+        !self.legacy.is_empty()
+            || self.entities.iter().any(|e| {
+                e.item.properties.opaque_len > 0
+                    || e.armor.iter().any(|i| i.properties.opaque_len > 0)
+                    || e.vehicle
+                        .as_ref()
+                        .is_some_and(|v| v.items.iter().any(|i| i.properties.opaque_len > 0))
+                    || e.mob
+                        .as_ref()
+                        .and_then(|m| m.equipment.as_ref())
+                        .is_some_and(|eq| {
+                            eq.items().iter().any(|i| i.properties.opaque_len > 0)
+                                || eq.chest.is_some_and(|i| i.properties.opaque_len > 0)
+                        })
+            })
+            || self
+                .players
+                .iter()
+                .filter_map(|p| p.station.as_ref())
+                .any(|s| s.items.iter().any(|i| i.properties.opaque_len > 0))
+    }
     fn mixed_extensions(&self) -> bool {
         // SmallFireball 94 existia nas duas frentes: sua presença sozinha não
         // identifica redstone nem pode invalidar um mundo local antigo com blaze.
@@ -673,7 +716,9 @@ impl SimulationSnapshot {
             return Err(StorageError::Simulation);
         }
         // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
-        let mut bytes = if self.requires_v10() {
+        let mut bytes = if self.requires_v11() {
+            b"AESM0011".to_vec()
+        } else if self.requires_v10() {
             b"AESM0010".to_vec()
         } else if self.requires_v9() {
             b"AESM0009".to_vec()
@@ -709,7 +754,8 @@ impl SimulationSnapshot {
                 && &bytes[..8] != b"AESM0007"
                 && &bytes[..8] != b"AESM0008"
                 && &bytes[..8] != b"AESM0009"
-                && &bytes[..8] != b"AESM0010")
+                && &bytes[..8] != b"AESM0010"
+                && &bytes[..8] != b"AESM0011")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -740,6 +786,7 @@ impl SimulationSnapshot {
         let mixed_v10 = state.requires_v10() && (state.requires_v8() || state.requires_v9());
         if !state.valid()
             || version < minimum
+            || (state.requires_v11() && version < 11)
             || (state.mixed_extensions() && version < 7)
             || (mixed_v10 && version < 10)
         {
@@ -903,6 +950,7 @@ mod tests {
             mob: None,
         };
         let mut state = SimulationSnapshot {
+            legacy: Default::default(),
             signs: Vec::new(),
             scheduled_ticks: Vec::new(),
             mob_doors: Vec::new(),

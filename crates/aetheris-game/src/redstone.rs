@@ -324,7 +324,7 @@ impl Game {
         if matches!(b.id, 77 | 143) {
             b.data = face;
         }
-        if matches!(b.id, 75 | 76) {
+        if matches!(b.id, 50 | 75 | 76) {
             b.data = match face {
                 1 => 5,
                 2 => 4,
@@ -510,7 +510,7 @@ impl Game {
 }
 impl Game {
     pub(super) fn redstone_washable(&self, id: u8) -> bool {
-        matches!(id,55|69|70|72|75..=77|93|94|131|132|143|147..=150)
+        matches!(id,50|55|69|70|72|75..=77|93|94|131|132|143|147..=150)
     }
     pub(super) fn wash_redstone(&mut self, p: [i32; 3], b: Block, water: Block) -> bool {
         let id = match b.id {

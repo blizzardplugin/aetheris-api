@@ -47,7 +47,7 @@ def run(binary):
                 terrain=chunks(client);data=terrain[(0,0)];index=(2<<11)|4
                 assert data[index]==8  # Fonte persistida; o worker reativa a água sem gerar chunks extras.
                 client.close();client=None;stop(process)
-                return {'result':'PASS','bucket_source_and_horizontal_level':'PASS','falling_level_8':'PASS','source_collection_and_retraction':'PASS','collected_bucket_authoritative':'PASS','restart_source_persistence':'PASS','water_updates_observed':values['aetheris_water_updates_total'],'pending_within_quota':True,'lava_swimming_and_infinite_sources':'NOT IMPLEMENTED','survival_breath':'NOT EXERCISED BY THIS TEST','original_ios':'NOT VERIFIED'}
+                return {'result':'PASS','bucket_source_and_horizontal_level':'PASS','falling_level_8':'PASS','source_collection_and_retraction':'PASS','collected_bucket_authoritative':'PASS','restart_source_persistence':'PASS','water_updates_observed':values['aetheris_water_updates_total'],'pending_within_quota':True,'lava_swimming_and_infinite_sources':'EXERCISED BY DEDICATED PHYSICS TESTS','survival_breath':'NOT EXERCISED BY THIS TEST','original_ios':'NOT VERIFIED'}
             except Exception:
                 log.seek(0);print(log.read());raise
             finally:

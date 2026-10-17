@@ -13,18 +13,40 @@ from mcpe_smoke import public, start, stop, wait_ready
 from inventory_crafting_smoke import connect
 from catalog_smoke import confirmed, propose
 from survival_systems_smoke import content, equip, use, stack, barrier, entity_id, read, drain, mob_position, pose
+# The actor walks 0.16 blocks per sample while a passive mob can keep moving.
+# Budget for a conservative 0.08-block closing distance, capped at 512 samples.
+WALK_STEP = 0.16
+MIN_CLOSING_STEP = 0.08
+MAX_WALK_STEPS = 512
+
+
+def actor_position(client):
+    if hasattr(client, 'mob_actor_position'):
+        return client.mob_actor_position
+    spawn = next(p for p in client.records if p[0] == 0x09)
+    return struct.unpack_from('>fff', spawn, 34)
+
+
 def interact(client, eid):
-    # Caminhar dentro do orçamento survival, sem teleportar até um animal que já se afastou.
-    at = getattr(client, 'mob_actor_position', (0.5, 4.0, 0.5))
+    # Approach a live target normally; do not teleport or change server movement limits.
+    at = actor_position(client)
     drain(client, 0.15)
-    for _ in range(128):
+    x, _, z = mob_position(client, eid)
+    distance = math.hypot(x-at[0], z-at[2])
+    budget = min(MAX_WALK_STEPS, max(128, math.ceil(distance / MIN_CLOSING_STEP) + 32))
+    for step_index in range(budget + 1):
         x, y, z = mob_position(client, eid)
         dx, dz = x-at[0], z-at[2]
         distance = math.hypot(dx, dz)
         if distance <= 1.8 and abs(y-at[1]) < 1.0:
             break
-        step = min(0.24, max(0.0, distance-1.5))
-        proposed = (at[0]+dx/max(distance, 0.01)*step, 4.0, at[2]+dz/max(distance, 0.01)*step)
+        if step_index == budget:
+            raise AssertionError(
+                f'Não alcançou a criatura {eid} após {budget} passos: '
+                f'jogador={at}, criatura={(x, y, z)}, distância={distance:.3f}'
+            )
+        step = min(WALK_STEP, max(0.0, distance-1.5))
+        proposed = (at[0]+dx/max(distance, 0.01)*step, at[1], at[2]+dz/max(distance, 0.01)*step)
         marker = len(client.records)
         pose(client, *proposed)
         drain(client, 0.06)
@@ -34,8 +56,7 @@ def interact(client, eid):
             at = (px, py-1.62, pz)
         else:
             at = proposed
-    else:
-        raise AssertionError(f'Não alcançou a criatura dentro do orçamento de caminhada da fixture: actor={at}, target={(x,y,z)}, distance={distance}')
+        client.mob_actor_position = at
     client.mob_actor_position = at
     client.application(b'\x21\x01'+struct.pack('>Q', eid))
     barrier(client)

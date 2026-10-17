@@ -15,7 +15,10 @@ pub use containers::{
     container_data, container_open, entity_container_open, entity_event, equine_open, food, health,
     moving_block, piston_arm, piston_arm_motion, respawn,
 };
-pub use crafting::{CraftingEvent, CraftingRecipe, crafting_data};
+pub use crafting::{
+    CraftingEvent, CraftingRecipe, FurnaceRecipe, MAX_CRAFTING_RECIPES, crafting_data,
+    crafting_data_with_furnaces,
+};
 
 /// Posição em coordenadas de mundo; finite validação obrigatória na fronteira.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -693,6 +696,15 @@ pub fn entity_flags(entity: u64, flags: u8) -> Vec<u8> {
     out.extend([0x00, flags, 0x7f]);
     out
 }
+/// DATA_AIR short at index one, with historical little-endian metadata encoding.
+pub fn entity_air(entity: u64, air: u16) -> Vec<u8> {
+    let mut out = vec![0x22];
+    out.extend(entity.to_be_bytes());
+    out.push(0x21);
+    out.extend(air.min(300).to_le_bytes());
+    out.push(0x7f);
+    out
+}
 /// PlayStatus 0/1/2/3 em BE32.
 pub fn play_status(status: i32) -> Vec<u8> {
     let mut out = vec![2];
@@ -1321,4 +1333,40 @@ mod interaction_tests {
             assert!(decode(&invalid).is_err());
         }
     }
+}
+
+#[cfg(test)]
+mod air_metadata_tests {
+    #[test]
+    fn air_is_a_little_endian_short_at_legacy_index_one() {
+        assert_eq!(
+            super::entity_air(0, 300),
+            [0x22, 0, 0, 0, 0, 0, 0, 0, 0, 0x21, 0x2c, 1, 0x7f]
+        );
+        assert_eq!(super::entity_air(0, 0)[10..12], [0, 0]);
+    }
+}
+
+/// Decodes historical LE item NBT without changing item ID/count/metadata.
+/// Unknown fields remain bounded opaque identity data; this does not authorize a client mutation.
+pub fn item_with_nbt(
+    id: u16,
+    count: u8,
+    data: u16,
+    nbt: &[u8],
+) -> Result<ItemStack, ProtocolError> {
+    let (enchantments, name, repair_cost, properties) = enchantments::decode(nbt)?;
+    let item = ItemStack {
+        id,
+        count,
+        data,
+        enchantments,
+        name,
+        repair_cost,
+        properties,
+    };
+    if !catalog::allowed(item) {
+        return Err(DecodeError::Invalid.into());
+    }
+    Ok(item)
 }

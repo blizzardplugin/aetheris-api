@@ -6,7 +6,7 @@ mod enchanting;
 mod equines;
 #[cfg(test)]
 mod equines_tests;
-mod furnace;
+pub(super) mod furnace;
 mod machines;
 pub(crate) mod stations;
 mod temporary;
@@ -694,6 +694,22 @@ impl Game {
             .as_ref()
             .map(|o| o.positions.clone())
             .unwrap_or_default();
+        let furnace_extraction = if equine.is_none()
+            && vehicle.is_none()
+            && positions.len() == 1
+            && self
+                .container_at(positions[0])
+                .is_some_and(|c| c.kind == ContainerKind::Furnace)
+        {
+            transfer
+                .changes
+                .get(&Address::Container(2))
+                .and_then(|(before, after)| {
+                    (before.count > after.count).then_some((*before, before.count - after.count))
+                })
+        } else {
+            None
+        };
         for (address, (_, after)) in transfer.changes {
             match address {
                 Address::Backpack(i) => {
@@ -744,6 +760,12 @@ impl Game {
                     c.items[slot] = inventory::stored(after);
                     self.touch_container(position);
                 }
+            }
+        }
+        if let Some((output, count)) = furnace_extraction {
+            let xp = furnace::extracted_experience(output, count, (random::next() % 1000) as u16);
+            if xp > 0 && self.players[&id].survival {
+                self.grant_experience(id, xp);
             }
         }
         self.checkpoint_inventory(id);

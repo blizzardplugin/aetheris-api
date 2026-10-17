@@ -1,0 +1,248 @@
+{
+  "status": "LOCAL IMPLEMENTATION; full official runner PASS",
+  "base_commit": "7716cefaf29abbe1fbcf1db39c7faa102d572de0",
+  "reference": {
+    "url": "https://github.com/yToqst/PMMP-API-2.0.0-MCPE-0.15.10-",
+    "commit": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+    "source": "PHP source extracted from the distributed PHAR without executing bundled PHP"
+  },
+  "publication": {
+    "commit_created": false,
+    "push": false,
+    "pull_request": false,
+    "deployment": false
+  },
+  "rust": {
+    "command": "cargo test --locked --workspace",
+    "passed": 565,
+    "failed": 0,
+    "ignored": 0,
+    "log": "/tmp/aetheris-physics-tests-complete.log"
+  },
+  "checks": {
+    "rustfmt": "PASS",
+    "clippy_workspace_all_targets_deny_warnings": "PASS",
+    "release_build": "PASS",
+    "sdk_parser_tests": {
+      "passed": 11,
+      "failed": 0
+    },
+    "guest_wasm_fmt_clippy_build": "PASS",
+    "compatibility_report_current": "PASS",
+    "git_diff_check": "PASS",
+    "independent_tools_host_smoke": "PASS"
+  },
+  "functional": {
+    "result": "PASS",
+    "torch_light_in_real_columns": "PASS",
+    "removed_torch_has_no_ghost_light": "PASS",
+    "two_water_sources_regenerate_middle": "PASS",
+    "regenerated_source_and_light_after_restart": "PASS",
+    "survival_swim_ascent_and_teleport_rejection": "PASS",
+    "submerged_oxygen_metadata": "PASS",
+    "original_iphone": "NOT VERIFIED"
+  },
+  "before_nature_in_official_runner": {
+    "all_completed_with_exit_zero": [
+      "smoke.py",
+      "mcpe_smoke.py",
+      "builtin_plugins_smoke.py",
+      "plugin_permissions_smoke.py",
+      "local_login_smoke.py",
+      "gameplay_latency.py --verify",
+      "terrain_smoke.py (terrain,biomes,underground)"
+    ]
+  },
+  "resumed_official_runner_checks": [
+    {
+      "script": "scripts/nature_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/catalog_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/inventory_crafting_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/inventory_events_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/containers_survival_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/survival_progress_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/survival_systems_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/animals_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/mobs_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/mobility_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/equine_equipment_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/agriculture_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log",
+      "initial_failure": "Lighting refreshes delayed login spawn; corrected and regression-tested."
+    },
+    {
+      "script": "scripts/weather_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/snow_biomes_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/redstone_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/mechanics_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/water_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/fluid_physics_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/landscape_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log",
+      "initial_failure": "Full-column golden included dynamic light; original checksums retained in anchored fixtures."
+    },
+    {
+      "script": "scripts/plugin_gameplay_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/historical_world_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/sdk_lua_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/compatibility_capture_test.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/login_diagnostics_test.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/packet_diagnostics_test.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/client_transport_test.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    },
+    {
+      "script": "scripts/compatibility_relay_smoke.py",
+      "exit_code": 0,
+      "log": "/tmp/aetheris-check-after-mobs-fix.log"
+    }
+  ],
+  "additional_release_checks": {
+    "redstone": "PASS",
+    "mechanics_lava_vehicles_pistons": "PASS"
+  },
+  "generator_identity": {
+    "nature_original_full_golden_checksums": "UNCHANGED and verified in compressed fixtures",
+    "landscape_original_full_25_chunk_checksums": "UNCHANGED and verified in compressed fixtures",
+    "network_comparison": "IDs, metadata, heightmap, biomes and extras checked byte for byte; dynamic sky/block light checked separately"
+  },
+  "current_instance": {
+    "default_server_started_with_final_release": true,
+    "ready_http": 200,
+    "engine_healthy": true,
+    "plugins_active": 8
+  },
+  "binary_sha256": "b23d5fc2d283a9c40b2b4389137c6aba0f48ccd35ec208376a1f8d50cb6d32e0",
+  "limitations": [
+    "Original MCPE/iPhone visual validation NOT VERIFIED",
+    "Docker and Windows not rerun for this change",
+    "Full vanilla physics parity is outside this bounded contract; see gameplay documentation"
+  ],
+  "resolved_fixture_issue": {
+    "script": "scripts/mobs_smoke.py",
+    "location": "interact at line 123; walking fixture exhausts 128 steps",
+    "pre_existing": true,
+    "baseline_reproduced_before_changes": true,
+    "diagnostic": "Sheep x=22.949 while proposed actor x=20.956 after the walking budget, with no server position corrections. Failure repeated at same final reconnect on the untouched baseline.",
+    "status": "FIXED",
+    "resolution": "Fixture approaches from authoritative StartGame position, with distance-based walking budget capped at 512 steps, server corrections preserved and reach checked after the last step.",
+    "server_movement_rules_changed": false,
+    "regression_tests": {
+      "file": "scripts/mobs_fixture_test.py",
+      "passed": 3,
+      "failed": 0
+    },
+    "standalone_scenario": "PASS",
+    "full_official_runner": "PASS"
+  },
+  "full_official_runner": {
+    "command": "bash scripts/check.sh",
+    "exit_code": 0,
+    "log": "/tmp/aetheris-check-after-mobs-fix.log",
+    "workspace_rust_passed": 565,
+    "sdk_parser_rust_passed": 11,
+    "python_unittest_counts": [
+      3,
+      11,
+      14,
+      9,
+      5
+    ],
+    "all_functional_scenarios": "PASS"
+  }
+}

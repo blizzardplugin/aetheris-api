@@ -82,6 +82,7 @@ impl ItemSnapshot {
         named: bool,
         worked: bool,
         properties: bool,
+        opaque: bool,
     ) {
         bytes.extend(self.id.to_le_bytes());
         bytes.push(self.count);
@@ -96,7 +97,11 @@ impl ItemSnapshot {
             bytes.extend(self.repair_cost.to_le_bytes());
         }
         if properties {
-            bytes.extend(self.properties.to_bytes());
+            if opaque {
+                bytes.extend(self.properties.to_extended_bytes());
+            } else {
+                bytes.extend(self.properties.to_bytes());
+            }
         }
     }
 }
@@ -119,6 +124,9 @@ pub(super) fn payload(
     if changes.is_empty() || changes.len() > MAX_INVENTORY_CHANGES {
         return Err(GameplayEventError);
     }
+    let opaque = changes
+        .iter()
+        .any(|c| c.before.properties.opaque_len > 0 || c.after.properties.opaque_len > 0);
     let properties = changes.iter().any(|c| {
         c.before.properties != Default::default() || c.after.properties != Default::default()
     });
@@ -144,7 +152,7 @@ pub(super) fn payload(
             | if worked { 32 } else { 0 },
     ]);
     if properties {
-        bytes.insert(1, 255);
+        bytes.insert(1, if opaque { 254 } else { 255 });
     }
     for change in changes {
         let limit = match change.area {
@@ -163,10 +171,10 @@ pub(super) fn payload(
         bytes.extend([change.area as u8, change.slot]);
         change
             .before
-            .write(&mut bytes, extended, named, worked, properties);
+            .write(&mut bytes, extended, named, worked, properties, opaque);
         change
             .after
-            .write(&mut bytes, extended, named, worked, properties);
+            .write(&mut bytes, extended, named, worked, properties, opaque);
     }
     Ok(bytes)
 }

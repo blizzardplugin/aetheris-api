@@ -25,6 +25,13 @@ mod species;
 #[cfg(test)]
 mod tests;
 pub(super) struct Dynamics {
+    pub legacy: aetheris_storage::LegacyState,
+    pub legacy_tick: Option<u64>,
+    pub legacy_spawner_cursor: usize,
+    pub spawner_clocks: BTreeMap<[i32; 3], u64>,
+    pub npc_command_tick: u64,
+    pub npc_command_budget: usize,
+    pub npc_cooldowns: BTreeMap<ConnectionId, u64>,
     pub signs: Vec<aetheris_storage::StoredSign>,
     pub scheduled_ticks: Vec<aetheris_storage::ScheduledBlockTick>,
     pub historical_tick: Option<u64>,
@@ -70,6 +77,12 @@ pub(super) struct Dynamics {
 impl Dynamics {
     pub fn load(state: SimulationSnapshot) -> Result<Self, String> {
         if !state.valid()
+            || state
+                .legacy
+                .npcs
+                .iter()
+                .flat_map(|n| n.equipment.iter().chain(&n.inventory))
+                .any(|i| !catalog::allowed(inventory::item(*i)))
             || state.players.iter().any(|p| {
                 p.station.as_ref().is_some_and(|s| {
                     s.items
@@ -104,6 +117,7 @@ impl Dynamics {
             .entities
             .iter()
             .map(|e| e.id)
+            .chain(state.legacy.npcs.iter().map(|n| n.id))
             .max()
             .unwrap_or(1 << 63)
             .checked_add(1)
@@ -118,6 +132,13 @@ impl Dynamics {
             }
         }
         Ok(Self {
+            legacy: state.legacy,
+            legacy_tick: None,
+            npc_cooldowns: BTreeMap::new(),
+            npc_command_tick: u64::MAX,
+            npc_command_budget: 32,
+            legacy_spawner_cursor: 0,
+            spawner_clocks: BTreeMap::new(),
             signs: state.signs,
             scheduled_ticks: state.scheduled_ticks,
             historical_tick: None,
@@ -169,6 +190,7 @@ impl Dynamics {
     }
     pub fn snapshot(&self) -> SimulationSnapshot {
         SimulationSnapshot {
+            legacy: self.legacy.clone(),
             signs: self.signs.clone(),
             scheduled_ticks: self.scheduled_ticks.clone(),
             mob_doors: self.mob_doors.clone(),
@@ -397,6 +419,19 @@ impl Game {
                     ))
                 })
                 .map(|(id, _)| *id)
+                .chain(
+                    self.dynamics
+                        .legacy
+                        .npcs
+                        .iter()
+                        .filter(|n| {
+                            self.players[&id].sent.contains(&ChunkPos::from_block(
+                                n.position[0].floor() as i32,
+                                n.position[2].floor() as i32,
+                            ))
+                        })
+                        .map(|n| n.id),
+                )
                 .collect();
             let old = self.players[&id].seen_entities.clone();
             for entity in old.difference(&wanted) {
@@ -405,6 +440,17 @@ impl Game {
                 }
             }
             for entity in wanted.difference(&old) {
+                if let Some(npc) = self
+                    .dynamics
+                    .legacy
+                    .npcs
+                    .iter()
+                    .find(|n| n.id == *entity)
+                    .cloned()
+                {
+                    self.spawn_legacy_npc(id, &npc);
+                    continue;
+                }
                 let e = &self.dynamics.entities[entity];
                 let packet = if e.kind == 0 {
                     game::add_item_entity(
@@ -455,7 +501,10 @@ impl Game {
                 }
             }
             for entity in wanted.difference(&old) {
-                let e = self.dynamics.entities[entity].clone();
+                let Some(e) = self.dynamics.entities.get(entity).cloned() else {
+                    continue;
+                };
+                self.sync_legacy_entity(id, *entity);
                 self.sync_equine_equipment_for(id, &e);
                 self.sync_ride_for(id, *entity);
             }

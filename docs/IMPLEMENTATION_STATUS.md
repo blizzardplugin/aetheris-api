@@ -1,6 +1,23 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
-## Situação consolidada e revisão documental — 17/10/2026
+## Integração histórica com 5b40850 — publicação autorizada
+
+Atualização funcional sobre `bfc267d0551990cdaad79d3bf0c11ca0a93e4291` e incorporação da revisão documental `5b40850`, com resolução dos conflitos e preservação das entregas locais de líquidos/luz/física e crafting/fundição. Livro integrado: **469 receitas de crafting + 27 de fornalha**, mantendo o prefixo de 161 publicado.
+
+Migração de perfis PHP/identidades, Slapper 1.3.0 API 2, spawners, atributos de entidades, livros/mapas e NBT adicional com persistência conjunta e leitura dos formatos anteriores. Dados de plugins disponíveis ao host; PHP precisa ser portado. Contrato e cotas em [MIGRATION.md](world/MIGRATION.md), evidência integrada em [historical-integral.json](validation/historical-integral.json). A instrução atual autoriza publicação no Git; as restrições de publicação e resultados das entregas anteriores abaixo são registros históricos. Cliente original e mundos reais do operador continuam sem validação nesta etapa.
+
+
+Validação integrada: `bash scripts/check.sh` completo, exit 0; **686 testes Rust na confirmação final, 16 parsers SDK, 42 testes Python e 35 saídas de cenários aprovadas**, fmt, Clippy estrito/all-targets, release e guests WASM. O caso final de rascunho sem autor foi seguido por nova suíte Rust completa, rebuild release e verificação CLI/UDP. Conferidos 323 arquivos de fontes/configuração por SHA-256. Logs e cotas no relatório atual.
+
+## Crafting e fundição — entrega local sobre 7716cef
+
+Livro com 467 receitas de crafting e 27 de fornalha; reparos, variantes, recipientes devolvidos e XP por coleta survival autorizada. Detalhes, proveniência e limites em [CRAFTING_AND_SMELTING.md](gameplay/CRAFTING_AND_SMELTING.md); validação desta cópia em [crafting-smelting.json](validation/crafting-smelting.json). Suíte oficial completa aprovada: **579 testes Rust da workspace, 11 parsers SDK, 42 testes Python e todos os cenários funcionais**, fmt, Clippy estrito, release e guests WASM. Sem commit, push ou PR. Autorizações antigas de publicação descritas abaixo são históricas; cliente original permanece NOT VERIFIED.
+
+## Líquidos, iluminação e colisões — entrega local sobre 7716cef
+
+Implementação e limites em [FLUIDS_LIGHTING_PHYSICS.md](gameplay/FLUIDS_LIGHTING_PHYSICS.md): natação/correntes, contato/respiração por nível, propagação/remoção de luz nos chunks e formas de colisão com vizinhos. Reutiliza lava/misturas/fontes de água já presentes na base. **Sem autorização para publicar esta atualização no Git.** As referências a publicação e pendências de etapas anteriores abaixo são históricas. Validação atual em [fluids-lighting-physics.json](validation/fluids-lighting-physics.json); cliente original permanece NOT VERIFIED.
+
+## Histórico da revisão documental 5b40850 — 17/10/2026
 
 Base funcional publicada: **bfc267d**. Esta revisão corrige documentação e a narrativa do gerador de compatibilidade; não acrescenta mecânicas nem atribui nova execução aos testes do motor. A suíte integral de bfc267d permanece documentada abaixo: 637 testes Rust, 14 parsers SDK, 39 testes Python e 32 saídas de cenários integrados.
 

@@ -9,7 +9,7 @@ Contrato experimental versionado, sem WASI, rede ou filesystem. Manifestos desco
 | subscribe_tick | `() -> i32` | capacidade events; retorno 0 ou -1 |
 | subscribe_event | `(i32 kind, i32 priority) -> i32` | capacidade events; prioridade -1000..1000; uma assinatura por kind; 0 ou -1 |
 | event_len | `() -> i32` | bytes do snapshot corrente; -1 fora de on_event |
-| event_read | `(i32 ptr, i32 capacity) -> i32` | copia snapshot inteiro para a memória do módulo; capacity 0..16384; bytes copiados ou -1 |
+| event_read | `(i32 ptr, i32 capacity) -> i32` | copia snapshot inteiro para a memória do módulo; capacity 0..32768; bytes copiados ou -1 |
 | event_cancelled | `() -> i32` | 0/1 durante on_event; -1 fora dele |
 
 Imports que exigem capacidade não são vinculados quando ela está ausente; tentativa de importá-los impede a instalação. Registros são aceitos apenas durante inicialização, antes de fechar `on_enable`.
@@ -40,7 +40,7 @@ Snapshots de blocos exigem y em 1..127; colocação não recebe ID zero. São de
 
 `player` contém os bits de um **PlayerHandle**, derivado de ConnectionId não-zero e nunca reutilizado nesta execução. O valor pode usar o bit de sinal de i64: não o interprete como número positivo, índice ou ponteiro. O callback recebe somente o jogador associado à decisão corrente. Guardar esse número não concede acesso posterior ao jogador; nenhum import resolve handles arbitrários. Não há handles de Player/World mutáveis, referências Rust ou raw pointers.
 
-Ponteiros `ptr` referem-se exclusivamente à memória linear exportada como `memory`. Faixas inválidas e capacidade insuficiente retornam -1 sem escrita parcial. `event_read` copia no máximo 4096 bytes e só funciona durante o callback; o contexto é removido imediatamente após o retorno/trap, antes de `on_error`. Não há callback assíncrono ou efeito atrasado.
+Ponteiros `ptr` referem-se exclusivamente à memória linear exportada como `memory`. Faixas inválidas e capacidade insuficiente retornam -1 sem escrita parcial. `event_read` copia no máximo 32768 bytes e só funciona durante o callback; o contexto é removido imediatamente após o retorno/trap, antes de `on_error`. Não há callback assíncrono ou efeito atrasado.
 
 ## Ordem, limites e falhas
 
@@ -179,3 +179,12 @@ Cada item estendido contém os 66 bytes anteriores e **297 bytes** de ItemProper
 O teto de event_read/Event::read passa a 16384 bytes; um lote completo de 16 diferenças cabe nesse limite. Não amplia buffers de texto/comandos nem cotas de memória/tabelas WASM. Exemplos oficiais usam buffer de 16384 e o observador dispõe de fuel limitado para esse parser. Metadados pertencem à identidade/conservação: não são autorização para criar itens. Conteúdo de livros e pixels permanecem na biblioteca do mundo, com API de host e comandos autorizados; não são copiados integralmente para cada evento.
 
 A causa de bloco **22=ItemFrame** cobre inserção/rotação/retirada de molduras; um evento de rotação pode ter before/after de bloco iguais, pois muda a tile. Alterações do item em moldura também consultam WorldTransaction; consumo do jogador consulta InventoryTransaction. Falha/veto precede toda mutação. Ver [BOOKS_MAPS_AND_ITEM_PROPERTIES.md](../gameplay/BOOKS_MAPS_AND_ITEM_PROPERTIES.md).
+
+
+## NBT histórico adicional
+
+O marcador **254** substitui 255 quando algum item contém NBT adicional; o header seguinte e os 66 bytes básicos de item permanecem iguais. As propriedades têm **811 bytes**: os 297 existentes, comprimento u16 little-endian e 512 bytes de composto NBT little-endian com cauda zero. Campos tipados não podem aparecer novamente na extensão; campos adicionais de `display` são mesclados sem substituir nome/lore. Todo valor adicional participa da identidade/conservação do item.
+
+O item ocupa 877 bytes; uma diferença kind 6 ocupa 1756 e kind 7 ocupa 1767. Até 16 diferenças cabem no teto atual de **32768 bytes** de `event_read` / `Event::read`. Os formatos anteriores, inclusive o marcador 255, continuam legíveis e byte a byte iguais sem NBT adicional. O SDK valida 254, comprimento, estrutura e cauda antes de iterar; guests anteriores devem ser recompilados. Exemplos oficiais usam buffers de 32768 bytes. Os limites de manifesto, texto/comando e memória do módulo não mudam.
+
+O exemplo `sdk-example` usa agora execution_fuel=1000000, como o observador oficial, para processar o buffer de 32768 bytes e os registros ampliados. Essa é a cota explícita do manifesto do exemplo; cada plugin mantém sua própria cota e orçamento agregado. O cenário de migração integral inclui transferências reais com NBT adicional passando pelo guest compilado.

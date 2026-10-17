@@ -11,7 +11,7 @@ pub(super) struct Realm {
     machine_cursor: Option<[i32; 3]>,
     gameplay: aetheris_core::config::GameplayConfig,
 
-    players: BTreeMap<ConnectionId, Player>,
+    players: BTreeMap<ConnectionId, Box<Player>>,
     world: World,
     water: aetheris_world::water::WaterSimulation,
     workers: Workers,
@@ -294,11 +294,13 @@ impl Game {
             self.stream();
             self.tick_weather();
             self.step_water();
+            self.step_lighting();
             self.tick_containers();
             self.tick_agriculture();
             self.tick_survival();
             self.tick_effects();
             self.tick_entities();
+            self.tick_fluid_currents();
             self.tick_impulses();
             self.tick_neighbor_updates();
             self.inventory_requests();

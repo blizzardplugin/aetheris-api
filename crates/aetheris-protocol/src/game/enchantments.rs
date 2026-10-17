@@ -68,6 +68,65 @@ impl<'a> Nbt<'a> {
 pub(super) fn decode(
     bytes: &[u8],
 ) -> Result<([u8; 25], [u8; 32], u32, aetheris_items::ItemProperties), ProtocolError> {
+    use aetheris_items::opaque_nbt::{fields, valid};
+    if bytes.is_empty() {
+        return decode_typed(bytes);
+    }
+    if bytes.len() > 2048 || !valid(bytes) {
+        return Err(DecodeError::Invalid.into());
+    }
+    let mut typed = vec![10, 0, 0];
+    let mut extra = vec![10, 0, 0];
+    for f in fields(bytes) {
+        if f.name == "display" && f.kind == 10 {
+            let mut display = vec![10, 0, 0];
+            display.extend(f.payload);
+            let mut typed_fields: Vec<u8> = Vec::new();
+            let mut extra_fields: Vec<u8> = Vec::new();
+            for child in fields(&display) {
+                if matches!(child.name, "Name" | "Lore") {
+                    typed_fields.extend(child.bytes);
+                } else {
+                    extra_fields.extend(child.bytes);
+                }
+            }
+            for (out, children) in [(&mut typed, typed_fields), (&mut extra, extra_fields)] {
+                if !children.is_empty() {
+                    out.extend([10, 7, 0]);
+                    out.extend(b"display");
+                    out.extend(children);
+                    out.push(0);
+                }
+            }
+        } else if matches!(
+            f.name,
+            "ench"
+                | "display"
+                | "RepairCost"
+                | "customColor"
+                | "Unbreakable"
+                | "map_uuid"
+                | "aetherisBook"
+                | "aetherisBookRevision"
+                | "CanDestroy"
+                | "CanPlaceOn"
+        ) {
+            typed.extend(f.bytes);
+        } else {
+            extra.extend(f.bytes);
+        }
+    }
+    typed.push(0);
+    extra.push(0);
+    let (levels, name, cost, mut p) = decode_typed(&typed)?;
+    if extra.len() > 4 && !p.set_opaque(&extra) {
+        return Err(DecodeError::Limit.into());
+    }
+    Ok((levels, name, cost, p))
+}
+fn decode_typed(
+    bytes: &[u8],
+) -> Result<([u8; 25], [u8; 32], u32, aetheris_items::ItemProperties), ProtocolError> {
     let mut levels = [0; 25];
     let mut name = [0; 32];
     let mut repair_cost = 0;
@@ -406,6 +465,31 @@ pub(super) fn encode_item(item: ItemStack) -> Vec<u8> {
         }
     }
     out.push(0);
+    if p.opaque_len > 0 {
+        use aetheris_items::opaque_nbt::fields;
+        let extra_display = fields(p.opaque_bytes()).find(|f| f.name == "display");
+        let mut merged = vec![10, 0, 0];
+        let mut had_display = false;
+        for f in fields(&out) {
+            if f.name == "display"
+                && let Some(extra) = extra_display
+            {
+                had_display = true;
+                merged.extend(&f.bytes[..f.bytes.len() - 1]);
+                merged.extend(&extra.payload[..extra.payload.len() - 1]);
+                merged.push(0);
+            } else {
+                merged.extend(f.bytes);
+            }
+        }
+        for f in fields(p.opaque_bytes()) {
+            if f.name != "display" || !had_display {
+                merged.extend(f.bytes);
+            }
+        }
+        merged.push(0);
+        return merged;
+    }
     out
 }
 #[cfg(test)]
@@ -503,5 +587,40 @@ mod property_tests {
                 .is_err()
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod opaque_tests {
+    use super::*;
+    #[test]
+    fn opaque_binary_values_and_nested_display_survive_typed_changes() {
+        let mut item = ItemStack {
+            id: 267,
+            count: 1,
+            ..Default::default()
+        };
+        item.name[..3].copy_from_slice(b"old");
+        item.enchantments[9] = 2;
+        let raw = [
+            10, 0, 0, 8, 6, 0, b'p', b'l', b'u', b'g', b'i', b'n', 3, 0, 0, 255, 128, 10, 7, 0,
+            b'd', b'i', b's', b'p', b'l', b'a', b'y', 3, 1, 0, b'X', 7, 0, 0, 0, 0, 0,
+        ];
+        assert!(item.properties.set_opaque(&raw));
+        let encoded = encode_item(item);
+        let (ench, name, cost, p) = decode(&encoded).unwrap();
+        assert_eq!(
+            (ench, name, cost, p),
+            (item.enchantments, item.name, 0, item.properties)
+        );
+        item.name[..3].copy_from_slice(b"new");
+        item.repair_cost = 7;
+        let (_, name, cost, p) = decode(&encode_item(item)).unwrap();
+        assert_eq!(&name[..3], b"new");
+        assert_eq!(cost, 7);
+        assert_eq!(p.opaque_bytes(), raw);
+        let mut invalid = raw.to_vec();
+        invalid.push(0);
+        assert!(!item.properties.set_opaque(&invalid));
     }
 }

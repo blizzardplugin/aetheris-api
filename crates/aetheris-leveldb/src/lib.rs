@@ -236,6 +236,29 @@ impl Database {
         }
         Ok(Some((chunk, records)))
     }
+    /// Historical map records visible after WAL/SST tombstone reconciliation.
+    pub fn global_keys(&self) -> Result<Vec<Vec<u8>>> {
+        let mut keys = std::collections::BTreeSet::new();
+        for key in self.wal.keys() {
+            keys.insert(key.clone());
+        }
+        for (number, size) in &self.tables {
+            table::visit_keys(&self.table_path(*number)?, *size, &mut |key: &[u8]| {
+                if keys.len() >= 262144 {
+                    return Err(LevelDbError::Invalid("key limit"));
+                }
+                keys.insert(key.to_vec());
+                Ok(())
+            })?;
+        }
+        let mut out = Vec::new();
+        for key in keys {
+            if key.starts_with(b"map_") && self.get(&key)?.is_some() {
+                out.push(key);
+            }
+        }
+        Ok(out)
+    }
     /// Enumera chunks vivos; tombstones e arquivos obsoletos não ressuscitam terreno.
     pub fn chunk_positions(&self) -> Result<Vec<ChunkPos>> {
         let mut keys = std::collections::BTreeSet::new();
@@ -271,6 +294,8 @@ impl Database {
                 if self.get(&key)?.is_some() {
                     return Err(LevelDbError::Unsupported("dimensões LevelDB modernas"));
                 }
+            } else if key.starts_with(b"map_") && self.get(&key)?.is_some() {
+                continue;
             } else if self.get(&key)?.is_some() {
                 return Err(LevelDbError::Unsupported(
                     "registro global ou chave de chunk sem conversão; inclui dados de jogador local",

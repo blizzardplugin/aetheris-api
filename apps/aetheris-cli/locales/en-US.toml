@@ -28,6 +28,6 @@ world_read_only = "No data modified. The server supports a read-only Anvil sourc
 
 activated = "Signed HTTPS response verified and persisted."
 
-migration_usage = 'Usage: aetheris-cli world migrate --format aetheris|anvil|leveldb --source DIRECTORY --destination NEW_DIRECTORY [--check] [--identities JSON] [--max-source-mb N] [--max-chunks N] [--json] [--language pt-BR|en-US]'
+migration_usage = 'Usage: aetheris-cli world migrate --format aetheris|anvil|leveldb --source DIRECTORY --destination NEW_DIRECTORY [--check] [--identities JSON] [--players DIRECTORY] [--plugins-data DIRECTORY] [--max-source-mb N] [--max-chunks N] [--json] [--language pt-BR|en-US]'
 migration_checked = 'Migration converted and verified; destination not published and source preserved.'
 migration_completed = 'Migration verified and saved locally; see migration-report.json and world-config.toml. No Git publication.'

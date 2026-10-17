@@ -7,6 +7,7 @@ from pathlib import Path
 import socket
 import struct
 import tempfile
+import zlib
 from cryptography.hazmat.primitives.asymmetric import ec
 from mcpe_smoke import Client,chunks,login,public,start,stop,wait_ready
 from smoke import ROOT,free_port
@@ -35,7 +36,11 @@ def run(binary):
                     terrain=chunks(client);assert len(terrain)==25
                     data=terrain[(x//16,z//16)];lx,lz=x%16,z%16;at=(lx<<11)|(lz<<7)
                     if after is None:after=data[81920+lz*16+lx]
-                    assert hashlib.sha256(data).hexdigest()==GOLDEN_CENTERS[kind], "gerador mudou sem nova identidade"
+                    # Keep the original full-column checksum anchored to immutable
+                    # generator output; runtime sky/block light now evolves per tick.
+                    reference=zlib.decompress((ROOT/'scripts/fixtures'/f'nature-{kind}.columns.zlib').read_bytes())
+                    assert hashlib.sha256(reference).hexdigest()==GOLDEN_CENTERS[kind], "fixture não corresponde ao golden histórico"
+                    assert data[:49152]+data[81920:]==reference[:49152]+reference[81920:], "terreno/metadata/biomas mudaram sem nova identidade"
                     assert data[81920+lz*16+lx]==after and data[at]==7
                     spawn=next(p for p in client.records if p[0]==9)
                     assert struct.unpack_from('>f',spawn,38)[0]==after+1

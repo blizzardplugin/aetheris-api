@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument('--check',action='store_true');args=p.parse_args()
 root=Path(__file__).resolve().parents[1]
-for source,target in [('lib.rs','item_properties.rs'),('block_names.rs','block_names.rs')]:
+for source,target in [('lib.rs','item_properties.rs'),('block_names.rs','block_names.rs'),('opaque_nbt.rs','opaque_nbt.rs')]:
     text=(root/'crates/aetheris-items/src'/source).read_text().replace('#![no_std]\n','')
     path=root/'sdk/rust/src'/target
     if args.check:

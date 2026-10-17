@@ -6,12 +6,12 @@ Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, protocolo 
 
 ## Estado atual
 
-Implementação consolidada sobre `bfc267d`; esta revisão documental não acrescenta funcionalidades ao motor.
+Inventário/armadura/hotbar agora têm snapshots persistentes, e o [livro de crafting/fundição](docs/gameplay/CRAFTING_AND_SMELTING.md) anuncia 469 receitas de crafting e 27 de fornalha, com XP na coleta survival e validação/commit atômico. Transações implementadas podem ser canceladas por eventos nativos/WASM, com snapshots limitados e decoder no SDK Rust. [Contrato e limites](docs/gameplay/INVENTORY.md). Baldes e água básica possuem simulação limitada por tick; o novo [landscape-v1](docs/world/LANDSCAPE.md) acrescenta lagos e ruínas sem alterar mundos existentes. A interface de crafting no iPhone e a paridade integral de survival continuam pendentes conforme a matriz de cada recurso.
 
 | Frente | Recursos implementados |
 | --- | --- |
 | Núcleo/rede | Tick de 20 TPS alvo, configuração/localização, login ES384, cache limitado, streaming de chunks, movimento autoritativo, chat/comandos, métricas e desligamento ordenado |
-| Inventário/survival | Catálogo de **577 variantes**, mochila/armadura/hotbar persistentes, **161 receitas**, mineração/drops, saúde/fome, efeitos/poções/combate e contêineres/máquinas com journal |
+| Inventário/survival | Catálogo de **577 variantes**, mochila/armadura/hotbar persistentes, **469 receitas de crafting + 27 de fornalha**, mineração/drops, saúde/fome, efeitos/poções/combate e contêineres/máquinas com journal |
 | Mundo | Geradores próprios por seed, cavernas/minérios, árvores/ravinas, lagos/ruínas; agricultura, clima/neve, água/lava/fogo, redstone/pistões e veículos |
 | Criaturas | Domesticação, companhia, tosa/criação, montaria/equipamento, navegação/ataques, bloco carregado de enderman, aldeias/portas e explosões de creeper/ghast |
 | Itens especiais | Encantamentos/poderes e bigorna, pesca, livros por chat/API, mapas RGBA, molduras e propriedades tipadas |
@@ -20,11 +20,15 @@ Implementação consolidada sobre `bfc267d`; esta revisão documental não acres
 
 “Implementado” vale para os contratos e cotas documentados; **survival, IA e todas as mecânicas vanilla ainda não têm equivalência integral**. As pendências atuais incluem conversões históricas recusadas, regras pontuais de gameplay, ampliação da API, homologação original e carga comercial. Consulte a [matriz de recursos](docs/gameplay/ITEMS.md), o [roteiro](docs/ROADMAP.md) e o [estado/evidências](docs/IMPLEMENTATION_STATUS.md).
 
-Os formatos publicados AESM0008/0009 e as variantes locais antigas são legíveis; **AESM0010** protege ecologia/placas/prazos e combinações com documentos/propriedades. Os IDs WASM publicados Anvil=21/ItemFrame=22 permanecem; EndermanPickup/EndermanPlace/MobDoor usam 23/24/25. Guests locais com os números antigos de ecologia precisam recompilação. Faça backup integral parado antes de atualizar; downgrade exige restauração compatível.
+Os formatos publicados AESM0008/0009 e as variantes locais antigas são legíveis; **AESM0011** conserva os dados históricos adicionais; AESM0010 protege ecologia/placas/prazos e combinações com documentos/propriedades. Os IDs WASM publicados Anvil=21/ItemFrame=22 permanecem; EndermanPickup/EndermanPlace/MobDoor usam 23/24/25. Guests locais com os números antigos de ecologia precisam recompilação. Faça backup integral parado antes de atualizar; downgrade exige restauração compatível.
 
 Guias: [inventário](docs/gameplay/INVENTORY.md), [estações](docs/gameplay/STATION_INTERFACES.md), [encantamentos/bigorna/pesca](docs/gameplay/ENCHANTMENTS_AND_ANVIL.md), [livros/mapas](docs/gameplay/BOOKS_MAPS_AND_ITEM_PROPERTIES.md), [ecologia](docs/gameplay/ECOLOGY.md), [montaria](docs/gameplay/MOBILITY_AND_COMBAT.md), [equipamento](docs/gameplay/EQUINE_EQUIPMENT.md), [redstone](docs/gameplay/REDSTONE.md) e [fluidos/veículos](docs/gameplay/MECHANICS_CONTINUATION.md).
 
 A [ABI WASM](docs/plugin-api/ABI_V1.md) usa handles opacos e snapshots limitados; callbacks não recebem referências à memória do motor ou acesso arbitrário ao mundo. [SDK Rust](sdk/rust/README.md), [Lua e limites](docs/plugin-api/LUA.md) e [compatibilidade PocketMine](docs/POCKETMINE_COMPATIBILITY.md). Comércio moderno e bosses posteriores à 0.15.10 ficam fora do alvo nativo escolhido.
+
+Líquidos, iluminação e física: a [continuação local](docs/gameplay/FLUIDS_LIGHTING_PHYSICS.md) integra natação/correntes, fontes de água, luz lateral e colisões com vizinhos. A validação visual dos novos comportamentos no iPhone continua pendente.
+
+[Migração histórica](docs/world/MIGRATION.md): perfis PHP por nome com identidade explícita, Slapper API 2 (skins, equipamento e comandos), spawners, atributos de entidades, livros/mapas e NBT adicional. Dados de plugins permanecem acessíveis no estado ativo; código PHP exige portabilidade própria. Preview, arquivo integral e destino novo preservam a origem.
 
 ## Administração integrada
 
@@ -52,7 +56,7 @@ python3 -m pip install -r scripts/requirements-test.txt
 bash scripts/check.sh
 ```
 
-A implementação `bfc267d` passou em 637 testes Rust, 14 parsers SDK, 39 testes Python, fmt/Clippy/release/WASM e 32 saídas de cenários integrados. [Relatório daquela execução](docs/validation/migration-publication-review.json). Esta atualização de documentação não representa nova execução da suíte do motor.
+A implementação `bfc267d` passou em 637 testes Rust, 14 parsers SDK, 39 testes Python, fmt/Clippy/release/WASM e 32 saídas de cenários integrados. [Relatório daquela execução](docs/validation/migration-publication-review.json). A validação da integração atual está em [historical-integral.json](docs/validation/historical-integral.json).
 
 O cliente sintético usa cryptography somente nos testes; o motor não depende de Python. Verifica assinatura inválida, spawn de 25 chunks, chat/comando WASM, autoridade de movimento, blocos, disconnect e recuperação após novo processo. Testes do cliente original são um marco separado.
 

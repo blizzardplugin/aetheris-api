@@ -149,13 +149,26 @@ impl Game {
             return false;
         }
         for (position, items) in proposals {
-            self.container_at_mut(*position)
-                .expect("recipiente validado")
-                .items = items.clone();
+            self.set_machine_items(*position, items.clone());
             self.touch_container(*position);
             self.notify_container(*position);
         }
         true
+    }
+    pub(crate) fn set_machine_items(
+        &mut self,
+        position: [i32; 3],
+        items: Vec<aetheris_storage::StoredItem>,
+    ) {
+        let c = self
+            .container_at_mut(position)
+            .expect("validated container");
+        if c.kind == ContainerKind::Furnace
+            && (c.items[0].id != items[0].id || c.items[0].data != items[0].data)
+        {
+            c.cook = 0;
+        }
+        c.items = items;
     }
     fn powered(&mut self, position: [i32; 3]) -> bool {
         self.redstone_power(position).is_some_and(|v| v > 0)
@@ -190,7 +203,7 @@ impl Game {
         for (from, stored) in a.items.iter().copied().enumerate() {
             if source_slot.is_some_and(|slot| slot != from)
                 || stored.id == 0
-                || (a.kind == ContainerKind::Furnace && from != 2)
+                || (a.kind == ContainerKind::Furnace && !furnace::extractable(from, stored))
             {
                 continue;
             }
@@ -199,9 +212,7 @@ impl Game {
                 let mut item = inventory::item(stored);
                 item.count = 1;
                 if b.kind == ContainerKind::Furnace
-                    && (to == 2
-                        || (to == 0 && furnace::smelt(item).is_none())
-                        || (to == 1 && furnace::fuel(item).is_none()))
+                    && !furnace::insertable(source, target, to, item)
                 {
                     continue;
                 }
@@ -598,8 +609,9 @@ impl Game {
         for (from, it) in ai.iter().copied().enumerate() {
             if it.id == 0
                 || source_slot.is_some_and(|s| s != from)
-                || a.as_ref()
-                    .is_some_and(|a| a.kind == ContainerKind::Furnace && from != 2)
+                || a.as_ref().is_some_and(|a| {
+                    a.kind == ContainerKind::Furnace && !furnace::extractable(from, it)
+                })
             {
                 continue;
             }
@@ -611,9 +623,7 @@ impl Game {
                 if b.as_ref().is_some_and(|b| {
                     !accepts(b.kind, to, one, old)
                         || (b.kind == ContainerKind::Furnace
-                            && (to == 2
-                                || (to == 0 && furnace::smelt(one).is_none())
-                                || (to == 1 && furnace::fuel(one).is_none())))
+                            && !furnace::insertable(source, target, to, one))
                 }) {
                     continue;
                 }
@@ -658,7 +668,7 @@ impl Game {
                 // No fallible operation follows the joint authorization.
                 for (p, c, cart, next) in [(source, &a, ac, next_a), (target, &b, bc, next_b)] {
                     if c.is_some() {
-                        self.container_at_mut(p).unwrap().items = next;
+                        self.set_machine_items(p, next);
                         self.touch_container(p);
                         self.notify_container(p);
                     } else {

@@ -12,6 +12,7 @@ mod entities;
 mod historical_ticks;
 mod input;
 mod inventory;
+mod legacy;
 mod random;
 mod realms;
 mod redstone;
@@ -155,6 +156,7 @@ struct Player {
     pending: VecDeque<ChunkPos>,
     piston_stream: Option<(ChunkPos, usize)>,
     sent: BTreeSet<ChunkPos>,
+    light_refresh: BTreeSet<ChunkPos>,
     inventory: [ItemStack; 36],
     armor: [ItemStack; 4],
     hotbar: [Option<u8>; 9],
@@ -185,6 +187,7 @@ struct Player {
     enchanting_seed: u64,
     using_item: Option<(ItemStack, Instant)>,
     impulse: [f32; 3],
+    fluid_motion: [f32; 3],
     air: u16,
     flags: u8,
     input_tick: u64,
@@ -201,7 +204,7 @@ impl Player {
         radius: u8,
         now: Instant,
         config: &aetheris_core::config::GameplayConfig,
-    ) -> Self {
+    ) -> Box<Self> {
         let mut inventory = [ItemStack::default(); 36];
         for (slot, id) in STARTER_IDS.into_iter().enumerate() {
             if config.game_mode == aetheris_core::config::GameMode::Survival {
@@ -217,7 +220,7 @@ impl Player {
                 data: 0,
             };
         }
-        Self {
+        Box::new(Self {
             phase: Phase::AwaitingLogin,
             identity: None,
             inventory_requested: false,
@@ -233,6 +236,7 @@ impl Player {
             pending: VecDeque::new(),
             piston_stream: None,
             sent: BTreeSet::new(),
+            light_refresh: BTreeSet::new(),
             inventory,
             armor: [ItemStack::default(); 4],
             hotbar: std::array::from_fn(|index| Some(index as u8)),
@@ -263,6 +267,7 @@ impl Player {
             enchanting_seed: 0,
             using_item: None,
             impulse: [0.0; 3],
+            fluid_motion: [0.0; 3],
             air: 300,
             flags: 0,
             input_tick: tick,
@@ -284,7 +289,7 @@ impl Player {
                 now,
             ),
             last_correction: None,
-        }
+        })
     }
     fn center(&self) -> ChunkPos {
         ChunkPos::from_block(
@@ -299,9 +304,10 @@ impl Player {
     fn refresh_view(&mut self) {
         let wanted = view_chunks(self.center(), self.radius).expect("raio de jogador validado");
         self.sent.retain(|p| wanted.contains(p));
+        self.light_refresh.retain(|p| wanted.contains(p));
         self.pending = wanted
             .into_iter()
-            .filter(|p| !self.sent.contains(p))
+            .filter(|p| !self.sent.contains(p) || self.pending.contains(p))
             .collect();
     }
 }
@@ -325,7 +331,7 @@ pub struct Game {
         std::thread::JoinHandle<Result<realms::Realm, String>>,
     )>,
     side: GameSide,
-    players: BTreeMap<ConnectionId, Player>,
+    players: BTreeMap<ConnectionId, Box<Player>>,
     world: World,
     workers: Workers,
     inventory_io: inventory::InventoryIo,
@@ -1101,7 +1107,7 @@ impl Game {
                             .players
                             .values()
                             .filter(|p| p.identity.is_some())
-                            .map(Player::center)
+                            .map(|p| p.center())
                             .chain([self.spawn_chunk()])
                             .collect();
                         if self.world.insert(chunk, &pinned).is_err() {
@@ -1308,7 +1314,7 @@ impl Game {
             }
             ClientPacket::Chat(text) if phase == Phase::Spawned => self.chat(id, text),
             ClientPacket::Interact { action: 1, target } if phase == Phase::Spawned => {
-                if !self.interact_vehicle(id, target) {
+                if !self.interact_legacy_npc(id, target) && !self.interact_vehicle(id, target) {
                     self.interact_animal(id, target);
                 }
             }
@@ -1317,7 +1323,7 @@ impl Game {
                 self.dismount(id);
             }
             ClientPacket::Interact { action: 2, target } if phase == Phase::Spawned => {
-                if self.attack_vehicle(id, target) {
+                if self.interact_legacy_npc(id, target) || self.attack_vehicle(id, target) {
                 } else if target >= (1 << 63) {
                     self.attack_mob(id, target);
                 } else {
@@ -1849,7 +1855,7 @@ impl Game {
                 (position.z - 0.3 + COLLISION_EPSILON).floor() as i32,
                 (position.z + 0.3 - COLLISION_EPSILON).floor() as i32,
             ] {
-                for y in (position.y + COLLISION_EPSILON).floor() as u8
+                for y in ((position.y + COLLISION_EPSILON).floor() as u8).saturating_sub(1)
                     ..=(position.y + 1.8 - COLLISION_EPSILON).floor() as u8
                 {
                     if self.world.collides_at(
@@ -1954,6 +1960,34 @@ impl Game {
         };
         (horizontal / factor, vertical)
     }
+    fn fluid_movement_cost(&self, id: ConnectionId, from: Position, to: Position) -> (f64, f64) {
+        let (horizontal, vertical) = Self::movement_cost(from, to);
+        if !self.players[&id].survival {
+            return (horizontal, vertical);
+        }
+        let a = self
+            .world
+            .medium_contact([from.x, from.y, from.z], 0.6, 1.8);
+        let b = self.world.medium_contact([to.x, to.y, to.z], 0.6, 1.8);
+        let enchanted = self.enchanted_movement_cost(id, from, to).0;
+        let level = f64::from(self.players[&id].armor[3].enchantments[7].min(3));
+        let boost = if level > 0. && horizontal > 0.0 && enchanted > 0.0 {
+            (horizontal / enchanted / 0.2).clamp(1.0, 1.0 + 1.73 * level / 3.0)
+        } else {
+            1.0
+        };
+        let (h, v) = if a.lava || b.lava {
+            (2.0, 2.4)
+        } else if a.water || b.water {
+            (5.6 * boost, 4.0)
+        } else {
+            return (horizontal, vertical);
+        };
+        (
+            horizontal * (self.config.gameplay.horizontal_speed / h).max(1.0),
+            vertical * (self.config.gameplay.vertical_speed / v).max(1.0),
+        )
+    }
     fn move_player(&mut self, id: ConnectionId, m: Movement) {
         if self.riding_movement(id, m) {
             return;
@@ -1979,7 +2013,7 @@ impl Game {
         }
         p.horizontal.refill(self.now);
         p.vertical.refill(self.now);
-        let (horizontal, vertical) = self.enchanted_movement_cost(id, from, to);
+        let (horizontal, vertical) = self.fluid_movement_cost(id, from, to);
         let p = &self.players[&id];
         if m.entity != 0
             || m.mode != 0
@@ -2006,7 +2040,7 @@ impl Game {
             },
             event.cancelled,
         );
-        let (horizontal, vertical) = self.enchanted_movement_cost(id, from, event.to);
+        let (horizontal, vertical) = self.fluid_movement_cost(id, from, event.to);
         let p = self.players.get(&id).expect("jogador existe");
         if event.cancelled
             || !p.horizontal.permits(horizontal)
@@ -2531,21 +2565,29 @@ impl Game {
             self.restore_block(id, x, y as u8, z);
             return;
         }
+        if placed.id == 50 && !self.rs_placement_supported([x, y, z], placed) {
+            self.restore_block(id, x, y as u8, z);
+            return;
+        }
+        let neighbors = [[-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]].map(|d| {
+            aetheris_world::agriculture::offset([x, y, z], d)
+                .and_then(|q| self.world.resident_block(q))
+        });
         if self.players.values().any(|p| {
             p.phase == Phase::Spawned
-                && aetheris_world::blocks::collides(
-                    placed,
-                    [
+                && aetheris_world::blocks::connected_shapes(placed, neighbors, |lo, hi| {
+                    let min = [
                         p.position.x - 0.3 + COLLISION_EPSILON - x as f32,
                         p.position.y + COLLISION_EPSILON - y as f32,
                         p.position.z - 0.3 + COLLISION_EPSILON - z as f32,
-                    ],
-                    [
+                    ];
+                    let max = [
                         p.position.x + 0.3 - COLLISION_EPSILON - x as f32,
                         p.position.y + 1.8 - COLLISION_EPSILON - y as f32,
                         p.position.z + 0.3 - COLLISION_EPSILON - z as f32,
-                    ],
-                )
+                    ];
+                    (0..3).all(|i| min[i] < hi[i] && max[i] > lo[i])
+                })
         }) {
             self.restore_block(id, x, y as u8, z);
             return;
@@ -2600,6 +2642,33 @@ impl Game {
                     [x, y, z],
                     aetheris_storage::ContainerKind::from_block(placed.id).expect("tipo validado"),
                 );
+            }
+        }
+    }
+    fn step_lighting(&mut self) {
+        self.world
+            .step_lighting(aetheris_world::lighting::WORK_PER_TICK);
+        if self.tick.is_multiple_of(20) {
+            for pos in self.world.take_light_updates() {
+                self.wire.remove(&pos);
+                for p in self.players.values_mut() {
+                    if p.sent.contains(&pos) {
+                        p.light_refresh.insert(pos);
+                    }
+                }
+            }
+        }
+        // Lighting refreshes must not keep the initial login stream nonempty.
+        // Retain them separately until spawn, then use the bounded chunk sender.
+        for p in self
+            .players
+            .values_mut()
+            .filter(|p| p.phase == Phase::Spawned)
+        {
+            for pos in std::mem::take(&mut p.light_refresh) {
+                if p.sent.contains(&pos) && !p.pending.contains(&pos) {
+                    p.pending.push_back(pos);
+                }
             }
         }
     }
@@ -2735,12 +2804,15 @@ impl Game {
         self.stream();
         self.tick_weather();
         self.step_water();
+        self.step_lighting();
         self.tick_containers();
         self.tick_agriculture();
         self.tick_survival();
         self.tick_effects();
         self.tick_entities();
+        self.tick_legacy();
         self.tick_documents();
+        self.tick_fluid_currents();
         self.tick_impulses();
         self.tick_neighbor_updates();
         self.disconnect_overloaded_players();

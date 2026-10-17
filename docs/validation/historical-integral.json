@@ -1,0 +1,164 @@
+{
+  "result": "PASS",
+  "observed_at_utc": "2026-10-17T07:46:12.235223+00:00",
+  "base": "5b408501ac13a65ebc57a4a9bde1a24fdda9af78",
+  "functional_base": "bfc267d0551990cdaad79d3bf0c11ca0a93e4291",
+  "previous_local_base": "7716cefaf29abbe1fbcf1db39c7faa102d572de0",
+  "publication": {
+    "authorized": true,
+    "destination": "origin/main",
+    "strategy": "normal fast-forward, no force push"
+  },
+  "reconciliation": [
+    "Local fluids/lighting/collisions, mobs fixture and crafting/smelting preserved.",
+    "Published 161-recipe prefix, item properties, books/maps, enchanting, fishing and ecology retained.",
+    "Subsequent documentation-only 5b40850 integrated; backup archives/stash retained outside the repository."
+  ],
+  "implemented": {
+    "crafting": 469,
+    "furnace": 27,
+    "historical_recipe_definitions": 313,
+    "published_prefix": 161,
+    "migration": [
+      "Named PHP player profiles with explicit trust domain/UUID, hotbar mirrors, armor, vitals, effects, fire and XP.",
+      "Available XP from level/progress; lifetime XpTotal does not restore spent levels; signed seed bits retained.",
+      "Slapper 1.3.0 API 2: names, rotation, binary skins, complete NPC inventory/equipment and bounded click commands.",
+      "Spawners with resident-time updates, population/range checks and bounded workload.",
+      "Entity rotation, air/ground/fall state, names and damage immunity.",
+      "Historical books and RGBA maps converted to native referenced documents; unsigned authorless books in explicit PHP profiles retain editable ownership.",
+      "Validated opaque item NBT, native/SDK transaction conservation and joint recovery.",
+      "Exact plugin-data bytes in active world state and host read API; no PHP execution."
+    ],
+    "storage": [
+      "AEIN0007",
+      "AECT0006",
+      "AETX0007",
+      "AESM0011"
+    ],
+    "abi": {
+      "opaque_marker": 254,
+      "property_bytes": 811,
+      "event_capacity": 32768,
+      "official_sdk_example_execution_fuel": 1000000
+    }
+  },
+  "validation": {
+    "command": "source scripts/dev-env.sh; bash scripts/check.sh",
+    "exit_code": 0,
+    "official_workspace_tests": 685,
+    "final_workspace_tests": 686,
+    "sdk_parser_tests": 16,
+    "python_unit_tests": 42,
+    "passing_scenario_outputs": 35,
+    "final_followup": "After the unsigned-book ownership fix: workspace fmt, strict Clippy/all targets, all 686 native tests, release rebuild and real CLI/UDP/WASM migration verification. The official runner also completes every functional scenario.",
+    "source_files_checked": 323,
+    "final_sources_unchanged": true,
+    "full_migration_scenario": {
+      "result": "PASS",
+      "formats": {
+        "anvil": {
+          "preview_no_destination": "PASS",
+          "sources_unchanged": "PASS",
+          "php_inventory_opaque_nbt_transfer_protocol_restart": "PASS",
+          "slapper_skin_name_click_command_restart": "PASS",
+          "compiled_wasm_sdk_opaque_transfers": "PASS",
+          "books_maps_plugins_spawner_native_state": "PASS",
+          "sources_and_archive_offline": "PASS"
+        },
+        "leveldb": {
+          "preview_no_destination": "PASS",
+          "sources_unchanged": "PASS",
+          "php_inventory_opaque_nbt_transfer_protocol_restart": "PASS",
+          "slapper_skin_name_click_command_restart": "PASS",
+          "compiled_wasm_sdk_opaque_transfers": "PASS",
+          "books_maps_plugins_spawner_native_state": "PASS",
+          "sources_and_archive_offline": "PASS"
+        }
+      },
+      "fixtures": "Python independentes, PMMP API 2 / Slapper 1.3.0",
+      "original_client": "NOT VERIFIED"
+    },
+    "logs": [
+      "historical-integral-check.txt",
+      "historical-integral-native.txt"
+    ],
+    "source_manifest": "historical-integral-sources.json",
+    "generated_compatibility_report": "Regenerated after final source line changes; --check PASS."
+  },
+  "reference": {
+    "pocketmine_commit": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+    "pocketmine_url": "https://github.com/yToqst/PMMP-API-2.0.0-MCPE-0.15.10-",
+    "pocketmine_files_sha256": {
+      "entity/Human.php": "e2994536330bd736b79585278a0f5ab71187758bce2fc32e221e654e5a221a75",
+      "entity/Entity.php": "cd00d47e9111a5e2e9351dd0185d4b20e8ac3f758b33a0fa19c6cbcaa576ce45",
+      "tile/MobSpawner.php": "5dcea55db0fd15c0e011214110617b91ea0fd3cf6b291e74a8ff713f5e04aac7",
+      "Server.php": "f865237a6984dce6c60f167242b87f225b6f0cf2061c52aa112ff3da41988293"
+    },
+    "slapper_tag": "1.3.0",
+    "slapper_commit": "ba88f9962f99d82bd59a55c79108ff231475a278",
+    "slapper_files_sha256": {
+      "src/slapper/Main.php": "97c70d7377f3540fa2b9d38dba4d27e463fc12c6219d69ef1fd8e7d1f8abc04c",
+      "src/slapper/entities/SlapperBat.php": "bd8f2693a220a7d828aa3c60dd3a210b017e7d2383bf19844006d8db930f703f",
+      "src/slapper/entities/SlapperBlaze.php": "f2cde01b30ca21f383a1687eecd28f692b8763ba70cb2329ced02f4f9d04724c",
+      "src/slapper/entities/SlapperCaveSpider.php": "4f6039adbabc2b3e94501589c05085081b7c919d0218bb82e303cb3fcbcd9ee8",
+      "src/slapper/entities/SlapperChicken.php": "0822c9dac63bcd35f1da2bdcd46485d85824307ed43deb9ab35a6a65d9867d77",
+      "src/slapper/entities/SlapperCow.php": "38c211040b6f91a06654d8c085bded25d6047e27dbc2194e0e4984c925909651",
+      "src/slapper/entities/SlapperCreeper.php": "bd4c9a1288489232c8ff0bfa3c140be10adadbce928eb2723f16a61e13a19c48",
+      "src/slapper/entities/SlapperDonkey.php": "ab8b05ca3b665c6e5164aef58c5d30899a73939fcf5170f687c836bbb492b0c4",
+      "src/slapper/entities/SlapperEnderman.php": "50edc2a704a4c0d261efea7d1e5fb3b8da7d944ff7aaf8fc9f79862dbace63df",
+      "src/slapper/entities/SlapperEntity.php": "35a797a851ab330862fca89cb46e9f4940c573b3ce041df260f9255a46b456cd",
+      "src/slapper/entities/SlapperGhast.php": "0a33b755d5fffc15f99a33c0625ebc9cf8f354ad91a0e247a1db5ea13e07f00c",
+      "src/slapper/entities/SlapperHorse.php": "818f03cf1550555e556e3e6b0724cde551080a00095545c950d3df81567efc74",
+      "src/slapper/entities/SlapperHuman.php": "e511349699d0baeb40292284d13e103906c29b05192cdb10aa053da2223ca6b1",
+      "src/slapper/entities/SlapperHusk.php": "e16ea0b7c70fd52c7ddf0330e697d6cb2482d04fda82eabd258b75d9e08eb7fb",
+      "src/slapper/entities/SlapperIronGolem.php": "c09a9ff89d6ab4563984a800806f5f532108d07ae141c3b5f6131af8593721c6",
+      "src/slapper/entities/SlapperLavaSlime.php": "6882f2684a7c67f847803165c5a5945b08950b07c116a2c261d260f6475a5375",
+      "src/slapper/entities/SlapperMule.php": "85dd153b7852f116e9c36cc7f063f9e45963f3a5dce9f2631b5a89ad7db36323",
+      "src/slapper/entities/SlapperMushroomCow.php": "ba70c018cca561b1ebe7ee36be033ff08bd084a83bb3df4115dd74a541faf1c6",
+      "src/slapper/entities/SlapperOcelot.php": "92bf4836b3679e746234585dd0b7e657650732c646ef440f3880e8e7064ffce4",
+      "src/slapper/entities/SlapperPig.php": "eaa1cbad96051efd901829d4ed67f9c9a395315842ea41f9d4ed484e3c4700e6",
+      "src/slapper/entities/SlapperPigZombie.php": "a960b46c1e7e394d89987487371aba40322aa2caab3e48767bd10f4231d59205",
+      "src/slapper/entities/SlapperRabbit.php": "1f0c293a7b22daa7262913ba46e3926f098ecf584248768092d4cd4cc732159f",
+      "src/slapper/entities/SlapperSheep.php": "6139a391418495c623301b5f66e4cbb40a570c4d01c7dbf11223cd426904df16",
+      "src/slapper/entities/SlapperSilverfish.php": "8aae2d3b48b3ef861d28e6f3dfb9e7fb4ee4dcd7563cce26543cafb6b7e4caea",
+      "src/slapper/entities/SlapperSkeleton.php": "e1b3c6cfaaae6b9cec54279b58ab3be1fae9350ae25c6b417c98790b37bc5494",
+      "src/slapper/entities/SlapperSkeletonHorse.php": "62ec3e164e9ae558de2bbae77a1535af58daa48756d9d4a34c35e253b1029c21",
+      "src/slapper/entities/SlapperSlime.php": "1f13b3248820029e55508d78685ec18af4bbff0f3dddfa565d036dcbfa112c80",
+      "src/slapper/entities/SlapperSnowman.php": "7a54cedf39fcc7e8d3fb26373dfcde7fef08fccc94913d9bfe48a3ed5c093704",
+      "src/slapper/entities/SlapperSpider.php": "57513ef8cca2f2c57bc392785cc5cc76da559a28dcc22e875796bdb271afe4f4",
+      "src/slapper/entities/SlapperSquid.php": "cf41d5f1a138a1904571037b421cfe83788df4a5a5046a997c8380d4c79016e7",
+      "src/slapper/entities/SlapperStray.php": "e07040c60e635b775e9187b13c8d5acac5fb0a843ed828f76ba7d97e07a2d804",
+      "src/slapper/entities/SlapperVillager.php": "548a24cef7b80ea48da9cfcf2c752c8eb6d658c6d10853b248949b374ad1416b",
+      "src/slapper/entities/SlapperWitch.php": "cf1ba033a4eebe9339e2d2047290e80c91f2d7e8b3a5dbc05ae28c64c5d41368",
+      "src/slapper/entities/SlapperWitherSkeleton.php": "6e564229fa315a0438b47f37961cde42d43841962d962cc861be8f22588c0403",
+      "src/slapper/entities/SlapperWolf.php": "2c50280305409c2de8e00e4d024aa2e4ef0d19dbace5e18bdf1dc18041dc6fd0",
+      "src/slapper/entities/SlapperZombie.php": "3bcf49d780c72d10aabe993f681d4596a34169d77351628f4a63cd82c09c955f",
+      "src/slapper/entities/SlapperZombieHorse.php": "3b8d8953ffd7732c408f2dbf0a6c62e717ca43987412e9e9fd310b9cbfc005f1",
+      "src/slapper/entities/SlapperZombieVillager.php": "9ec5fdae4d21b1b98dbaba13c9833b54539b16041fe390839c18351bbf134abe",
+      "src/slapper/entities/other/SlapperBoat.php": "218a35a17c0053bda25b83361e3facfbb5cb6402862f9761895515bc79d39861",
+      "src/slapper/entities/other/SlapperFallingSand.php": "6726bf864f3d9e7a2be11ecc1fb02179c30878de04ec3c7ffacd01c63d21a38c",
+      "src/slapper/entities/other/SlapperMinecart.php": "1eb48818dcc3484f59663031337c0182831d1c975793e08fa4334e2b9d806d8b",
+      "src/slapper/entities/other/SlapperPrimedTNT.php": "7a980df59b4dfd3d0e6e8c18256af8a7afea07bc648cf23928ee665c294c3f87",
+      "src/slapper/events/SlapperCreationEvent.php": "f35b76419c8b397567d9e139cf9fbe024f0bbe5204b0ca68e3583b3ce54ee0c4",
+      "src/slapper/events/SlapperDeletionEvent.php": "589cb4b589e071a0b4513c61d91908ac91340b508db720acad8c50e42f1b1b2d",
+      "src/slapper/events/SlapperHitEvent.php": "3572e3c40322426773f47c5c2a333740582830fe2b31c810ddb70bf52a8ada3a"
+    }
+  },
+  "artifacts_sha256": {
+    "aetheris-server": "132a74faa0f8411ec93aa5799034e44fd93ebd79806140c74cf2083bc2aa525a",
+    "aetheris-cli": "bd0d199286a3df1f44f22c5b7824db308c3120db1f938ef76880e142b77deb52"
+  },
+  "limits": {
+    "original_iphone_current_revision": "NOT VERIFIED",
+    "operator_real_world": "NOT PROVIDED",
+    "windows_docker_current_revision": "NOT RUN",
+    "large_world_migration_and_commercial_density": "NOT MEASURED",
+    "plugin_php_automatic_execution": false,
+    "opaque_item_nbt_bytes": 512,
+    "network_item_nbt_bytes": 2048,
+    "npc_scale": "Only 1; other scales refused.",
+    "maps": "128x128 RGBA; Java palettes/extra dimensions refused.",
+    "foreign_records": "Known contract only; unsupported formats require explicit conversion.",
+    "contract": "../world/MIGRATION.md"
+  }
+}

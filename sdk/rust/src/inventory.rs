@@ -79,7 +79,12 @@ pub struct InventoryChange {
 }
 pub(crate) fn item(bytes: &[u8]) -> InventoryItem {
     InventoryItem {
-        properties: if bytes.len() == 66 + crate::PROPERTY_BYTES {
+        properties: if [
+            66 + crate::PROPERTY_BYTES,
+            66 + crate::EXTENDED_PROPERTY_BYTES,
+        ]
+        .contains(&bytes.len())
+        {
             crate::ItemProperties::from_bytes(&bytes[66..]).unwrap_or_default()
         } else {
             Default::default()
@@ -138,7 +143,13 @@ impl<'a> InventoryTransaction<'a> {
     /// Confere tamanho, origem, áreas, slots exclusivos e itens canônicos.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
         let original_action = *bytes.first().ok_or(HostError)?;
-        let properties = bytes.get(1) == Some(&255);
+        let opaque = bytes.get(1) == Some(&254);
+        let properties = opaque || bytes.get(1) == Some(&255);
+        let property_bytes = if opaque {
+            crate::EXTENDED_PROPERTY_BYTES
+        } else {
+            crate::PROPERTY_BYTES
+        };
         let bytes = if properties {
             bytes.get(1..).ok_or(HostError)?
         } else {
@@ -159,7 +170,7 @@ impl<'a> InventoryTransaction<'a> {
             return Err(HostError);
         }
         let stride = if properties {
-            134 + 2 * crate::PROPERTY_BYTES
+            134 + 2 * property_bytes
         } else if worked {
             134
         } else if named {
@@ -208,11 +219,9 @@ impl<'a> InventoryTransaction<'a> {
                 return Err(HostError);
             }
             if properties {
-                for offset in [68, 134 + crate::PROPERTY_BYTES] {
-                    if crate::ItemProperties::from_bytes(
-                        &record[offset..offset + crate::PROPERTY_BYTES],
-                    )
-                    .is_none()
+                for offset in [68, 134 + property_bytes] {
+                    if crate::ItemProperties::from_bytes(&record[offset..offset + property_bytes])
+                        .is_none()
                     {
                         return Err(HostError);
                     }

@@ -1,5 +1,32 @@
 # Alterações
 
+## Migração histórica e integração com bfc267d — publicação autorizada
+
+- Perfis PHP por nome e identidade explícita: hotbar/armadura, vitais, XP, efeitos e semente.
+- Slapper API 2: skin/nome/equipamento, comandos com alcance, cooldown e permissões RCA.
+- Spawners e atributos persistentes de entidades; livros/mapas históricos e NBT adicional conservado.
+- Dados de plugins no snapshot ativo/API nativa; formatos de disco/ABI estendidos, leitores anteriores mantidos.
+- Conflitos resolvidos com a base publicada; líquidos/luz/física e crafting/fundição integrados, 469+27 receitas e prefixo publicado estável.
+- Origem imutável, preview, arquivo integral e reinício sem fonte nos testes. Contrato e limites em docs/world/MIGRATION.md. As notas “sem publicação” abaixo registram entregas anteriores.
+
+## Continuação local — crafting e fundição
+
+- Livro ampliado para 467 receitas de crafting e 27 de fornalha, com cobertura das 313 definições históricas normalizadas e UUIDs anteriores preservados.
+- Variantes/madeiras misturadas, grades 2×2/3×3, bancada para shapeless grande, reparos calculados e devolução atômica dos baldes do bolo.
+- XP de fundição por coleta survival autorizada, com persistência conjunta, veto/replay e extração automática sem XP.
+- Combustíveis e faces de automação corrigidos; progresso/itens protegidos por veto, pausa em chunk descarregado e catch-up limitado.
+- Testes Rust/UDP e referência reproduzível; contrato em docs/gameplay/CRAFTING_AND_SMELTING.md. Alterações apenas locais, sem publicação Git.
+
+## Continuação local — líquidos, iluminação e física
+
+- Corrige a aproximação da fixture de mobs com posição autoritativa e percurso proporcional à distância, finito; adiciona três regressões ao runner oficial.
+
+- Propagação/remoção de luz de céu e blocos nos chunks, com fila limitada, reconstrução e atualização de clientes.
+- Natação/correntes com contato por volume, arrasto, respiração por nível e metadata de oxigênio legado.
+- Colisões conectadas e formas parciais, suporte/colocação/lavagem de tochas e preservação das regras de lava/fontes já existentes.
+- Testes Rust e cenário UDP de luz/fontes/reinício; detalhes e limitações em docs/gameplay/FLUIDS_LIGHTING_PHYSICS.md.
+- Alterações apenas locais, sem publicação Git.
+
 ## Documentação consolidada sobre bfc267d
 
 - README, roteiro e matriz de recursos atualizados para distinguir implementação, limites e testes originais pendentes.

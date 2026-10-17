@@ -11,4 +11,5 @@ players_read = true
 world_read = true
 [limits]
 memory_mb = 4
-execution_fuel = 100000
+# O parser de snapshots de 32768 bytes usa o mesmo teto do observador oficial.
+execution_fuel = 1000000

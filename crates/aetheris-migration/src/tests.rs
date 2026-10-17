@@ -251,6 +251,8 @@ fn opts(source: &Path, destination: &Path, format: Format) -> Options {
         format,
         check_only: false,
         identities: BTreeMap::new(),
+        players: None,
+        plugin_data: None,
         limits: Limits::default(),
     }
 }
@@ -283,7 +285,7 @@ fn assert_world(report: &Report) {
     assert_eq!(sim.scheduled_ticks[0].ticks, 500);
     assert_eq!(
         &fs::read(report.world.join("simulation.aesm")).unwrap()[..8],
-        b"AESM0010"
+        b"AESM0011"
     );
     store.check_integrity().unwrap();
 }
@@ -564,11 +566,18 @@ fn item_tags_equipment_identity_and_catalog_are_validated() {
     ]);
     let raw = base.bytes(false);
     let tag = parse(&raw).unwrap();
-    let item = convert::item(&tag).unwrap();
+    let item = convert::item(&tag, &mut SimulationSnapshot::default(), &BTreeMap::new()).unwrap();
     assert_eq!(item.enchantments[9], 3);
     for id in [511, 999] {
         let bad = c(vec![("id", N::Short(id)), ("Count", N::Byte(1))]).bytes(false);
-        assert!(convert::item(&parse(&bad).unwrap()).is_err());
+        assert!(
+            convert::item(
+                &parse(&bad).unwrap(),
+                &mut SimulationSnapshot::default(),
+                &BTreeMap::new()
+            )
+            .is_err()
+        );
     }
 }
 
@@ -666,7 +675,8 @@ fn signs_and_note_tiles_activate_and_nbt_rejects_mismatched_blocks() {
         convert::containers(
             &[parse(&raw).unwrap(), parse(&note).unwrap()],
             &chunk,
-            &mut state
+            &mut state,
+            &BTreeMap::new()
         )
         .unwrap()
         .is_empty()
@@ -763,4 +773,341 @@ fn active_player_records_and_extra_dimensions_cannot_disappear_into_an_archive()
         migrate(&opts(&src, &temp.path().join("out"), Format::Anvil)),
         Err(Error::Unsupported(_))
     ));
+}
+
+fn historical_item(slot: i8, id: i16, tag: Option<N>) -> N {
+    let mut fields = vec![
+        ("Slot", N::Byte(slot)),
+        ("id", N::Short(id)),
+        ("Count", N::Byte(1)),
+        ("Damage", N::Short(0)),
+    ];
+    if let Some(tag) = tag {
+        fields.push(("tag", tag));
+    }
+    c(fields)
+}
+fn write_php_profile(path: &Path, inventory: Vec<N>) {
+    let profile = c(vec![
+        ("Inventory", N::List(10, inventory)),
+        ("SelectedInventorySlot", N::Int(0)),
+        ("Health", N::Short(17)),
+        ("foodLevel", N::Int(15)),
+        ("foodSaturationLevel", N::Float(3.5)),
+        ("foodExhaustionLevel", N::Float(1.25)),
+        ("XpTotal", N::Int(42)),
+        ("XpSeed", N::Int(12345)),
+    ]);
+    let mut zip = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+    zip.write_all(&profile.bytes(false)).unwrap();
+    fs::write(path, zip.finish().unwrap()).unwrap();
+}
+#[test]
+fn php_profile_true_slots_armor_xp_plugin_data_and_opaque_nbt_are_active_not_just_archived() {
+    let t = tempfile::tempdir().unwrap();
+    let src = source(t.path());
+    anvil(&src, vec![], vec![], vec![]);
+    let players = t.path().join("players");
+    fs::create_dir(&players).unwrap();
+    let extra = c(vec![
+        ("RepairCost", N::Int(7)),
+        ("PluginOwner", s("Brasil")),
+        (
+            "display",
+            c(vec![
+                ("Name", s("Espada")),
+                ("Lore", N::List(8, vec![s("Linha")])),
+                ("PluginColor", N::Int(9)),
+            ]),
+        ),
+    ]);
+    let real = historical_item(9, 267, Some(extra.clone()));
+    let mut mirror = historical_item(0, 267, Some(extra));
+    if let N::Compound(f) = &mut mirror {
+        f.push(("TrueSlot".into(), N::Byte(0)));
+    }
+    write_php_profile(
+        &players.join("cliente.dat"),
+        vec![mirror, real, historical_item(100, 310, None)],
+    );
+    let plugins = t.path().join("plugins");
+    fs::create_dir_all(plugins.join("Slapper")).unwrap();
+    fs::write(plugins.join("Slapper/config.yml"), b"cooldown: 1\n").unwrap();
+    let key = [0x11; 17];
+    let mut key = key;
+    key[0] = 1;
+    let mut opt = opts(&src, &t.path().join("out"), Format::Anvil);
+    opt.players = Some(players.clone());
+    opt.plugin_data = Some(plugins.clone());
+    opt.identities.insert("Cliente".into(), key);
+    let report = migrate(&opt).unwrap();
+    assert_eq!((report.players, report.plugin_files), (1, 1));
+    let store = ChunkStore::open_existing(&report.world).unwrap();
+    let inv = store.load_inventory(key).unwrap().unwrap();
+    assert_eq!(inv.slots[0].id, 267);
+    assert_eq!(inv.slots[0].repair_cost, 7);
+    assert_eq!(inv.hotbar[0], Some(0));
+    assert_eq!(inv.armor[0].id, 310);
+    assert!(inv.slots[0].properties.opaque_len > 0);
+    assert!(inv.slots[1..].iter().all(|i| i.id == 0));
+    assert_eq!(inv.vitals.unwrap().saturation, 350);
+    let state = store.load_simulation().unwrap();
+    assert_eq!(state.players[0].experience, 42);
+    assert_eq!(state.players[0].enchanting_seed, 12345);
+    assert_eq!(state.legacy.plugins[0].bytes, b"cooldown: 1\n");
+    assert_eq!(
+        fs::read(opt.destination.join("archive/players/cliente.dat")).unwrap(),
+        fs::read(players.join("cliente.dat")).unwrap()
+    );
+    assert_eq!(
+        &fs::read(report.world.join("simulation.aesm")).unwrap()[..8],
+        b"AESM0011"
+    );
+    store.check_integrity().unwrap();
+}
+#[test]
+fn historical_players_without_identity_or_with_conflicting_mirrors_never_publish() {
+    let t = tempfile::tempdir().unwrap();
+    let src = source(t.path());
+    anvil(&src, vec![], vec![], vec![]);
+    fs::create_dir(src.join("players")).unwrap();
+    let real = historical_item(9, 264, None);
+    let mut mirror = historical_item(0, 265, None);
+    if let N::Compound(v) = &mut mirror {
+        v.push(("TrueSlot".into(), N::Byte(0)));
+    }
+    write_php_profile(&src.join("players/cliente.dat"), vec![mirror, real]);
+    let mut opt = opts(&src, &t.path().join("out"), Format::Anvil);
+    assert!(matches!(migrate(&opt), Err(Error::Unsupported(_))));
+    assert!(!opt.destination.exists());
+    opt.identities.insert("cliente".into(), [0; 17]);
+    assert!(migrate(&opt).is_err());
+    assert!(!opt.destination.exists());
+}
+#[test]
+fn slapper_api_two_npcs_preserve_skin_names_rotation_commands_and_inventory() {
+    for format in [Format::Anvil, Format::Leveldb] {
+        let t = tempfile::tempdir().unwrap();
+        let src = source(t.path());
+        let npc = c(vec![
+            ("id", s("SlapperHuman")),
+            (
+                "Pos",
+                N::List(6, vec![N::Double(2.5), N::Double(4.), N::Double(2.5)]),
+            ),
+            ("Rotation", N::List(5, vec![N::Float(90.), N::Float(15.)])),
+            ("CustomName", s("Olá {player}")),
+            ("MenuName", s("")),
+            ("NameVisibility", N::Int(2)),
+            ("Scale", N::Float(1.)),
+            (
+                "Commands",
+                c(vec![
+                    ("0", s("say Bem-vindo {player}")),
+                    ("1", s("rca {player} /status")),
+                ]),
+            ),
+            (
+                "Skin",
+                c(vec![
+                    ("Name", s("Standard_Custom")),
+                    ("Data", N::Bytes(vec![128; 8192])),
+                ]),
+            ),
+            (
+                "Inventory",
+                N::List(
+                    10,
+                    vec![
+                        historical_item(100, 310, None),
+                        historical_item(20, 264, None),
+                    ],
+                ),
+            ),
+        ]);
+        match format {
+            Format::Anvil => anvil(&src, vec![npc], vec![], vec![]),
+            Format::Leveldb => leveldb(&src, vec![npc], vec![], vec![]),
+            _ => unreachable!(),
+        }
+        let report = migrate(&opts(&src, &t.path().join("out"), format)).unwrap();
+        assert_eq!(report.npcs, 1);
+        assert_eq!(report.entities, 0);
+        let state = ChunkStore::open_existing(&report.world)
+            .unwrap()
+            .load_simulation()
+            .unwrap();
+        let n = &state.legacy.npcs[0];
+        assert_eq!(n.skin, vec![128; 8192]);
+        assert_eq!(n.rotation, [90., 15.]);
+        assert_eq!(n.equipment[1].id, 310);
+        assert_eq!(n.inventory[11].id, 264);
+        assert_eq!(n.commands.len(), 2);
+        assert_eq!(n.name, "Olá {player}");
+        assert!(state.valid());
+    }
+}
+#[test]
+fn spawner_and_entity_state_are_validated_and_stored_in_v11() {
+    let mut state = SimulationSnapshot::default();
+    let raw = c(vec![
+        ("EntityId", N::Int(13)),
+        ("Delay", N::Int(17)),
+        ("MinSpawnDelay", N::Int(20)),
+        ("MaxSpawnDelay", N::Int(40)),
+        ("SpawnCount", N::Int(2)),
+    ])
+    .bytes(true);
+    let tag = aetheris_anvil::nbt::parse_many(&raw, true).unwrap();
+    crate::historical::spawner(&tag[0], [2, 4, 2], 52, &mut state).unwrap();
+    assert_eq!(state.legacy.spawners[0].delay, 17);
+    assert!(crate::historical::spawner(&tag[0], [3, 4, 2], 54, &mut state).is_err());
+    let mut mob = entity();
+    if let N::Compound(f) = &mut mob {
+        f.extend([
+            ("CustomName".into(), s("Companhia")),
+            ("Air".into(), N::Short(120)),
+            ("Invulnerable".into(), N::Byte(1)),
+            ("FallDistance".into(), N::Float(3.5)),
+            ("OnGround".into(), N::Byte(1)),
+        ]);
+    }
+    let raw = mob.bytes(true);
+    let tags = aetheris_anvil::nbt::parse_many(&raw, true).unwrap();
+    convert::entities(&tags, ChunkPos { x: 0, z: 0 }, &mut state, &BTreeMap::new()).unwrap();
+    assert_eq!(state.legacy.entities[0].air, 120);
+    assert!(state.legacy.entities[0].invulnerable);
+    assert!(state.valid());
+}
+#[test]
+fn historical_books_and_zero_map_id_convert_to_resolved_native_documents() {
+    let t = tempfile::tempdir().unwrap();
+    let src = source(t.path());
+    anvil(&src, vec![], vec![], vec![]);
+    fs::create_dir(src.join("data")).unwrap();
+    let map = c(vec![(
+        "data",
+        c(vec![
+            ("xCenter", N::Int(32)),
+            ("zCenter", N::Int(48)),
+            ("scale", N::Byte(1)),
+            ("colors", N::Bytes([0x12, 0x34, 0x56, 0xff].repeat(16384))),
+        ]),
+    )]);
+    let mut zip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    zip.write_all(&map.bytes(false)).unwrap();
+    fs::write(src.join("data/map_0.dat"), zip.finish().unwrap()).unwrap();
+    fs::create_dir(src.join("players")).unwrap();
+    let book = c(vec![
+        ("title", s("Livro histórico")),
+        ("author", s("Cliente")),
+        (
+            "pages",
+            N::List(8, vec![s("Primeira página"), s("Segunda página")]),
+        ),
+        ("generation", N::Int(1)),
+    ]);
+    write_php_profile(
+        &src.join("players/cliente.dat"),
+        vec![
+            historical_item(9, 387, Some(book)),
+            historical_item(10, 358, None),
+        ],
+    );
+    let mut opt = opts(&src, &t.path().join("out"), Format::Anvil);
+    opt.identities.insert("Cliente".into(), [0; 17]);
+    let report = migrate(&opt).unwrap();
+    let store = ChunkStore::open_existing(&report.world).unwrap();
+    let state = store.load_simulation().unwrap();
+    let inv = store.load_inventory([0; 17]).unwrap().unwrap();
+    assert_eq!(inv.slots[0].id, 340);
+    assert_eq!(state.documents.books[0].pages[0], "Primeira página");
+    assert!(state.documents.books[0].signed);
+    assert_eq!(state.documents.books[0].generation, 1);
+    assert_eq!(state.documents.maps[0].pixels[0], 0x123456ff);
+    assert_eq!(state.legacy.map_ids[&0], state.documents.maps[0].id);
+    assert_eq!(inv.slots[1].properties.map_id, state.documents.maps[0].id);
+    store.check_integrity().unwrap();
+}
+
+#[test]
+fn php_fractional_vitals_and_seed_cannot_silently_wrap_or_clamp() {
+    for value in [-1., f32::NAN, 700., f32::INFINITY] {
+        let raw = c(vec![("foodSaturationLevel", N::Float(value))]).bytes(true);
+        let tags = aetheris_anvil::nbt::parse_many(&raw, true).unwrap();
+        assert!(
+            crate::historical::inventory(&tags[0], &mut Default::default(), &BTreeMap::new())
+                .is_err()
+        );
+    }
+    let raw = c(vec![("EntityId", N::Int(0))]).bytes(true);
+    let tags = aetheris_anvil::nbt::parse_many(&raw, true).unwrap();
+    let mut state = SimulationSnapshot::default();
+    crate::historical::spawner(&tags[0], [3, 4, 3], 52, &mut state).unwrap();
+    assert!(state.legacy.spawners[0].valid());
+    assert_eq!(state.legacy.spawners[0].kind, 0);
+}
+
+#[test]
+fn spent_php_levels_do_not_restore_lifetime_xp_and_case_aliases_are_ambiguous() {
+    let raw = c(vec![
+        ("XpTotal", N::Int(5000)),
+        ("XpLevel", N::Int(2)),
+        ("XpP", N::Float(0.5)),
+    ])
+    .bytes(true);
+    let tags = aetheris_anvil::nbt::parse_many(&raw, true).unwrap();
+    assert_eq!(crate::historical::player_experience(&tags[0]).unwrap(), 22);
+    for (level, progress) in [(-1, 0.), (21864, 0.), (1, -0.5), (1, 1.5)] {
+        let raw = c(vec![
+            ("XpLevel", N::Int(level)),
+            ("XpP", N::Float(progress)),
+        ])
+        .bytes(true);
+        let tags = aetheris_anvil::nbt::parse_many(&raw, true).unwrap();
+        assert!(crate::historical::player_experience(&tags[0]).is_err());
+    }
+    let t = tempfile::tempdir().unwrap();
+    let src = source(t.path());
+    anvil(&src, vec![], vec![], vec![]);
+    let mut opt = opts(&src, &t.path().join("out"), Format::Anvil);
+    opt.identities.insert("Cliente".into(), [0; 17]);
+    opt.identities.insert("cliente".into(), [1; 17]);
+    assert!(migrate(&opt).is_err());
+    assert!(!opt.destination.exists());
+}
+
+#[test]
+fn unsigned_php_book_without_author_stays_editable_by_its_explicit_profile_identity() {
+    let t = tempfile::tempdir().unwrap();
+    let src = source(t.path());
+    anvil(&src, vec![], vec![], vec![]);
+    fs::create_dir(src.join("players")).unwrap();
+    write_php_profile(
+        &src.join("players/cliente.dat"),
+        vec![historical_item(
+            9,
+            386,
+            Some(c(vec![("pages", N::List(8, vec![s("Rascunho")]))])),
+        )],
+    );
+    let mut opt = opts(&src, &t.path().join("out"), Format::Anvil);
+    let mut key = [0x11; 17];
+    key[0] = 1;
+    opt.identities.insert("Cliente".into(), key);
+    let report = migrate(&opt).unwrap();
+    let store = ChunkStore::open_existing(&report.world).unwrap();
+    let state = store.load_simulation().unwrap();
+    let book = &state.documents.books[0];
+    assert!(!book.signed);
+    assert_eq!(book.owner, key);
+    assert_eq!(book.author, "Cliente");
+    assert_eq!(book.pages, ["Rascunho"]);
+    assert_eq!(
+        store.load_inventory(key).unwrap().unwrap().slots[0]
+            .properties
+            .book_id,
+        book.id
+    );
+    store.check_integrity().unwrap();
 }

@@ -589,6 +589,7 @@ impl Game {
             let report = self.events.damage.dispatch(&mut event);
             event.cancelled |= !report.failures.is_empty();
             self.report(report);
+            event.cancelled |= self.legacy_invulnerable(event.entity);
             if !event.cancelled {
                 if e.kind == 97 {
                     e.flags |= 1;
@@ -683,6 +684,7 @@ impl Game {
                     let report = self.events.damage.dispatch(&mut event);
                     event.cancelled |= !report.failures.is_empty();
                     self.report(report);
+                    event.cancelled |= self.legacy_invulnerable(event.entity);
                     if !event.cancelled && self.destroy_vehicle(e, None) {
                         return false;
                     }
@@ -924,6 +926,7 @@ impl Game {
         let report = self.events.damage.dispatch(&mut event);
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
+        event.cancelled |= self.legacy_invulnerable(event.entity);
         if event.cancelled {
             return true;
         }
@@ -1075,7 +1078,11 @@ impl Game {
             return;
         }
         if let Some(container) = self.container_at(above).cloned()
-            && let Some(slot) = container.items.iter().position(|i| i.id != 0)
+            && let Some(slot) = container.items.iter().enumerate().position(|(slot, i)| {
+                i.id != 0
+                    && (container.kind != aetheris_storage::ContainerKind::Furnace
+                        || containers::furnace::extractable(slot, *i))
+            })
         {
             let mut one = inventory::item(container.items[slot]);
             one.count = 1;
@@ -1095,7 +1102,7 @@ impl Game {
                 if self.authorize_vehicle_inventory(None, e.id, &before, &after)
                     && self.world_inventory_allowed(&changes)
                 {
-                    self.container_at_mut(above).unwrap().items = after_source;
+                    self.set_machine_items(above, after_source);
                     self.touch_container(above);
                     self.notify_container(above);
                     e.vehicle.as_mut().unwrap().items = after;

@@ -43,11 +43,13 @@ python3 scripts/terrain_smoke.py
 python3 scripts/nature_smoke.py
 python3 scripts/catalog_smoke.py
 python3 scripts/inventory_crafting_smoke.py
+python3 scripts/crafting_smelting_smoke.py
 python3 scripts/inventory_events_smoke.py
 python3 scripts/containers_survival_smoke.py
 python3 scripts/survival_progress_smoke.py
 python3 scripts/survival_systems_smoke.py
 python3 scripts/animals_smoke.py
+python3 scripts/mobs_fixture_test.py
 python3 scripts/mobs_smoke.py
 python3 scripts/mobility_smoke.py
 python3 scripts/equine_equipment_smoke.py
@@ -58,10 +60,12 @@ python3 scripts/snow_biomes_smoke.py
 python3 scripts/redstone_smoke.py
 python3 scripts/mechanics_smoke.py
 python3 scripts/water_smoke.py
+python3 scripts/fluid_physics_smoke.py
 python3 scripts/landscape_smoke.py
 python3 scripts/plugin_gameplay_smoke.py
 python3 scripts/historical_world_smoke.py
 python3 scripts/migration_smoke.py
+python3 scripts/historical_full_smoke.py
 python3 scripts/sdk_lua_smoke.py
 python3 scripts/compatibility_capture_test.py
 python3 scripts/login_diagnostics_test.py

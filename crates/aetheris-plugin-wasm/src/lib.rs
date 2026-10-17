@@ -280,7 +280,7 @@ impl Plugin {
                     "aetheris",
                     "event_read",
                     |mut c: Caller<'_, HostState>, ptr: i32, capacity: i32| -> i32 {
-                        if ptr < 0 || !(0..=16384).contains(&capacity) {
+                        if ptr < 0 || !(0..=32768).contains(&capacity) {
                             return -1;
                         }
                         let Some(memory) = c.get_export("memory").and_then(|e| e.into_memory())

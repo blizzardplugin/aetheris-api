@@ -338,6 +338,7 @@ impl Game {
                     let report = self.events.damage.dispatch(&mut event);
                     event.cancelled |= !report.failures.is_empty();
                     self.report(report);
+                    event.cancelled |= self.legacy_invulnerable(event.entity);
                     if !event.cancelled
                         && event.amount > 0
                         && let Some(mob) = self.dynamics.entities.get_mut(&target)
@@ -563,11 +564,21 @@ impl Game {
             }
             let p = self.players.get_mut(&id).expect("jogador existe");
             p.position = at;
-            p.impulse = [
-                impulse[0] * 0.6,
-                (impulse[1] - 0.08) * 0.98,
-                impulse[2] * 0.6,
-            ];
+            let contact = self.world.medium_contact([at.x, at.y, at.z], 0.6, 1.8);
+            p.impulse = if contact.water || contact.lava {
+                let drag = if contact.lava { 0.5 } else { 0.8 };
+                [
+                    impulse[0] * drag,
+                    (impulse[1] - 0.02) * drag,
+                    impulse[2] * drag,
+                ]
+            } else {
+                [
+                    impulse[0] * 0.6,
+                    (impulse[1] - 0.08) * 0.98,
+                    impulse[2] * 0.6,
+                ]
+            };
             if (at.y - from.y).abs() < 0.001 {
                 p.impulse[1] = 0.0;
             }

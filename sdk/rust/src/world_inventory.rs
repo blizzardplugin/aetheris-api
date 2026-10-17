@@ -31,7 +31,13 @@ fn record(bytes: &[u8]) -> WorldInventoryChange {
 impl<'a> WorldTransaction<'a> {
     /// Aceita somente contagem/slots/itens válidos e posições únicas por slot.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
-        let properties = bytes.first() == Some(&255);
+        let opaque = bytes.first() == Some(&254);
+        let properties = opaque || bytes.first() == Some(&255);
+        let property_bytes = if opaque {
+            crate::EXTENDED_PROPERTY_BYTES
+        } else {
+            crate::PROPERTY_BYTES
+        };
         let bytes = if properties {
             bytes.get(1..).ok_or(HostError)?
         } else {
@@ -51,7 +57,7 @@ impl<'a> WorldTransaction<'a> {
             return Err(HostError);
         }
         let stride = if properties {
-            145 + 2 * crate::PROPERTY_BYTES
+            145 + 2 * property_bytes
         } else if header & 32 != 0 {
             145
         } else if header & 64 != 0 {
@@ -61,14 +67,14 @@ impl<'a> WorldTransaction<'a> {
         } else {
             23
         };
-        if !(1..=16).contains(&count) || bytes.len() != 1 + count * stride || bytes.len() > 16384 {
+        if !(1..=16).contains(&count) || bytes.len() != 1 + count * stride || bytes.len() > 32768 {
             return Err(HostError);
         }
         let mut seen = [([0; 3], 0u8); 16];
         for (index, b) in bytes[1..].chunks_exact(stride).enumerate() {
             if properties {
-                for offset in [79, 145 + crate::PROPERTY_BYTES] {
-                    if crate::ItemProperties::from_bytes(&b[offset..offset + crate::PROPERTY_BYTES])
+                for offset in [79, 145 + property_bytes] {
+                    if crate::ItemProperties::from_bytes(&b[offset..offset + property_bytes])
                         .is_none()
                     {
                         return Err(HostError);

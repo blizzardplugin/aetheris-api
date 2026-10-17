@@ -331,3 +331,79 @@ fn missing_or_orphaned_block_entities_are_rejected_instead_of_becoming_empty_che
     ));
     game.shutdown().unwrap();
 }
+
+#[test]
+fn furnace_partial_collection_grants_xp_once_after_approval_and_persists_with_items() {
+    let (dir, mut game, _side) = setup();
+    let id = ConnectionId(1802);
+    joined(&mut game, id);
+    let p = game.players.get_mut(&id).unwrap();
+    p.survival = true;
+    p.inventory = [ItemStack::default(); 36];
+    let pos = [2, 4, 2];
+    add(&mut game, pos, ContainerKind::Furnace);
+    game.container_at_mut(pos).unwrap().items[2] = inventory::stored(item(266, 3));
+    assert!(game.open_container(id, pos));
+    let window = game.players[&id].container.as_ref().unwrap().window;
+    proposal(&mut game, id, window, 2, item(266, 1));
+    assert_eq!(game.players[&id].experience, 0); // incomplete proposal cannot grant XP
+    proposal(&mut game, id, 0, 0, item(266, 2));
+    assert_eq!(game.players[&id].experience, 2);
+    assert_eq!(chest_item(&game, pos, 2), item(266, 1));
+    proposal(&mut game, id, window, 2, item(266, 1));
+    proposal(&mut game, id, 0, 0, item(266, 2));
+    assert_eq!(game.players[&id].experience, 2); // repeated final state is not another extraction
+    game.events
+        .inventory
+        .register(PluginId(1802), 0, false, |event| {
+            event.cancelled = true;
+            Ok(())
+        })
+        .unwrap();
+    proposal(&mut game, id, window, 2, ItemStack::default());
+    proposal(&mut game, id, 0, 0, item(266, 3));
+    assert_eq!(game.players[&id].experience, 2);
+    assert_eq!(chest_item(&game, pos, 2), item(266, 1));
+    game.events.inventory.remove_owner(PluginId(1802));
+    proposal(&mut game, id, window, 2, ItemStack::default());
+    proposal(&mut game, id, 0, 0, item(266, 3));
+    assert_eq!(game.players[&id].experience, 3);
+    assert_eq!(chest_item(&game, pos, 2), ItemStack::default());
+    // Re-inserting an ingot into the output cannot manufacture another XP withdrawal.
+    proposal(&mut game, id, 0, 0, item(266, 2));
+    proposal(&mut game, id, window, 2, item(266, 1));
+    game.now += Duration::from_secs(2);
+    game.tick_containers();
+    assert_eq!(game.players[&id].inventory[0], item(266, 3));
+    assert_eq!(game.players[&id].experience, 3);
+    game.close_container(id, false);
+    let chest = [3, 4, 2];
+    add(&mut game, chest, ContainerKind::Chest);
+    game.container_at_mut(chest).unwrap().items[0] = inventory::stored(item(266, 2));
+    assert!(game.open_container(id, chest));
+    let window = game.players[&id].container.as_ref().unwrap().window;
+    proposal(&mut game, id, window, 0, ItemStack::default());
+    proposal(&mut game, id, 0, 0, item(266, 5));
+    assert_eq!(game.players[&id].experience, 3); // ordinary transfers have no furnace reward
+    game.close_container(id, false);
+    let key = inventory::key(game.players[&id].identity.as_ref().unwrap());
+    game.shutdown().unwrap();
+    drop(game);
+    let store = ChunkStore::open(&dir.path().join("world"), 0).unwrap();
+    assert_eq!(store.load_simulation().unwrap().players[0].experience, 3);
+    assert_eq!(
+        store.load_inventory(key).unwrap().unwrap().slots[0],
+        inventory::stored(item(266, 5))
+    );
+    assert_eq!(
+        store
+            .load_containers(ChunkPos { x: 0, z: 0 })
+            .unwrap()
+            .iter()
+            .find(|c| c.position == pos)
+            .unwrap()
+            .items[2]
+            .id,
+        0
+    );
+}

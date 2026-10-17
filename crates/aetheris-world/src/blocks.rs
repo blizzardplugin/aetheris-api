@@ -64,7 +64,16 @@ pub fn collides(block: Block, min: [f32; 3], max: [f32; 3]) -> bool {
 }
 /// Exact segment intersection with the same collision shapes used by movement.
 pub fn ray_collides(block: Block, from: [f32; 3], to: [f32; 3]) -> bool {
-    shape_test(block, |lo, hi| {
+    ray_connected(block, [None; 4], from, to)
+}
+/// Segment intersection against neighbour-aware geometry.
+pub fn ray_connected(
+    block: Block,
+    neighbors: [Option<Block>; 4],
+    from: [f32; 3],
+    to: [f32; 3],
+) -> bool {
+    connected_shapes(block, neighbors, |lo, hi| {
         let mut enter = 0.0f32;
         let mut leave = 1.0f32;
         for i in 0..3 {
@@ -87,6 +96,54 @@ pub fn ray_collides(block: Block, from: [f32; 3], to: [f32; 3]) -> bool {
     })
 }
 fn shape_test(block: Block, intersects: impl Fn([f32; 3], [f32; 3]) -> bool) -> bool {
+    connected_shapes(block, [None; 4], intersects)
+}
+/// Collision geometry with resident neighbours ordered west, east, north, south.
+pub fn connected_shapes(
+    block: Block,
+    neighbors: [Option<Block>; 4],
+    intersects: impl Fn([f32; 3], [f32; 3]) -> bool,
+) -> bool {
+    if matches!(block.id, 85 | 113 | 139 | 101 | 102) {
+        let connects = neighbors.map(|b| {
+            b.is_some_and(|b| match block.id {
+                85 | 113 => {
+                    b.id == block.id
+                        || matches!(b.id, 107 | 183..=187)
+                        || crate::redstone::conductor(b)
+                }
+                139 => {
+                    b.id == 139 || matches!(b.id, 107 | 183..=187) || crate::redstone::conductor(b)
+                }
+                _ => matches!(b.id, 20 | 101 | 102) || crate::redstone::conductor(b),
+            })
+        });
+        let thin = matches!(block.id, 101 | 102);
+        let (lo, hi, height) = if thin {
+            (0.4375, 0.5625, 1.0)
+        } else if block.id == 139 {
+            (0.25, 0.75, 1.5)
+        } else {
+            (0.375, 0.625, 1.5)
+        };
+        let [west, east, north, south] = connects;
+        // A free pane has a cross; arms remain separate to keep diagonal corners free.
+        let isolated = thin && !connects.into_iter().any(|v| v);
+        return intersects([lo, 0.0, lo], [hi, height, hi])
+            || ((west || east || isolated)
+                && intersects(
+                    [if west || isolated { 0.0 } else { lo }, 0.0, lo],
+                    [if east || isolated { 1.0 } else { hi }, height, hi],
+                ))
+            || ((north || south || isolated)
+                && intersects(
+                    [lo, 0.0, if north || isolated { 0.0 } else { lo }],
+                    [hi, height, if south || isolated { 1.0 } else { hi }],
+                ));
+    }
+    basic_shapes(block, intersects)
+}
+fn basic_shapes(block: Block, intersects: impl Fn([f32; 3], [f32; 3]) -> bool) -> bool {
     match block.id {
         0
         | 6
@@ -240,14 +297,45 @@ fn shape_test(block: Block, intersects: impl Fn([f32; 3], [f32; 3]) -> bool) -> 
         // Baús simples e metades de pares compartilham a forma; não são cubos cheios.
         116 => intersects([0.0; 3], [1.0, 0.75, 1.0]),
         54 | 146 => intersects([0.0625, 0.0, 0.0625], [0.9375, 0.9475, 0.9375]),
+        26 => intersects([0.0; 3], [1.0, 0.5625, 1.0]),
+        92 => intersects(
+            [
+                (1.0 + 2.0 * f32::from(block.data.min(6))) / 16.0,
+                0.0,
+                0.0625,
+            ],
+            [0.9375, 0.5, 0.9375],
+        ),
+        117 => {
+            intersects([0.0; 3], [1.0, 0.125, 1.0])
+                || intersects([0.4375, 0.0, 0.4375], [0.5625, 0.875, 0.5625])
+        }
+        118 => {
+            intersects([0.0; 3], [1.0, 0.3125, 1.0])
+                || intersects([0.0; 3], [0.125, 1.0, 1.0])
+                || intersects([0.875, 0.0, 0.0], [1.0; 3])
+                || intersects([0.0; 3], [1.0, 1.0, 0.125])
+                || intersects([0.0, 0.0, 0.875], [1.0; 3])
+        }
+        154 => {
+            intersects([0.0, 0.625, 0.0], [1.0, 1.0, 1.0])
+                || intersects([0.25, 0.0, 0.25], [0.75, 0.625, 0.75])
+        }
+        145 => {
+            if block.data & 1 == 0 {
+                intersects([0.125, 0.0, 0.0], [0.875, 1.0, 1.0])
+            } else {
+                intersects([0.0, 0.0, 0.125], [1.0, 1.0, 0.875])
+            }
+        }
         81 => intersects([0.0625, 0.0, 0.0625], [0.9375, 1.0, 0.9375]),
         _ => intersects([0.0; 3], [1.0; 3]),
     }
 }
 /// Blocos com colocação simples segura nesta etapa; outros exigem mecânica específica.
 pub fn simple_placement(id: u8) -> bool {
-    matches!(id, 1..=7 | 12..=22 | 24 | 31 | 32 | 35 | 37..=49 | 53 | 56 | 57 | 58 | 67
-        | 73 | 78..=82 | 87..=89 | 95 | 97..=100 | 103 | 108 | 109 | 112 | 114
+    matches!(id, 1..=7 | 12..=22 | 24 | 31 | 32 | 35 | 37..=50 | 53 | 56 | 57 | 58 | 67
+        | 73 | 78..=82 | 85 | 101 | 102 | 113 | 139 | 87..=89 | 95 | 97..=100 | 103 | 108 | 109 | 112 | 114
         | 121 | 123 | 124 | 128 | 129 | 133..=136 | 152 | 153 | 155..=159
         | 161..=165 | 170..=174 | 179..=182 | 198 | 243)
 }
@@ -273,7 +361,7 @@ mod tests {
     }
     #[test]
     fn blocks_requiring_connections_do_not_use_a_fake_full_cube_placement() {
-        for id in [30, 85, 101, 102, 113, 139, 183] {
+        for id in [30, 183] {
             assert!(!simple_placement(id));
         }
         assert!(simple_placement(35));

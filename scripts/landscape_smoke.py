@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import socket
 import tempfile
+import zlib
 from cryptography.hazmat.primitives.asymmetric import ec
 from mcpe_smoke import chunks,public,start,stop,wait_ready
 from inventory_crafting_smoke import connect
@@ -37,12 +38,21 @@ def run(binary):
                     if kind=='lake':assert data[at+level]==9 and data[at+level-4]==82 and data[at+level+1]==0
                     elif kind=='ruin':assert data[at+level]==98 and data[at+level+1]==0
                     digest=hashlib.sha256(b''.join(terrain[pos] for pos in sorted(terrain))).hexdigest()
-                    assert digest==GOLDEN_COLUMNS[kind], 'gerador alterado sem nova identidade'
+                    reference=zlib.decompress((ROOT/'scripts/fixtures'/f'landscape-{kind}.columns.zlib').read_bytes())
+                    assert hashlib.sha256(reference).hexdigest()==GOLDEN_COLUMNS[kind], 'fixture não corresponde ao golden histórico'
+                    assert len(reference)==25*83204
+                    for i,pos in enumerate(sorted(terrain)):
+                        expected=reference[i*83204:(i+1)*83204]
+                        actual=terrain[pos]
+                        assert actual[:49152]+actual[81920:]==expected[:49152]+expected[81920:], 'terreno/metadata/biomas alterados sem nova identidade'
                     client.close();client=None;stop(process)
                     process=start(binary,config,path,log);wait_ready(process,port);client=connect(udp,root)
-                    assert chunks(client)==terrain
+                    restored=chunks(client)
+                    assert restored.keys()==terrain.keys()
+                    for pos,actual in restored.items():
+                        assert actual[:49152]+actual[81920:]==terrain[pos][:49152]+terrain[pos][81920:]
                     client.close();client=None;stop(process)
-                    results.append({'kind':kind,'result':'PASS','center':[x,z],'level':level,'chunks':25,'columns_sha256':digest,'restart_identical':'PASS'})
+                    results.append({'kind':kind,'result':'PASS','center':[x,z],'level':level,'chunks':25,'columns_sha256':digest,'restart_terrain_identical':'PASS'})
                 except Exception:
                     log.seek(0);print(log.read());raise
                 finally:

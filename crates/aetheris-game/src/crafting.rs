@@ -1,6 +1,8 @@
 //! Receitas próprias explícitas e commit por cópia: nenhum ingrediente some em rejeições.
 use super::*;
 use game::{CraftingEvent, CraftingRecipe};
+mod book;
+use book::{append_historical_recipes, outputs_for};
 
 fn stack(id: u16, count: u8, data: u16) -> ItemStack {
     ItemStack {
@@ -22,6 +24,7 @@ pub(super) fn recipes() -> Vec<CraftingRecipe> {
         uuid[12..].copy_from_slice(&(result.len() as u32 + 1).to_be_bytes());
         result.push(CraftingRecipe {
             uuid,
+            extra_outputs: vec![],
             width,
             height,
             input,
@@ -412,6 +415,7 @@ pub(super) fn recipes() -> Vec<CraftingRecipe> {
         ],
         stack(389, 1, 0),
     );
+    append_historical_recipes(&mut result);
     result
 }
 fn tool_patterns(m: ItemStack, ids: [u16; 5]) -> Vec<(u8, u8, Vec<ItemStack>, u16)> {
@@ -425,29 +429,53 @@ fn tool_patterns(m: ItemStack, ids: [u16; 5]) -> Vec<(u8, u8, Vec<ItemStack>, u1
         (2, 3, vec![m, m, a, s, a, s], ids[4]),
     ]
 }
+fn ingredient_matches(expected: ItemStack, actual: ItemStack) -> bool {
+    if expected.id == 0 {
+        return actual == ItemStack::default();
+    }
+    actual.id == expected.id
+        && actual.count == 1
+        && catalog::allowed(actual)
+        && (expected.data == u16::MAX || expected.data == actual.data)
+}
 fn input_matches(recipe: &CraftingRecipe, input: &[ItemStack]) -> bool {
-    if input.iter().any(|value| value.id != 0 && value.count != 1) {
+    if input.is_empty()
+        || input.len() > 9
+        || input
+            .iter()
+            .any(|i| i.id != 0 && (i.count != 1 || !catalog::allowed(*i)))
+    {
         return false;
     }
     if recipe.width == 0 {
         let mut actual: Vec<_> = input.iter().copied().filter(|i| i.id != 0).collect();
-        let mut needed = recipe.input.clone();
-        actual.sort_by_key(|i| (i.id, i.data));
-        needed.sort_by_key(|i| (i.id, i.data));
-        return actual == needed;
+        let mut expected = recipe.input.clone();
+        expected.sort_by_key(|i| i.data == u16::MAX);
+        for ingredient in expected {
+            let Some(index) = actual
+                .iter()
+                .position(|i| ingredient_matches(ingredient, *i))
+            else {
+                return false;
+            };
+            actual.remove(index);
+        }
+        return actual.is_empty();
     }
-    if input == recipe.input {
-        return true;
-    }
-    if input.len() != 9 {
+    let (width, height) = match input.len() {
+        n if n == recipe.input.len() => (usize::from(recipe.width), usize::from(recipe.height)),
+        4 => (2, 2),
+        9 => (3, 3),
+        _ => return false,
+    };
+    if usize::from(recipe.width) > width || usize::from(recipe.height) > height {
         return false;
     }
-    for top in 0..=3 - usize::from(recipe.height) {
-        for left in 0..=3 - usize::from(recipe.width) {
+    for top in 0..=height - usize::from(recipe.height) {
+        for left in 0..=width - usize::from(recipe.width) {
             for mirror in [false, true] {
-                let matches = input.iter().enumerate().all(|(i, item)| {
-                    let x = i % 3;
-                    let y = i / 3;
+                if input.iter().enumerate().all(|(i, item)| {
+                    let (x, y) = (i % width, i / width);
                     let expected = if x >= left
                         && x < left + usize::from(recipe.width)
                         && y >= top
@@ -462,9 +490,8 @@ fn input_matches(recipe: &CraftingRecipe, input: &[ItemStack]) -> bool {
                     } else {
                         ItemStack::default()
                     };
-                    *item == expected
-                });
-                if matches {
+                    ingredient_matches(expected, *item)
+                }) {
                     return true;
                 }
             }
@@ -472,7 +499,22 @@ fn input_matches(recipe: &CraftingRecipe, input: &[ItemStack]) -> bool {
     }
     false
 }
-/// Consome a quantidade definida na receita, nunca a quantidade/resultado escolhido pelo cliente.
+type OutputIdentity = (
+    u16,
+    u16,
+    [u8; 25],
+    [u8; 32],
+    u32,
+    aetheris_items::ItemProperties,
+);
+fn output_totals(items: &[ItemStack]) -> BTreeMap<OutputIdentity, u16> {
+    let mut totals = BTreeMap::new();
+    for i in items {
+        *totals.entry(i.identity()).or_default() += u16::from(i.count);
+    }
+    totals
+}
+/// Plan the whole craft, including returned containers, before authorizing any mutation.
 fn apply(
     inventory: &[ItemStack; 36],
     recipe: &CraftingRecipe,
@@ -480,13 +522,19 @@ fn apply(
 ) -> Option<[ItemStack; 36]> {
     if request.uuid != recipe.uuid
         || request.kind != u32::from(recipe.width != 0)
-        || request.output.as_slice() != [recipe.output]
         || !input_matches(recipe, &request.input)
     {
         return None;
     }
+    let outputs = outputs_for(recipe, &request.input)?;
+    // Old clients report just the primary result; newer captures can include remainders.
+    if request.output.as_slice() != &outputs[..1]
+        && output_totals(&request.output) != output_totals(&outputs)
+    {
+        return None;
+    }
     let mut next = *inventory;
-    for ingredient in recipe.input.iter().filter(|i| i.id != 0) {
+    for ingredient in request.input.iter().filter(|i| i.id != 0) {
         let slot = next
             .iter_mut()
             .find(|i| i.identity() == ingredient.identity() && i.count > 0)?;
@@ -495,31 +543,12 @@ fn apply(
             *slot = ItemStack::default();
         }
     }
-    let mut remaining = recipe.output.count;
-    for slot in &mut next {
-        if slot.identity() == recipe.output.identity() {
-            let amount = remaining.min(catalog::max_stack(slot.id) - slot.count);
-            slot.count += amount;
-            remaining -= amount;
-        }
-        if remaining == 0 {
-            return Some(next);
+    for output in outputs {
+        if !containers::insert(&mut next, output) {
+            return None;
         }
     }
-    for slot in &mut next {
-        if slot.id == 0 {
-            let amount = remaining.min(catalog::max_stack(recipe.output.id));
-            *slot = ItemStack {
-                count: amount,
-                ..recipe.output
-            };
-            remaining -= amount;
-        }
-        if remaining == 0 {
-            return Some(next);
-        }
-    }
-    None
+    Some(next)
 }
 impl Game {
     pub(super) fn craft(&mut self, id: ConnectionId, request: CraftingEvent) {
@@ -536,7 +565,9 @@ impl Game {
                 .iter()
                 .find(|recipe| recipe.uuid == request.uuid)
         {
-            let table = recipe.width > 2 || recipe.height > 2;
+            let table = recipe.width > 2
+                || recipe.height > 2
+                || (recipe.width == 0 && recipe.input.iter().filter(|i| i.id != 0).count() > 4);
             let table_valid = !table
                 || player.workbench.is_some_and(|[x, y, z]| {
                     (0..128).contains(&y)
@@ -603,11 +634,11 @@ mod tests {
     #[test]
     fn book_map_recipes_append_without_reassigning_published_recipe_uuids() {
         let recipes = recipes();
-        assert_eq!(recipes.len(), 161);
+        assert_eq!(recipes.len(), 469);
         assert_eq!(recipes[157].output.id, 146);
         assert_eq!(&recipes[157].uuid[12..], &158u32.to_be_bytes());
         assert_eq!(
-            recipes[158..]
+            recipes[158..161]
                 .iter()
                 .map(|r| r.output.id)
                 .collect::<Vec<_>>(),
@@ -622,18 +653,36 @@ mod tests {
     #[test]
     fn every_recipe_uses_valid_items_and_consumes_exact_ingredients() {
         let book = recipes();
-        assert!(book.len() > 90 && book.len() <= 256);
+        assert!(book.len() > 313 && book.len() <= game::MAX_CRAFTING_RECIPES);
         assert!(game::crafting_data(&book).is_ok());
         for recipe in &book {
             assert!(catalog::allowed(recipe.output));
-            assert!(recipe.input.iter().all(|i| catalog::allowed(*i)));
+            let mut req = request(recipe);
+            for item in &mut req.input {
+                if item.data == u16::MAX {
+                    item.data = (0..64)
+                        .find(|d| catalog::allowed(ItemStack { data: *d, ..*item }))
+                        .expect("valid ingredient variant");
+                }
+                assert!(catalog::allowed(*item));
+            }
+            req.output = outputs_for(recipe, &req.input).unwrap();
             let mut inv = [ItemStack::default(); 36];
-            for (slot, item) in inv.iter_mut().zip(&recipe.input) {
+            for (slot, item) in inv.iter_mut().zip(&req.input) {
                 *slot = *item;
             }
-            let result = apply(&inv, recipe, &request(recipe)).expect("materiais suficientes");
-            assert_eq!(result.iter().filter(|i| i.id != 0).count(), 1);
-            assert!(result.contains(&recipe.output));
+            let result = apply(&inv, recipe, &req).expect("materiais suficientes");
+            assert!(result.iter().all(|i| catalog::allowed(*i)));
+            assert_eq!(
+                output_totals(
+                    &result
+                        .iter()
+                        .copied()
+                        .filter(|i| i.id != 0)
+                        .collect::<Vec<_>>()
+                ),
+                output_totals(&req.output)
+            );
         }
     }
     #[test]
@@ -666,5 +715,148 @@ mod tests {
         assert!(input_matches(recipe, &input));
         input[0] = stack(5, 1, 0);
         assert!(!input_matches(recipe, &input));
+        let book = recipes();
+        let axe = book
+            .iter()
+            .find(|r| r.output.id == 271 && r.input[0].data == u16::MAX)
+            .unwrap();
+        let mut mirrored = vec![ItemStack::default(); 9];
+        for y in 0..3 {
+            for x in 0..2 {
+                let mut item = axe.input[y * 2 + (1 - x)];
+                if item.data == u16::MAX {
+                    item.data = 3;
+                }
+                mirrored[y * 3 + x + 1] = item;
+            }
+        }
+        assert!(input_matches(axe, &mirrored));
+        mirrored[0] = stack(280, 1, 0);
+        assert!(!input_matches(axe, &mirrored));
+    }
+    #[test]
+    fn mixed_woods_two_by_two_and_exact_before_wildcard_shapeless() {
+        let book = recipes();
+        let table = book
+            .iter()
+            .find(|r| r.output.id == 58 && r.input[0].data == u16::MAX)
+            .unwrap();
+        let input: Vec<_> = (0..4).map(|d| stack(5, 1, d)).collect();
+        assert!(input_matches(table, &input));
+        let sticks = book
+            .iter()
+            .find(|r| r.output.id == 280 && r.input[0].data == u16::MAX)
+            .unwrap();
+        assert!(input_matches(
+            sticks,
+            &[
+                stack(5, 1, 3),
+                ItemStack::default(),
+                stack(5, 1, 5),
+                ItemStack::default()
+            ]
+        ));
+        let mut constrained = sticks.clone();
+        constrained.width = 0;
+        constrained.height = 0;
+        constrained.input = vec![stack(5, 1, u16::MAX), stack(5, 1, 0)];
+        assert!(input_matches(
+            &constrained,
+            &[stack(5, 1, 0), stack(5, 1, 2)]
+        ));
+        assert!(!input_matches(
+            &constrained,
+            &[stack(5, 1, 1), stack(5, 1, 2)]
+        ));
+        assert!(!input_matches(sticks, &[stack(5, 1, 6), stack(5, 1, 0)]));
+    }
+    #[test]
+    fn cake_returns_three_buckets_and_requires_capacity_for_every_result() {
+        let book = recipes();
+        let cake = book.iter().find(|r| r.output.id == 354).unwrap();
+        let mut req = request(cake);
+        let mut inv = [ItemStack::default(); 36];
+        inv[..9].copy_from_slice(&req.input);
+        let before = inv;
+        let made = apply(&inv, cake, &req).unwrap();
+        assert_eq!(made.iter().filter(|i| **i == stack(325, 1, 0)).count(), 3);
+        assert!(made.contains(&stack(354, 1, 0)));
+        req.output.push(stack(325, 3, 0));
+        assert_eq!(apply(&inv, cake, &req), Some(made));
+        req.output[1].count = 4;
+        assert!(apply(&inv, cake, &req).is_none());
+        assert_eq!(inv, before);
+        // Leave only the milk slots free after consumption: cake + three unstackable buckets do not fit.
+        inv[9..].fill(stack(264, 64, 0));
+        for item in &mut inv[..9] {
+            if item.id != 325 && item.id != 0 {
+                item.count = 64;
+            }
+        }
+        assert!(apply(&inv, cake, &request(cake)).is_none());
+    }
+    #[test]
+    fn repair_is_computed_from_actual_damage_and_strips_tags_without_forgery() {
+        let book = recipes();
+        let recipe = book
+            .iter()
+            .find(|r| r.output.id == 267 && book::is_repair(r))
+            .unwrap();
+        let mut req = request(recipe);
+        req.input[0].data = 200;
+        req.input[1].data = 150;
+        req.input[0].enchantments[9] = 2;
+        req.input[1].name[..3].copy_from_slice(b"old");
+        // Iron sword has 250 durability: 50 + 100 + 12 bonus => 88 damage.
+        req.output = vec![stack(267, 1, 88)];
+        let mut inv = [ItemStack::default(); 36];
+        inv[..2].copy_from_slice(&req.input);
+        assert_eq!(apply(&inv, recipe, &req).unwrap()[0], stack(267, 1, 88));
+        req.output[0].data = 0;
+        assert!(apply(&inv, recipe, &req).is_none());
+        req.input[1].id = 268;
+        assert!(apply(&inv, recipe, &req).is_none());
+    }
+    #[test]
+    fn shapeless_large_recipes_require_a_real_nearby_bench_and_listener_approval() {
+        let (_dir, mut game, _side) = crate::tests::setup();
+        let id = ConnectionId(1800);
+        crate::tests::joined(&mut game, id);
+        let recipe = game
+            .recipes
+            .iter()
+            .find(|r| r.width == 0 && r.input.len() > 4)
+            .unwrap()
+            .clone();
+        let mut req = request(&recipe);
+        for i in &mut req.input {
+            if i.data == u16::MAX {
+                i.data = 0;
+            }
+        }
+        let mut inv = [ItemStack::default(); 36];
+        inv[..req.input.len()].copy_from_slice(&req.input);
+        game.players.get_mut(&id).unwrap().inventory = inv;
+        game.craft(id, req.clone());
+        assert_eq!(game.players[&id].inventory, inv);
+        game.world
+            .set_block(2, 4, 2, Block { id: 58, data: 0 })
+            .unwrap();
+        game.players.get_mut(&id).unwrap().workbench = Some([2, 4, 2]);
+        game.events
+            .inventory
+            .register(aetheris_plugin_api::PluginId(1800), 0, false, |event| {
+                event.cancelled = true;
+                Ok(())
+            })
+            .unwrap();
+        game.craft(id, req.clone());
+        assert_eq!(game.players[&id].inventory, inv);
+        game.events
+            .inventory
+            .remove_owner(aetheris_plugin_api::PluginId(1800));
+        game.craft(id, req);
+        assert!(game.players[&id].inventory.contains(&recipe.output));
+        game.shutdown().unwrap();
     }
 }

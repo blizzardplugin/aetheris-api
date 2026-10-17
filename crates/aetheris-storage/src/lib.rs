@@ -5,6 +5,8 @@ mod containers;
 mod ecology;
 mod equine;
 mod history;
+mod legacy;
+pub use legacy::{LegacyEntityState, LegacyNpc, LegacyPluginFile, LegacySpawner, LegacyState};
 mod inventory;
 pub use history::{ScheduledBlockTick, StoredSign};
 mod journal;
@@ -115,7 +117,9 @@ impl ChunkStore {
     pub fn upgrade_simulation(&self) -> Result<(), StorageError> {
         let state = self.load_simulation()?;
         let mut bytes = state.encode()?;
-        bytes[..8].copy_from_slice(b"AESM0010");
+        if &bytes[..8] != b"AESM0011" {
+            bytes[..8].copy_from_slice(b"AESM0010");
+        }
         let n = bytes.len() - 4;
         let crc = crc32fast::hash(&bytes[..n]);
         bytes[n..].copy_from_slice(&crc.to_be_bytes());

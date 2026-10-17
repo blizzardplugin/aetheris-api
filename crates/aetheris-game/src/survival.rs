@@ -59,6 +59,7 @@ fn mining_seconds(block: Block, item: ItemStack) -> Option<f32> {
         31
         | 32
         | 37..=40
+        | 50
         | 55
         | 59
         | 75
@@ -206,6 +207,7 @@ pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         199 => (389, 0),
         55 => (331, 0),
         132 => (287, 0),
+        50 => (50, 0),
         75 | 76 => (76, 0),
         93 | 94 => (356, 0),
         149 | 150 => (404, 0),
@@ -429,22 +431,15 @@ impl Game {
                 (position.z - 0.29).floor() as i32,
                 (position.z + 0.29).floor() as i32,
             ] {
-                if self.world.block(x, y as u8, z).is_ok_and(|b| {
-                    aetheris_world::blocks::collides(
-                        b,
-                        [
-                            position.x - 0.29 - x as f32,
-                            position.y - 0.03 - y,
-                            position.z - 0.29 - z as f32,
-                        ],
-                        [
-                            position.x + 0.29 - x as f32,
-                            position.y + 0.01 - y,
-                            position.z + 0.29 - z as f32,
-                        ],
-                    )
-                }) {
-                    return true;
+                for by in [(y as i32).saturating_sub(1), y as i32] {
+                    if self.world.collides_at(
+                        [x, by, z],
+                        [position.x - 0.29, position.y - 0.03, position.z - 0.29],
+                        [position.x + 0.29, position.y + 0.01, position.z + 0.29],
+                    ) == Some(true)
+                    {
+                        return true;
+                    }
                 }
             }
         }
@@ -457,14 +452,10 @@ impl Game {
         }
         let from = p.position;
         let grounded = self.grounded(from);
-        let water = self
+        let contact = self
             .world
-            .block(
-                from.x.floor() as i32,
-                from.y.floor() as u8,
-                from.z.floor() as i32,
-            )
-            .is_ok_and(aetheris_world::water::is_water);
+            .medium_contact([from.x, from.y, from.z], 0.6, 1.8);
+        let water = contact.water || contact.lava;
         let p = self.players.get_mut(&id).expect("jogador existe");
         if grounded || water {
             p.jump_base = from.y;
@@ -486,10 +477,8 @@ impl Game {
             return;
         }
         let ground = self.grounded(to);
-        let water = self
-            .world
-            .block(to.x.floor() as i32, to.y.floor() as u8, to.z.floor() as i32)
-            .is_ok_and(aetheris_world::water::is_water);
+        let contact = self.world.medium_contact([to.x, to.y, to.z], 0.6, 1.8);
+        let water = contact.water || contact.lava;
         let p = self.players.get_mut(&id).expect("jogador existe");
         let fall_distance = (p.fall_peak - to.y).max(0.0);
         let fall = (fall_distance - 3.0).floor().max(0.0) as u8;
@@ -611,6 +600,7 @@ impl Game {
         let report = self.events.damage.dispatch(&mut event);
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
+        event.cancelled |= self.legacy_invulnerable(event.entity);
         if event.cancelled || event.amount == 0 {
             return None;
         }
@@ -839,15 +829,11 @@ impl Game {
         for id in ids {
             let p = &self.players[&id];
             let position = p.position;
-            let submerged = self
-                .world
-                .block(
-                    position.x.floor() as i32,
-                    (position.y + EYE_HEIGHT).floor() as u8,
-                    position.z.floor() as i32,
-                )
-                .is_ok_and(aetheris_world::water::is_water);
+            let submerged =
+                self.world
+                    .eyes_in_water([position.x, position.y + EYE_HEIGHT, position.z]);
             let p = self.players.get_mut(&id).expect("jogador existe");
+            let previous_air = p.air;
             if submerged && !p.effects.iter().any(|e| e.id == 13) {
                 if random::next().is_multiple_of(u64::from(p.armor[0].enchantments[6].min(3)) + 1) {
                     p.air = p.air.saturating_sub(1);
@@ -861,6 +847,10 @@ impl Game {
             let regenerate = p.vitals.food >= 18
                 && p.vitals.health < effects::max_health(&p.effects)
                 && self.tick.is_multiple_of(80);
+            let air = p.air;
+            if air != previous_air && (air == 300 || self.tick.is_multiple_of(20)) {
+                self.send_checked(id, game::entity_air(0, air));
+            }
             if drowning {
                 self.hurt(id, 2, DamageCause::Drowning);
             } else if starvation {

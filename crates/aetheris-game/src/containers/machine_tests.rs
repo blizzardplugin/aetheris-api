@@ -248,3 +248,48 @@ fn conservative_transfer_cannot_erase_or_forge_enchantments() {
     assert_eq!(game.players[&id].inventory[0], original);
     game.shutdown().unwrap();
 }
+
+#[test]
+fn hopper_furnace_routing_and_bucket_extraction_do_not_grant_player_xp() {
+    let (_dir, mut game, _side) = setup();
+    let id = ConnectionId(1803);
+    joined(&mut game, id);
+    game.players.get_mut(&id).unwrap().survival = true;
+    let top = [2, 5, 2];
+    let furnace = [2, 4, 2];
+    let bottom = [2, 3, 2];
+    let side = [3, 4, 2];
+    add(&mut game, top, ContainerKind::Hopper);
+    add(&mut game, furnace, ContainerKind::Furnace);
+    add(&mut game, bottom, ContainerKind::Hopper);
+    add(&mut game, side, ContainerKind::Hopper);
+    game.world
+        .set_block(3, 4, 2, Block { id: 154, data: 4 })
+        .unwrap(); // points west
+    game.container_at_mut(top).unwrap().items[0] = item(14, 2, 0);
+    game.container_at_mut(side).unwrap().items[0] = item(263, 1, 0);
+    for t in 1..=430 {
+        game.tick = t;
+        game.tick_containers();
+    }
+    assert_eq!(game.container_at(furnace).unwrap().items[0].id, 0);
+    assert_eq!(game.container_at(top).unwrap().items[0].id, 0);
+    assert_eq!(game.container_at(side).unwrap().items[0].id, 0);
+    assert_eq!(game.container_at(bottom).unwrap().items[0], item(266, 2, 0));
+    assert_eq!(game.players[&id].experience, 0);
+    game.container_at_mut(furnace).unwrap().items[0] = item(14, 1, 0);
+    game.container_at_mut(furnace).unwrap().items[1] = item(325, 1, 0);
+    for t in 431..=450 {
+        game.tick = t;
+        game.tick_containers();
+    }
+    assert_eq!(game.container_at(furnace).unwrap().items[0], item(14, 1, 0)); // input cannot be extracted
+    assert!(
+        game.container_at(bottom)
+            .unwrap()
+            .items
+            .contains(&item(325, 1, 0))
+    );
+    assert_eq!(game.players[&id].experience, 0);
+    game.shutdown().unwrap();
+}

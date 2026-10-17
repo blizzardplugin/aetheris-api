@@ -29,3 +29,5 @@ Redstone reutiliza o lote `agriculture::Agriculture` kind 8 com causas aditivas 
 
 `VehicleTransaction`, `VehicleInteraction` e `explosion::Explosion` decodificam os eventos 10..12 sem heap, com mundo explícito. Agricultura aceita causas 1..23; `InventoryAction::Vehicle` representa origem 13. Consulte [o contrato](../../docs/gameplay/MECHANICS_CONTINUATION.md#api-e-persistência).
 O evento kind 8 também reconhece Graze=19 e MobExplosion=20. A pastagem restaura lã somente depois do lote aprovado; o veto de terreno da explosão completa agora impede também seu dano; cada alvo conserva veto de dano. Anvil=21 e ItemFrame=22 permanecem estáveis; causas 23/24/25 representam pegar/recolocar bloco de enderman e portas por IA. O decoder continua rejeitando causas desconhecidas. Consulte [MOBS.md](../../docs/gameplay/MOBS.md).
+
+Dados históricos de itens podem usar o marcador ABI 254 e propriedades de 811 bytes (NBT adicional limitado a 512). `InventoryTransaction` e `WorldTransaction` validam a extensão; use buffers de 32768 bytes para `event_read` e recompile guests. Contrato em [ABI_V1.md](../../docs/plugin-api/ABI_V1.md).

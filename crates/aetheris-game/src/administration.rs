@@ -961,6 +961,7 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                 let report = self.events.damage.dispatch(&mut event);
                 event.cancelled |= !report.failures.is_empty();
                 self.report(report);
+                event.cancelled |= self.legacy_invulnerable(event.entity);
                 if event.cancelled {
                     return Err("Dano cancelado por plugin".into());
                 }

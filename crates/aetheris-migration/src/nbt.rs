@@ -105,3 +105,95 @@ pub fn vector(tag: &Tag<'_>, name: &str, n: usize) -> Result<Vec<f32>> {
         })
         .collect()
 }
+
+/// Canonical LE representation, retaining every historical value and binary TAG_String.
+pub fn encode_from(tag: &Tag<'_>, little: bool) -> Result<Vec<u8>> {
+    fn string(out: &mut Vec<u8>, bytes: &[u8]) -> Result<()> {
+        let n: u16 = bytes
+            .len()
+            .try_into()
+            .map_err(|_| Error::Data("NBT string exceeds 65535 bytes".into()))?;
+        out.extend(n.to_le_bytes());
+        out.extend(bytes);
+        Ok(())
+    }
+    fn kind(t: &Tag<'_>) -> u8 {
+        match t {
+            Tag::Byte(_) => 1,
+            Tag::Short(_) => 2,
+            Tag::Int(_) => 3,
+            Tag::Long(_) => 4,
+            Tag::Float(_) => 5,
+            Tag::Double(_) => 6,
+            Tag::Bytes(_) => 7,
+            Tag::String(_) | Tag::RawString(_) => 8,
+            Tag::List(..) => 9,
+            Tag::Compound(_) => 10,
+            Tag::Ints(_) => 11,
+        }
+    }
+    fn write(t: &Tag<'_>, le: bool, out: &mut Vec<u8>) -> Result<()> {
+        match t {
+            Tag::Byte(v) => out.push(*v as u8),
+            Tag::Short(v) => out.extend(v.to_le_bytes()),
+            Tag::Int(v) => out.extend(v.to_le_bytes()),
+            Tag::Long(v) => out.extend(v.to_le_bytes()),
+            Tag::Float(v) => out.extend(v.to_bits().to_le_bytes()),
+            Tag::Double(v) => out.extend(v.to_bits().to_le_bytes()),
+            Tag::Bytes(v) => {
+                out.extend((v.len() as i32).to_le_bytes());
+                out.extend(*v);
+            }
+            Tag::Ints(v) => {
+                out.extend((v.len() as i32 / 4).to_le_bytes());
+                for b in v.as_chunks::<4>().0 {
+                    let a = *b;
+                    out.extend(
+                        if le {
+                            i32::from_le_bytes(a)
+                        } else {
+                            i32::from_be_bytes(a)
+                        }
+                        .to_le_bytes(),
+                    );
+                }
+            }
+            Tag::String(v) => string(out, v.as_bytes())?,
+            Tag::RawString(v) => string(out, v)?,
+            Tag::List(k, v) => {
+                out.push(*k);
+                out.extend((v.len() as i32).to_le_bytes());
+                for value in v {
+                    write(value, le, out)?;
+                }
+            }
+            Tag::Compound(v) => {
+                for (name, value) in v {
+                    out.push(kind(value));
+                    string(out, name.as_bytes())?;
+                    write(value, le, out)?;
+                }
+                out.push(0);
+            }
+        }
+        if out.len() > 1024 * 1024 {
+            return Err(Error::Data("NBT normalized exceeds 1 MiB".into()));
+        }
+        Ok(())
+    }
+    let mut out = vec![10, 0, 0];
+    write(tag, little, &mut out)?;
+    Ok(out)
+}
+/// Canonical writer for records already normalized to little endian.
+pub fn encode(tag: &Tag<'_>) -> Result<Vec<u8>> {
+    encode_from(tag, true)
+}
+/// Bytes of either a historical binary string or byte array.
+pub fn binary<'a>(tag: &Tag<'a>) -> Result<&'a [u8]> {
+    match tag {
+        Tag::Bytes(v) | Tag::RawString(v) => Ok(v),
+        Tag::String(v) => Ok(v.as_bytes()),
+        _ => Err(Error::Data("binary NBT value expected".into())),
+    }
+}

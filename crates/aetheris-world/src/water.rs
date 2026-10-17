@@ -68,7 +68,7 @@ fn same(b: Block, k: u8) -> bool {
 fn permeable(b: Block, k: u8) -> bool {
     same(b, k)
         || blocks::replaceable(b.id)
-        || matches!(b.id,51|55|69|70|72|75..=77|93|94|131|132|143|147..=150|59|83|104|105|115|127|141|142|244)
+        || matches!(b.id,50|51|55|69|70|72|75..=77|93|94|131|132|143|147..=150|59|83|104|105|115|127|141|142|244)
 }
 fn may_enter(b: Block, k: u8) -> bool {
     permeable(b, k) && !(same(b, k) && b.data == 0)

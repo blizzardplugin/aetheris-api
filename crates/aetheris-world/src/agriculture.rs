@@ -161,18 +161,11 @@ impl World {
                 index(x, at[1] as u8, z).expect("posição residente"),
             )
             .saturating_sub(darken);
-            let emitted = match block.id {
-                10 | 11 | 51 | 89 | 91 | 124 | 138 | 169 => 15,
-                50 => 14,
-                62 => 13,
-                74 => 9,
-                76 => 7,
-                _ => 0,
-            };
+            let emitted = crate::lighting::emission(block);
             if (if include_sky { sky } else { 0 }).max(emitted) >= minimum + cost {
                 return true;
             }
-            if cost >= 15 - minimum || (at != p && blocks::sky_opacity(block.id) >= 15) {
+            if cost >= 15 - minimum || (at != p && crate::lighting::opacity(block) >= 15) {
                 continue;
             }
             for d in [
@@ -186,7 +179,7 @@ impl World {
                 let Some(next) = offset(at, d) else {
                     continue;
                 };
-                let next_cost = cost + blocks::sky_opacity(block.id).max(1);
+                let next_cost = cost + crate::lighting::opacity(block).max(1);
                 if next_cost <= 15 - minimum && distances.get(&next).is_none_or(|v| *v > next_cost)
                 {
                     distances.insert(next, next_cost);

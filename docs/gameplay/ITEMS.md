@@ -12,9 +12,9 @@ O catálogo compartilhado por gameplay e migração está em `crates/aetheris-pr
 | --- | --- | --- |
 | Catálogo e pilhas | Seleção criativa, variantes, limites por tipo, hotbar e correção autoritativa | Aceitação visual de todas as variantes no cliente original |
 | Blocos e ferramentas | Colocação/quebra, formas parciais, mineração temporizada, tiers, desgaste e drops | Cobertura integral de regras de orientação/conexão, drops e todos os itens ainda não certificada |
-| Inventário e armadura | Mochila, hotbar, seleção, equipamento, saúde/fome e snapshots persistentes | Migração de jogadores PHP por nome é outro contrato, ainda ausente |
+| Inventário e armadura | Mochila, hotbar, seleção, equipamento, saúde/fome e snapshots persistentes | Migração PHP com identidade explícita no [contrato offline](../world/MIGRATION.md) |
 | Survival e combate | Saúde, fome, alimentação, queda/afogamento, respawn, melee, PvP, armadura, efeitos e projéteis | Equivalência vanilla integral e todos os gestos/UI não certificados |
-| Crafting e fundição | **161 receitas de crafting**, bancada, conservação, commit atômico e fornalhas persistentes | Livro integral de receitas/drops/XP e interface original não certificados |
+| Crafting e fundição | **469 receitas de crafting e 27 de fornalha**, bancada, conservação, commit atômico e fornalhas persistentes | 313 definições históricas cobertas e XP na coleta survival; interface original e drops universais não certificados |
 | Contêineres e automação | Baús simples/duplos, fornalhas, funis, droppers, dispensers e alquimia | Validação visual das janelas e cobertura integral de regras vanilla |
 | Bigorna e encantamentos | Custódia privada, preview/confirmação, nomes, RepairCost, desgaste, ofertas ponderadas e poderes documentados | Sem afirmação de sequência RNG ou combate idênticos ao vanilla; [contrato](ENCHANTMENTS_AND_ANVIL.md) |
 | Poções e projéteis | Poções, leite, efeitos, arco, flechas e projéteis documentados | Regras e interações além dos contratos em [SURVIVAL_SYSTEMS.md](SURVIVAL_SYSTEMS.md) |
@@ -24,7 +24,7 @@ O catálogo compartilhado por gameplay e migração está em `crates/aetheris-pr
 | Veículos e montarias | Barcos, vagões, cargas, assentos, controle autoritativo, equinos/porcos e equipamento persistente | Gestos, vínculos, metadados e janelas precisam de reteste original; [montaria](MOBILITY_AND_COMBAT.md) e [equipamento](EQUINE_EQUIPMENT.md) |
 | Criaturas e ecologia | Domesticação, alimentação/criação por espécie, lã/tosa, navegação, ataques, bloco carregado de enderman, aldeias/portas e explosões | IA integral não certificada; cura de zumbi-aldeão não implementada; [ecologia](ECOLOGY.md) |
 | Pesca | Boia histórica 77, dono, lançamento/recolhimento, mordida, loot/XP/desgaste e encantamentos | Puxar entidades com anzol não implementado; visual no iPhone não homologado |
-| Livros, mapas e propriedades | Livros por chat/API, mapas RGBA/UUID, molduras, lore/cor/Unbreakable/filtros e custódia persistente | Sem BookEdit de versões posteriores, NBT arbitrário ou modo Adventure; [contrato](BOOKS_MAPS_AND_ITEM_PROPERTIES.md) |
+| Livros, mapas e propriedades | Livros por chat/API, mapas RGBA/UUID, molduras, lore/cor/Unbreakable/filtros e custódia persistente | NBT adicional validado até 512 bytes; sem BookEdit posterior ou modo Adventure; [contrato](BOOKS_MAPS_AND_ITEM_PROPERTIES.md) |
 | Eventos e segurança | Decisões implementadas consultam hooks nativos/WASM, cotas e validação antes do commit | Nem todo evento nativo tem equivalente WASM; [API](../POCKETMINE_COMPATIBILITY.md) |
 
 O protocolo alvo continua **84 / MCPE 0.15.10**. Comércio moderno de aldeões e bosses de versões posteriores estão fora do escopo nativo escolhido; não são pendências a resolver enviando pacotes modernos.
@@ -33,7 +33,7 @@ O protocolo alvo continua **84 / MCPE 0.15.10**. Comércio moderno de aldeões e
 
 Inventários, contêineres e simulação usam envelopes versionados e redo journal. Documentos e propriedades tipadas de saves Aetheris são preservados pelo upgrade nativo; **AESM0010** representa ecologia/placas/prazos e combinações novas, mantendo leitura dos formatos anteriores. Nem todo save precisa de todos os campos: o escritor seleciona o formato necessário. Não reduzir cabeçalhos manualmente; downgrade exige backup integral compatível.
 
-A [migração Anvil/LevelDB](../world/MIGRATION.md) aplica somente dados com conversão executável. Spawners, inventários PHP por nome, mapas/livros históricos com NBT sem conversão e estados de plugins não passam a funcionar apenas por estarem arquivados.
+A [migração Anvil/LevelDB](../world/MIGRATION.md) aplica somente dados com conversão executável. Spawners, inventários PHP por nome, Slapper, livros/mapas e NBT adicional reconhecidos são convertidos ao estado ativo. Dados de outros plugins permanecem disponíveis pela API; código PHP exige portabilidade. Registros sem equivalente continuam recusados, conforme as cotas e formatos do contrato.
 
 ## Validação e prioridades
 

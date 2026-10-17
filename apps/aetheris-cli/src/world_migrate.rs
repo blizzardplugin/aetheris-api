@@ -17,6 +17,7 @@ fn options(
         return Err(CliError::Arguments);
     }
     let (mut source, mut destination, mut format, mut identity_path) = (None, None, None, None);
+    let (mut players, mut plugin_data) = (None, None);
     let (mut json, mut check) = (false, false);
     let mut language = "pt-BR".to_owned();
     let mut limits = Limits::default();
@@ -26,7 +27,7 @@ fn options(
         if name == "--help" || name == "-h" {
             return Ok(None);
         }
-        if !seen.insert(name.to_owned()) || seen.len() > 10 {
+        if !seen.insert(name.to_owned()) || seen.len() > 12 {
             return Err(CliError::Arguments);
         }
         match name {
@@ -35,6 +36,10 @@ fn options(
             "--source" => source = Some(PathBuf::from(args.next().ok_or(CliError::Arguments)?)),
             "--destination" => {
                 destination = Some(PathBuf::from(args.next().ok_or(CliError::Arguments)?))
+            }
+            "--players" => players = Some(PathBuf::from(args.next().ok_or(CliError::Arguments)?)),
+            "--plugins-data" => {
+                plugin_data = Some(PathBuf::from(args.next().ok_or(CliError::Arguments)?))
             }
             "--identities" => {
                 identity_path = Some(PathBuf::from(args.next().ok_or(CliError::Arguments)?))
@@ -107,6 +112,8 @@ fn options(
             format: format.ok_or(CliError::Arguments)?,
             check_only: check,
             identities,
+            players,
+            plugin_data,
             limits,
         },
         json,

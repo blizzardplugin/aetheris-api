@@ -35,25 +35,55 @@ def inventory(packet):
     return slots[:36],links
 
 
-def book(packet):
-    assert packet[0]==0x2f
-    count=struct.unpack_from('>I',packet,1)[0];at=5;recipes=[]
+CRAFTING_COUNT = 469
+FURNACE_COUNT = 27
+
+
+def book_entries(packet):
+    """Independent protocol-84 decoder, including returned containers and furnace types."""
+    assert packet[0] == 0x2f and len(packet) <= 1_048_576
+    count = struct.unpack_from('>I', packet, 1)[0]
+    assert count <= 1024
+    at = 5; crafting = []; furnaces = []
     for _ in range(count):
-        kind,size=struct.unpack_from('>II',packet,at);at+=8;end=at+size
-        if kind==0:
-            n=struct.unpack_from('>I',packet,at)[0];at+=4;width=height=0
+        kind, size = struct.unpack_from('>II', packet, at); at += 8; end = at + size
+        assert end <= len(packet) - 1
+        if kind in (2, 3):
+            packed = struct.unpack_from('>I', packet, at)[0]; at += 4
+            output, at = read_item(packet, at)
+            assert at == end and output[1] == 1
+            furnaces.append((packed if kind == 2 else packed >> 16,
+                             None if kind == 2 else packed & 65535, output))
+            continue
+        if kind == 0:
+            n = struct.unpack_from('>I', packet, at)[0]; at += 4; width = height = 0
         else:
-            assert kind==1
-            width,height=struct.unpack_from('>II',packet,at);at+=8;n=width*height
-        inputs=[]
+            assert kind == 1
+            width, height = struct.unpack_from('>II', packet, at); at += 8
+            assert 1 <= width <= 3 and 1 <= height <= 3
+            n = width * height
+        assert 1 <= n <= 9
+        inputs = []
         for _ in range(n):
-            item,at=read_item(packet,at);inputs.append(item)
-        outputs=struct.unpack_from('>I',packet,at)[0];at+=4;assert outputs==1
-        output,at=read_item(packet,at);ident=packet[at:at+16];at+=16;assert at==end
-        recipes.append((kind,ident,inputs,output,width,height))
-    assert packet[at:]==b'\x01'
-    assert len({r[1] for r in recipes})==count
-    return recipes
+            item, at = read_item(packet, at); inputs.append(item)
+        n = struct.unpack_from('>I', packet, at)[0]; at += 4
+        assert 1 <= n <= 4
+        outputs = []
+        for _ in range(n):
+            item, at = read_item(packet, at); outputs.append(item)
+        ident = packet[at:at+16]; at += 16
+        assert at == end and len(ident) == 16
+        crafting.append(dict(kind=kind, uuid=ident, inputs=inputs, outputs=outputs,
+                             width=width, height=height))
+    assert packet[at:] == b'\x01'
+    assert len({r['uuid'] for r in crafting}) == len(crafting)
+    return crafting, furnaces
+
+
+def book(packet):
+    crafting, _ = book_entries(packet)
+    return [(r['kind'], r['uuid'], r['inputs'], r['outputs'][0], r['width'], r['height'])
+            for r in crafting]
 
 
 def craft(client,recipe,output=None,inputs=None):
@@ -86,8 +116,8 @@ def run(binary):
             try:
                 process=start(binary,config,path,log);wait_ready(process,port)
                 client=connect(udp,root)
-                recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==161
-                assert [recipe[3][0] for recipe in recipes[158:]]==[395,395,389]
+                recipes=book(next(p for p in client.records if p[0]==0x2f));assert len(recipes)==CRAFTING_COUNT
+                assert [recipe[3][0] for recipe in recipes[158:161]]==[395,395,389]
                 recipe=recipes[0];assert recipe[2]==[(17,1,0)] and recipe[3]==(5,4,0)
                 confirmed(client,(17,2,0))
                 before=craft(client,recipe,output=(5,64,0))

@@ -32,6 +32,8 @@ pub enum Tag<'a> {
     Double(f64),
     /// Texto UTF-8 validado.
     String(&'a str),
+    /// Historical TAG_String payload with binary data, notably Skin.Data.
+    RawString(&'a [u8]),
 }
 
 struct Parser<'a> {
@@ -107,7 +109,7 @@ impl<'a> Parser<'a> {
         Ok(length)
     }
 
-    fn payload(&mut self, kind: u8, depth: usize) -> Result<Tag<'a>, AnvilError> {
+    fn payload(&mut self, kind: u8, depth: usize, binary: bool) -> Result<Tag<'a>, AnvilError> {
         if depth > MAX_DEPTH {
             return Err(AnvilError::Limit("profundidade NBT"));
         }
@@ -126,7 +128,18 @@ impl<'a> Parser<'a> {
                 let length = self.length(MAX_ARRAY, "comprimento de array de bytes NBT")?;
                 Tag::Bytes(self.take(length)?)
             }
-            8 => Tag::String(self.string()?),
+            8 => {
+                let length = self.short()? as u16 as usize;
+                if length > MAX_STRING && !binary {
+                    return Err(AnvilError::Limit("comprimento de string NBT"));
+                }
+                let bytes = self.take(length)?;
+                match std::str::from_utf8(bytes) {
+                    Ok(text) => Tag::String(text),
+                    Err(_) if binary => Tag::RawString(bytes),
+                    Err(_) => return Err(AnvilError::Nbt("string NBT deve ser UTF-8")),
+                }
+            }
             9 => {
                 let element = self.byte()?;
                 let length = self.length(MAX_LIST, "comprimento de lista NBT")?;
@@ -151,7 +164,7 @@ impl<'a> Parser<'a> {
                 }
                 let mut values = Vec::with_capacity(length);
                 for _ in 0..length {
-                    values.push(self.payload(element, depth + 1)?);
+                    values.push(self.payload(element, depth + 1, binary)?);
                 }
                 Tag::List(element, values)
             }
@@ -182,7 +195,10 @@ impl<'a> Parser<'a> {
                     if fields.iter().any(|(existing, _)| *existing == name) {
                         return Err(AnvilError::Nbt("tag com nome duplicado no compound"));
                     }
-                    fields.push((name, self.payload(kind, depth + 1)?));
+                    fields.push((
+                        name,
+                        self.payload(kind, depth + 1, binary || matches!(name, "Skin" | "tag"))?,
+                    ));
                 }
                 Tag::Compound(fields)
             }
@@ -208,7 +224,7 @@ pub fn parse(input: &[u8]) -> Result<Tag<'_>, AnvilError> {
         return Err(AnvilError::Nbt("raiz NBT deve ser TAG_Compound"));
     }
     parser.string()?;
-    let root = parser.payload(10, 0)?;
+    let root = parser.payload(10, 0, false)?;
     if parser.at != input.len() {
         return Err(AnvilError::Nbt("bytes extras após a raiz NBT"));
     }
@@ -233,7 +249,7 @@ pub fn parse_many(input: &[u8], little: bool) -> Result<Vec<Tag<'_>>, AnvilError
             return Err(AnvilError::Nbt("raiz histórica deve ser Compound limitado"));
         }
         parser.string()?;
-        roots.push(parser.payload(10, 0)?);
+        roots.push(parser.payload(10, 0, true)?);
     }
     Ok(roots)
 }

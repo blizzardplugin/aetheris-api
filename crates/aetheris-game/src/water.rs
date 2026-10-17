@@ -168,3 +168,58 @@ impl Game {
         }
     }
 }
+
+impl Game {
+    /// Server-side current displacement uses the same movement events, quotas and
+    /// swept collisions as player input. Swimming input itself remains client driven.
+    pub(super) fn tick_fluid_currents(&mut self) {
+        let ids: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, p)| {
+                p.phase == Phase::Spawned && p.survival && p.riding.is_none() && p.vitals.health > 0
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            let p = &self.players[&id];
+            let from = p.position;
+            let contact = self
+                .world
+                .medium_contact([from.x, from.y, from.z], 0.6, 1.8);
+            if !contact.water {
+                self.players.get_mut(&id).unwrap().fluid_motion = [0.0; 3];
+                continue;
+            }
+            let current = self.world.body_current([from.x, from.y, from.z]);
+            let velocity =
+                std::array::from_fn::<_, 3, _>(|i| (p.fluid_motion[i] + current[i] * 0.014) * 0.8);
+            self.players.get_mut(&id).unwrap().fluid_motion = velocity;
+            if velocity.iter().all(|v| v.abs() < 0.0001) {
+                continue;
+            }
+            let rotation = self.players[&id].rotation;
+            self.move_player(
+                id,
+                Movement {
+                    entity: 0,
+                    position: Position {
+                        x: from.x + velocity[0],
+                        y: from.y + velocity[1] + EYE_HEIGHT,
+                        z: from.z + velocity[2],
+                    },
+                    yaw: rotation[0],
+                    body_yaw: rotation[1],
+                    pitch: rotation[2],
+                    mode: 0,
+                    on_ground: false,
+                },
+            );
+            if self.players.get(&id).is_some_and(|p| p.position != from) {
+                self.correction(id);
+            } else if let Some(p) = self.players.get_mut(&id) {
+                p.fluid_motion = [0.0; 3];
+            }
+        }
+    }
+}

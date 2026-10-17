@@ -1,5 +1,12 @@
 # Roteiro por portas de aceitação
 
+## Integração histórica com 5b40850 — publicação autorizada
+
+Atualização funcional sobre `bfc267d0551990cdaad79d3bf0c11ca0a93e4291` e incorporação da revisão documental `5b40850`, com resolução dos conflitos e preservação das entregas locais de líquidos/luz/física e crafting/fundição. Livro integrado: **469 receitas de crafting + 27 de fornalha**, mantendo o prefixo de 161 publicado.
+
+Migração de perfis PHP/identidades, Slapper 1.3.0 API 2, spawners, atributos de entidades, livros/mapas e NBT adicional com persistência conjunta e leitura dos formatos anteriores. Dados de plugins disponíveis ao host; PHP precisa ser portado. Contrato e cotas em [MIGRATION.md](world/MIGRATION.md), evidência integrada em [historical-integral.json](validation/historical-integral.json). A instrução atual autoriza publicação no Git; as restrições de publicação e resultados das entregas anteriores abaixo são registros históricos. Cliente original e mundos reais do operador continuam sem validação nesta etapa.
+
+
 Estado consolidado sobre `bfc267d`. **Implementado**, **VERIFIED** e **PARTIAL** descrevem aspectos diferentes: existência do contrato, evidência de teste e cobertura do objetivo amplo. Uma aprovação sintética não homologa interface original ou capacidade comercial. O [estado de implementação](IMPLEMENTATION_STATUS.md) conserva a cronologia e as evidências de cada revisão.
 
 | Frente | O que já existe | Próxima porta de aceitação |
@@ -7,8 +14,8 @@ Estado consolidado sobre `bfc267d`. **Implementado**, **VERIFIED** e **PARTIAL**
 | Fundação | Workspace Rust, configuração/localização, logs, tick, eventos, tarefas e testes | Manter CI e limites; não há reimplementação da fundação pendente |
 | Rede e cliente | RakNet 6/8, protocolo 84, login, streaming, spawn e gameplay; entrada/blocos confirmados anteriormente pelo operador | Retestar revisão atual no iPhone: reconexão, movimento, janelas, montaria, pesca, mapas e metadados; registrar captura sanitizada e confirmação visual |
 | Mundo e geração | Flat e geradores próprios por seed, cavernas/minérios, árvores/ravinas, lagos/ruínas; persistência e fontes históricas | Validar mundos reais, bordas e expansão; não prometer geração idêntica ao vanilla |
-| Migração | Upgrade nativo e conversão offline limitada Anvil/LevelDB, destino novo, arquivo íntegro, preview, journal e validação | Ampliar registros recusados: jogadores PHP por nome, spawners, tiles/entidades/ticks e NBT histórico sem equivalente; testar snapshots reais antes de declarar cobertura |
-| Gameplay | Inventário persistente, 161 receitas, survival, máquinas/contêineres, fluidos/fogo, redstone/pistões e veículos | Cobertura de receitas/drops/regras ainda não certificadas e aceitação das interfaces originais; ver [matriz](gameplay/ITEMS.md) |
+| Migração | Upgrade nativo e conversão offline limitada Anvil/LevelDB, destino novo, arquivo íntegro, preview, journal e validação | Perfis PHP, Slapper, spawners, estados de entidades, livros/mapas e NBT adicional já convertidos no contrato atual; validar snapshots reais e portar regras de outros plugins |
+| Gameplay | Inventário persistente, 469 receitas de crafting e 27 de fornalha, survival, máquinas/contêineres, fluidos/fogo, redstone/pistões e veículos | Cobertura de receitas/drops/regras ainda não certificadas e aceitação das interfaces originais; ver [matriz](gameplay/ITEMS.md) |
 | Criaturas e itens especiais | Domesticação/tosa/criação, montaria/equipamento, navegação/ataques, ecologia/aldeias/portas/explosões, pesca, encantamentos, livros/mapas | Lacunas específicas, como cura de zumbi-aldeão, puxar entidades com anzol e edição nativa de placas; validar controles/visuais e IA por espécie |
 | API e SDK | WASM isolado com cotas, eventos canceláveis implementados, comandos, getters/snapshots Player/World e SDK Rust; Lua Linux isolado | Ampliar Entity/Inventory/CommandSender, scheduler guest e equivalentes WASM de eventos ainda nativos; Lua sem Player/World/eventos canceláveis; recarga pública entre runtimes ausente |
 | Licenciamento | Verificador ES384/cache, identidade da instância e CLI activate/refresh HTTPS | Serviço emissor real, política aplicada ao servidor, renovação supervisionada e provisionamento de credenciais; sem desconexão imediata por indisponibilidade |

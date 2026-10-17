@@ -1,10 +1,20 @@
 //! Propriedades compactas de itens, compartilhadas com o SDK e sem alocação.
 /// Tamanho estável do registro de propriedades em disco e no ABI.
 pub const PROPERTY_BYTES: usize = 297;
+/// Bounded historical NBT fields, independent of interpreted properties.
+pub const MAX_OPAQUE_NBT: usize = 512;
+/// New property record; old 297-byte records remain readable and unchanged.
+pub const EXTENDED_PROPERTY_BYTES: usize = PROPERTY_BYTES + 2 + MAX_OPAQUE_NBT;
+#[path = "opaque_nbt.rs"]
+pub mod opaque_nbt;
 /// Propriedades tipadas; livros e mapas referenciam documentos persistentes do mundo.
 /// Arrays de texto são UTF-8 preenchido com zeros; filtros são IDs legados únicos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ItemProperties {
+    /// Little-endian NBT compound containing only unmodeled fields; zero filled tail.
+    pub opaque: [u8; MAX_OPAQUE_NBT],
+    /// Number of meaningful NBT bytes; zero means no opaque extension.
+    pub opaque_len: u16,
     /// Lore UTF-8, até 256 bytes; linhas separadas por newline.
     pub lore: [u8; 256],
     /// Cor RGB do couro; None conserva a cor padrão.
@@ -25,6 +35,8 @@ pub struct ItemProperties {
 impl Default for ItemProperties {
     fn default() -> Self {
         Self {
+            opaque: [0; MAX_OPAQUE_NBT],
+            opaque_len: 0,
             lore: [0; 256],
             color: None,
             map_id: 0,
@@ -40,7 +52,12 @@ impl ItemProperties {
     /// Valida UTF-8, preenchimento canônico e limites de propriedades.
     pub fn valid(self) -> bool {
         let end = self.lore.iter().position(|b| *b == 0).unwrap_or(256);
-        self.lore[end..].iter().all(|b| *b == 0)
+        self.opaque_len as usize <= MAX_OPAQUE_NBT
+            && self.opaque[usize::from(self.opaque_len)..]
+                .iter()
+                .all(|b| *b == 0)
+            && (self.opaque_len == 0 || opaque_nbt::valid_extensions(self.opaque_bytes()))
+            && self.lore[end..].iter().all(|b| *b == 0)
             && core::str::from_utf8(&self.lore[..end]).is_ok_and(|s| {
                 s.split('\n').count() <= 16 && !s.chars().any(|c| c.is_control() && c != '\n')
             })
@@ -84,7 +101,46 @@ impl ItemProperties {
         *self = next;
         true
     }
-    /// Registro canônico little endian; não é um blob NBT arbitrário.
+    /// Validated unmodeled fields, excluding padding.
+    pub fn opaque_bytes(&self) -> &[u8] {
+        self.opaque
+            .get(..usize::from(self.opaque_len))
+            .unwrap_or(&[])
+    }
+    /// Atomically sets opaque fields, rejecting malformed data and typed-property shadows.
+    pub fn set_opaque(&mut self, bytes: &[u8]) -> bool {
+        if bytes.len() > MAX_OPAQUE_NBT
+            || (!bytes.is_empty() && !opaque_nbt::valid_extensions(bytes))
+        {
+            return false;
+        }
+        self.opaque = [0; MAX_OPAQUE_NBT];
+        if bytes.len() <= 4 {
+            self.opaque_len = 0;
+            return true;
+        }
+        self.opaque[..3].copy_from_slice(&[10, 0, 0]);
+        let mut at = 3;
+        // display is merged with typed fields on the wire, so keep its opaque tail last.
+        for display in [false, true] {
+            for field in opaque_nbt::fields(bytes).filter(|f| (f.name == "display") == display) {
+                self.opaque[at..at + field.bytes.len()].copy_from_slice(field.bytes);
+                at += field.bytes.len();
+            }
+        }
+        self.opaque[at] = 0;
+        self.opaque_len = (at + 1) as u16;
+        true
+    }
+    /// Full new record, used only with explicitly versioned opaque item extensions.
+    pub fn to_extended_bytes(self) -> [u8; EXTENDED_PROPERTY_BYTES] {
+        let mut out = [0; EXTENDED_PROPERTY_BYTES];
+        out[..PROPERTY_BYTES].copy_from_slice(&self.to_bytes());
+        out[PROPERTY_BYTES..PROPERTY_BYTES + 2].copy_from_slice(&self.opaque_len.to_le_bytes());
+        out[PROPERTY_BYTES + 2..].copy_from_slice(&self.opaque);
+        out
+    }
+    /// Legacy typed record. Opaque fields require to_extended_bytes and the new envelope.
     pub fn to_bytes(self) -> [u8; PROPERTY_BYTES] {
         let mut out = [0; PROPERTY_BYTES];
         out[..256].copy_from_slice(&self.lore);
@@ -99,11 +155,21 @@ impl ItemProperties {
     }
     /// Recusa registros inválidos, inclusive tamanhos extras e booleanos não canônicos.
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
-        if bytes.len() != PROPERTY_BYTES || bytes[276] > 1 {
+        if ![PROPERTY_BYTES, EXTENDED_PROPERTY_BYTES].contains(&bytes.len()) || bytes[276] > 1 {
             return None;
         }
         let color = u32::from_le_bytes(bytes[256..260].try_into().ok()?);
         let value = Self {
+            opaque: if bytes.len() == EXTENDED_PROPERTY_BYTES {
+                bytes[PROPERTY_BYTES + 2..].try_into().ok()?
+            } else {
+                [0; MAX_OPAQUE_NBT]
+            },
+            opaque_len: if bytes.len() == EXTENDED_PROPERTY_BYTES {
+                u16::from_le_bytes(bytes[PROPERTY_BYTES..PROPERTY_BYTES + 2].try_into().ok()?)
+            } else {
+                0
+            },
             lore: bytes[..256].try_into().ok()?,
             color: color.checked_sub(1),
             map_id: u64::from_le_bytes(bytes[260..268].try_into().ok()?),

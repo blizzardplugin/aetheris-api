@@ -131,7 +131,13 @@ pub(super) fn encode(
         || containers
             .iter()
             .any(|c| c.items.iter().any(|i| i.name != [0; 32]));
-    let mut bytes = if properties {
+    let opaque = containers
+        .iter()
+        .flat_map(|c| &c.items)
+        .any(|i| i.properties.opaque_len > 0);
+    let mut bytes = if opaque {
+        b"AECT0006".to_vec()
+    } else if properties {
         b"AECT0005".to_vec()
     } else if worked {
         b"AECT0004".to_vec()
@@ -207,7 +213,11 @@ pub(super) fn encode(
                 bytes.extend(item.repair_cost.to_be_bytes());
             }
             if properties {
-                bytes.extend(item.properties.to_bytes());
+                if opaque {
+                    bytes.extend(item.properties.to_extended_bytes());
+                } else {
+                    bytes.extend(item.properties.to_bytes());
+                }
             }
         }
     }
@@ -221,7 +231,8 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
             && &bytes[..8] != b"AECT0002"
             && &bytes[..8] != b"AECT0003"
             && &bytes[..8] != b"AECT0004"
-            && &bytes[..8] != b"AECT0005")
+            && &bytes[..8] != b"AECT0005"
+            && &bytes[..8] != b"AECT0006")
         || bytes[8..12] != pos.x.to_be_bytes()
         || bytes[12..16] != pos.z.to_be_bytes()
         || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -230,11 +241,14 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
     {
         return Err(StorageError::Container);
     }
-    let properties = &bytes[..8] == b"AECT0005";
+    let opaque = &bytes[..8] == b"AECT0006";
+    let properties = opaque || &bytes[..8] == b"AECT0005";
     let worked = properties || &bytes[..8] == b"AECT0004";
     let named = worked || &bytes[..8] == b"AECT0003";
     let extended = named || &bytes[..8] == b"AECT0002";
-    let stride = if properties {
+    let stride = if opaque {
+        66 + aetheris_items::EXTENDED_PROPERTY_BYTES
+    } else if properties {
         66 + aetheris_items::PROPERTY_BYTES
     } else if worked {
         66

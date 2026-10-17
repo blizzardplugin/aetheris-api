@@ -6,6 +6,8 @@ AETHERIS ENTERPRISE — Engenharia brasileira. Desempenho sem fronteiras.
 
 Esta etapa implementa baús simples/duplos e fornalhas com interfaces reais, transferências conservativas e persistência conjunta. **Survival completo e todos os contêineres da 0.15.10 permanecem PARTIAL.** A abertura visual e os gestos de inventário no iPhone original são **NOT VERIFIED**. Não confundir os recipientes do Minecraft com contêineres Docker.
 
+A fundição foi ampliada na [continuação de crafting e fundição](CRAFTING_AND_SMELTING.md): 27 entradas, XP na coleta manual survival autorizada e automação por faces. O texto abaixo registra o escopo original desta etapa; suas menções a receitas/XP ausentes foram superadas pela continuação.
+
 ## Ativação sem perder o mundo
 
 O padrão continua `creative`. No arquivo TOML que sua instalação já utiliza, acrescente apenas a opção abaixo dentro da seção `[gameplay]` existente:
@@ -48,7 +50,7 @@ Ao quebrar um recipiente, seus itens precisam caber integralmente na mochila e p
 
 **Física do baú implementada conforme a referência:** colisor recuado de 0,0625 a 0,9375 em X/Z e altura 0,9475. Startup, colocação e movimento usam o mesmo limite geométrico, com tolerância de contato de 0,001. Regressões cobrem tampa fracionária, pares, colocação e detecção de penetração. O cliente UDP sintético sobe no baú sem correção do servidor; altura/gestos do iPhone original continuam NOT VERIFIED.
 
-**Continuação implementada:** funis, dispensers/droppers, alquimia, bigorna/mesa, contêineres de veículos e propriedades tipadas foram acrescentados nas revisões posteriores. O catálogo atual anuncia 161 receitas; estas funcionalidades e limites estão na [matriz consolidada](ITEMS.md).
+**Continuação implementada:** funis, dispensers/droppers, alquimia, bigorna/mesa, contêineres de veículos e propriedades tipadas foram acrescentados nas revisões posteriores. O catálogo atual anuncia 469 receitas de crafting e 27 de fornalha; estas funcionalidades e limites estão na [matriz consolidada](ITEMS.md).
 
 ## Transferências sem criação indevida de itens
 

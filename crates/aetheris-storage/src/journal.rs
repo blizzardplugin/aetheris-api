@@ -56,7 +56,14 @@ impl DurableBatch {
                     .chain(&s.armor)
                     .any(|i| i.enchantments != [0; 25])
             });
-        let mut bytes = if properties {
+        let opaque = self
+            .inventories
+            .iter()
+            .flat_map(|(_, s)| s.slots.iter().chain(&s.armor))
+            .any(|i| i.properties.opaque_len > 0);
+        let mut bytes = if opaque {
+            b"AETX0007".to_vec()
+        } else if properties {
             b"AETX0006".to_vec()
         } else if worked {
             b"AETX0005".to_vec()
@@ -101,7 +108,11 @@ impl DurableBatch {
                     bytes.extend(item.repair_cost.to_be_bytes());
                 }
                 if properties {
-                    bytes.extend(item.properties.to_bytes());
+                    if opaque {
+                        bytes.extend(item.properties.to_extended_bytes());
+                    } else {
+                        bytes.extend(item.properties.to_bytes());
+                    }
                 }
             }
             bytes.extend(state.hotbar.map(|i| i.unwrap_or(255)));
@@ -145,17 +156,21 @@ impl DurableBatch {
                 && &bytes[..8] != b"AETX0003"
                 && &bytes[..8] != b"AETX0004"
                 && &bytes[..8] != b"AETX0005"
-                && &bytes[..8] != b"AETX0006")
+                && &bytes[..8] != b"AETX0006"
+                && &bytes[..8] != b"AETX0007")
             || crc32fast::hash(&bytes[..bytes.len() - 4])
                 != u32::from_be_bytes(bytes[bytes.len() - 4..].try_into().expect("CRC"))
         {
             return Err(StorageError::Journal);
         }
-        let properties = &bytes[..8] == b"AETX0006";
+        let opaque = &bytes[..8] == b"AETX0007";
+        let properties = opaque || &bytes[..8] == b"AETX0006";
         let worked = properties || &bytes[..8] == b"AETX0005";
         let named = worked || &bytes[..8] == b"AETX0004";
         let extended = named || &bytes[..8] == b"AETX0003";
-        let stride = if properties {
+        let stride = if opaque {
+            66 + aetheris_items::EXTENDED_PROPERTY_BYTES
+        } else if properties {
             66 + aetheris_items::PROPERTY_BYTES
         } else if worked {
             66
@@ -728,7 +743,7 @@ mod dynamic_recovery_tests {
             b"AESM0004",
             b"AESM0005",
             b"AESM0006",
-            b"AESM0011",
+            b"AESM0012",
         ] {
             assert!(
                 SimulationSnapshot::decode(&envelope(&state, version)).is_err(),
@@ -852,6 +867,7 @@ mod dynamic_recovery_tests {
         let dir = tempfile::tempdir().unwrap();
         let store = ChunkStore::open(dir.path(), 0).unwrap();
         let state = SimulationSnapshot {
+            legacy: Default::default(),
             signs: Vec::new(),
             scheduled_ticks: Vec::new(),
             mob_doors: Vec::new(),
@@ -903,6 +919,7 @@ mod dynamic_recovery_tests {
         store
             .commit(&DurableBatch {
                 simulation: Some(SimulationSnapshot {
+                    legacy: Default::default(),
                     signs: Vec::new(),
                     scheduled_ticks: Vec::new(),
                     mob_doors: Vec::new(),
@@ -940,6 +957,7 @@ mod dynamic_recovery_tests {
         let dir = tempfile::tempdir().unwrap();
         let store = ChunkStore::open(dir.path(), 0).unwrap();
         let state = SimulationSnapshot {
+            legacy: Default::default(),
             signs: Vec::new(),
             scheduled_ticks: Vec::new(),
             mob_doors: Vec::new(),
@@ -1477,5 +1495,69 @@ mod document_recovery_tests {
         assert!(state.valid());
         state.documents.books.clear();
         assert!(!state.valid());
+    }
+}
+
+#[cfg(test)]
+mod opaque_recovery_tests {
+    use super::*;
+    #[test]
+    fn opaque_inventory_container_entity_and_legacy_recover_as_one_v11_batch() {
+        let t = tempfile::tempdir().unwrap();
+        let key = [0; 17];
+        let pos = ChunkPos { x: 0, z: 0 };
+        let root = t.path().join("world");
+        let store = ChunkStore::open(&root, 0).unwrap();
+        let mut item = StoredItem {
+            id: 264,
+            count: 1,
+            ..Default::default()
+        };
+        assert!(
+            item.properties
+                .set_opaque(&[10, 0, 0, 3, 1, 0, b'x', 42, 0, 0, 0, 0])
+        );
+        let inv = InventorySnapshot {
+            slots: [item; 36],
+            armor: [StoredItem::default(); 4],
+            hotbar: std::array::from_fn(|n| Some(n as u8)),
+            selected: 0,
+            vitals: None,
+        };
+        let mut chunk = Chunk::flat(pos);
+        chunk
+            .set_block(2, 4, 2, aetheris_world::Block { id: 54, data: 0 })
+            .unwrap();
+        let mut c = BlockContainer::empty([2, 4, 2], ContainerKind::Chest);
+        c.items[0] = item;
+        let mut state = SimulationSnapshot::default();
+        state.legacy.plugins.push(LegacyPluginFile {
+            path: "Slapper/config.yml".into(),
+            bytes: b"native data".to_vec(),
+        });
+        let batch = DurableBatch {
+            chunks: vec![chunk],
+            inventories: vec![(key, inv.clone())],
+            containers: vec![(pos, vec![c.clone()])],
+            simulation: Some(state.clone()),
+        };
+        let encoded = batch.encode().unwrap();
+        assert_eq!(&encoded[..8], b"AETX0007");
+        std::fs::write(root.join("pending.aetx"), &encoded).unwrap();
+        drop(store);
+        let store = ChunkStore::open(&root, 0).unwrap();
+        assert_eq!(store.load_inventory(key).unwrap().unwrap(), inv);
+        assert_eq!(store.load_containers(pos).unwrap(), vec![c]);
+        assert_eq!(store.load_simulation().unwrap(), state);
+        store.check_integrity().unwrap();
+        let saved = std::fs::read(root.join("simulation.aesm")).unwrap();
+        assert_eq!(&saved[..8], b"AESM0011");
+        let mut downgrade = saved;
+        downgrade[..8].copy_from_slice(b"AESM0010");
+        let n = downgrade.len() - 4;
+        let crc = crc32fast::hash(&downgrade[..n]);
+        downgrade[n..].copy_from_slice(&crc.to_be_bytes());
+        assert!(SimulationSnapshot::decode(&downgrade).is_err());
+        assert!(!root.join("pending.aetx").exists());
     }
 }

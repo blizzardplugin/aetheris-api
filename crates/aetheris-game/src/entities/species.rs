@@ -263,6 +263,7 @@ impl Game {
         let report = self.events.damage.dispatch(&mut event);
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
+        event.cancelled |= self.legacy_invulnerable(event.entity);
         if event.cancelled || event.amount == 0 {
             return false;
         }

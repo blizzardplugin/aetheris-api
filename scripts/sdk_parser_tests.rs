@@ -274,7 +274,7 @@ fn prior_work_metadata_roundtrips_and_malformed_extensions_fail_closed() {
 
 #[path = "../sdk/rust/src/item_properties.rs"]
 mod item_properties;
-pub use item_properties::{ItemProperties, PROPERTY_BYTES};
+pub use item_properties::{ItemProperties, EXTENDED_PROPERTY_BYTES, PROPERTY_BYTES};
 #[test]
 fn item_property_records_preserve_full_identity_for_players_world_and_maximum_batches() {
     fn record(id: u16, p: ItemProperties) -> Vec<u8> {
@@ -340,4 +340,58 @@ fn item_property_records_preserve_full_identity_for_players_world_and_maximum_ba
             .count(),
         16
     );
+}
+
+#[test]
+fn opaque_inventory_and_world_extensions_conserve_bytes_and_reject_downgrades() {
+    let nbt = b"\x0a\0\0\x08\x06\0Plugin\x03\0abc\0";
+    let mut p = ItemProperties::default();
+    assert!(p.set_opaque(nbt));
+    let record = |id: u16, properties: ItemProperties| {
+        let mut out = vec![0; 66];
+        out[..2].copy_from_slice(&id.to_le_bytes());
+        out[2] = u8::from(id != 0);
+        out.extend(properties.to_extended_bytes());
+        out
+    };
+    let empty = record(0, Default::default());
+    let full = record(267, p);
+    let mut bytes = vec![11, 254, 0xe1, 0, 0];
+    bytes.extend(&empty);
+    bytes.extend(&full);
+    assert_eq!(
+        InventoryTransaction::parse(&bytes)
+            .unwrap()
+            .changes()
+            .next()
+            .unwrap()
+            .after
+            .properties
+            .opaque_bytes(),
+        nbt
+    );
+    let mut world = vec![254, 0xe1];
+    for p in [2i32, 4, 3] {
+        world.extend(p.to_le_bytes());
+    }
+    world.push(0);
+    world.extend(&empty);
+    world.extend(&full);
+    assert_eq!(
+        WorldTransaction::parse(&world)
+            .unwrap()
+            .changes()
+            .next()
+            .unwrap()
+            .after
+            .properties,
+        p
+    );
+    bytes[1] = 255;
+    assert!(InventoryTransaction::parse(&bytes).is_err());
+    bytes[1] = 254;
+    bytes.pop();
+    assert!(InventoryTransaction::parse(&bytes).is_err());
+    world.pop();
+    assert!(WorldTransaction::parse(&world).is_err());
 }

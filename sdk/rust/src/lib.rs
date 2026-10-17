@@ -142,11 +142,11 @@ impl EventManager {
 /// Contexto atual expira ao retornar on_event; getters fora dele são rejeitados.
 pub struct Event;
 impl Event {
-    /// Copia payload de até 16384 bytes para buffer guest.
+    /// Copia payload de até 32768 bytes para buffer guest.
     pub fn read(buffer: &mut [u8]) -> Result<&[u8], HostError> {
         // Consulta escalar e buffer exclusivo válido durante a chamada; limites reaplicados no host.
         let len = accepted(unsafe { event_len() })? as usize;
-        if len > 16384 || buffer.len() < len {
+        if len > 32768 || buffer.len() < len {
             return Err(HostError);
         }
         let got = accepted(unsafe { event_read(buffer.as_mut_ptr() as i32, len as i32) })? as usize;
@@ -228,4 +228,6 @@ impl World {
 }
 
 mod item_properties;
-pub use item_properties::{ItemProperties, PROPERTY_BYTES, block_id, block_name};
+pub use item_properties::{
+    EXTENDED_PROPERTY_BYTES, ItemProperties, MAX_OPAQUE_NBT, PROPERTY_BYTES, block_id, block_name,
+};

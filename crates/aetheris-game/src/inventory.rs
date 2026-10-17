@@ -267,7 +267,10 @@ impl Game {
         if !player.survival {
             packets.push(game::creative_items(&catalog::creative()).expect("catálogo limitado"));
         }
-        packets.push(game::crafting_data(&self.recipes).expect("receitas limitadas"));
+        packets.push(
+            game::crafting_data_with_furnaces(&self.recipes, &containers::furnace::recipes())
+                .expect("receitas limitadas"),
+        );
         let state = self.initial_world_state(position);
         packets[2] = state[0].clone();
         // Atualiza dificuldade sem substituir o modo autoritativo do jogador.

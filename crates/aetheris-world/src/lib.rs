@@ -8,6 +8,7 @@ pub mod explosion;
 pub mod fire;
 mod fluid_index;
 pub mod landscape;
+pub mod lighting;
 pub mod medium;
 pub mod moving;
 pub mod nature;
@@ -25,7 +26,7 @@ pub const BLOCKS: usize = 16 * 16 * HEIGHT;
 /// Payload columns: ids, metadata, sky/block light, heightmap, biome colors, extra count.
 pub const COLUMNS_BYTES: usize = BLOCKS + 3 * (BLOCKS / 2) + 256 + 1024 + 4;
 /// Reserva payload e representação encoded, mais overhead limitado por entrada.
-pub const CACHE_ENTRY_BYTES: usize = 2 * COLUMNS_BYTES + 512 + 16384;
+pub const CACHE_ENTRY_BYTES: usize = 2 * COLUMNS_BYTES + 512 + 16384 + BLOCKS / 2;
 const DATA: usize = BLOCKS;
 const SKY: usize = DATA + BLOCKS / 2;
 const HEIGHTMAP: usize = BLOCKS + 3 * (BLOCKS / 2);
@@ -149,9 +150,12 @@ impl Chunk {
             return Err(WorldError::Invalid);
         }
         let i = index(x, y, z)?;
+        let id_changed = self.bytes[i] != block.id;
         self.bytes[i] = block.id;
         set_nibble(&mut self.bytes, DATA, i, block.data);
-        self.recalculate_column(x, z);
+        if id_changed {
+            self.recalculate_column(x, z);
+        }
         Ok(())
     }
     fn recalculate_column(&mut self, x: u8, z: u8) {
@@ -175,6 +179,9 @@ impl Chunk {
     }
 }
 struct Cached {
+    direct_sky: Box<[u8; BLOCKS / 2]>,
+    light_scan: usize,
+    light_publish: bool,
     farm: Box<[u64; 512]>,
     winter: Box<[u64; 512]>,
     redstone: Box<[u64; 512]>,
@@ -198,6 +205,7 @@ pub struct World {
     raining: bool,
     moving: moving::MotionCollisions,
     updates: updates::NeighborUpdates,
+    lighting: lighting::LightQueue,
 }
 impl World {
     /// Cota em bytes de payload, com margem estrutural finita por entrada.
@@ -219,6 +227,7 @@ impl World {
             raining: false,
             moving: Default::default(),
             updates: Default::default(),
+            lighting: Default::default(),
         })
     }
     /// Contagem de chunks realmente residentes.
@@ -255,11 +264,15 @@ impl World {
                 .map(|(p, _)| *p)
                 .ok_or(WorldError::Capacity)?;
             self.chunks.remove(&evict);
+            self.light_chunk_loaded(evict);
         }
         self.clock = self.clock.saturating_add(1);
         self.chunks.insert(
             pos,
             Cached {
+                direct_sky: lighting::direct_sky(&chunk),
+                light_scan: 0,
+                light_publish: false,
                 farm: agriculture::index_chunk(&chunk),
                 winter: climate::index_chunk(&chunk),
                 redstone: redstone::index_chunk(&chunk),
@@ -270,6 +283,7 @@ impl World {
                 saved_revision: 0,
             },
         );
+        self.light_chunk_loaded(pos);
         Ok(())
     }
     /// Chunk sem conceder referência mutável à aplicação externa.
@@ -292,6 +306,7 @@ impl World {
         let (x, z) = ChunkPos::local(x, z);
         let c = self.chunks.get_mut(&pos).ok_or(WorldError::Missing)?;
         let revision = c.revision.checked_add(1).ok_or(WorldError::Capacity)?;
+        let before = c.chunk.block(x, y, z)?;
         c.chunk.set_block(x, y, z, block)?;
         let i = index(x, y, z)?;
         agriculture::mark(&mut c.farm, i, block.id);
@@ -299,6 +314,9 @@ impl World {
         redstone::mark(&mut c.redstone, i, block.id);
         fluid_index::mark(&mut c.fluids, i, block.id);
         c.revision = revision;
+        if before.id != block.id {
+            self.light_column_changed(global);
+        }
         self.notify_block_change(global);
         Ok(revision)
     }

@@ -41,7 +41,25 @@ fn drop_id(b: Block) -> u16 {
     }
 }
 impl Game {
+    pub(crate) fn torch_support(&self, p: [i32; 3], b: Block) -> Option<bool> {
+        let d = match b.data {
+            1 => [-1, 0, 0],
+            2 => [1, 0, 0],
+            3 => [0, 0, -1],
+            4 => [0, 0, 1],
+            _ => [0, -1, 0],
+        };
+        let q = offset(p, d)?;
+        if !(0..128).contains(&q[1]) {
+            return Some(false);
+        }
+        let b = self.rs_block(q)?;
+        Some(support(b) || (d == [0, -1, 0] && matches!(b.id, 85 | 113 | 139 | 123 | 124)))
+    }
     pub(crate) fn rs_placement_supported(&self, p: [i32; 3], b: Block) -> bool {
+        if b.id == 50 {
+            return self.torch_support(p, b).unwrap_or(false);
+        }
         let d = if b.id == 199 {
             crate::documents::frame_support(b.data)
         } else if flat(b.id) {

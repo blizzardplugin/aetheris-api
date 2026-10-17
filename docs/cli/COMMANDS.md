@@ -32,3 +32,5 @@ Ativação HTTPS: `aetheris-cli license activate --config config/licensing.toml 
 ## Migração offline de mundos
 
 `aetheris-cli world migrate --format anvil|leveldb|aetheris --source ORIGEM --destination DESTINO --check --json` verifica a conversão em temporário. Após revisar o relatório, repetir sem `--check` publica apenas no disco local, em destino novo. Origem precisa ser snapshot parado; não há alteração in-place ou `--force`. Ver [contrato, cotas e exemplos Windows/Docker](../world/MIGRATION.md). `world inspect` permanece uma leitura isolada; o leitor e o conversor não são a mesma operação.
+
+Migração histórica: `world migrate` aceita `--players DIRECTORY` e `--plugins-data DIRECTORY` para snapshots externos parados, além de `--identities JSON`. Perfis PHP, Slapper API 2, spawners e documentos possuem conversão própria; dados de plugins são conservados sem executar PHP. Contrato e limites em [MIGRATION.md](../world/MIGRATION.md).

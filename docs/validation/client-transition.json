@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "result": "PASS",
+  "observed_at_utc": "2026-10-17T13:50:15.435581+00:00",
+  "base": "aa3bf15065af5dee3fb290b675be57aca2cd76f4",
+  "scope": "Reusable customer transition workflow; customer-specific plugin adaptations require the actual customer projects.",
+  "saved_procedure": ".agents/skills/aetheris-client-transition/SKILL.md",
+  "guide": "docs/world/CLIENT_TRANSITION.md",
+  "command": "python3 tools/php-migrate/aetheris-php transition WORLD --client ID --format anvil|leveldb --plugins PLUGINS --players PLAYERS --identities JSON --out NEW",
+  "validation": {
+    "command": "source scripts/dev-env.sh; bash tools/check-independent.sh --host-smoke",
+    "exit_code": 0,
+    "python_tests": 53,
+    "independent_rust_tests": 7,
+    "real_host_scenarios": 4,
+    "scenarios": [
+      {
+        "result": "PASS",
+        "binary_sha256": "ffbcfee38afa38af768b577495d181107043754d87b33e56b103d4e769f890a0",
+        "target": "public WASM ABI v1",
+        "generated_wasm_loaded_in_aetheris": "PASS",
+        "generated_wasm_sha256": "0c1dbd781a7736b9f2680478e575b5d8ac464f3eafeca9fd5ce2986373243ec2",
+        "signed_mcpe_login": "PASS",
+        "literal_commands_and_alias": "PASS",
+        "lifecycle_on_enable": "PASS",
+        "server_shutdown": "PASS",
+        "engine_files_modified": false,
+        "original_iphone": "NOT VERIFIED"
+      },
+      {
+        "result": "PASS",
+        "input": "signed native PHAR with deflate",
+        "source_classes": 3,
+        "real_wasm_load": "PASS",
+        "command_arguments_and_alias": "PASS",
+        "persistent_in_memory_counter": "PASS",
+        "configured_block_cancel_and_allowed_place": "PASS",
+        "chat_cancellation": "PASS",
+        "native_command_delegation": "PASS",
+        "world_block_and_player_name_snapshots": "PASS",
+        "repeating_task_real_ticks": "PASS",
+        "universal_php_compatibility": "NOT CLAIMED",
+        "original_iphone": "NOT VERIFIED",
+        "wasm_sha256": "0e6c50f9beac2e43fdc3c672a5c8e56b02ece2e8919af208c617e497420d8fad"
+      },
+      {
+        "result": "PASS",
+        "input": "automatic plugin installation batch",
+        "source_classes": 3,
+        "real_wasm_load": "PASS",
+        "command_arguments_and_alias": "PASS",
+        "persistent_in_memory_counter": "PASS",
+        "configured_block_cancel_and_allowed_place": "PASS",
+        "chat_cancellation": "PASS",
+        "native_command_delegation": "PASS",
+        "world_block_and_player_name_snapshots": "PASS",
+        "repeating_task_real_ticks": "PASS",
+        "universal_php_compatibility": "NOT CLAIMED",
+        "original_iphone": "NOT VERIFIED",
+        "wasm_sha256": "0fefa601babd9ee1646684e9d124c129f13c9cf6939ad05ba259a92869c1a780"
+      },
+      {
+        "result": "PASS",
+        "scenario": "reusable customer transition",
+        "formats": {
+          "anvil": {
+            "portable_candidate_real_server_restart": "PASS",
+            "sources_and_historical_archive_offline": "PASS",
+            "php_profile_inventory_restored": "PASS",
+            "generated_php_modules_commands": "PASS",
+            "source_files_unchanged": "PASS",
+            "blocked_plugin_actionable_no_activation": "PASS",
+            "missing_identities_no_invention": "PASS"
+          },
+          "leveldb": {
+            "portable_candidate_real_server_restart": "PASS",
+            "sources_and_historical_archive_offline": "PASS",
+            "php_profile_inventory_restored": "PASS",
+            "generated_php_modules_commands": "PASS",
+            "source_files_unchanged": "PASS",
+            "blocked_plugin_actionable_no_activation": "PASS",
+            "missing_identities_no_invention": "PASS"
+          }
+        },
+        "binary_sha256": "ffbcfee38afa38af768b577495d181107043754d87b33e56b103d4e769f890a0",
+        "customer_projects": "NOT PROVIDED",
+        "original_client": "NOT VERIFIED"
+      }
+    ],
+    "engine_rust_and_sdk_sources_changed": false,
+    "native_binary_reused_from_base_with_matching_sha256": "ffbcfee38afa38af768b577495d181107043754d87b33e56b103d4e769f890a0",
+    "log": "client-transition-check.txt",
+    "log_sha256": "f678b07ab13b92edc708581146b16000bd1ef9dc6dc246e27cfe29bdb3ac34d7"
+  },
+  "implemented": [
+    "Single reusable command orchestrating plugin discovery/conversion, world preview/publication, explicit profile identities and native configuration validation.",
+    "Per-client adaptation tasks and next steps, preservation of original sources/licenses/data and exclusive new destinations.",
+    "Portable root configuration using relative world/module paths and loopback networking; dependency order preserved.",
+    "No activation configuration when code, identities, unknown files, quotas or world conversion are unresolved.",
+    "Repository skill describing how to adapt actual customer plugins, validate real behavior and record customer acceptance."
+  ],
+  "limits": [
+    "No customer source projects were provided; only repository examples and independent world/profile fixtures were tested.",
+    "No universal PHP or external database/economy compatibility is claimed.",
+    "The command prepares a candidate; production_ready remains false, plugin_runtime_checked remains false and customer acceptance is pending.",
+    "The original MCPE client and Windows/Docker execution were not verified for this new workflow.",
+    "One world is prepared per execution. Authentication, operating settings and shared custody across multiple worlds require explicit customer validation."
+  ],
+  "source_sha256": {
+    ".agents/skills/aetheris-client-transition/SKILL.md": "dd34f84f3f93f5975ca92623081ba56091f375e27cb1227e95539903983f93c2",
+    ".gitignore": "3989346cb1fa5470aa6555000c9fcca71048f012b633137775d832cb7c3b74fd",
+    "docs/IMPLEMENTATION_STATUS.md": "4e7b6bbd0febc31900f40c1cb3096d7306421df8ee379690f0385dfb686a1d67",
+    "docs/ROADMAP.md": "578e0da2d80fca074b7b717fba7c9ac08108941069d91fc40cd7cf1781b9a899",
+    "docs/cli/COMMANDS.md": "be1703ba1cf23cb42d6b9dd2cb0b7754fc9a8e18bf1c2e63e25cc406793c8ed1",
+    "docs/world/CLIENT_TRANSITION.md": "0c49944a8965223f118aabb7c8e0aeeff564f3b0cc50e19d8d357f43423fddc8",
+    "docs/world/MIGRATION.md": "4cfbb672912589043074bd2ec2296f3865202db566f976fddb26c7104b4df02e",
+    "tools/check-independent.sh": "d4ce70e19f8b883137e84dd36be3435c880a549e0e2978d873b8d6eaf7efae56",
+    "tools/php-migrate/README.md": "88d0b2c85ab45ea99866ee062c6ae610404e42a4ce24590e4a73d4231d0b491b",
+    "tools/php-migrate/aetheris_php/__main__.py": "c6430cd79549d3528afa914b09ae6269a226e984b49ef48eb8dda0f74e59f6d4",
+    "tools/php-migrate/aetheris_php/batch.py": "650801bfcfe797b72fe02b355aaa4995d5d44e7635dfff8df460c59b76bfeb52",
+    "tools/php-migrate/aetheris_php/transition.py": "3f3c98af5ad50fa35a43ea9da307f209898cc39eee3e8a4e845830cf123e4360",
+    "tools/php-migrate/smoke_transition.py": "a74e6ed44006ff723fc335878f6b5fc575f0d800b740f419e1a7cf656838e541",
+    "tools/php-migrate/tests/test_transition.py": "85940c0a5c308c5c67a9a219bbcf78c72d78b697bc88841008b4a2fe95d5d812"
+  }
+}

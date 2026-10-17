@@ -1,5 +1,9 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Transição reutilizável por cliente
+
+Comando `transition` e [skill salva](../.agents/skills/aetheris-client-transition/SKILL.md) reúnem conversão PHP em lote, perfis/identidades, preview/importação do mundo e configuração candidata portátil. Bloqueios geram tarefas de adaptação e impedem ativação da instalação incompleta. [Uso e limites](world/CLIENT_TRANSITION.md); [evidência](validation/client-transition.json). Ainda não foram fornecidos projetos de clientes: a rotina prepara cada caso futuro e orienta implementar/testar as equivalências reais, sem certificar APIs desconhecidas antecipadamente.
+
 ## Continuação da migração histórica sobre 8c8ed6a
 
 NBT extenso por biblioteca compartilhada, índice de extensões históricas, dados de plugins com leitura/escrita durável no SDK, tiles históricas e correções de FallingSand/XPOrb/ThrownPotion. Conversão PHP em lote identifica pastas/PHARs/ZIPs sem lista de nomes, aplica configurações escalares e relata conflitos, dependências e código sem equivalente. Contrato em [MIGRATION.md](world/MIGRATION.md), uso em [README do conversor](../tools/php-migrate/README.md) e resultados desta continuação em [historical-completion.json](validation/historical-completion.json). Preservação de bytes não equivale a executar regras desconhecidas; compatibilidade PHP universal e cliente original permanecem sem certificação. As seções seguintes registram entregas anteriores.

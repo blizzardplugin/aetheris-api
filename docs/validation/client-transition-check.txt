@@ -1,0 +1,164 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (tools/commercial-policy/target/debug/deps/aetheris_commercial_policy-4d2f86d90b1bd0cf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (tools/commercial-policy/target/debug/deps/aetheris_commercial_policy-6e40e44c0b7cfa8f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/policy.rs (tools/commercial-policy/target/debug/deps/policy-f602e31878f378c5)
+
+running 7 tests
+test malformed_or_changed_commercial_terms_fail_validation ... ok
+test redistribution_is_refused_for_an_otherwise_valid_license ... ok
+test optional_limits_and_requested_features_are_explicit ... ok
+test one_time_price_and_no_unrequested_capacity_limits ... ok
+test unknown_binding_and_grace_admissions_are_closed ... ok
+test signed_boundaries_revocation_and_grace_never_become_subscription ... ok
+test cli_checks_real_signatures_and_keeps_revocation_after_replay ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+   Doc-tests aetheris_commercial_policy
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `release` profile [optimized] target(s) in 0.07s
+test_multiclass_state_args_config_events_and_scheduler_execute (test_advanced.AdvancedTests.test_multiclass_state_args_config_events_and_scheduler_execute) ... ok
+test_phar_complex_has_same_compilation_as_source_directory (test_advanced.AdvancedTests.test_phar_complex_has_same_compilation_as_source_directory) ... ok
+test_semantic_cases_without_faithful_lowering_are_blocked (test_advanced.AdvancedTests.test_semantic_cases_without_faithful_lowering_are_blocked) ... ok
+test_unimplemented_runtime_io_recursion_and_uncovered_methods_block (test_advanced.AdvancedTests.test_unimplemented_runtime_io_recursion_and_uncovered_methods_block) ... ok
+test_command_conflicts_do_not_emit_an_installable_partial_plugin (test_batch.BatchTests.test_command_conflicts_do_not_emit_an_installable_partial_plugin) ... ok
+test_corrupt_phar_does_not_hide_other_results_or_create_stub (test_batch.BatchTests.test_corrupt_phar_does_not_hide_other_results_or_create_stub) ... ok
+test_directory_phar_and_data_are_discovered_without_a_name_list (test_batch.BatchTests.test_directory_phar_and_data_are_discovered_without_a_name_list) ... ok
+test_existing_inside_source_and_symlink_destinations_are_refused (test_batch.BatchTests.test_existing_inside_source_and_symlink_destinations_are_refused) ... ok
+test_incompatible_plugin_blocks_dependents_but_independent_module_is_real (test_batch.BatchTests.test_incompatible_plugin_blocks_dependents_but_independent_module_is_real) ... ok
+test_invalid_manifest_name_cannot_break_json_reporting_for_other_plugins (test_batch.BatchTests.test_invalid_manifest_name_cannot_break_json_reporting_for_other_plugins) ... ok
+test_more_than_sixteen_converted_modules_are_not_activated_as_a_partial_installation (test_batch.BatchTests.test_more_than_sixteen_converted_modules_are_not_activated_as_a_partial_installation) ... ok
+test_native_command_collision_is_reported_before_generating_activation_config (test_batch.BatchTests.test_native_command_collision_is_reported_before_generating_activation_config) ... ok
+test_source_changes_abort_before_output_is_published (test_batch.BatchTests.test_source_changes_abort_before_output_is_published) ... ok
+test_ast_to_wasm_executes_messages_aliases_and_lifecycle (test_migration.MigrationTests.test_ast_to_wasm_executes_messages_aliases_and_lifecycle) ... ok
+test_blocked_multifile_project_still_reports_manual_api_references (test_migration.MigrationTests.test_blocked_multifile_project_still_reports_manual_api_references) ... ok
+test_cli_refuses_blocked_conversion_without_output (test_migration.MigrationTests.test_cli_refuses_blocked_conversion_without_output) ... ok
+test_dynamic_strings_and_expressions_are_not_guessed (test_migration.MigrationTests.test_dynamic_strings_and_expressions_are_not_guessed) ... ok
+test_incomplete_switch_or_additional_files_cannot_emit_stub (test_migration.MigrationTests.test_incomplete_switch_or_additional_files_cannot_emit_stub) ... ok
+test_literal_quotes_backslashes_and_utf8_remain_exact (test_migration.MigrationTests.test_literal_quotes_backslashes_and_utf8_remain_exact) ... ok
+test_no_silent_drop_of_methods_state_or_statement (test_migration.MigrationTests.test_no_silent_drop_of_methods_state_or_statement) ... ok
+test_outputs_are_exclusive_and_sources_untouched (test_migration.MigrationTests.test_outputs_are_exclusive_and_sources_untouched) ... ok
+test_phar_is_refused_without_running_stub (test_migration.MigrationTests.test_phar_is_refused_without_running_stub) ... ok
+test_php_is_never_executed_and_global_effects_are_blocked (test_migration.MigrationTests.test_php_is_never_executed_and_global_effects_are_blocked) ... ok
+test_published_command_grammar_and_reserved_names_are_preserved (test_migration.MigrationTests.test_published_command_grammar_and_reserved_names_are_preserved) ... ok
+test_source_symlink_and_oversize_are_refused (test_migration.MigrationTests.test_source_symlink_and_oversize_are_refused) ... ok
+test_syntax_and_import_resolution_are_checked (test_migration.MigrationTests.test_syntax_and_import_resolution_are_checked) ... ok
+test_unknown_api_permissions_dependencies_and_alias_conflicts_block (test_migration.MigrationTests.test_unknown_api_permissions_dependencies_and_alias_conflicts_block) ... ok
+test_yaml_duplicates_aliases_and_deep_inputs_are_refused (test_migration.MigrationTests.test_yaml_duplicates_aliases_and_deep_inputs_are_refused) ... ok
+test_zip_and_directory_have_same_ir_and_artifacts (test_migration.MigrationTests.test_zip_and_directory_have_same_ir_and_artifacts) ... ok
+test_zip_traversal_symlinks_duplicates_and_file_quota_are_refused (test_migration.MigrationTests.test_zip_traversal_symlinks_duplicates_and_file_quota_are_refused) ... ok
+test_crc_traversal_duplicate_and_bomb_fail (test_phar.PharTests.test_crc_traversal_duplicate_and_bomb_fail) ... ok
+test_every_truncation_and_signature_tampering_fail (test_phar.PharTests.test_every_truncation_and_signature_tampering_fail) ... ok
+test_native_phar_all_compression_and_outer_gzip_preserve_sources (test_phar.PharTests.test_native_phar_all_compression_and_outer_gzip_preserve_sources) ... ok
+test_unsigned_archive_is_inert_and_trailing_bytes_fail (test_phar.PharTests.test_unsigned_archive_is_inert_and_trailing_bytes_fail) ... ok
+test_zip_phar_metadata_and_named_compressed_archives (test_phar.PharTests.test_zip_phar_metadata_and_named_compressed_archives) ... ok
+test_absolute_interpreter_path_is_accepted (test_smoke_server.PythonExecutableTests.test_absolute_interpreter_path_is_accepted) ... ok
+test_command_name_is_found_on_path_and_can_be_executed (test_smoke_server.PythonExecutableTests.test_command_name_is_found_on_path_and_can_be_executed) ... ok
+test_missing_command_reports_argument_error (test_smoke_server.PythonExecutableTests.test_missing_command_reports_argument_error) ... ok
+test_relative_path_with_spaces_is_accepted (test_smoke_server.PythonExecutableTests.test_relative_path_with_spaces_is_accepted) ... ok
+test_virtualenv_symlink_is_preserved (test_smoke_server.PythonExecutableTests.test_virtualenv_symlink_is_preserved) ... ok
+test_blocked_plugin_retains_sources_and_generates_adaptation_tasks_without_config (test_transition.TransitionTests.test_blocked_plugin_retains_sources_and_generates_adaptation_tasks_without_config) ... ok
+test_changed_source_between_preview_and_conversion_is_not_ready (test_transition.TransitionTests.test_changed_source_between_preview_and_conversion_is_not_ready) ... ok
+test_configuration_failure_removes_activation_files (test_transition.TransitionTests.test_configuration_failure_removes_activation_files) ... ok
+test_empty_plugin_installation_is_a_valid_world_only_transition (test_transition.TransitionTests.test_empty_plugin_installation_is_a_valid_world_only_transition) ... ok
+test_existing_nested_and_symlink_outputs_never_change_customer_files (test_transition.TransitionTests.test_existing_nested_and_symlink_outputs_never_change_customer_files) ... ok
+test_failed_preparation_keeps_incomplete_marker_and_failure_report (test_transition.TransitionTests.test_failed_preparation_keeps_incomplete_marker_and_failure_report) ... ok
+test_identifiers_and_missing_tools_are_rejected_before_creating_output (test_transition.TransitionTests.test_identifiers_and_missing_tools_are_rejected_before_creating_output) ... ok
+test_native_check_cannot_be_redirected_by_runtime_world_or_bind_overrides (test_transition.TransitionTests.test_native_check_cannot_be_redirected_by_runtime_world_or_bind_overrides) ... ok
+test_native_nonzero_exit_keeps_the_actual_stderr_and_exit_code (test_transition.TransitionTests.test_native_nonzero_exit_keeps_the_actual_stderr_and_exit_code) ... ok
+test_profiles_inside_the_world_are_not_supplied_as_a_duplicate_source (test_transition.TransitionTests.test_profiles_inside_the_world_are_not_supplied_as_a_duplicate_source) ... ok
+test_reusable_package_relative_config_and_explicit_identities (test_transition.TransitionTests.test_reusable_package_relative_config_and_explicit_identities) ... ok
+test_unidentified_data_folder_requires_adaptation_and_preserves_every_byte (test_transition.TransitionTests.test_unidentified_data_folder_requires_adaptation_and_preserves_every_byte) ... ok
+test_world_refusal_or_timeout_is_reported_without_activation (test_transition.TransitionTests.test_world_refusal_or_timeout_is_reported_without_activation) ... ok
+
+----------------------------------------------------------------------
+Ran 53 tests in 0.816s
+
+OK
+{
+  "result": "PASS",
+  "binary_sha256": "ffbcfee38afa38af768b577495d181107043754d87b33e56b103d4e769f890a0",
+  "target": "public WASM ABI v1",
+  "generated_wasm_loaded_in_aetheris": "PASS",
+  "generated_wasm_sha256": "0c1dbd781a7736b9f2680478e575b5d8ac464f3eafeca9fd5ce2986373243ec2",
+  "signed_mcpe_login": "PASS",
+  "literal_commands_and_alias": "PASS",
+  "lifecycle_on_enable": "PASS",
+  "server_shutdown": "PASS",
+  "engine_files_modified": false,
+  "original_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "input": "signed native PHAR with deflate",
+  "source_classes": 3,
+  "real_wasm_load": "PASS",
+  "command_arguments_and_alias": "PASS",
+  "persistent_in_memory_counter": "PASS",
+  "configured_block_cancel_and_allowed_place": "PASS",
+  "chat_cancellation": "PASS",
+  "native_command_delegation": "PASS",
+  "world_block_and_player_name_snapshots": "PASS",
+  "repeating_task_real_ticks": "PASS",
+  "universal_php_compatibility": "NOT CLAIMED",
+  "original_iphone": "NOT VERIFIED",
+  "wasm_sha256": "0e6c50f9beac2e43fdc3c672a5c8e56b02ece2e8919af208c617e497420d8fad"
+}
+{
+  "result": "PASS",
+  "input": "automatic plugin installation batch",
+  "source_classes": 3,
+  "real_wasm_load": "PASS",
+  "command_arguments_and_alias": "PASS",
+  "persistent_in_memory_counter": "PASS",
+  "configured_block_cancel_and_allowed_place": "PASS",
+  "chat_cancellation": "PASS",
+  "native_command_delegation": "PASS",
+  "world_block_and_player_name_snapshots": "PASS",
+  "repeating_task_real_ticks": "PASS",
+  "universal_php_compatibility": "NOT CLAIMED",
+  "original_iphone": "NOT VERIFIED",
+  "wasm_sha256": "0fefa601babd9ee1646684e9d124c129f13c9cf6939ad05ba259a92869c1a780"
+}
+{
+  "result": "PASS",
+  "scenario": "reusable customer transition",
+  "formats": {
+    "anvil": {
+      "portable_candidate_real_server_restart": "PASS",
+      "sources_and_historical_archive_offline": "PASS",
+      "php_profile_inventory_restored": "PASS",
+      "generated_php_modules_commands": "PASS",
+      "source_files_unchanged": "PASS",
+      "blocked_plugin_actionable_no_activation": "PASS",
+      "missing_identities_no_invention": "PASS"
+    },
+    "leveldb": {
+      "portable_candidate_real_server_restart": "PASS",
+      "sources_and_historical_archive_offline": "PASS",
+      "php_profile_inventory_restored": "PASS",
+      "generated_php_modules_commands": "PASS",
+      "source_files_unchanged": "PASS",
+      "blocked_plugin_actionable_no_activation": "PASS",
+      "missing_identities_no_invention": "PASS"
+    }
+  },
+  "binary_sha256": "ffbcfee38afa38af768b577495d181107043754d87b33e56b103d4e769f890a0",
+  "customer_projects": "NOT PROVIDED",
+  "original_client": "NOT VERIFIED"
+}

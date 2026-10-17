@@ -1,5 +1,7 @@
 # Roteiro por portas de aceitação
 
+Transição reutilizável por cliente: [comando e guia](world/CLIENT_TRANSITION.md), [skill de adaptação salva](../.agents/skills/aetheris-client-transition/SKILL.md) e [evidência](validation/client-transition.json). O mecanismo prepara backups isolados e registra pendências; homologação usa os plugins reais fornecidos em cada entrega.
+
 ## Integração histórica com 5b40850 — publicação autorizada
 
 Atualização funcional sobre `bfc267d0551990cdaad79d3bf0c11ca0a93e4291` e incorporação da revisão documental `5b40850`, com resolução dos conflitos e preservação das entregas locais de líquidos/luz/física e crafting/fundição. Livro integrado: **469 receitas de crafting + 27 de fornalha**, mantendo o prefixo de 161 publicado.

@@ -15,4 +15,5 @@ if [[ ${1:-} == --host-smoke ]]; then
   python3 tools/php-migrate/smoke_server.py --converter-python "$migration_python"
   python3 tools/php-migrate/smoke_advanced.py --converter-python "$migration_python"
   python3 tools/php-migrate/smoke_advanced.py --batch --converter-python "$migration_python"
+  "$migration_python" tools/php-migrate/smoke_transition.py
 fi

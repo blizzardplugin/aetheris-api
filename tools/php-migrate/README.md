@@ -25,6 +25,8 @@ module = "/caminho/PluginConvertido/plugin.wasm"
 
 ## Instalação inteira sem lista de plugins
 
+Para reunir plugins, mundo, perfis e a fila de adaptações em uma entrega por cliente, use o comando `transition` do [guia de transição reutilizável](../../docs/world/CLIENT_TRANSITION.md). O procedimento para futuras sessões está salvo em [.agents/skills/aetheris-client-transition/SKILL.md](../../.agents/skills/aetheris-client-transition/SKILL.md).
+
 ```bash
 python tools/php-migrate/aetheris-php batch /backup/plugins --out /tmp/plugins-convertidos
 ```

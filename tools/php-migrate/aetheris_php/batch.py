@@ -79,7 +79,7 @@ def _archive(files):
     return buffer.getvalue()
 
 
-def convert_installation(source, output):
+def convert_installation(source, output, *, allow_empty=False):
     """Never runs PHP; successful modules and incompatible modules share one report.
 
     Returns the report and exit status (0 all converted, 2 partial/incompatible).
@@ -106,7 +106,7 @@ def convert_installation(source, output):
                 candidates.append(candidate)
             elif candidate.is_file() and candidate.name.lower().endswith((".phar", ".phar.gz", ".phar.bz2", ".zip")):
                 candidates.append(candidate)
-        if not candidates or len(candidates) > MAX_PLUGINS:
+        if (not candidates and not allow_empty) or len(candidates) > MAX_PLUGINS:
             raise InputError("instalação precisa conter 1..256 plugins (pastas com plugin.yml, ZIP ou PHAR)")
         records, artifacts = [], {}
         exported_data = {}

@@ -188,6 +188,11 @@ pub trait Event {
 /// Causas ambientais e ataques melee já simulados pelo servidor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DamageCause {
+    /// Reflexo mágico de Espinhos; não inicia uma cadeia recursiva.
+    Thorns {
+        /// Entity that wore the reflecting armor.
+        attacker: u64,
+    },
     /// Comando administrativo autorizado.
     Command,
     /// Queda confirmada contra colisores residentes.

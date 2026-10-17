@@ -167,7 +167,7 @@ def run(binary, cli):
                             stop(process)
                     state_file = dest/'world/simulation.aesm'
                     raw = state_file.read_bytes()
-                    assert raw[:8] == b'AESM0009'
+                    assert raw[:8] == b'AESM0010'
                     assert zlib.crc32(raw[:-4]) == struct.unpack('>I', raw[-4:])[0]
                     state = json.loads(raw[12:-4])
                     assert state['signs'][0]['lines'][0] == 'Mundo brasileiro migrado'

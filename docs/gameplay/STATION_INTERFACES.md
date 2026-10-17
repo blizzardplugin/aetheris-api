@@ -1,5 +1,8 @@
 # Interfaces de estações — protocolo 84
 
+Atualização: as regras atuais de encantamentos, poderes e custos/desgaste da bigorna estão em [ENCHANTMENTS_AND_ANVIL.md](ENCHANTMENTS_AND_ANVIL.md). As evidências e limitações desta etapa anterior abaixo são históricas.
+
+
 Esta revisão substitui o inventário compartilhado da bigorna e da mesa de encantamento por custódia privada do jogador. Implementação independente; os campos e o caso da janela 255 foram consultados em `AnvilInventory.php`, `TemporaryInventory.php`, `Player.php` e `Item.php` da referência fornecida, commit `65274c89ccbe3708e364b063b8c178c6a2ae452d`. O PHP não foi incorporado nem executado. Isso não certifica todos os gestos da interface do iPhone.
 
 ## Propriedade e fechamento
@@ -18,9 +21,9 @@ Depositar materiais não consome XP nem conclui reparo. O conteúdo completo mos
 
 O servidor deriva reparo por material ou item, combinação de livros/encantamentos compatíveis e renomeação. Exige resultado completo exatamente igual ao calculado, nível suficiente e espaço para a saída. Vetos, resultado forjado, replay, janela incorreta, falta de nível ou mochila cheia não consomem XP nem entradas. Resultado confirmado vai uma única vez à mochila; ingredientes restantes continuam na custódia.
 
-Nome: `display.Name` UTF-8, até **32 bytes**, sem caracteres de controle. Nome vazio remove a personalização. O custo de renomear é um nível adicional; um pedido sem nenhuma alteração é recusado. `RepairCost` i32 do cliente é limitado e consultivo: nunca determina o custo cobrado. O custo total é limitado a menos de 40 níveis; operações acima desse teto são recusadas. O cálculo é próprio, sem toda a tabela vanilla de raridade, penalidade cumulativa de trabalho prévio ou desgaste aleatório do bloco.
+Nome: `display.Name` UTF-8, até **32 bytes**, sem caracteres de controle. Nome vazio remove a personalização. O custo de renomear é um nível adicional; um pedido sem nenhuma alteração é recusado. `RepairCost` i32 é histórico de trabalho retido na identidade; o servidor calcula o custo e valida o resultado. Survival exige custo menor que 40, com exceção da renomeação pura limitada a 39; criativo dispensa custo e desgaste. As regras completas de raridade, penalidade cumulativa e desgaste desta implementação substituem esse cálculo em [ENCHANTMENTS_AND_ANVIL.md](ENCHANTMENTS_AND_ANVIL.md).
 
-NBT permanece tipado: `ench`, `display.Name` e `RepairCost` consultivo. Campos desconhecidos, duplicados, UTF-8 inválido e tamanhos fora do limite são rejeitados. Lore, livros escritos, mapas e NBT arbitrário continuam ausentes. O nome faz parte da identidade nas transferências, união de drops, armazenamento e eventos de plugin; não pode desaparecer durante uma transferência conservativa. Uma receita sem nome não consome silenciosamente um ingrediente personalizado.
+NBT permanece tipado: `ench`, `display.Name` e `RepairCost` autoritativo. Campos desconhecidos, duplicados, UTF-8 inválido e tamanhos fora do limite são rejeitados. Lore, livros escritos, mapas e NBT arbitrário continuam ausentes. O nome faz parte da identidade nas transferências, união de drops, armazenamento e eventos de plugin; não pode desaparecer durante uma transferência conservativa. Uma receita sem nome não consome silenciosamente um ingrediente personalizado.
 
 ## Atualização e dados anteriores
 
@@ -37,8 +40,8 @@ Testes Rust cobrem isolamento de dois jogadores, devolução/overflow, migraçã
 | Frente | Estado real |
 | --- | --- |
 | Custódia privada e recuperação de estações | Implementada; VERIFIED em Rust, UDP e Docker desta revisão |
-| Bigorna: confirmação, reparo, combinação e nome limitado | Implementada com cálculo próprio; sem penalidade histórica completa |
-| Mesa: três opções, estantes, XP/lápis | Implementada com distribuição própria, um encantamento por oferta |
+| Bigorna: confirmação, reparo, combinação e nome limitado | Implementada com raridade, trabalho anterior e desgaste; ver contrato atual |
+| Mesa: três opções, estantes, XP/lápis | Implementada com distribuição ponderada e múltiplos poderes; ver contrato atual |
 | Gestos/renderização de todas as janelas no iPhone | NOT VERIFIED nesta revisão |
 | Livro completo de crafting e todos os poderes de encantamentos | PARTIAL |
 | Livros escritos, mapas, comércio de aldeões | NOT IMPLEMENTED |

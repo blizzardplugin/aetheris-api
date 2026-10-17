@@ -46,12 +46,16 @@ pub enum BlockUpdateCause {
     Graze = 19,
     /// Terreno atingido pela explosão completa de creeper/ghast.
     MobExplosion = 20,
+    /// Desgaste confirmado de bigorna, com itens/XP na mesma decisão.
+    Anvil = 21,
+    /// Inserção, rotação ou retirada de item em moldura.
+    ItemFrame = 22,
     /// Enderman transfere um bloco do terreno para custódia persistente.
-    EndermanPickup = 21,
+    EndermanPickup = 23,
     /// Enderman repõe o bloco de sua custódia, depois do preflight de colisão.
-    EndermanPlace = 22,
+    EndermanPlace = 24,
     /// Abertura, fechamento e quebra de portas por navegação de criaturas.
-    MobDoor = 23,
+    MobDoor = 25,
 }
 /// Estado anterior/posterior imutável; ambos usam IDs/metadata históricos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,9 +113,11 @@ mod integration_contract_tests {
             (BlockUpdateCause::Fire, 18),
             (BlockUpdateCause::Graze, 19),
             (BlockUpdateCause::MobExplosion, 20),
-            (BlockUpdateCause::EndermanPickup, 21),
-            (BlockUpdateCause::EndermanPlace, 22),
-            (BlockUpdateCause::MobDoor, 23),
+            (BlockUpdateCause::Anvil, 21),
+            (BlockUpdateCause::ItemFrame, 22),
+            (BlockUpdateCause::EndermanPickup, 23),
+            (BlockUpdateCause::EndermanPlace, 24),
+            (BlockUpdateCause::MobDoor, 25),
         ] {
             assert_eq!(payload(cause, &[change]).unwrap()[0], id);
         }

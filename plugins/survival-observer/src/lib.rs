@@ -10,7 +10,7 @@ pub extern "C" fn on_enable() {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn on_event(kind: i32, actor: i64) -> i32 {
-    let mut bytes = [0u8; 4096];
+    let mut bytes = [0u8; 16384];
     let Ok(data) = Event::read(&mut bytes) else {
         return 1;
     };
@@ -19,6 +19,12 @@ pub extern "C" fn on_event(kind: i32, actor: i64) -> i32 {
             let Ok(event) = InventoryTransaction::parse(data) else {
                 return 1;
             };
+            if event.changes().any(|c| {
+                c.before.properties != Default::default()
+                    || c.after.properties != Default::default()
+            }) {
+                Logger::info("SDK item properties parsed").expect("log");
+            }
             let tagged = event
                 .changes()
                 .any(|c| c.before.enchantments != [0; 25] || c.after.enchantments != [0; 25]);
@@ -31,6 +37,12 @@ pub extern "C" fn on_event(kind: i32, actor: i64) -> i32 {
             let Ok(event) = WorldTransaction::parse(data) else {
                 return 1;
             };
+            if event.changes().any(|c| {
+                c.before.properties != Default::default()
+                    || c.after.properties != Default::default()
+            }) {
+                Logger::info("SDK world properties parsed").expect("log");
+            }
             if event.changes().next().is_none() {
                 return 1;
             }

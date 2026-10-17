@@ -19,15 +19,30 @@ pub(crate) fn world_inventory_payload(
         return Err(GameplayEventError);
     }
     let mut seen = std::collections::BTreeSet::new();
-    let named = changes
-        .iter()
-        .any(|c| c.before.name != [0; 32] || c.after.name != [0; 32]);
+    let properties = changes.iter().any(|c| {
+        c.before.properties != Default::default() || c.after.properties != Default::default()
+    });
+    let worked = properties
+        || changes
+            .iter()
+            .any(|c| c.before.repair_cost > 0 || c.after.repair_cost > 0);
+    let named = worked
+        || changes
+            .iter()
+            .any(|c| c.before.name != [0; 32] || c.after.name != [0; 32]);
     let extended = named
         || changes
             .iter()
             .any(|c| c.before.enchantments != [0; 25] || c.after.enchantments != [0; 25]);
-    let mut out =
-        vec![changes.len() as u8 | if extended { 128 } else { 0 } | if named { 64 } else { 0 }];
+    let mut out = vec![
+        changes.len() as u8
+            | if extended { 128 } else { 0 }
+            | if named { 64 } else { 0 }
+            | if worked { 32 } else { 0 },
+    ];
+    if properties {
+        out.insert(0, 255);
+    }
     for c in changes {
         if !(1..128).contains(&c.position[1])
             || c.slot >= 54
@@ -53,9 +68,15 @@ pub(crate) fn world_inventory_payload(
             if named {
                 out.extend(i.name);
             }
+            if worked {
+                out.extend(i.repair_cost.to_le_bytes());
+            }
+            if properties {
+                out.extend(i.properties.to_bytes());
+            }
         }
     }
-    if out.len() > 4096 {
+    if out.len() > 16384 {
         return Err(GameplayEventError);
     }
     Ok(out)

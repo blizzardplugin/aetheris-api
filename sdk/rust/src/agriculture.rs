@@ -10,14 +10,14 @@ pub struct BlockChange {
     /// ID/metadata posterior.
     pub after: [u8; 2],
 }
-/// Causa 1..23 e lote validado integralmente antes da iteração.
+/// Causa 1..25 e lote validado integralmente antes da iteração.
 pub struct Agriculture<'a> {
     bytes: &'a [u8],
 }
 impl<'a> Agriculture<'a> {
     /// Rejeita causas desconhecidas, truncamentos, duplicações e metadata inválida.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
-        if bytes.len() < 3 || !(1..=23).contains(&bytes[0]) {
+        if bytes.len() < 3 || !(1..=25).contains(&bytes[0]) {
             return Err(HostError);
         }
         let n = u16::from_le_bytes([bytes[1], bytes[2]]) as usize;
@@ -36,7 +36,7 @@ impl<'a> Agriculture<'a> {
         }
         Ok(tx)
     }
-    /// Origem numérica estável: Plant/Till/Grow/Fertilize/Hydrate/Dry/Support/Trample/Wash/Snow/Freeze/Melt/Redstone/Piston/Dispense/Explosion/Lava/Fire/Graze/MobExplosion/EndermanPickup/EndermanPlace/MobDoor.
+    /// Origem numérica estável: Plant/Till/Grow/Fertilize/Hydrate/Dry/Support/Trample/Wash/Snow/Freeze/Melt/Redstone/Piston/Dispense/Explosion/Lava/Fire/Graze/MobExplosion/Anvil/ItemFrame/EndermanPickup/EndermanPlace/MobDoor.
     pub fn cause(&self) -> u8 {
         self.bytes[0]
     }

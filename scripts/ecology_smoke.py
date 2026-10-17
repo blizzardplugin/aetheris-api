@@ -85,7 +85,7 @@ def prepare(path):
 
 def saved(path):
     data = (path/'world/simulation.aesm').read_bytes()
-    assert data[:8] == b'AESM0008'
+    assert data[:8] == b'AESM0010'
     assert struct.unpack_from('>I', data, 8)[0] == len(data)-16
     assert zlib.crc32(data[:-4]) == struct.unpack_from('>I', data, len(data)-4)[0]
     state = json.loads(data[12:-4])

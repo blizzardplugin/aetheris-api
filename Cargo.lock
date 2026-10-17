@@ -87,6 +87,7 @@ dependencies = [
  "aetheris-auth",
  "aetheris-core",
  "aetheris-events",
+ "aetheris-items",
  "aetheris-leveldb",
  "aetheris-network",
  "aetheris-observability",
@@ -107,6 +108,10 @@ dependencies = [
  "tracing",
  "uuid",
 ]
+
+[[package]]
+name = "aetheris-items"
+version = "0.1.0"
 
 [[package]]
 name = "aetheris-leveldb"
@@ -195,6 +200,7 @@ dependencies = [
 name = "aetheris-plugin-api"
 version = "0.1.0"
 dependencies = [
+ "aetheris-items",
  "serde",
  "thiserror",
 ]
@@ -225,6 +231,7 @@ dependencies = [
 name = "aetheris-protocol"
 version = "0.1.0"
 dependencies = [
+ "aetheris-items",
  "aetheris-raknet",
  "flate2",
  "thiserror",
@@ -271,6 +278,7 @@ dependencies = [
 name = "aetheris-storage"
 version = "0.1.0"
 dependencies = [
+ "aetheris-items",
  "aetheris-world",
  "crc32fast",
  "serde",

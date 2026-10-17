@@ -2,48 +2,53 @@
 use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Offers {
-    input: ItemStack,
+    pub(super) input: ItemStack,
     shelves: u8,
-    choices: [game::EnchantmentOffer; 3],
+    pub(super) choices: [game::EnchantmentOffer; 3],
 }
-fn choices(input: ItemStack, shelves: u8) -> Option<[game::EnchantmentOffer; 3]> {
-    if input.count != 1 || input.enchantments != [0; 25] {
+fn choices(input: ItemStack, shelves: u8, seed: u64) -> Option<[game::EnchantmentOffer; 3]> {
+    if input.properties.book_id != 0
+        || input.count != 1
+        || input.enchantments != [0; 25]
+        || crate::enchantments::enchantability(input.id) == 0
+    {
         return None;
     }
-    let ids = if catalog::armor_slot(input.id).is_some() {
-        [0, 1, 3]
-    } else if matches!(input.id, 267 | 268 | 272 | 276 | 283 | 340) {
-        [9, 10, 11]
-    } else if input.id == 261 {
-        [19, 20, 21]
-    } else if matches!(input.id,256..=258|269..=271|273..=275|277..=279|284..=286) {
-        [15, 17, 18]
-    } else {
-        return None;
-    };
-    let base = 1 + u32::from(shelves) / 2;
-    let costs = [base, base * 2, (u32::from(shelves) * 2).max(3)];
-    Some(std::array::from_fn(|i| {
-        let cap = match ids[i] {
-            0..=4 => 4,
-            17 | 18 => 3,
-            20 => 2,
-            21 => 1,
-            _ => 5,
+    let mut rng = crate::enchantments::Rng(seed);
+    let costs = crate::enchantments::costs(shelves, &mut rng);
+    let mut offers = Vec::new();
+    for (index, cost) in costs.into_iter().enumerate() {
+        let mut set = if cost > index as u32 {
+            crate::enchantments::generate(input, cost, &mut rng)
+        } else {
+            [0; 25]
         };
-        let power = [1, 1 + shelves / 8, 1 + shelves / 5][i].min(cap);
-        game::EnchantmentOffer {
-            cost: costs[i],
-            enchantment: ids[i],
-            level: power,
-        }
-    }))
+        let Some(id) = set.iter().position(|l| *l > 0) else {
+            offers.push(game::EnchantmentOffer {
+                cost: 0,
+                enchantment: 0,
+                level: 0,
+                additional: [0; 25],
+            });
+            continue;
+        };
+        let level = set[id];
+        set[id] = 0;
+        offers.push(game::EnchantmentOffer {
+            additional: set,
+            cost,
+            enchantment: id as u8,
+            level,
+        });
+    }
+    offers.try_into().ok()
 }
-fn result(input: ItemStack, offer: game::EnchantmentOffer) -> ItemStack {
+pub(super) fn result(input: ItemStack, offer: game::EnchantmentOffer) -> ItemStack {
     let mut out = input;
     if out.id == 340 {
         out.id = 403;
     }
+    out.enchantments = offer.additional;
     out.enchantments[offer.enchantment as usize] = offer.level;
     out
 }
@@ -58,11 +63,9 @@ impl Game {
                 }
                 let gap = [x + dx.signum(), z + dz.signum()];
                 if !(y..=y + 1).all(|h| {
-                    h < 128
-                        && self
-                            .world
-                            .block(gap[0], h as u8, gap[1])
-                            .is_ok_and(|b| b.id == 0)
+                    self.world
+                        .resident_block([gap[0], h, gap[1]])
+                        .is_some_and(|b| b.id == 0)
                 }) {
                     continue;
                 }
@@ -70,8 +73,8 @@ impl Game {
                     if h < 128
                         && self
                             .world
-                            .block(x + dx, h as u8, z + dz)
-                            .is_ok_and(|b| b.id == 47)
+                            .resident_block([x + dx, h, z + dz])
+                            .is_some_and(|b| b.id == 47)
                     {
                         count += 1;
                     }
@@ -102,11 +105,25 @@ impl Game {
         }
         let input = inventory::item(c.items[0]);
         let shelves = self.bookshelf_count(position);
-        let next = choices(input, shelves).map(|choices| Offers {
-            input,
-            shelves,
-            choices,
-        });
+        if !force
+            && self.players[&id]
+                .container
+                .as_ref()
+                .and_then(|o| o.offers)
+                .is_some_and(|o| o.input == input && o.shelves == shelves)
+        {
+            return;
+        }
+        if self.players[&id].enchanting_seed == 0 {
+            self.players.get_mut(&id).unwrap().enchanting_seed = crate::random::next().max(1);
+            self.checkpoint_extras();
+        }
+        let next =
+            choices(input, shelves, self.players[&id].enchanting_seed).map(|choices| Offers {
+                input,
+                shelves,
+                choices,
+            });
         let open = self
             .players
             .get_mut(&id)
@@ -171,19 +188,22 @@ impl Game {
         let lapis = inventory::item(c.items[1]);
         if p.transfer.is_some()
             || !catalog::allowed(slot.item)
-            || lapis.id != 351
-            || lapis.data != 4
-            || lapis.count < cost as u8
-            || (p.survival && old_level < offer.cost)
+            || (p.survival
+                && (lapis.id != 351
+                    || lapis.data != 4
+                    || lapis.count < cost as u8
+                    || old_level < offer.cost))
         {
             self.reject_transfer(id);
             return true;
         }
         let mut next = c.items.clone();
         next[0] = inventory::stored(slot.item);
-        next[1].count -= cost as u8;
-        if next[1].count == 0 {
-            next[1] = Default::default();
+        if p.survival {
+            next[1].count -= cost as u8;
+            if next[1].count == 0 {
+                next[1] = Default::default();
+            }
         }
         let changes: Vec<_> = c
             .items
@@ -205,8 +225,10 @@ impl Game {
             return true;
         }
         let p = self.players.get_mut(&id).expect("jogador residente");
+        p.enchanting_seed = crate::random::next().max(1);
         if p.survival {
-            p.experience -= stations::xp_at(old_level) - stations::xp_at(old_level - cost);
+            p.experience =
+                stations::spend_levels(p.experience, cost).expect("affordable level cost");
         }
         self.checkpoint_extras();
         self.sync_experience(id);

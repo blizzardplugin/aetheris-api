@@ -45,6 +45,8 @@ pub(crate) fn item(tag: &Tag<'_>) -> Result<StoredItem> {
             data: result.data,
             name: result.name,
             enchantments: result.enchantments,
+            repair_cost: result.repair_cost,
+            properties: result.properties,
         })
     {
         return Err(Error::Data("item não canônico".into()));

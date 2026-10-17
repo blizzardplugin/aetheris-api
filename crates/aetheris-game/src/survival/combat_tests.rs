@@ -17,6 +17,8 @@ fn duel(game: &mut Game) -> (ConnectionId, ConnectionId) {
     };
     p.inventory = [ItemStack::default(); 36];
     p.inventory[0] = ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id: 268,
@@ -97,6 +99,8 @@ fn native_damage_and_second_inventory_veto_leave_both_inventories_and_health_unc
     let (_dir, mut game, _side) = setup();
     let (a, t) = duel(&mut game);
     game.players.get_mut(&t).unwrap().armor[0] = ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id: 310,
@@ -137,6 +141,8 @@ fn armor_reduces_damage_before_break_and_all_combat_changes_survive_joint_shutdo
     let (dir, mut game, _side) = setup();
     let (a, t) = duel(&mut game);
     game.players.get_mut(&a).unwrap().inventory[0] = ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id: 276,
@@ -145,6 +151,8 @@ fn armor_reduces_damage_before_break_and_all_combat_changes_survive_joint_shutdo
     };
     game.players.get_mut(&t).unwrap().armor = [
         ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 310,
@@ -152,6 +160,8 @@ fn armor_reduces_damage_before_break_and_all_combat_changes_survive_joint_shutdo
             data: 363,
         },
         ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 311,
@@ -159,6 +169,8 @@ fn armor_reduces_damage_before_break_and_all_combat_changes_survive_joint_shutdo
             data: 528,
         },
         ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 312,
@@ -166,6 +178,8 @@ fn armor_reduces_damage_before_break_and_all_combat_changes_survive_joint_shutdo
             data: 495,
         },
         ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 313,

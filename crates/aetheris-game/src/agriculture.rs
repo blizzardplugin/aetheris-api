@@ -192,7 +192,7 @@ impl Game {
                 ^ (p[1] as u64).rotate_left(31)
                 ^ (p[2] as u64).rotate_left(43),
         );
-        let fortune = u64::from(held.enchantments[18].min(3));
+        let fortune = u64::from(crate::enchantments::active(held).enchantments[18].min(3));
         let mature = b.data >= 7;
         let mut drops = match b.id {
             59 => {

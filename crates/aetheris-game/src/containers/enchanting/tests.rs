@@ -11,6 +11,8 @@ fn table(game: &mut Game) -> ConnectionId {
         .unwrap();
     game.add_container(POS, ContainerKind::Enchanting);
     game.container_at_mut(POS).unwrap().items[0] = inventory::stored(ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         id: 267,
         count: 1,
         data: 100,
@@ -18,12 +20,22 @@ fn table(game: &mut Game) -> ConnectionId {
         enchantments: [0; 25],
     });
     game.container_at_mut(POS).unwrap().items[1] = inventory::stored(ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         id: 351,
         count: 3,
         data: 4,
         name: [0; 32],
         enchantments: [0; 25],
     });
+    let input = inventory::item(game.container_at(POS).unwrap().items[0]);
+    game.players.get_mut(&id).unwrap().enchanting_seed = (1..10000)
+        .find(|seed| {
+            let c = choices(input, 0, *seed).unwrap();
+            let r = c.map(|offer| result(input, offer));
+            c.iter().all(|o| o.level > 0) && r[0] != r[1] && r[0] != r[2] && r[1] != r[2]
+        })
+        .unwrap();
     game.open_container(id, POS);
     id
 }
@@ -59,10 +71,9 @@ fn deposits_do_not_auto_enchant_and_selection_charges_only_the_selected_offer_on
         expected
     );
     assert_eq!(game.players[&id].station.as_ref().unwrap().items[1].id, 0);
-    let old_level = stations::level(xp);
     assert_eq!(
         game.players[&id].experience,
-        xp - (stations::xp_at(old_level) - stations::xp_at(old_level - 3))
+        stations::spend_levels(xp, 3).unwrap()
     );
     let charged = game.players[&id].experience;
     let window = game.players[&id].container.as_ref().unwrap().window;
@@ -189,6 +200,111 @@ fn bookshelf_changes_invalidate_old_offers_and_visible_shelves_are_capped_at_fif
             }
         }
     }
+    assert_eq!(game.bookshelf_count(POS), 0);
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn offers_survive_reopen_and_restart_and_only_success_advances_the_seed() {
+    let (dir, mut game, _side) = setup();
+    let id = table(&mut game);
+    let seed = game.players[&id].enchanting_seed;
+    let original = game.players[&id]
+        .container
+        .as_ref()
+        .unwrap()
+        .offers
+        .unwrap();
+    game.refresh_enchantment_offers(id, true);
+    assert_eq!(
+        game.players[&id]
+            .container
+            .as_ref()
+            .unwrap()
+            .offers
+            .unwrap(),
+        original
+    );
+    game.close_container(id, false);
+    game.open_container(id, POS);
+    // Closing returns the item; compare deterministic offers directly for identical inputs.
+    assert_eq!(
+        choices(
+            original.input,
+            original.shelves,
+            game.players[&id].enchanting_seed
+        )
+        .unwrap(),
+        original.choices
+    );
+    game.checkpoint_extras();
+    game.shutdown().unwrap();
+    let store = aetheris_storage::ChunkStore::open(&dir.path().join("world"), 0).unwrap();
+    assert_eq!(
+        store.load_simulation().unwrap().players[0].enchanting_seed,
+        seed
+    );
+}
+#[test]
+fn successful_selection_changes_seed_but_a_veto_does_not() {
+    let (_dir, mut game, _side) = setup();
+    let id = table(&mut game);
+    let seed = game.players[&id].enchanting_seed;
+    game.events
+        .inventory
+        .register(aetheris_plugin_api::PluginId(901), 0, false, |event| {
+            event.cancelled = true;
+            Ok(())
+        })
+        .unwrap();
+    select(&mut game, id, 0);
+    assert_eq!(game.players[&id].enchanting_seed, seed);
+    game.events
+        .inventory
+        .remove_owner(aetheris_plugin_api::PluginId(901));
+    select(&mut game, id, 0);
+    assert_ne!(game.players[&id].enchanting_seed, seed);
+    game.shutdown().unwrap();
+}
+
+#[test]
+fn empty_low_power_options_do_not_hide_other_offers_or_allow_level_underflow() {
+    let rod = ItemStack {
+        id: 346,
+        count: 1,
+        ..Default::default()
+    };
+    let mut disabled = 0;
+    let mut enabled = 0;
+    for seed in 1..=1000 {
+        let offers = choices(rod, 0, seed).unwrap();
+        assert!(game::enchantment_offers(&offers).is_ok());
+        for (index, offer) in offers.iter().enumerate() {
+            if offer.level == 0 {
+                assert_eq!(offer.cost, 0);
+                disabled += 1;
+            } else {
+                assert!(offer.cost > index as u32);
+                enabled += 1;
+            }
+        }
+    }
+    assert!(disabled > 0 && enabled > 0);
+}
+
+#[test]
+fn knight_offset_shelves_use_the_diagonal_gap_and_not_an_unrelated_cardinal_gap() {
+    let (_dir, mut game, _side) = setup();
+    game.world
+        .set_block(4, 4, 3, Block { id: 47, data: 0 })
+        .unwrap();
+    game.world
+        .set_block(3, 4, 2, Block { id: 1, data: 0 })
+        .unwrap();
+    assert_eq!(game.bookshelf_count(POS), 1);
+    game.world
+        .set_block(3, 4, 3, Block { id: 1, data: 0 })
+        .unwrap();
     assert_eq!(game.bookshelf_count(POS), 0);
     game.shutdown().unwrap();
 }

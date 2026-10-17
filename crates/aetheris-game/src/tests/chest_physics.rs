@@ -51,6 +51,8 @@ fn placement_uses_chest_shape_and_still_prevents_entombing_another_player() {
     let id = ConnectionId(902);
     joined(&mut game, id);
     let chest = ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id: 54,

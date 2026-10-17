@@ -55,6 +55,8 @@ pub(super) fn brew(bottle: ItemStack, ingredient: ItemStack) -> Option<ItemStack
     let meta = bottle.data;
     if ingredient.id == 289 && meta >= 5 {
         return Some(ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 438,
@@ -174,8 +176,14 @@ impl Game {
         let a = self.container_at(source).unwrap().clone();
         let b = self.container_at(target).unwrap().clone();
         if source == target
-            || matches!(a.kind, ContainerKind::Anvil | ContainerKind::Enchanting)
-            || matches!(b.kind, ContainerKind::Anvil | ContainerKind::Enchanting)
+            || matches!(
+                a.kind,
+                ContainerKind::Anvil | ContainerKind::Enchanting | ContainerKind::ItemFrame
+            )
+            || matches!(
+                b.kind,
+                ContainerKind::Anvil | ContainerKind::Enchanting | ContainerKind::ItemFrame
+            )
         {
             return false;
         }
@@ -558,11 +566,17 @@ impl Game {
         {
             return false;
         }
-        if a.as_ref()
-            .is_some_and(|c| matches!(c.kind, ContainerKind::Anvil | ContainerKind::Enchanting))
-            || b.as_ref()
-                .is_some_and(|c| matches!(c.kind, ContainerKind::Anvil | ContainerKind::Enchanting))
-        {
+        if a.as_ref().is_some_and(|c| {
+            matches!(
+                c.kind,
+                ContainerKind::Anvil | ContainerKind::Enchanting | ContainerKind::ItemFrame
+            )
+        }) || b.as_ref().is_some_and(|c| {
+            matches!(
+                c.kind,
+                ContainerKind::Anvil | ContainerKind::Enchanting | ContainerKind::ItemFrame
+            )
+        }) {
             return false;
         }
         let ai = a.as_ref().map(|a| a.items.clone()).unwrap_or_else(|| {

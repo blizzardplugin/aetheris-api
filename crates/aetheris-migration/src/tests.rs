@@ -283,7 +283,7 @@ fn assert_world(report: &Report) {
     assert_eq!(sim.scheduled_ticks[0].ticks, 500);
     assert_eq!(
         &fs::read(report.world.join("simulation.aesm")).unwrap()[..8],
-        b"AESM0009"
+        b"AESM0010"
     );
     store.check_integrity().unwrap();
 }
@@ -377,64 +377,112 @@ fn unsupported_tiles_unknown_fields_and_tick_limits_never_publish() {
 }
 #[test]
 fn native_upgrade_preserves_old_state_items_chunks_metadata_and_unknown_files() {
-    let temp = tempfile::tempdir().unwrap();
-    let src = source(temp.path());
-    let p = ChunkPos { x: 0, z: 0 };
-    let store = ChunkStore::open(&src, 7).unwrap();
-    let mut c = BlockContainer::empty([2, 4, 2], ContainerKind::Chest);
-    c.items[1] = StoredItem {
-        id: 264,
-        count: 7,
-        ..Default::default()
-    };
-    let e = StoredEntity {
-        id: (1 << 63) + 1,
-        kind: 13,
-        position: [5., 4., 5.],
-        motion: [0.; 3],
-        health: 8,
-        age: 0,
-        item: StoredItem::default(),
-        owner: 0,
-        owner_key: None,
-        delay: 0,
-        hurt_ticks: 0,
-        effects: Vec::new(),
-        fire_ticks: 0,
-        flags: 0,
-        animal: None,
-        armor: Default::default(),
-        vehicle: None,
-        mob: None,
-    };
-    let sim = SimulationSnapshot {
-        entities: vec![e],
-        ..Default::default()
-    };
-    store
-        .commit(&DurableBatch {
-            chunks: vec![chunk()],
-            containers: vec![(p, vec![c])],
-            simulation: Some(sim.clone()),
+    for modern in [false, true] {
+        let temp = tempfile::tempdir().unwrap();
+        let src = source(temp.path());
+        let p = ChunkPos { x: 0, z: 0 };
+        let store = ChunkStore::open(&src, 7).unwrap();
+        let mut c = BlockContainer::empty([2, 4, 2], ContainerKind::Chest);
+        c.items[1] = StoredItem {
+            id: 264,
+            count: 7,
             ..Default::default()
-        })
-        .unwrap();
-    drop(store);
-    fs::write(src.join("operador.txt"), b"preservar").unwrap();
-    let before = inventory(&src, &Limits::default()).unwrap();
-    let report = migrate(&opts(&src, &temp.path().join("upgraded"), Format::Aetheris)).unwrap();
-    let new = ChunkStore::open_existing(&report.world).unwrap();
-    assert_eq!(new.load_simulation().unwrap(), sim);
-    assert_eq!(new.load_containers(p).unwrap()[0].items[1].count, 7);
-    assert_eq!(
-        &fs::read(report.world.join("simulation.aesm")).unwrap()[..8],
-        b"AESM0008"
-    );
-    assert_eq!(
-        fs::read(report.world.join("operador.txt")).unwrap(),
-        b"preservar"
-    );
-    assert_eq!(inventory(&src, &Limits::default()).unwrap(), before);
+        };
+        let e = StoredEntity {
+            id: (1 << 63) + 1,
+            kind: 13,
+            position: [5., 4., 5.],
+            motion: [0.; 3],
+            health: 8,
+            age: 0,
+            item: StoredItem::default(),
+            owner: 0,
+            owner_key: None,
+            delay: 0,
+            hurt_ticks: 0,
+            effects: Vec::new(),
+            fire_ticks: 0,
+            flags: 0,
+            animal: None,
+            armor: Default::default(),
+            vehicle: None,
+            mob: None,
+        };
+        let mut sim = SimulationSnapshot {
+            entities: vec![e],
+            ..Default::default()
+        };
+        if modern {
+            sim.documents.books.push(aetheris_storage::BookDocument {
+                id: 1,
+                owner: [0; 17],
+                author: "Brasil".into(),
+                title: "Migração".into(),
+                pages: vec!["Preservar integralmente".into()],
+                signed: true,
+                generation: 0,
+                revision: 2,
+            });
+            sim.documents.maps.push(aetheris_storage::MapDocument {
+                id: 2,
+                center: [0, 0],
+                scale: 1,
+                pixels: vec![0x123456ff; 16384],
+                cursor: 27,
+            });
+            sim.signs.push(aetheris_storage::StoredSign {
+                position: [3, 4, 3],
+                block: 63,
+                lines: ["Brasil".into(), "".into(), "".into(), "".into()],
+            });
+            c.items[2] = StoredItem {
+                id: 340,
+                count: 1,
+                ..Default::default()
+            };
+            c.items[2].properties.book_id = 1;
+            c.items[2].properties.book_revision = 2;
+            c.items[3] = StoredItem {
+                id: 358,
+                count: 1,
+                ..Default::default()
+            };
+            c.items[3].properties.map_id = 2;
+            c.items[4] = StoredItem {
+                id: 299,
+                count: 1,
+                repair_cost: 7,
+                ..Default::default()
+            };
+            c.items[4].properties.color = Some(0x123456);
+            assert!(c.items[4].properties.set_lore("Engenharia brasileira"));
+        }
+        let expected = c.clone();
+        store
+            .commit(&DurableBatch {
+                chunks: vec![chunk()],
+                containers: vec![(p, vec![c])],
+                simulation: Some(sim.clone()),
+                ..Default::default()
+            })
+            .unwrap();
+        drop(store);
+        fs::write(src.join("operador.txt"), b"preservar").unwrap();
+        let before = inventory(&src, &Limits::default()).unwrap();
+        let report = migrate(&opts(&src, &temp.path().join("upgraded"), Format::Aetheris)).unwrap();
+        let new = ChunkStore::open_existing(&report.world).unwrap();
+        assert_eq!(new.load_simulation().unwrap(), sim);
+        assert_eq!(new.load_containers(p).unwrap(), vec![expected]);
+        assert_eq!(
+            &fs::read(report.world.join("simulation.aesm")).unwrap()[..8],
+            b"AESM0010"
+        );
+        assert_eq!(
+            fs::read(report.world.join("operador.txt")).unwrap(),
+            b"preservar"
+        );
+        assert_eq!(inventory(&src, &Limits::default()).unwrap(), before);
+    }
 }
 #[test]
 fn native_in_use_corruption_and_incomplete_markers_fail_closed() {

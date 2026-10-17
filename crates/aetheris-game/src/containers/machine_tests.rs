@@ -3,6 +3,8 @@ use crate::tests::{joined, setup};
 use aetheris_plugin_api::PluginId;
 fn item(id: u16, count: u8, data: u16) -> aetheris_storage::StoredItem {
     aetheris_storage::StoredItem {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id,
@@ -20,6 +22,7 @@ fn add(game: &mut Game, at: [i32; 3], kind: ContainerKind) {
         ContainerKind::Brewing => 117,
         ContainerKind::Anvil => 145,
         ContainerKind::Enchanting => 116,
+        ContainerKind::ItemFrame => 199,
     };
     game.world
         .set_block(at[0], at[1] as u8, at[2], Block { id: block, data: 0 })
@@ -154,8 +157,13 @@ fn enchant_and_anvil_charge_xp_only_after_all_listeners_allow_the_operation() {
         .unwrap();
     game.tick_containers();
     let window = game.players[&id].container.as_ref().unwrap().window;
-    let mut proposed = inventory::item(game.players[&id].station.as_ref().unwrap().items[0]);
-    proposed.enchantments[9] = 1;
+    let offers = game.players[&id]
+        .container
+        .as_ref()
+        .unwrap()
+        .offers
+        .unwrap();
+    let proposed = enchanting::result(offers.input, offers.choices[0]);
     let choice = game::ContainerSlot {
         window,
         slot: 0,
@@ -172,8 +180,8 @@ fn enchant_and_anvil_charge_xp_only_after_all_listeners_allow_the_operation() {
     game.tick_containers();
     game.select_enchantment(id, choice);
     assert_eq!(
-        game.players[&id].station.as_ref().unwrap().items[0].enchantments[9],
-        1
+        game.players[&id].station.as_ref().unwrap().items[0].enchantments,
+        proposed.enchantments
     );
     assert_eq!(
         game.players[&id].station.as_ref().unwrap().items[1].count,
@@ -197,8 +205,8 @@ fn enchant_and_anvil_charge_xp_only_after_all_listeners_allow_the_operation() {
             .iter()
             .find(|i| i.id == 267)
             .unwrap()
-            .enchantments[9],
-        1
+            .enchantments,
+        proposed.enchantments
     );
     assert_eq!(
         store.load_simulation().unwrap().players[0].experience,

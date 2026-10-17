@@ -9,7 +9,7 @@ Contrato experimental versionado, sem WASI, rede ou filesystem. Manifestos desco
 | subscribe_tick | `() -> i32` | capacidade events; retorno 0 ou -1 |
 | subscribe_event | `(i32 kind, i32 priority) -> i32` | capacidade events; prioridade -1000..1000; uma assinatura por kind; 0 ou -1 |
 | event_len | `() -> i32` | bytes do snapshot corrente; -1 fora de on_event |
-| event_read | `(i32 ptr, i32 capacity) -> i32` | copia snapshot inteiro para a memória do módulo; capacity 0..4096; bytes copiados ou -1 |
+| event_read | `(i32 ptr, i32 capacity) -> i32` | copia snapshot inteiro para a memória do módulo; capacity 0..16384; bytes copiados ou -1 |
 | event_cancelled | `() -> i32` | 0/1 durante on_event; -1 fora dele |
 
 Imports que exigem capacidade não são vinculados quando ela está ausente; tentativa de importá-los impede a instalação. Registros são aceitos apenas durante inicialização, antes de fechar `on_enable`.
@@ -148,8 +148,8 @@ Kinds 10=VehicleInventory, 11=VehicleInteract e 12=Explosion usam os payloads e 
 
 Guests da entrega local anterior que codificaram Graze=13/MobExplosion=14 precisam migrar para 19/20 e ser recompilados. Os valores publicados 13/14 permanecem Redstone/Piston; a integração não altera esse contrato.
 
-O kind 8 aceita Graze=19, MobExplosion=20, EndermanPickup=21,
-EndermanPlace=22 e MobDoor=23, preservando layout e discriminantes anteriores.
+O kind 8 aceita Graze=19, MobExplosion=20, Anvil=21 e ItemFrame=22; adiciona EndermanPickup=23,
+EndermanPlace=24 e MobDoor=25, preservando layout e discriminantes anteriores.
 Graze restaura lã após aprovação; pegar/recolocar transfere custódia somente
 após o veto; porta por IA não fabrica ator jogador. MobExplosion agora descreve
 os lotes completos de terreno de creeper/ghast. O veto de terreno impede a
@@ -164,3 +164,18 @@ permanece o veto nativo dessas decisões. Contrato: [ECOLOGY.md](../gameplay/ECO
 ## Equipamento de equinos
 
 Sela/armadura/carga usam o mesmo InventoryTransaction kind6, ação Transfer=4 e área Container nos índices reais (0=sela, 1=armadura, 2..16=carga). O veto precede qualquer alteração conjunta de mochila/entidade; mirrors de equipamento não concedem itens. Consumo direto usa Animal=12. O enum nativo de interação ganhou Equipment/Chest, sem novos discriminantes no ABI binário de inventário. Compatibilidade visual original e campos inferidos constam em [EQUINE_EQUIPMENT.md](../gameplay/EQUINE_EQUIPMENT.md).
+
+## Histórico de trabalho dos itens
+
+Bit 0x20, acompanhado de 0x80/0x40, acrescenta RepairCost u32 LE após o nome: item 66 bytes, registros kind 6 de 134 bytes e kind 7 de 145. Contagem = header & 0x1f, ainda 1..16; valores acima de i32::MAX, flags incompletas e tamanhos incorretos são recusados. Os layouts antigos não mudam quando todos os históricos são zero. SDK e guests precisam ser recompilados para reconhecer a extensão. Causa de blocos aditiva 21=Anvil protege desgaste/quebra junto de InventoryTransaction/Crafting; causas 1..20 preservadas. Contrato e migração em [ENCHANTMENTS_AND_ANVIL.md](../gameplay/ENCHANTMENTS_AND_ANVIL.md).
+
+
+## Propriedades de itens em livros, mapas e molduras
+
+A extensão preserva API_VERSION=1 e os bytes antigos quando as propriedades são vazias. Em kind 6, **0xff depois de action** anuncia um header adicional (contagem 1..16 com bits 0xe0 obrigatórios). Em kind 7, **0xff no primeiro byte** anuncia esse header. O marcador era uma contagem inválida nos decoders antigos; guests antigos recusam o lote e devem ser recompilados com o SDK atual antes de usar itens com propriedades. O wrapper de VehicleTransaction reutiliza o decoder kind 6.
+
+Cada item estendido contém os 66 bytes anteriores e **297 bytes** de ItemProperties: lore UTF-8[256], cor RGB+1 u32 LE (zero=None), map_id u64 LE, book_id u64 LE, Unbreakable u8 0/1, CanDestroy[8] e CanPlaceOn[8] em IDs legados ordenados (zero termina), book_revision u32 LE. Total: item 363, registro kind 6=728 e kind 7=739 bytes. Lore é preenchido com zeros, no máximo 16 linhas; referências, cor e listas têm validação canônica. Livro exige ID340/count1/revisão positiva; mapa exige ID358/count1. O SDK recusa registros malformados antes de iterar.
+
+O teto de event_read/Event::read passa a 16384 bytes; um lote completo de 16 diferenças cabe nesse limite. Não amplia buffers de texto/comandos nem cotas de memória/tabelas WASM. Exemplos oficiais usam buffer de 16384 e o observador dispõe de fuel limitado para esse parser. Metadados pertencem à identidade/conservação: não são autorização para criar itens. Conteúdo de livros e pixels permanecem na biblioteca do mundo, com API de host e comandos autorizados; não são copiados integralmente para cada evento.
+
+A causa de bloco **22=ItemFrame** cobre inserção/rotação/retirada de molduras; um evento de rotação pode ter before/after de bloco iguais, pois muda a tile. Alterações do item em moldura também consultam WorldTransaction; consumo do jogador consulta InventoryTransaction. Falha/veto precede toda mutação. Ver [BOOKS_MAPS_AND_ITEM_PROPERTIES.md](../gameplay/BOOKS_MAPS_AND_ITEM_PROPERTIES.md).

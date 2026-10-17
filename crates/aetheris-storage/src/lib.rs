@@ -110,14 +110,12 @@ impl ChunkStore {
                 .map_err(|_| StorageError::Metadata)?;
         Self::open_with_generator(root, metadata.seed, &metadata.generator)
     }
-    /// Reescreve um snapshot validado em AESM0008 (0009 se há prazos históricos), preservando o conteúdo.
+    /// Reescreve um snapshot validado em AESM0010, preservando o conteúdo.
     /// Journals são recuperados por open_existing antes desta operação offline.
     pub fn upgrade_simulation(&self) -> Result<(), StorageError> {
         let state = self.load_simulation()?;
         let mut bytes = state.encode()?;
-        if &bytes[..8] != b"AESM0009" {
-            bytes[..8].copy_from_slice(b"AESM0008");
-        }
+        bytes[..8].copy_from_slice(b"AESM0010");
         let n = bytes.len() - 4;
         let crc = crc32fast::hash(&bytes[..n]);
         bytes[n..].copy_from_slice(&crc.to_be_bytes());
@@ -287,3 +285,6 @@ mod tests {
         ChunkStore::open(dir.path(), 0).unwrap();
     }
 }
+
+mod documents;
+pub use documents::{BookDocument, Documents, MAX_BOOKS, MAX_MAPS, MapDocument};

@@ -28,7 +28,9 @@ impl Game {
                     continue;
                 }
                 let Some(b) = self.rs_block(p) else { continue };
-                if b.id == 55 {
+                if b.id == 199 {
+                    self.update_item_frame(p, b);
+                } else if b.id == 55 {
                     if !wires {
                         self.rs_wires();
                         wires = true;

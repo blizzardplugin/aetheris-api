@@ -1,5 +1,17 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Integração autorizada com 55c83e6 — 17/10/2026
+
+**IMPLEMENTADO:** conciliação das entregas locais de ecologia e migração com a publicação `55c83e63c962989d8e2df6c19af3902ce5ab6807` (encantamentos, bigorna, pesca, livros, mapas, molduras e propriedades tipadas). Os identificadores publicados Anvil=21 e ItemFrame=22 foram preservados; EndermanPickup/EndermanPlace/MobDoor passam a 23/24/25. Guests locais que usaram 21/22/23 para ecologia precisam recompilação com o SDK atual.
+
+**PERSISTÊNCIA:** AESM0010 guarda ecologia, placas/prazos históricos e combinações com documentos/propriedades. O leitor mantém os formatos publicados 1..9 e as variantes locais antigas 8/9 sem combinação ambígua. Combinações adulteradas em 8/9 são recusadas mesmo com CRC válido. O upgrade nativo grava 10 sem reduzir documentos/propriedades; catálogo compartilhado mantém as validações da publicação remota. Testes novos cobrem recuperação conjunta e migração nativa de livros, pixels de mapas, lore, cor e RepairCost.
+
+**VALIDAÇÃO VERIFIED:** `bash scripts/check.sh` integral, exit 0; **637 testes Rust, 14 parsers SDK e 39 testes Python**, fmt, Clippy estrito/all-targets, release, guests WASM e 32 saídas de cenários integrados/UDP. As 302 fontes/configurações foram conferidas por SHA-256 após a execução. Recuperação conjunta e upgrade nativo preservaram os dois conjuntos de dados; cenários de ecologia e migração passaram com reinício. [Relatório desta integração](validation/migration-publication-review.json) e [log completo](validation/migration-publication-check.txt). Evidências abaixo são históricas.
+
+**PUBLICAÇÃO:** autorizada pelo operador nesta sessão. As notas anteriores “sem publicação” e os campos `published: false` dos relatórios históricos descrevem o estado daquelas entregas. Publicação atual somente após validação e conferência do remoto, sem force push.
+
+**LIMITAÇÕES:** mundos históricos com tags sem equivalente continuam recusados; a migração universal permanece PARTIAL. Interface/renderização no iPhone original e Windows/Docker desta revisão: NOT VERIFIED. Benchmark de grande migração e capacidade sob carga: NOT MEASURED. Antes de atualizar um mundo, preservar backup integral parado; downgrade exige restauração integral compatível.
+
 ## Migração offline — entrega local sobre 7716cef e ecologia anterior
 
 **IMPLEMENTED:** `aetheris-migration` e `aetheris-cli world migrate` para upgrade nativo e conversão de snapshots Anvil/LevelDB. Arquivo histórico integral com inventário de tamanho/CRC, origem preservada, preview, cotas, destino novo, marcadores de publicação incompleta e reabertura/verificação. Journal nativo recuperado exclusivamente na cópia. Catálogo único para gameplay/importação; contêineres, mobs/custódias convertíveis, placas/notas, seed/spawn/hora/clima e prazos de água/lava/fogo. AESM0009 protege placas e prazos longos, conservando leitura de 1..8. A identidade `imported-v1` não gera terreno ausente. Contrato, fontes de referência, diferenças e comandos em [MIGRATION.md](world/MIGRATION.md).
@@ -25,6 +37,35 @@
 
 **PRÓXIMO MARCO:** reteste visual no iPhone 0.15.10, principalmente metadata do bloco carregado, travessia de portas, família de aldeões e efeitos/recuo de explosão. Antes de usar um mundo real, manter backup integral parado compatível com AESM0008.
 
+## Revisão de publicação autorizada — livros, mapas e encantamentos — 17/10/2026
+
+Conferido `origin/main` em `7716cefaf29abbe1fbcf1db39c7faa102d572de0`. O patch cumulativo das entregas locais de encantamentos/bigorna/pesca e livros/mapas/molduras/propriedades aplicou sem conflitos; os **442 arquivos e modos** reproduziram a entrega congelada por SHA-256. Nenhum código funcional mudou após a suíte completa de **586 testes Rust, 14 parsers SDK, 39 testes Python**, Clippy, release e cenários integrados/UDP aprovados.
+
+A revisão de publicação repetiu fmt, geradores de compatibilidade/propriedades, 14 parsers SDK e cenários UDP de livros/mapas/WASM/reinício, pesca e cliente MCPE. Todos passaram. Os 277 arquivos protegidos do checkout original e as 426 fontes da etapa anterior permaneceram intactos. A publicação foi autorizada pelo operador após as entregas locais e usa avanço normal de `main`, sem force push. As notas “sem publicação” e os campos `published: false` abaixo são registros históricos da validação local, não restrições desta revisão. [Evidência da conciliação](validation/books-publication-review.json).
+
+Interface original no iPhone, Docker/Windows desta revisão e desempenho sob carga continuam sem homologação. Livros usam chat/API porque o protocolo 84 não possui BookEdit/livro e pena. Antes de substituir um servidor existente, preservar backup integral parado; downgrade após gravar os formatos novos exige restauração compatível. Guests que interpretam os registros de itens estendidos precisam recompilação com o SDK atualizado.
+
+## Livros, mapas e propriedades — entrega local sobre 7716cef
+
+**IMPLEMENTADO / VERIFIED nos contratos automatizados abaixo:** biblioteca por mundo no journal existente; livros 340 com páginas, dono UUID/domínio, assinatura imutável, revisão e duas gerações de cópias. O cliente 0.15.10 não possui BookEdit/livro e pena: escrita e leitura são pelo chat `/book`, sem inventar protocolo posterior. Mapas 358/395 têm UUID, pixels RGBA reais de superfície residente, escalas 0..4, cópia/ampliação com custos e streaming 0x3b/0x3c em faixas/rodízio. Molduras 389/199 guardam o item completo, giram, alimentam comparadores e preservam drops sob suporte/pistões/vetos. Lore, cor do couro, Unbreakable e filtros CanDestroy/CanPlaceOn passam por identidade, NBT tipado, persistência e snapshots nativos/WASM.
+
+**INTEGRAÇÃO:** cópia isolada preservando integralmente a entrega local anterior de encantamentos/bigorna e `main` 7716cef (conferido novamente no GitHub). Nenhum commit, push, PR ou imagem foi publicado. Fontes, patch e evidências serão entregues localmente. Novos formatos AEIN0006/AECT0005/AETX0006/AESM0009 recusam perdas silenciosas em downgrade; backup/inspeção e guests SDK atualizados. Uso/limites/API em [BOOKS_MAPS_AND_ITEM_PROPERTIES.md](gameplay/BOOKS_MAPS_AND_ITEM_PROPERTIES.md); evidência em [books-maps-items.json](validation/books-maps-items.json).
+
+**LIMITES DO CONTRATO:** UI original no iPhone NOT VERIFIED; rasterizador próprio não é comparação pixel a pixel ao executável vanilla. CanDestroy/CanPlaceOn são propriedades preservadas: a engine continua Creative/Survival, sem Adventure. Não há NBT genérico nem suporte a livros de clientes posteriores. Conteúdo completo tem API de host/commands; guests WASM recebem propriedades/referências, não todas as páginas/pixels. Cotas explícitas e limites de trabalho constam no guia; desempenho sob carga NOT MEASURED. Docker/Windows não reexecutados nesta revisão. Validação final: `scripts/check.sh` completo (exit 0), 586 testes Rust, 14 testes de parser SDK, 39 testes Python, Clippy estrito, fmt, release, guests WASM e todos os cenários integrados/UDP, incluindo livros/mapas/molduras e reinício.
+
+## Encantamentos e bigorna — entrega local sobre 7716cef
+
+**BASE E ISOLAMENTO:** `7716cefaf29abbe1fbcf1db39c7faa102d572de0`, consultado no GitHub e trabalhado em cópia isolada. Preservados os avanços de criaturas, equipamentos, veículos, redstone e física. Sem commit, push, PR ou publicação de imagem. Os registros de publicação abaixo são históricos e não autorizam publicação desta etapa.
+
+**IMPLEMENTADO:** distribuição ponderada de múltiplos encantamentos, faixas/raridade/encantabilidade/níveis máximos e conflitos; opções indisponíveis desabilitadas; semente persistente sem reroll por reabertura/reconexão. Poderes ligados a dano/defesa, Espinhos cancelável sem recursão, fogo/impulso, ar/mineração/movimento aquático, Saque/Fortuna probabilísticos, durabilidade por ponto e flechas com Força/Impacto/Chama/Infinidade. Pesca real com boia histórica 77, metadado de dono, Isca/Sorte do Mar, item/XP/desgaste e veto antes do commit.
+
+**BIGORNA:** reparo parcial por material e combinação com bônus de durabilidade; custo por raridade/nível, livro com desconto, soma dos históricos e novo histórico `2*max+1`; rename puro preserva trabalho e limita custo a 39; limite survival ≥40 e bypass criativo. Desgaste de 12% com orientação preservada, três estados, quebra, fechamento/devolução e remoção do recipiente. Cliente não define o custo; proposta precisa conservar RepairCost calculado. Inventário/XP/custódia/terreno usam a fronteira existente do journal e eventos reais.
+
+**PERSISTÊNCIA/API:** RepairCost tipado participa da identidade de itens. AEIN0005/AECT0004/AETX0005/AESM0008 são usados quando necessários, com leitura dos formatos anteriores e rejeição de downgrade adulterado. Campos conservados em drops, armaduras, estações, contêineres, veículos e equipamento equino. ABI WASM estendida pelo bit 0x20, SDK e guests oficiais atualizados; causa de bloco aditiva 21=Anvil preserva 1..20. Plugins que decodificam itens com trabalho acumulado precisam do SDK atualizado. Contrato em [ENCHANTMENTS_AND_ANVIL.md](gameplay/ENCHANTMENTS_AND_ANVIL.md).
+
+**VALIDAÇÃO PASS:** runner completo `bash scripts/check.sh`, exit 0; **568 testes Rust da workspace (305 gameplay), 12 parsers SDK, 39 testes Python**, fmt, Clippy estrito/all-targets, SDK/guests WASM, release e todos os cenários UDP, incluindo pesca real e restart. Resultados, comandos e hashes desta revisão em [enchantments-anvil.json](validation/enchantments-anvil.json). Cobertura de distribuição, poderes, custos/penalidade/desgaste, vetos, criatividade, fraude de custo, recuperação conjunta e rede com reinício.
+
+**LIMITES DE EVIDÊNCIA:** gestos/renderização/linha de pesca no iPhone original ainda NOT VERIFIED; não foi alegada identidade de sequência RNG nem paridade integral de física/combate. Saúde fracionária continua arredondada pela engine. Pesca não implementa puxar entidades com anzol. Docker/Windows e capacidade sob carga não foram homologados nesta revisão. Antes de trocar o binário, backup integral parado; downgrade dos formatos novos exige restauração integral compatível.
 
 ## Integração com 462b5e7 — publicação autorizada
 

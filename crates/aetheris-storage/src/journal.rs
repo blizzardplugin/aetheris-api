@@ -30,10 +30,22 @@ impl DurableBatch {
         {
             return Err(StorageError::Journal);
         }
-        let named = self
-            .inventories
-            .iter()
-            .any(|(_, s)| s.slots.iter().chain(&s.armor).any(|i| i.name != [0; 32]));
+        let properties = self.inventories.iter().any(|(_, s)| {
+            s.slots
+                .iter()
+                .chain(&s.armor)
+                .any(|i| i.properties != Default::default())
+        });
+        let worked = properties
+            || self
+                .inventories
+                .iter()
+                .any(|(_, s)| s.slots.iter().chain(&s.armor).any(|i| i.repair_cost > 0));
+        let named = worked
+            || self
+                .inventories
+                .iter()
+                .any(|(_, s)| s.slots.iter().chain(&s.armor).any(|i| i.name != [0; 32]));
         let extended = named
             || self.inventories.iter().any(|(_, s)| {
                 if s.vitals.is_some_and(|v| v.health > 20) {
@@ -44,7 +56,11 @@ impl DurableBatch {
                     .chain(&s.armor)
                     .any(|i| i.enchantments != [0; 25])
             });
-        let mut bytes = if named {
+        let mut bytes = if properties {
+            b"AETX0006".to_vec()
+        } else if worked {
+            b"AETX0005".to_vec()
+        } else if named {
             b"AETX0004".to_vec()
         } else if extended {
             b"AETX0003".to_vec()
@@ -80,6 +96,12 @@ impl DurableBatch {
                 }
                 if named {
                     bytes.extend(item.name);
+                }
+                if worked {
+                    bytes.extend(item.repair_cost.to_be_bytes());
+                }
+                if properties {
+                    bytes.extend(item.properties.to_bytes());
                 }
             }
             bytes.extend(state.hotbar.map(|i| i.unwrap_or(255)));
@@ -121,15 +143,23 @@ impl DurableBatch {
             || (&bytes[..8] != b"AETX0001"
                 && &bytes[..8] != b"AETX0002"
                 && &bytes[..8] != b"AETX0003"
-                && &bytes[..8] != b"AETX0004")
+                && &bytes[..8] != b"AETX0004"
+                && &bytes[..8] != b"AETX0005"
+                && &bytes[..8] != b"AETX0006")
             || crc32fast::hash(&bytes[..bytes.len() - 4])
                 != u32::from_be_bytes(bytes[bytes.len() - 4..].try_into().expect("CRC"))
         {
             return Err(StorageError::Journal);
         }
-        let named = &bytes[..8] == b"AETX0004";
+        let properties = &bytes[..8] == b"AETX0006";
+        let worked = properties || &bytes[..8] == b"AETX0005";
+        let named = worked || &bytes[..8] == b"AETX0004";
         let extended = named || &bytes[..8] == b"AETX0003";
-        let stride = if named {
+        let stride = if properties {
+            66 + aetheris_items::PROPERTY_BYTES
+        } else if worked {
+            66
+        } else if named {
             62
         } else if extended {
             30
@@ -153,22 +183,35 @@ impl DurableBatch {
             let items: Vec<_> = reader
                 .take(40 * stride)?
                 .chunks_exact(stride)
-                .map(|i| StoredItem {
-                    name: if named {
-                        i[30..62].try_into().expect("nome")
-                    } else {
-                        [0; 32]
-                    },
-                    id: u16::from_be_bytes([i[0], i[1]]),
-                    count: i[2],
-                    data: u16::from_be_bytes([i[3], i[4]]),
-                    enchantments: if extended {
-                        i[5..30].try_into().expect("níveis")
-                    } else {
-                        [0; 25]
-                    },
+                .map(|i| {
+                    Ok(StoredItem {
+                        properties: if properties {
+                            aetheris_items::ItemProperties::from_bytes(&i[66..])
+                                .ok_or(StorageError::Journal)?
+                        } else {
+                            Default::default()
+                        },
+                        repair_cost: if worked {
+                            u32::from_be_bytes(i[62..66].try_into().expect("work"))
+                        } else {
+                            0
+                        },
+                        name: if named {
+                            i[30..62].try_into().expect("nome")
+                        } else {
+                            [0; 32]
+                        },
+                        id: u16::from_be_bytes([i[0], i[1]]),
+                        count: i[2],
+                        data: u16::from_be_bytes([i[3], i[4]]),
+                        enchantments: if extended {
+                            i[5..30].try_into().expect("níveis")
+                        } else {
+                            [0; 25]
+                        },
+                    })
                 })
-                .collect();
+                .collect::<Result<Vec<_>, StorageError>>()?;
             let links = reader.take(9)?;
             let hotbar = std::array::from_fn(|i| {
                 if links[i] == 255 {
@@ -196,7 +239,7 @@ impl DurableBatch {
         }
         for _ in 0..reader.count(2048)? {
             let pos = reader.position()?;
-            let len = reader.count(131072)? as usize;
+            let len = reader.count(1048576)? as usize;
             result
                 .containers
                 .push((pos, containers::decode(pos, reader.take(len)?)?));
@@ -292,13 +335,15 @@ impl ChunkStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn fixture() -> DurableBatch {
+    pub(super) fn fixture() -> DurableBatch {
         let mut chunk = Chunk::flat(ChunkPos { x: 0, z: 0 });
         chunk
             .set_block(2, 4, 2, aetheris_world::Block { id: 54, data: 2 })
             .unwrap();
         let mut container = BlockContainer::empty([2, 4, 2], ContainerKind::Chest);
         container.items[0] = StoredItem {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 264,
@@ -445,6 +490,7 @@ mod tests {
             ],
         };
         let player = PlayerExtras {
+            enchanting_seed: 0,
             key: [0; 17],
             effects: Vec::new(),
             experience: 250,
@@ -548,6 +594,8 @@ mod dynamic_recovery_tests {
             health: 0,
             age: 0,
             item: StoredItem {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 264,
@@ -584,7 +632,7 @@ mod dynamic_recovery_tests {
         bytes[n..].copy_from_slice(&crc.to_be_bytes());
         bytes
     }
-    fn equipped_horse() -> StoredEntity {
+    pub(super) fn equipped_horse() -> StoredEntity {
         let mut horse = entity();
         horse.kind = 23;
         horse.health = 30;
@@ -608,7 +656,7 @@ mod dynamic_recovery_tests {
         });
         horse
     }
-    fn loaded_cart() -> StoredEntity {
+    pub(super) fn loaded_cart() -> StoredEntity {
         let mut cart = entity();
         cart.id += 1;
         cart.kind = 98;
@@ -680,7 +728,7 @@ mod dynamic_recovery_tests {
             b"AESM0004",
             b"AESM0005",
             b"AESM0006",
-            b"AESM0010",
+            b"AESM0011",
         ] {
             assert!(
                 SimulationSnapshot::decode(&envelope(&state, version)).is_err(),
@@ -807,6 +855,7 @@ mod dynamic_recovery_tests {
             signs: Vec::new(),
             scheduled_ticks: Vec::new(),
             mob_doors: Vec::new(),
+            documents: Default::default(),
             block_updates: Vec::new(),
             fluid_random: None,
             fluid_ticks: Vec::new(),
@@ -825,6 +874,8 @@ mod dynamic_recovery_tests {
             .unwrap();
         let mut inv = inventory();
         inv.slots[0] = StoredItem {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 267,
@@ -855,6 +906,7 @@ mod dynamic_recovery_tests {
                     signs: Vec::new(),
                     scheduled_ticks: Vec::new(),
                     mob_doors: Vec::new(),
+                    documents: Default::default(),
                     block_updates: Vec::new(),
                     fluid_random: None,
                     fluid_ticks: Vec::new(),
@@ -891,6 +943,7 @@ mod dynamic_recovery_tests {
             signs: Vec::new(),
             scheduled_ticks: Vec::new(),
             mob_doors: Vec::new(),
+            documents: Default::default(),
             block_updates: Vec::new(),
             fluid_random: None,
             fluid_ticks: Vec::new(),
@@ -937,6 +990,8 @@ mod dynamic_recovery_tests {
         let store = ChunkStore::open(dir.path(), 0).unwrap();
         let mut inv = inventory();
         inv.slots[0] = StoredItem {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 276,
@@ -995,9 +1050,16 @@ mod dynamic_recovery_tests {
             ..Default::default()
         };
         let encoded = state.encode().unwrap();
-        assert_eq!(&encoded[..8], b"AESM0008");
+        assert_eq!(&encoded[..8], b"AESM0010");
+        let mut legacy = encoded.clone();
+        legacy[..8].copy_from_slice(b"AESM0008");
+        let n = legacy.len() - 4;
+        let crc = crc32fast::hash(&legacy[..n]);
+        legacy[n..].copy_from_slice(&crc.to_be_bytes());
+        assert_eq!(SimulationSnapshot::decode(&legacy).unwrap(), state);
         for version in b'1'..=b'7' {
             let mut old = encoded.clone();
+            old[..8].copy_from_slice(b"AESM0001");
             old[7] = version;
             let n = old.len() - 4;
             let crc = crc32fast::hash(&old[..n]);
@@ -1093,5 +1155,327 @@ mod redstone_recovery_tests {
             34
         );
         assert!(!dir.path().join("pending.aetx").exists());
+    }
+    #[test]
+    fn prior_work_recovers_across_inventory_armor_containers_drops_vehicle_and_equipment() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut batch = super::tests::fixture();
+        let worked = StoredItem {
+            id: 267,
+            count: 1,
+            data: 90,
+            repair_cost: 31,
+            ..Default::default()
+        };
+        batch.inventories[0].1.slots[0] = worked;
+        batch.inventories[0].1.armor[0] = StoredItem {
+            id: 306,
+            repair_cost: 7,
+            ..worked
+        };
+        batch.containers[0].1[0].items[0] = worked;
+        let mut cart = super::dynamic_recovery_tests::loaded_cart();
+        cart.vehicle.as_mut().unwrap().items[0] = worked;
+        let mut horse = super::dynamic_recovery_tests::equipped_horse();
+        horse.id += 100;
+        horse
+            .mob
+            .as_mut()
+            .unwrap()
+            .equipment
+            .as_mut()
+            .unwrap()
+            .armor
+            .repair_cost = 3;
+        let mut dropped = cart.clone();
+        dropped.id += 200;
+        dropped.kind = 0;
+        dropped.vehicle = None;
+        dropped.mob = None;
+        dropped.item = worked;
+        batch.simulation = Some(SimulationSnapshot {
+            entities: vec![cart, horse, dropped],
+            ..Default::default()
+        });
+        let encoded = batch.encode().unwrap();
+        assert_eq!(&encoded[..8], b"AETX0005");
+        assert_eq!(
+            DurableBatch::decode(&encoded).unwrap().inventories,
+            batch.inventories
+        );
+        {
+            let store = ChunkStore::open(dir.path(), 0).unwrap();
+            std::fs::write(dir.path().join(JOURNAL), &encoded).unwrap();
+            store.save(&batch.chunks[0]).unwrap();
+        }
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        assert_eq!(
+            store.load_inventory([0; 17]).unwrap().unwrap(),
+            batch.inventories[0].1
+        );
+        assert_eq!(
+            store.load_containers(ChunkPos { x: 0, z: 0 }).unwrap(),
+            batch.containers[0].1
+        );
+        assert_eq!(
+            store.load_simulation().unwrap(),
+            batch.simulation.clone().unwrap()
+        );
+        assert!(!dir.path().join(JOURNAL).exists());
+        let file = std::fs::read_dir(dir.path().join("players"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert_eq!(&std::fs::read(file).unwrap()[..8], b"AEIN0005");
+        let mut downgraded = encoded.clone();
+        downgraded[..8].copy_from_slice(b"AETX0004");
+        let n = downgraded.len();
+        let crc = crc32fast::hash(&downgraded[..n - 4]);
+        downgraded[n - 4..].copy_from_slice(&crc.to_be_bytes());
+        assert!(DurableBatch::decode(&downgraded).is_err());
+    }
+    #[test]
+    fn simulation_version_check_is_semantic_even_with_escaped_json_keys() {
+        let mut cart = super::dynamic_recovery_tests::loaded_cart();
+        cart.vehicle.as_mut().unwrap().items[0].repair_cost = 7;
+        let state = SimulationSnapshot {
+            entities: vec![cart],
+            ..Default::default()
+        };
+        let encoded = state.encode().unwrap();
+        assert_eq!(&encoded[..8], b"AESM0008");
+        assert_eq!(SimulationSnapshot::decode(&encoded).unwrap(), state);
+        let payload = String::from_utf8(serde_json::to_vec(&state).unwrap())
+            .unwrap()
+            .replace("\"repair_cost\":", "\"\\u0072epair_cost\" :");
+        let mut downgrade = b"AESM0007".to_vec();
+        downgrade.extend((payload.len() as u32).to_be_bytes());
+        downgrade.extend(payload.as_bytes());
+        downgrade.extend(crc32fast::hash(&downgrade).to_be_bytes());
+        assert!(SimulationSnapshot::decode(&downgrade).is_err());
+    }
+}
+#[cfg(test)]
+mod document_recovery_tests {
+    use super::*;
+    fn fixture() -> DurableBatch {
+        let mut book = StoredItem {
+            id: 340,
+            count: 1,
+            ..Default::default()
+        };
+        book.properties.book_id = 1;
+        book.properties.book_revision = 2;
+        let mut map = StoredItem {
+            id: 358,
+            count: 1,
+            ..Default::default()
+        };
+        map.properties.map_id = 2;
+        let mut coat = StoredItem {
+            id: 299,
+            count: 1,
+            repair_cost: 3,
+            ..Default::default()
+        };
+        coat.properties.color = Some(0x123456);
+        coat.properties.unbreakable = true;
+        assert!(coat.properties.set_lore("Brasil\nAPI"));
+        let inv = InventorySnapshot {
+            slots: core::array::from_fn(|i| if i == 0 { book } else { StoredItem::default() }),
+            armor: [
+                StoredItem::default(),
+                coat,
+                StoredItem::default(),
+                StoredItem::default(),
+            ],
+            hotbar: [Some(0), None, None, None, None, None, None, None, None],
+            selected: 0,
+            vitals: Some(Vitals::default()),
+        };
+        let pos = ChunkPos { x: 0, z: 0 };
+        let mut chunk = Chunk::flat(pos);
+        chunk
+            .set_block(2, 4, 2, aetheris_world::Block { id: 199, data: 0 })
+            .unwrap();
+        let mut frame = BlockContainer::empty([2, 4, 2], ContainerKind::ItemFrame);
+        frame.items[0] = map;
+        frame.burn = 6;
+        let documents = Documents {
+            books: vec![BookDocument {
+                id: 1,
+                owner: [0; 17],
+                author: "Brasil".into(),
+                title: "Diário".into(),
+                pages: vec!["Texto persistente 🇧🇷".into()],
+                signed: true,
+                generation: 0,
+                revision: 2,
+            }],
+            maps: vec![MapDocument {
+                id: 2,
+                center: [0, 0],
+                scale: 0,
+                pixels: vec![0x123456ff; 16384],
+                cursor: 17,
+            }],
+        };
+        DurableBatch {
+            chunks: vec![chunk],
+            inventories: vec![([0; 17], inv)],
+            containers: vec![(pos, vec![frame])],
+            simulation: Some(SimulationSnapshot {
+                documents,
+                ..Default::default()
+            }),
+        }
+    }
+    #[test]
+    fn combined_documents_ecology_and_historical_timers_recover_without_schema_collision() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("world");
+        let mut batch = fixture();
+        let state = batch.simulation.as_mut().unwrap();
+        state.signs.push(StoredSign {
+            position: [3, 4, 3],
+            block: 63,
+            lines: ["Brasil".into(), "".into(), "".into(), "".into()],
+        });
+        state.scheduled_ticks.push(ScheduledBlockTick {
+            position: [4, 4, 4],
+            block: 8,
+            ticks: 12345,
+        });
+        state.mob_doors.push(MobDoorClose {
+            position: [6, 4, 6],
+            lower: [64, 4],
+            upper: [64, 8],
+            ticks: 37,
+        });
+        let bytes = state.encode().unwrap();
+        assert_eq!(&bytes[..8], b"AESM0010");
+        for header in [b"AESM0008", b"AESM0009"] {
+            let mut bad = bytes.clone();
+            bad[..8].copy_from_slice(header);
+            let n = bad.len() - 4;
+            let crc = crc32fast::hash(&bad[..n]);
+            bad[n..].copy_from_slice(&crc.to_be_bytes());
+            assert!(SimulationSnapshot::decode(&bad).is_err());
+        }
+        {
+            let store = ChunkStore::open(&root, 0).unwrap();
+            std::fs::write(root.join(JOURNAL), batch.encode().unwrap()).unwrap();
+            store.save(&batch.chunks[0]).unwrap();
+        }
+        let store = ChunkStore::open(&root, 0).unwrap();
+        assert_eq!(
+            store.load_simulation().unwrap(),
+            batch.simulation.clone().unwrap()
+        );
+        assert_eq!(
+            store.load_inventory([0; 17]).unwrap().unwrap(),
+            batch.inventories[0].1
+        );
+        assert_eq!(
+            store.load_containers(ChunkPos { x: 0, z: 0 }).unwrap(),
+            batch.containers[0].1
+        );
+        store.upgrade_simulation().unwrap();
+        assert_eq!(store.load_simulation().unwrap(), batch.simulation.unwrap());
+    }
+    #[test]
+    fn interrupted_journal_recovers_book_pages_map_pixels_and_all_item_properties_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("world");
+        let batch = fixture();
+        let encoded = batch.encode().unwrap();
+        assert_eq!(&encoded[..8], b"AETX0006");
+        {
+            let store = ChunkStore::open(&root, 0).unwrap();
+            std::fs::write(root.join(JOURNAL), &encoded).unwrap();
+            store.save(&batch.chunks[0]).unwrap();
+        }
+        let store = ChunkStore::open(&root, 0).unwrap();
+        assert!(!root.join(JOURNAL).exists());
+        assert_eq!(
+            store.load_inventory([0; 17]).unwrap().unwrap(),
+            batch.inventories[0].1
+        );
+        assert_eq!(
+            store.load_simulation().unwrap(),
+            batch.simulation.clone().unwrap()
+        );
+        assert_eq!(
+            store.load_containers(ChunkPos { x: 0, z: 0 }).unwrap(),
+            batch.containers[0].1
+        );
+        let inv =
+            std::fs::read(root.join("players/0000000000000000000000000000000000.aein")).unwrap();
+        assert_eq!(&inv[..8], b"AEIN0006");
+        let tile = std::fs::read(root.join("containers_0_0.aect")).unwrap();
+        assert_eq!(&tile[..8], b"AECT0005");
+        assert_eq!(
+            &std::fs::read(root.join("simulation.aesm")).unwrap()[..8],
+            b"AESM0009"
+        );
+        store.backup_command("create").unwrap();
+        let backup = std::fs::read_dir(root.with_extension("backups"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .file_name()
+            .into_string()
+            .unwrap();
+        assert!(store.backup_command(&format!("verify {backup}")).is_ok());
+    }
+    #[test]
+    fn schema_downgrades_and_missing_document_references_fail_closed() {
+        let batch = fixture();
+        let bytes = batch.encode().unwrap();
+        for header in [b"AETX0005", b"AETX0004", b"AETX0003"] {
+            let mut bad = bytes.clone();
+            bad[..8].copy_from_slice(header);
+            let at = bad.len() - 4;
+            let crc = crc32fast::hash(&bad[..at]);
+            bad[at..].copy_from_slice(&crc.to_be_bytes());
+            assert!(DurableBatch::decode(&bad).is_err());
+        }
+        let mut state = batch.simulation.unwrap();
+        let bytes = state.encode().unwrap();
+        for header in [b"AESM0008", b"AESM0007", b"AESM0001"] {
+            let mut bad = bytes.clone();
+            bad[..8].copy_from_slice(header);
+            let at = bad.len() - 4;
+            let crc = crc32fast::hash(&bad[..at]);
+            bad[at..].copy_from_slice(&crc.to_be_bytes());
+            assert!(SimulationSnapshot::decode(&bad).is_err());
+        }
+        let entity = StoredEntity {
+            id: 1 << 63,
+            kind: 0,
+            position: [2.5, 4.0, 2.5],
+            motion: [0.; 3],
+            health: 5,
+            age: 0,
+            item: batch.inventories[0].1.slots[0],
+            owner: 0,
+            owner_key: None,
+            delay: 10,
+            hurt_ticks: 0,
+            effects: vec![],
+            fire_ticks: 0,
+            flags: 0,
+            animal: None,
+            armor: Default::default(),
+            vehicle: None,
+            mob: None,
+        };
+        state.entities.push(entity.clone());
+        assert!(state.valid());
+        state.documents.books.clear();
+        assert!(!state.valid());
     }
 }

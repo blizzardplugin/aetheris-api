@@ -105,6 +105,8 @@ impl Game {
         }
         let result = match interaction {
             AnimalInteraction::Milk => Some(ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 id: 325,
                 count: 1,
                 data: 1,
@@ -112,6 +114,8 @@ impl Game {
                 enchantments: [0; 25],
             }),
             AnimalInteraction::Stew => Some(ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 id: 282,
                 count: 1,
                 data: 0,
@@ -224,6 +228,8 @@ impl Game {
                 && self
                     .spawn_item(
                         ItemStack {
+                            properties: Default::default(),
+                            repair_cost: 0,
                             id: 344,
                             count: 1,
                             data: 0,

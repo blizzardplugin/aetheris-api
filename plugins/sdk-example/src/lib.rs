@@ -37,7 +37,7 @@ pub extern "C" fn on_command(_: i32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn on_event(kind: i32, handle: i64) -> i32 {
     if kind == EventKind::InventoryTransaction as i32 {
-        let mut buffer = [0; 4096];
+        let mut buffer = [0; 16384];
         let Ok(bytes) = Event::read(&mut buffer) else {
             return 1;
         };

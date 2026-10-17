@@ -52,7 +52,7 @@ mod tests {
     use super::*;
     use crate::SimulationSnapshot;
     #[test]
-    fn long_timers_and_signs_require_v9_and_refuse_crc_valid_downgrades() {
+    fn long_timers_and_signs_use_v10_read_private_v9_and_refuse_crc_valid_downgrades() {
         let state = SimulationSnapshot {
             scheduled_ticks: vec![ScheduledBlockTick {
                 position: [0, 4, 0],
@@ -67,10 +67,17 @@ mod tests {
             ..Default::default()
         };
         let bytes = state.encode().unwrap();
-        assert_eq!(&bytes[..8], b"AESM0009");
+        assert_eq!(&bytes[..8], b"AESM0010");
+        let mut legacy = bytes.clone();
+        legacy[..8].copy_from_slice(b"AESM0009");
+        let n = legacy.len() - 4;
+        let crc = crc32fast::hash(&legacy[..n]);
+        legacy[n..].copy_from_slice(&crc.to_be_bytes());
+        assert_eq!(SimulationSnapshot::decode(&legacy).unwrap(), state);
         assert_eq!(SimulationSnapshot::decode(&bytes).unwrap(), state);
         for version in b'1'..=b'8' {
             let mut old = bytes.clone();
+            old[..8].copy_from_slice(b"AESM0001");
             old[7] = version;
             let n = old.len() - 4;
             let crc = crc32fast::hash(&old[..n]);

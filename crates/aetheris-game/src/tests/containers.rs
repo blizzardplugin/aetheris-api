@@ -3,6 +3,8 @@ use super::*;
 use aetheris_storage::{ContainerKind, StoredItem};
 fn item(id: u16, count: u8) -> ItemStack {
     ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id,
@@ -159,6 +161,8 @@ fn furnace_output_rejects_insertion_and_full_inventory_keeps_contents_as_world_i
     proposal(&mut game, id, window, 2, item(1, 64));
     assert_eq!(chest_item(&game, pos, 2), ItemStack::default());
     game.containers.get_mut(&ChunkPos { x: 0, z: 0 }).unwrap()[0].items[0] = StoredItem {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id: 15,
@@ -201,6 +205,8 @@ fn survival_mining_consumption_durability_and_denied_creative_proposals() {
     assert_eq!(
         game.players[&id].inventory[0],
         ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 270,
@@ -249,6 +255,8 @@ fn survival_armor_transfer_preserves_items_and_cannot_duplicate_damage_values() 
         0,
         0,
         ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 310,

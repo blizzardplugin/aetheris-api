@@ -31,25 +31,50 @@ fn record(bytes: &[u8]) -> WorldInventoryChange {
 impl<'a> WorldTransaction<'a> {
     /// Aceita somente contagem/slots/itens válidos e posições únicas por slot.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
+        let properties = bytes.first() == Some(&255);
+        let bytes = if properties {
+            bytes.get(1..).ok_or(HostError)?
+        } else {
+            bytes
+        };
         let Some(header) = bytes.first() else {
             return Err(HostError);
         };
-        let count = usize::from(header & 63);
+        let count = usize::from(header & 31);
         if header & 64 != 0 && header & 128 == 0 {
             return Err(HostError);
         }
-        let stride = if header & 64 != 0 {
+        if header & 32 != 0 && header & 64 == 0 {
+            return Err(HostError);
+        }
+        if properties && *header & 224 != 224 {
+            return Err(HostError);
+        }
+        let stride = if properties {
+            145 + 2 * crate::PROPERTY_BYTES
+        } else if header & 32 != 0 {
+            145
+        } else if header & 64 != 0 {
             137
         } else if header & 128 != 0 {
             73
         } else {
             23
         };
-        if !(1..=16).contains(&count) || bytes.len() != 1 + count * stride || bytes.len() > 4096 {
+        if !(1..=16).contains(&count) || bytes.len() != 1 + count * stride || bytes.len() > 16384 {
             return Err(HostError);
         }
         let mut seen = [([0; 3], 0u8); 16];
         for (index, b) in bytes[1..].chunks_exact(stride).enumerate() {
+            if properties {
+                for offset in [79, 145 + crate::PROPERTY_BYTES] {
+                    if crate::ItemProperties::from_bytes(&b[offset..offset + crate::PROPERTY_BYTES])
+                        .is_none()
+                    {
+                        return Err(HostError);
+                    }
+                }
+            }
             let c = record(b);
             if !(1..128).contains(&c.position[1])
                 || c.slot >= 54

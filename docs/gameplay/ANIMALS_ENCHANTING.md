@@ -1,5 +1,8 @@
 # Criação de animais e escolha de encantamentos
 
+Atualização: as regras atuais de encantamentos, poderes e custos/desgaste da bigorna estão em [ENCHANTMENTS_AND_ANVIL.md](ENCHANTMENTS_AND_ANVIL.md). As evidências e limitações desta etapa anterior abaixo são históricas.
+
+
 Continuação sobre `371f766`, preservando os módulos oficiais, APIs e mundos do repositório. Protocolo MCPE 0.15.10/84; implementação Rust própria. O escopo integral de survival continua **PARTIAL**.
 
 ## Animais
@@ -31,7 +34,7 @@ Depositar um item não o encanta automaticamente. A mesa anuncia três opções 
 
 Até 15 estantes são contadas no anel de raio dois, em duas alturas, com os blocos intermediários livres. Não há carregamento síncrono de chunks nem geração durante essa consulta. Trocar item/estantes invalida ofertas; escolha antiga, janela antiga, item adulterado, transferência pendente, falta de lápis ou XP são recusados com ressincronização. Escolha confirmada não pode ser cobrada de novo.
 
-Há três famílias por tipo: proteção/fogo/explosão em armadura; afiação/julgamento/ruína dos artrópodes em espada/livro; eficiência/inquebrável/fortuna em ferramentas básicas; força/impacto/chama em arco. Cada oferta aplica **um** encantamento. Os níveis/custos são uma distribuição própria e determinística, não o RNG nem toda a tabela vanilla. Estantes ampliam potência e requisito; a terceira opção chega a exigir nível 30. Selecionar opção 1/2/3 consome 1/2/3 lápis e níveis, respeitando o requisito de nível anunciado. Criativo não paga XP, mas usa o lápis real. Os poderes efetivos continuam limitados ao sistema de encantamentos já documentado.
+As ofertas fixas desta etapa foram substituídas pela distribuição ponderada, múltiplos poderes, semente persistente e cobrança survival/criativo documentadas em [ENCHANTMENTS_AND_ANVIL.md](ENCHANTMENTS_AND_ANVIL.md). Esse contrato também descreve os poderes efetivos e as regras atuais da bigorna.
 
 Inventário, custo e custódia privada passam pelo veto InventoryTransaction/Crafting do dono e são confirmados na mesma fronteira do journal. Cancelamento não cobra XP ou lápis. A continuação [STATION_INTERFACES.md](STATION_INTERFACES.md) substitui os slots compartilhados por custódia privada e acrescenta preview/confirmação/renomeação da bigorna. WorldTransaction permanece para automações reais de blocos.
 

@@ -50,6 +50,8 @@ fn consumed_poisonous_food_potions_and_milk_execute_effects_and_return_container
     let p = game.players.get_mut(&id).unwrap();
     p.inventory = [ItemStack::default(); 36];
     p.inventory[0] = ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id: 373,
@@ -62,6 +64,8 @@ fn consumed_poisonous_food_potions_and_milk_execute_effects_and_return_container
     assert_eq!(game.players[&id].inventory[0].id, 374);
     assert_eq!(game.effect_level(id, 19), 1);
     game.players.get_mut(&id).unwrap().inventory[0] = ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id: 325,

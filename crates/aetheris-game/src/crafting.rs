@@ -4,6 +4,8 @@ use game::{CraftingEvent, CraftingRecipe};
 
 fn stack(id: u16, count: u8, data: u16) -> ItemStack {
     ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id,
@@ -376,6 +378,40 @@ pub(super) fn recipes() -> Vec<CraftingRecipe> {
         vec![stack(54, 1, 0), stack(131, 1, 0)],
         stack(146, 1, 0),
     );
+    // Receitas novas são anexadas: UUIDs publicados das 158 anteriores permanecem estáveis.
+    add(
+        3,
+        3,
+        vec![
+            stack(339, 1, 0),
+            stack(339, 1, 0),
+            stack(339, 1, 0),
+            stack(339, 1, 0),
+            stack(345, 1, 0),
+            stack(339, 1, 0),
+            stack(339, 1, 0),
+            stack(339, 1, 0),
+            stack(339, 1, 0),
+        ],
+        stack(395, 1, 0),
+    );
+    add(3, 3, vec![stack(339, 1, 0); 9], stack(395, 1, 0));
+    add(
+        3,
+        3,
+        vec![
+            stack(280, 1, 0),
+            stack(280, 1, 0),
+            stack(280, 1, 0),
+            stack(280, 1, 0),
+            stack(334, 1, 0),
+            stack(280, 1, 0),
+            stack(280, 1, 0),
+            stack(280, 1, 0),
+            stack(280, 1, 0),
+        ],
+        stack(389, 1, 0),
+    );
     result
 }
 fn tool_patterns(m: ItemStack, ids: [u16; 5]) -> Vec<(u8, u8, Vec<ItemStack>, u16)> {
@@ -563,6 +599,25 @@ mod tests {
             input: recipe.input.clone(),
             output: vec![recipe.output],
         }
+    }
+    #[test]
+    fn book_map_recipes_append_without_reassigning_published_recipe_uuids() {
+        let recipes = recipes();
+        assert_eq!(recipes.len(), 161);
+        assert_eq!(recipes[157].output.id, 146);
+        assert_eq!(&recipes[157].uuid[12..], &158u32.to_be_bytes());
+        assert_eq!(
+            recipes[158..]
+                .iter()
+                .map(|r| r.output.id)
+                .collect::<Vec<_>>(),
+            vec![395, 395, 389]
+        );
+        assert!(
+            !recipes[..158]
+                .iter()
+                .any(|r| matches!(r.output.id, 395 | 389))
+        );
     }
     #[test]
     fn every_recipe_uses_valid_items_and_consumes_exact_ingredients() {

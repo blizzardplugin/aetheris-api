@@ -3,6 +3,8 @@ use super::*;
 use aetheris_plugin_api::{InventoryAction, InventoryArea, InventoryChange, ItemSnapshot};
 pub(super) fn item(value: ItemStack) -> ItemSnapshot {
     ItemSnapshot {
+        properties: value.properties,
+        repair_cost: value.repair_cost,
         name: value.name,
         enchantments: value.enchantments,
         id: value.id,
@@ -109,6 +111,9 @@ impl Game {
         };
         if before == slot.item {
             return true;
+        }
+        if slot.item.properties != Default::default() {
+            return false;
         }
         self.authorize_inventory(
             id,

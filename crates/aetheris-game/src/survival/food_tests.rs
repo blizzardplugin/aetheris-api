@@ -6,6 +6,8 @@ fn soup(game: &mut Game, id: ConnectionId, kind: u16) {
     let p = game.players.get_mut(&id).unwrap();
     p.survival = true;
     p.inventory = [ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id: 1,
@@ -13,6 +15,8 @@ fn soup(game: &mut Game, id: ConnectionId, kind: u16) {
         data: 0,
     }; 36];
     p.inventory[0] = ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id: kind,
@@ -35,6 +39,8 @@ fn all_soups_return_one_bowl_even_with_no_other_free_inventory_space() {
         assert_eq!(
             p.inventory[0],
             ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 281,
@@ -85,6 +91,8 @@ fn consume_cancellation_time_selection_and_effectful_foods_do_not_grant_nutritio
     assert_eq!(game.players[&id].inventory[0].id, 282);
     for item in [
         ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 349,
@@ -92,6 +100,8 @@ fn consume_cancellation_time_selection_and_effectful_foods_do_not_grant_nutritio
             data: 3,
         },
         ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 322,
@@ -99,6 +109,8 @@ fn consume_cancellation_time_selection_and_effectful_foods_do_not_grant_nutritio
             data: 0,
         },
         ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 375,
@@ -123,6 +135,8 @@ fn fish_variants_and_new_plain_food_have_distinct_validated_nutrition() {
         (319, 0, 3, 60),
     ] {
         let food = food::value(ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id,
@@ -147,9 +161,18 @@ fn corrected_drops_and_tool_wear_are_staged_without_damaging_held_armor() {
         (198, 3, 1),
     ] {
         let drop = drop_for(Block { id: block, data: 0 }, ItemStack::default()).unwrap();
-        assert_eq!((drop.id, drop.count), (item, count));
+        assert_eq!(drop.id, item);
+        if block == 89 {
+            assert!((2..=4).contains(&drop.count));
+        } else if block == 103 {
+            assert!((3..=7).contains(&drop.count));
+        } else {
+            assert_eq!(drop.count, count);
+        }
     }
     let helmet = ItemStack {
+        properties: Default::default(),
+        repair_cost: 0,
         name: [0; 32],
         enchantments: [0; 25],
         id: 310,
@@ -181,6 +204,8 @@ fn changing_equipment_away_and_back_cannot_keep_food_or_mining_progress() {
         ClientPacket::Equipment {
             entity: 0,
             item: ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 1,
@@ -198,6 +223,8 @@ fn changing_equipment_away_and_back_cannot_keep_food_or_mining_progress() {
         ClientPacket::Equipment {
             entity: 0,
             item: ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 282,

@@ -25,6 +25,8 @@ pub enum ContainerKind {
     Anvil,
     /// Encantamento com item e lápis.
     Enchanting,
+    /// Moldura histórica; um item, burn guarda a rotação 0..7. Não abre janela.
+    ItemFrame,
 }
 impl ContainerKind {
     /// Tipo de bloco legado para layouts persistentes.
@@ -38,13 +40,14 @@ impl ContainerKind {
             117 => Self::Brewing,
             145 => Self::Anvil,
             116 => Self::Enchanting,
+            199 => Self::ItemFrame,
             _ => return None,
         })
     }
     /// Tipo de janela do protocolo 84.
     pub fn window(self) -> u8 {
         match self {
-            Self::Chest => 0,
+            Self::Chest | Self::ItemFrame => 0,
             Self::Furnace => 2,
             Self::Enchanting => 3,
             Self::Brewing => 4,
@@ -65,6 +68,7 @@ impl ContainerKind {
             Self::Brewing => "BrewingStand",
             Self::Anvil => "Anvil",
             Self::Enchanting => "EnchantTable",
+            Self::ItemFrame => "ItemFrame",
         }
     }
     /// Quantidade autoritativa de slots.
@@ -76,6 +80,7 @@ impl ContainerKind {
             Self::Dropper | Self::Dispenser => 9,
             Self::Brewing => 4,
             Self::Enchanting => 2,
+            Self::ItemFrame => 1,
         }
     }
 }
@@ -115,10 +120,22 @@ pub(super) fn encode(
     if containers.len() > MAX_CONTAINERS {
         return Err(StorageError::Container);
     }
-    let named = containers
+    let properties = containers
         .iter()
-        .any(|c| c.items.iter().any(|i| i.name != [0; 32]));
-    let mut bytes = if named {
+        .any(|c| c.items.iter().any(|i| i.properties != Default::default()));
+    let worked = properties
+        || containers
+            .iter()
+            .any(|c| c.items.iter().any(|i| i.repair_cost > 0));
+    let named = worked
+        || containers
+            .iter()
+            .any(|c| c.items.iter().any(|i| i.name != [0; 32]));
+    let mut bytes = if properties {
+        b"AECT0005".to_vec()
+    } else if worked {
+        b"AECT0004".to_vec()
+    } else if named {
         b"AECT0003".to_vec()
     } else if containers
         .iter()
@@ -158,7 +175,13 @@ pub(super) fn encode(
                     | ContainerKind::Hopper
                     | ContainerKind::Dispenser
                     | ContainerKind::Dropper
+                    | ContainerKind::ItemFrame
             ) && (container.burn != 0 || container.burn_total != 0 || container.cook != 0))
+            || (container.kind == ContainerKind::ItemFrame
+                && (container.burn > 7
+                    || container.burn_total != 0
+                    || container.cook != 0
+                    || container.items.iter().any(|i| i.count > 1)))
             || !container.items.iter().all(|i| i.valid())
         {
             return Err(StorageError::Container);
@@ -180,6 +203,12 @@ pub(super) fn encode(
             if named {
                 bytes.extend(item.name);
             }
+            if worked {
+                bytes.extend(item.repair_cost.to_be_bytes());
+            }
+            if properties {
+                bytes.extend(item.properties.to_bytes());
+            }
         }
     }
     bytes.extend(crc32fast::hash(&bytes).to_be_bytes());
@@ -187,8 +216,12 @@ pub(super) fn encode(
 }
 pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>, StorageError> {
     if bytes.len() < 21
-        || bytes.len() > 131072
-        || (&bytes[..8] != b"AECT0001" && &bytes[..8] != b"AECT0002" && &bytes[..8] != b"AECT0003")
+        || bytes.len() > 1048576
+        || (&bytes[..8] != b"AECT0001"
+            && &bytes[..8] != b"AECT0002"
+            && &bytes[..8] != b"AECT0003"
+            && &bytes[..8] != b"AECT0004"
+            && &bytes[..8] != b"AECT0005")
         || bytes[8..12] != pos.x.to_be_bytes()
         || bytes[12..16] != pos.z.to_be_bytes()
         || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -197,9 +230,15 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
     {
         return Err(StorageError::Container);
     }
-    let named = &bytes[..8] == b"AECT0003";
+    let properties = &bytes[..8] == b"AECT0005";
+    let worked = properties || &bytes[..8] == b"AECT0004";
+    let named = worked || &bytes[..8] == b"AECT0003";
     let extended = named || &bytes[..8] == b"AECT0002";
-    let stride = if named {
+    let stride = if properties {
+        66 + aetheris_items::PROPERTY_BYTES
+    } else if worked {
+        66
+    } else if named {
         62
     } else if extended {
         30
@@ -220,6 +259,7 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
             5 => ContainerKind::Brewing,
             6 => ContainerKind::Anvil,
             7 => ContainerKind::Enchanting,
+            8 => ContainerKind::ItemFrame,
             _ => return Err(StorageError::Container),
         };
         let position = std::array::from_fn(|i| {
@@ -231,22 +271,35 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
             .get(at..at + kind.slots() * stride)
             .ok_or(StorageError::Container)?
             .chunks_exact(stride)
-            .map(|i| StoredItem {
-                name: if named {
-                    i[30..62].try_into().expect("nome")
-                } else {
-                    [0; 32]
-                },
-                id: u16::from_be_bytes([i[0], i[1]]),
-                count: i[2],
-                data: u16::from_be_bytes([i[3], i[4]]),
-                enchantments: if extended {
-                    i[5..30].try_into().expect("níveis")
-                } else {
-                    [0; 25]
-                },
+            .map(|i| {
+                Ok(StoredItem {
+                    properties: if properties {
+                        aetheris_items::ItemProperties::from_bytes(&i[66..])
+                            .ok_or(StorageError::Container)?
+                    } else {
+                        Default::default()
+                    },
+                    repair_cost: if worked {
+                        u32::from_be_bytes(i[62..66].try_into().expect("work"))
+                    } else {
+                        0
+                    },
+                    name: if named {
+                        i[30..62].try_into().expect("nome")
+                    } else {
+                        [0; 32]
+                    },
+                    id: u16::from_be_bytes([i[0], i[1]]),
+                    count: i[2],
+                    data: u16::from_be_bytes([i[3], i[4]]),
+                    enchantments: if extended {
+                        i[5..30].try_into().expect("níveis")
+                    } else {
+                        [0; 25]
+                    },
+                })
             })
-            .collect();
+            .collect::<Result<Vec<_>, StorageError>>()?;
         at += kind.slots() * stride;
         result.push(BlockContainer {
             position,
@@ -274,7 +327,7 @@ impl ChunkStore {
             Err(e) => return Err(e.into()),
         };
         let mut bytes = Vec::new();
-        file.take(131073).read_to_end(&mut bytes)?;
+        file.take(1048577).read_to_end(&mut bytes)?;
         decode(pos, &bytes)
     }
     pub(super) fn save_containers(

@@ -133,7 +133,7 @@ impl ChunkStore {
                     x: parts[1].parse().map_err(|_| "x inválido")?,
                     z: parts[2].parse().map_err(|_| "z inválido")?,
                 };
-                let raw = bytes(&entry.path(), 131072)?;
+                let raw = bytes(&entry.path(), 1048576)?;
                 super::containers::decode(pos, &raw).map_err(|e| e.to_string())?;
             }
         }
@@ -207,7 +207,9 @@ impl ChunkStore {
                         let data = bytes(
                             &path,
                             if name == "simulation.aesm" {
-                                16 * 1024 * 1024 + 16
+                                32 * 1024 * 1024 + 16
+                            } else if name.ends_with(".aect") {
+                                1048576
                             } else {
                                 (COLUMNS_BYTES + 24) as u64
                             },
@@ -317,7 +319,9 @@ impl ChunkStore {
                     let data = bytes(
                         &path.join(&e.name),
                         if e.name == "simulation.aesm" {
-                            16 * 1024 * 1024 + 16
+                            32 * 1024 * 1024 + 16
+                        } else if e.name.ends_with(".aect") {
+                            1048576
                         } else {
                             (COLUMNS_BYTES + 24) as u64
                         },
@@ -350,6 +354,8 @@ mod tests {
         store.save(&chunk).unwrap();
         let mut container = BlockContainer::empty([2, 4, 2], ContainerKind::Chest);
         container.items[0] = StoredItem {
+            properties: Default::default(),
+            repair_cost: 0,
             id: 264,
             count: 3,
             data: 0,

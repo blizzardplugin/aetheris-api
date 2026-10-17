@@ -156,11 +156,11 @@ fn climate_block_causes_are_additive_and_unknown_values_remain_rejected() {
         b.extend(p.to_le_bytes());
     }
     b.extend([0, 0, 78, 0]);
-    for cause in [10, 11, 12, 19, 20, 21, 22, 23] {
+    for cause in [10, 11, 12, 19, 20, 21, 22, 23, 24, 25] {
         b[0] = cause;
         assert_eq!(agriculture::Agriculture::parse(&b).unwrap().cause(), cause);
     }
-    b[0] = 24;
+    b[0] = 26;
     assert!(agriculture::Agriculture::parse(&b).is_err());
 }
 
@@ -177,7 +177,7 @@ fn redstone_causes_preserve_existing_records_and_enforce_the_host_batch_limit() 
         assert_eq!(parsed.cause(), cause);
         assert_eq!(parsed.changes().next().unwrap().after, [33, 13]);
     }
-    bytes[0] = 24;
+    bytes[0] = 26;
     assert!(agriculture::Agriculture::parse(&bytes).is_err());
     let mut too_many = vec![13, 129, 0];
     for i in 0i32..129 {
@@ -230,4 +230,114 @@ fn explosion_snapshot_rejects_truncation_nonfinite_center_and_unbounded_strength
     }
     bytes[8..12].copy_from_slice(&f32::NAN.to_le_bytes());
     assert!(explosion::Explosion::parse(&bytes).is_err());
+}
+
+#[test]
+fn prior_work_metadata_roundtrips_and_malformed_extensions_fail_closed() {
+    let mut bytes = vec![2, 0xe1];
+    bytes.extend([0, 0]);
+    bytes.extend([0; 66]);
+    let mut item = vec![0; 66];
+    item[..5].copy_from_slice(&[11, 1, 1, 0, 0]);
+    item[62..66].copy_from_slice(&31u32.to_le_bytes());
+    bytes.extend(&item);
+    let tx = InventoryTransaction::parse(&bytes).unwrap();
+    assert_eq!(tx.changes().next().unwrap().after.repair_cost, 31);
+    let mut world = vec![0xe1];
+    for p in [2i32, 4, 3] {
+        world.extend(p.to_le_bytes());
+    }
+    world.push(0);
+    world.extend([0; 66]);
+    world.extend(item);
+    assert_eq!(
+        WorldTransaction::parse(&world)
+            .unwrap()
+            .changes()
+            .next()
+            .unwrap()
+            .after
+            .repair_cost,
+        31
+    );
+    for bad in [0x21, 0xa1, 0xf1] {
+        bytes[1] = bad;
+        assert!(InventoryTransaction::parse(&bytes).is_err());
+    }
+    bytes[1] = 0xe1;
+    let n = bytes.len();
+    bytes[n - 1] = 255;
+    assert!(InventoryTransaction::parse(&bytes).is_err());
+    world.pop();
+    assert!(WorldTransaction::parse(&world).is_err());
+}
+
+#[path = "../sdk/rust/src/item_properties.rs"]
+mod item_properties;
+pub use item_properties::{ItemProperties, PROPERTY_BYTES};
+#[test]
+fn item_property_records_preserve_full_identity_for_players_world_and_maximum_batches() {
+    fn record(id: u16, p: ItemProperties) -> Vec<u8> {
+        let mut b = vec![0; 66];
+        b[..2].copy_from_slice(&id.to_le_bytes());
+        b[2] = u8::from(id != 0);
+        b.extend(p.to_bytes());
+        b
+    }
+    assert_eq!(item_properties::block_id("minecraft:stone"), Some(1));
+    let mut p = ItemProperties::default();
+    assert!(p.set_lore("Brasil 🇧🇷\nAPI"));
+    p.color = Some(0x123456);
+    p.unbreakable = true;
+    p.can_destroy = [1, 20, 0, 0, 0, 0, 0, 0];
+    let before = record(0, Default::default());
+    let after = record(299, p);
+    let mut bytes = vec![11, 255, 0xe1, 0, 0];
+    bytes.extend(&before);
+    bytes.extend(&after);
+    let tx = InventoryTransaction::parse(&bytes).unwrap();
+    assert_eq!(tx.action(), InventoryAction::Administrative);
+    assert_eq!(tx.changes().next().unwrap().after.properties, p);
+    let mut bad = bytes.clone();
+    bad[2] = 1;
+    assert!(InventoryTransaction::parse(&bad).is_err());
+    let mut bad = bytes.clone();
+    bad[5 + before.len() + 66 + 276] = 2;
+    assert!(InventoryTransaction::parse(&bad).is_err());
+    for cut in [1, 2, 3, bytes.len() - 1] {
+        assert!(InventoryTransaction::parse(&bytes[..cut]).is_err());
+    }
+    let mut world = vec![255, 0xe1];
+    world.extend(2i32.to_le_bytes());
+    world.extend(4i32.to_le_bytes());
+    world.extend(2i32.to_le_bytes());
+    world.push(0);
+    world.extend(&before);
+    world.extend(&after);
+    assert_eq!(
+        WorldTransaction::parse(&world)
+            .unwrap()
+            .changes()
+            .next()
+            .unwrap()
+            .after
+            .properties,
+        p
+    );
+    world[2 + 13 + before.len() + 66 + 276] = 2;
+    assert!(WorldTransaction::parse(&world).is_err());
+    let mut batch = vec![11, 255, 0xf0];
+    for slot in 0..16 {
+        batch.extend([0, slot]);
+        batch.extend(&before);
+        batch.extend(&after);
+    }
+    assert!(batch.len() <= 16384);
+    assert_eq!(
+        InventoryTransaction::parse(&batch)
+            .unwrap()
+            .changes()
+            .count(),
+        16
+    );
 }

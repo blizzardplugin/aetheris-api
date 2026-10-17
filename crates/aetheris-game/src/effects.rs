@@ -306,7 +306,15 @@ impl Game {
                 self.players
                     .get_mut(&id)
                     .expect("jogador existe")
-                    .fire_ticks = if medium.lava { 300 } else { 160 };
+                    .fire_ticks = {
+                    let level = self.players[&id]
+                        .armor
+                        .iter()
+                        .map(|i| i.enchantments[1].min(4))
+                        .max()
+                        .unwrap_or(0);
+                    (if medium.lava { 300u16 } else { 160 }) * (100 - 15 * u16::from(level)) / 100
+                };
             }
             let p = self.players.get_mut(&id).expect("jogador existe");
             p.fire_ticks = p.fire_ticks.saturating_sub(1);

@@ -70,6 +70,8 @@ fn loot(kind: u8) -> Vec<ItemStack> {
     };
     ids.iter()
         .map(|(id, count)| ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: *id,
@@ -286,6 +288,8 @@ impl Game {
                     [e.position[0], e.position[1] + 1.4, e.position[2]],
                     v,
                     ItemStack {
+                        properties: Default::default(),
+                        repair_cost: 0,
                         name: [0; 32],
                         enchantments: [0; 25],
                         id: 262,
@@ -425,10 +429,13 @@ impl Game {
         {
             return;
         }
+        let original_armor = e.armor;
         let p = &self.players[&attacker];
         let mut next = p.inventory;
         let (raw, wear) = crate::survival::combat::weapon(p.held_item().id);
+        let weapon = crate::enchantments::active(self.players[&attacker].held_item());
         let raw = raw
+            .saturating_add(crate::enchantments::attack_bonus(weapon, Some(e.kind)))
             .saturating_add(self.effect_level(attacker, 5) * 3)
             .saturating_sub(self.effect_level(attacker, 18) * 4)
             .max(1);
@@ -439,7 +446,7 @@ impl Game {
         }
         let mut event = EntityDamageEvent {
             entity: target,
-            amount: Self::mob_armor_damage(&e, raw),
+            amount: crate::enchantments::mob_protection(&e, Self::mob_armor_damage(&e, raw), None),
             cause: DamageCause::PlayerAttack {
                 attacker: attacker.0,
             },
@@ -486,7 +493,20 @@ impl Game {
         let dz = e.position[2] - from[2];
         let len = dx.hypot(dz).max(0.01);
         e.motion = [dx / len * 0.4, 0.3, dz / len * 0.4];
+        let kind = e.kind;
+        if weapon.enchantments[13] > 0 {
+            e.fire_ticks = e.fire_ticks.max(u16::from(weapon.enchantments[13]) * 80);
+        }
+        let knock = 0.4 + 0.2 * f32::from(weapon.enchantments[12]);
+        e.motion[0] *= knock / 0.4;
+        e.motion[2] *= knock / 0.4;
         let key = e.owner_key;
+        if weapon.enchantments[11] > 0 && matches!(kind, 35 | 39 | 40) {
+            let ticks =
+                20 + (random::next() % (10 * u64::from(weapon.enchantments[11]) + 1)) as u32;
+            self.apply_mob_effect(target, 2, ticks, 3);
+        }
+        self.mob_thorns_from(target, attacker, original_armor);
         self.provoke_mob(target, attacker.0, key);
         self.dynamics.dirty = true;
         self.checkpoint_inventory(attacker);
@@ -502,6 +522,21 @@ impl Game {
         }
         let baby = animals::baby(&entity);
         let mut loot = if baby { Vec::new() } else { loot(entity.kind) };
+        if let Some(killer) = self
+            .players
+            .get(&ConnectionId(entity.owner))
+            .filter(|p| p.identity.as_ref().map(inventory::key) == entity.owner_key)
+        {
+            let level = crate::enchantments::active(killer.held_item()).enchantments[14].min(3);
+            if level > 0 {
+                for item in loot.iter_mut().filter(|i| !matches!(i.id, 35 | 332)) {
+                    item.count = item
+                        .count
+                        .saturating_add((random::next() % (u64::from(level) + 1)) as u8)
+                        .min(catalog::max_stack(item.id));
+                }
+            }
+        }
         loot.extend(
             entity
                 .armor

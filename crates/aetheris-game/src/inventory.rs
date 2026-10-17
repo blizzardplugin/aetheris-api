@@ -17,6 +17,8 @@ pub(super) fn key(identity: &Identity) -> InventoryKey {
 }
 pub(super) fn stored(item: ItemStack) -> StoredItem {
     StoredItem {
+        properties: item.properties,
+        repair_cost: item.repair_cost,
         name: item.name,
         enchantments: item.enchantments,
         id: item.id,
@@ -26,6 +28,8 @@ pub(super) fn stored(item: ItemStack) -> StoredItem {
 }
 pub(super) fn item(stored: StoredItem) -> ItemStack {
     ItemStack {
+        properties: stored.properties,
+        repair_cost: stored.repair_cost,
         name: stored.name,
         enchantments: stored.enchantments,
         id: stored.id,
@@ -161,6 +165,11 @@ impl Game {
                     && snapshot
                         .slots
                         .iter()
+                        .chain(&snapshot.armor)
+                        .all(|i| self.dynamics.documents.contains(i.properties))
+                    && snapshot
+                        .slots
+                        .iter()
                         .copied()
                         .map(item)
                         .all(catalog::allowed)
@@ -207,6 +216,9 @@ impl Game {
             player.absorption = extra.absorption;
             player.fire_ticks = extra.fire_ticks;
             player.experience = extra.experience;
+            if extra.enchanting_seed != 0 {
+                player.enchanting_seed = extra.enchanting_seed;
+            }
             player.station = extra.station.clone();
         } else if self.dynamics.players.len() >= 8192 {
             self.kick(id, "world_busy");

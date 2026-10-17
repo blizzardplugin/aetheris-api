@@ -22,6 +22,16 @@ pub(crate) fn level(xp: u32) -> u32 {
     }
     low
 }
+/// Remove levels while preserving fractional progress; point subtraction can spill back a level.
+pub(in crate::containers) fn spend_levels(xp: u32, cost: u32) -> Option<u32> {
+    let old = level(xp);
+    let new = old.checked_sub(cost)?;
+    let progress = u64::from(xp - xp_at(old));
+    let old_span = u64::from(xp_at(old + 1) - xp_at(old));
+    let new_span = u64::from(xp_at(new + 1) - xp_at(new));
+    Some(xp_at(new) + (progress * new_span / old_span) as u32)
+}
+
 fn material(id: u16) -> u16 {
     match id {
         268..=271 | 290 => 5,
@@ -33,133 +43,157 @@ fn material(id: u16) -> u16 {
         _ => 0,
     }
 }
-fn applicable(id: u16, enchantment: usize) -> bool {
-    if id == 403 {
-        return true;
-    }
-    let armor = catalog::armor_slot(id);
-    let sword = matches!(id, 267 | 268 | 272 | 276 | 283);
-    let axe = matches!(id, 258 | 271 | 275 | 279 | 286);
-    let tool = matches!(id,256..=258|269..=271|273..=275|277..=279|284..=286|359);
-    match enchantment {
-        0 | 1 | 3 | 4 | 5 => armor.is_some(),
-        2 | 7 => armor == Some(3),
-        6 | 8 => armor == Some(0),
-        9..=11 => sword || axe,
-        12..=14 => sword,
-        15 | 16 | 18 => tool,
-        17 => catalog::durability(id).is_some() || id == 346,
-        19..=22 => id == 261,
-        23 | 24 => id == 346,
-        _ => false,
-    }
-}
-fn conflict(levels: &[u8; 25], index: usize) -> bool {
-    let group: &[usize] = match index {
-        0 | 1 | 3 | 4 => &[0, 1, 3, 4],
-        9..=11 => &[9, 10, 11],
-        16 | 18 => &[16, 18],
-        _ => &[],
-    };
-    group
-        .iter()
-        .any(|other| *other != index && levels[*other] != 0)
-}
-/// Retorna cópia de slots e custo em níveis, sem mutar nenhum participante.
-fn operation(
-    kind: ContainerKind,
+/// Pure plan: the server derives all costs from authoritative inputs and work history.
+fn anvil_operation(
     items: &[aetheris_storage::StoredItem],
+    name: Option<[u8; 32]>,
 ) -> Option<(Vec<aetheris_storage::StoredItem>, u32)> {
+    if items.len() != 3 || items[2].id != 0 {
+        return None;
+    }
     let input = inventory::item(items[0]);
+    let donor = inventory::item(items[1]);
     if input.id == 0 {
         return None;
     }
     let mut output = input;
-    let mut next = items.to_vec();
-    if kind != ContainerKind::Anvil || items[2].id != 0 || input.count != 1 {
-        return None;
-    }
-    let second = inventory::item(items[1]);
-    if second.id == 0 {
-        return None;
-    }
-    let mut cost = 1;
-    let mut used = 1;
-    if second.id == input.id && second.id != 403 {
-        let durability = catalog::durability(input.id)?;
-        let repair = durability.saturating_sub(input.data)
-            + durability.saturating_sub(second.data)
-            + durability * 12 / 100;
-        output.data = durability.saturating_sub(repair);
-    } else if second.id == material(input.id) && input.data > 0 {
-        let repair = (catalog::durability(input.id)? / 4).max(1);
-        used = (input.data.div_ceil(repair) as u8).min(second.count);
-        output.data = input.data.saturating_sub(repair * u16::from(used));
-        cost += u32::from(used);
-    } else if second.id != 403 {
-        return None;
-    }
-    for (index, other) in second.enchantments.into_iter().enumerate() {
-        if other == 0
-            || !applicable(input.id, index)
-            || (input.id != 403 && conflict(&output.enchantments, index))
-        {
-            continue;
+    let mut extra = 0u32;
+    let mut used = 0u8;
+    let mut meaningful = false;
+    let mut rename_only = true;
+    if donor.id != 0 {
+        if input.count != 1 {
+            return None;
         }
-        let current = output.enchantments[index];
-        let cap = match index {
-            0..=4 => 4,
-            5 | 6 | 14 | 17 | 18 | 23 | 24 => 3,
-            9..=11 | 15 | 19 => 5,
-            12 | 13 | 20 => 2,
-            _ => 1,
-        };
-        let value = if current == other {
-            current + 1
+        let book = donor.id == 403 && donor.enchantments.iter().any(|l| *l > 0);
+        if donor.id == material(input.id) && input.data > 0 {
+            let repair = (catalog::durability(input.id)?.saturating_sub(1) / 4).max(1);
+            used = (input.data.div_ceil(repair)).min(u16::from(donor.count)) as u8;
+            output.data = input.data.saturating_sub(repair * u16::from(used));
+            extra = u32::from(used);
+            meaningful = true;
+            rename_only = false;
         } else {
-            current.max(other)
+            if !book && donor.id != input.id {
+                return None;
+            }
+            if !book {
+                let durability = catalog::durability(input.id)?.saturating_sub(1);
+                let repair = durability.saturating_sub(input.data)
+                    + durability.saturating_sub(donor.data)
+                    + durability * 12 / 100;
+                let damage = durability.saturating_sub(repair);
+                if damage < input.data {
+                    output.data = damage;
+                    extra = 2;
+                    meaningful = true;
+                    rename_only = false;
+                }
+            }
+            let mut accepted = false;
+            let mut rejected = false;
+            for (id, level) in donor
+                .enchantments
+                .into_iter()
+                .enumerate()
+                .filter(|(_, l)| *l > 0)
+            {
+                if !crate::enchantments::applicable(input.id, id, false) {
+                    rejected = true;
+                    continue;
+                }
+                let conflicts = output
+                    .enchantments
+                    .iter()
+                    .enumerate()
+                    .filter(|(other, l)| {
+                        **l > 0 && *other != id && !crate::enchantments::compatible(id, *other)
+                    })
+                    .count() as u32;
+                if conflicts > 0 {
+                    extra = extra.saturating_add(conflicts);
+                    rejected = true;
+                    continue;
+                }
+                let current = output.enchantments[id];
+                let value = if current == level {
+                    current.saturating_add(1)
+                } else {
+                    current.max(level)
+                }
+                .min(crate::enchantments::MAX_LEVEL[id]);
+                let factor = match crate::enchantments::WEIGHT[id] {
+                    10 => 1,
+                    5 => 2,
+                    2 => 4,
+                    _ => 8,
+                };
+                let factor = if book { (factor / 2).max(1) } else { factor };
+                extra = extra.saturating_add(factor * u32::from(value));
+                output.enchantments[id] = value;
+                accepted = true;
+                meaningful = true;
+                rename_only = false;
+            }
+            if rejected && !accepted && !meaningful {
+                return None;
+            }
+            if !meaningful {
+                return None;
+            }
+            used = 1;
         }
-        .min(cap);
-        output.enchantments[index] = value;
-        cost += u32::from(value);
     }
-    if output == input || !catalog::allowed(output) {
+    if let Some(name) = name
+        && name != input.name
+    {
+        output.name = name;
+        extra = extra.saturating_add(1);
+        meaningful = true;
+    }
+    if !meaningful || extra == 0 {
         return None;
     }
+    let prior = input.repair_cost.saturating_add(donor.repair_cost);
+    let mut cost = prior.saturating_add(extra);
+    if rename_only {
+        cost = cost.min(39);
+    } else {
+        output.repair_cost = input
+            .repair_cost
+            .max(donor.repair_cost)
+            .saturating_mul(2)
+            .saturating_add(1)
+            .min(i32::MAX as u32);
+    }
+    if !catalog::allowed(output) {
+        return None;
+    }
+    let mut next = items.to_vec();
     next[0] = Default::default();
-    next[1].count -= used;
-    if next[1].count == 0 {
-        next[1] = Default::default();
+    if used > 0 {
+        next[1].count -= used;
+        if next[1].count == 0 {
+            next[1] = Default::default();
+        }
     }
     next[2] = inventory::stored(output);
-    (cost < 40).then_some((next, cost))
+    Some((next, cost))
+}
+fn operation(
+    kind: ContainerKind,
+    items: &[aetheris_storage::StoredItem],
+) -> Option<(Vec<aetheris_storage::StoredItem>, u32)> {
+    if kind != ContainerKind::Anvil {
+        return None;
+    }
+    anvil_operation(items, None)
 }
 fn named_operation(
     items: &[aetheris_storage::StoredItem],
     name: [u8; 32],
 ) -> Option<(Vec<aetheris_storage::StoredItem>, u32)> {
-    let input = inventory::item(items[0]);
-    if input.id == 0 {
-        return None;
-    }
-    let (mut next, mut cost) = if let Some(op) = operation(ContainerKind::Anvil, items) {
-        op
-    } else if items[1].id == 0 && input.name != name {
-        let mut next = items.to_vec();
-        next[0] = Default::default();
-        next[2] = items[0];
-        (next, 0)
-    } else {
-        return None;
-    };
-    if input.name != name {
-        next[2].name = name;
-        cost += 1;
-    }
-    if cost >= 40 || !catalog::allowed(inventory::item(next[2])) {
-        return None;
-    }
-    Some((next, cost))
+    anvil_operation(items, Some(name))
 }
 impl Game {
     pub(in crate::containers) fn tick_stations(&mut self) {
@@ -173,6 +207,18 @@ impl Game {
             self.refresh_enchantment_offers(id, false);
         }
     }
+    pub(in crate::containers) fn anvil_cost(&self, id: ConnectionId) -> Option<u16> {
+        let station = self
+            .players
+            .get(&id)?
+            .station
+            .as_ref()
+            .filter(|s| s.kind == ContainerKind::Anvil as u8)?;
+        Some(
+            operation(ContainerKind::Anvil, &station.items)
+                .map_or(0, |(_, cost)| cost.min(u32::from(u16::MAX)) as u16),
+        )
+    }
     pub(in crate::containers) fn anvil_preview(&self, id: ConnectionId, items: &mut [ItemStack]) {
         let p = &self.players[&id];
         let Some(station) = p
@@ -183,7 +229,7 @@ impl Game {
             return;
         };
         if let Some((next, cost)) = operation(ContainerKind::Anvil, &station.items)
-            && (!p.survival || level(p.experience) >= cost)
+            && (!p.survival || cost < 40)
         {
             items[2] = inventory::item(next[2]);
         }
@@ -224,7 +270,7 @@ impl Game {
         };
         let output = inventory::item(next[2]);
         if request.output.as_slice() != [output]
-            || (survival && old_level < cost)
+            || (survival && (cost >= 40 || old_level < cost))
             || !insert(&mut backpack, output)
         {
             self.reject_transfer(id);
@@ -246,7 +292,62 @@ impl Game {
                     after: transactions::item(inventory::item(*b)),
                 }),
         );
-        if !self.authorize_inventory(id, InventoryAction::Crafting, &changes) {
+        let position = self.players[&id]
+            .container
+            .as_ref()
+            .and_then(|o| o.positions.first())
+            .copied()
+            .expect("open anvil");
+        let wear = if survival && crate::random::next() % 100 < 12 {
+            let Some(old) = self.world.resident_block(position).filter(|b| b.id == 145) else {
+                self.reject_transfer(id);
+                return true;
+            };
+            let damage = (old.data >> 2) + 1;
+            let after = if damage >= 3 {
+                Block::default()
+            } else {
+                Block {
+                    id: 145,
+                    data: (old.data & 3) | (damage << 2),
+                }
+            };
+            Some(aetheris_plugin_api::block_updates::BlockChange {
+                position,
+                before: [old.id, old.data],
+                after: [after.id, after.data],
+            })
+        } else {
+            None
+        };
+        if !self.authorize_inventory(id, InventoryAction::Crafting, &changes)
+            || wear.is_some_and(|c| {
+                !self.authorize_block_changes(
+                    Some(id),
+                    aetheris_plugin_api::block_updates::BlockUpdateCause::Anvil,
+                    &[c],
+                )
+            })
+        {
+            self.reject_transfer(id);
+            return true;
+        }
+        if let Some(c) = wear
+            && self
+                .world
+                .apply_blocks(&[(
+                    position,
+                    Block {
+                        id: c.before[0],
+                        data: c.before[1],
+                    },
+                    Block {
+                        id: c.after[0],
+                        data: c.after[1],
+                    },
+                )])
+                .is_err()
+        {
             self.reject_transfer(id);
             return true;
         }
@@ -255,13 +356,31 @@ impl Game {
         p.inventory = backpack;
         p.station.as_mut().expect("custódia validada").items = next;
         if survival {
-            p.experience -= xp_at(old_level) - xp_at(old_level - cost);
+            p.experience = spend_levels(p.experience, cost).expect("affordable level cost");
+        }
+        if let Some(c) = wear {
+            self.wire
+                .remove(&ChunkPos::from_block(position[0], position[2]));
+            self.publish_block(
+                position[0],
+                position[1] as u8,
+                position[2],
+                Block {
+                    id: c.after[0],
+                    data: c.after[1],
+                },
+                None,
+            );
         }
         self.checkpoint_inventory(id);
         self.checkpoint_extras();
         self.sync_experience(id);
         self.resync_inventory(id);
         self.sync_container(id);
+        if wear.is_some_and(|c| c.after[0] == 0) {
+            self.close_container(id, true);
+            self.remove_container(position);
+        }
         true
     }
     pub(crate) fn sync_experience(&mut self, id: ConnectionId) {
@@ -339,6 +458,8 @@ mod tests {
         }
         let mut slots = vec![Default::default(); 3];
         slots[0] = inventory::stored(ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 267,
@@ -346,6 +467,8 @@ mod tests {
             data: 200,
         });
         slots[1] = inventory::stored(ItemStack {
+            properties: Default::default(),
+            repair_cost: 0,
             name: [0; 32],
             enchantments: [0; 25],
             id: 265,
@@ -355,9 +478,11 @@ mod tests {
         let (out, cost) = operation(ContainerKind::Anvil, &slots).unwrap();
         assert_eq!(out[0].id, 0);
         assert_eq!(out[2].data, 0);
-        assert_eq!(cost, 5);
+        assert_eq!(cost, 4);
         let slots = vec![
             inventory::stored(ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 267,
@@ -365,6 +490,8 @@ mod tests {
                 data: 0,
             }),
             inventory::stored(ItemStack {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 351,
@@ -373,5 +500,123 @@ mod tests {
             }),
         ];
         assert!(operation(ContainerKind::Enchanting, &slots).is_none());
+    }
+}
+
+#[cfg(test)]
+mod rule_tests {
+    use super::*;
+    fn item(id: u16, data: u16, work: u32) -> aetheris_storage::StoredItem {
+        aetheris_storage::StoredItem {
+            id,
+            count: 1,
+            data,
+            repair_cost: work,
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn material_repair_consumes_only_used_units_and_accumulates_prior_work() {
+        let mut input = item(267, 100, 0);
+        let donor = aetheris_storage::StoredItem {
+            count: 4,
+            ..item(265, 0, 0)
+        };
+        for (cost, next_work) in [(2, 1), (3, 3), (5, 7), (9, 15), (17, 31), (33, 63)] {
+            let (out, actual) = anvil_operation(&[input, donor, Default::default()], None).unwrap();
+            assert_eq!(actual, cost);
+            assert_eq!(out[2].repair_cost, next_work);
+            assert_eq!(out[2].data, 0);
+            assert_eq!(out[1].count, 2);
+            input = out[2];
+            input.data = 100;
+        }
+        let (_, cost) = anvil_operation(&[input, donor, Default::default()], None).unwrap();
+        assert_eq!(cost, 65);
+    }
+    #[test]
+    fn books_use_half_rarity_cost_and_equal_levels_upgrade_with_caps() {
+        let mut target = item(276, 0, 3);
+        target.enchantments[9] = 3;
+        let mut donor = item(403, 0, 7);
+        donor.enchantments[9] = 3;
+        let (next, cost) = anvil_operation(&[target, donor, Default::default()], None).unwrap();
+        assert_eq!(cost, 14);
+        assert_eq!(next[2].enchantments[9], 4);
+        assert_eq!(next[2].repair_cost, 15);
+        donor.enchantments = [0; 25];
+        donor.enchantments[16] = 1;
+        assert!(anvil_operation(&[target, donor, Default::default()], None).is_none());
+    }
+    #[test]
+    fn incompatible_damage_and_silk_fortune_books_do_not_destroy_inputs() {
+        let mut target = item(276, 0, 0);
+        target.enchantments[9] = 2;
+        let mut donor = item(403, 0, 0);
+        donor.enchantments[10] = 3;
+        assert!(anvil_operation(&[target, donor, Default::default()], None).is_none());
+        target = item(278, 0, 0);
+        target.enchantments[16] = 1;
+        donor.enchantments = [0; 25];
+        donor.enchantments[18] = 3;
+        assert!(anvil_operation(&[target, donor, Default::default()], None).is_none());
+        donor.enchantments[17] = 3;
+        let (next, cost) = anvil_operation(&[target, donor, Default::default()], None).unwrap();
+        assert_eq!(next[2].enchantments[16], 1);
+        assert_eq!(next[2].enchantments[18], 0);
+        assert_eq!(next[2].enchantments[17], 3);
+        assert_eq!(cost, 4);
+    }
+    #[test]
+    fn rename_only_caps_at_39_preserves_history_and_combination_adds_both_histories() {
+        let mut name = [0; 32];
+        name[..6].copy_from_slice(b"Brasil");
+        let target = item(267, 200, 127);
+        let (out, cost) = anvil_operation(
+            &[target, Default::default(), Default::default()],
+            Some(name),
+        )
+        .unwrap();
+        assert_eq!(cost, 39);
+        assert_eq!(out[2].repair_cost, 127);
+        assert_eq!(out[2].data, 200);
+        assert_eq!(out[2].name, name);
+        let (out, cost) = anvil_operation(
+            &[item(267, 200, 3), item(267, 200, 7), Default::default()],
+            None,
+        )
+        .unwrap();
+        assert_eq!(cost, 12);
+        assert_eq!(out[2].repair_cost, 15);
+        assert!(out[2].data < 200);
+    }
+    #[test]
+    fn paying_levels_preserves_fraction_and_cannot_spill_into_an_extra_level() {
+        for level_before in 1..80 {
+            for cost in 1..=level_before {
+                let span = xp_at(level_before + 1) - xp_at(level_before);
+                let xp = xp_at(level_before) + span - 1;
+                let paid = spend_levels(xp, cost).unwrap();
+                assert_eq!(level(paid), level_before - cost);
+                let new_span = xp_at(level_before - cost + 1) - xp_at(level_before - cost);
+                let before_fraction = f64::from(span - 1) / f64::from(span);
+                let after_fraction =
+                    f64::from(paid - xp_at(level_before - cost)) / f64::from(new_span);
+                assert!((before_fraction - after_fraction).abs() <= 1.0 / f64::from(new_span));
+            }
+        }
+        assert_eq!(spend_levels(0, 1), None);
+    }
+    #[test]
+    fn lower_book_level_still_charges_the_result_level_and_accumulates_work() {
+        let mut target = item(267, 0, 0);
+        target.enchantments[9] = 5;
+        let mut donor = item(403, 0, 0);
+        donor.enchantments[9] = 1;
+        let (next, cost) = anvil_operation(&[target, donor, Default::default()], None).unwrap();
+        assert_eq!(cost, 5);
+        assert_eq!(next[2].enchantments[9], 5);
+        assert_eq!(next[2].repair_cost, 1);
+        assert_eq!(next[1].id, 0);
     }
 }

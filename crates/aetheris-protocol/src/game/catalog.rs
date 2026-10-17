@@ -43,6 +43,8 @@ pub fn durability(id: u16) -> Option<u16> {
     Some(match id {
         259 => 65,
         261 => 385,
+        346 => 65,
+        398 => 26,
         359 => 239,
         268..=271 | 290 => 60,
         272..=275 | 291 => 132,
@@ -68,7 +70,7 @@ pub fn durability(id: u16) -> Option<u16> {
         _ => return None,
     })
 }
-/// Valida pilha, variantes, durabilidade e tags no catálogo compartilhado.
+/// Valida variantes, durabilidade e propriedades no catálogo compartilhado.
 pub fn allowed(item: ItemStack) -> bool {
     if item.id == 0 {
         return item == ItemStack::default();
@@ -83,7 +85,9 @@ pub fn allowed(item: ItemStack) -> bool {
     {
         return false;
     }
-    if item.enchantments.iter().any(|level| *level > 5)
+    if !item.properties.valid_for(item.id, item.count)
+        || item.repair_cost > i32::MAX as u32
+        || item.enchantments.iter().any(|level| *level > 5)
         || (item.enchantments != [0; 25]
             && durability(item.id).is_none()
             && !matches!(item.id, 261 | 346 | 359 | 403))

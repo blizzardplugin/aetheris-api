@@ -2,7 +2,7 @@
 use super::*;
 /// Limite global de entidades persistentes por mundo.
 pub const MAX_ENTITIES: usize = 1024;
-const MAX_BYTES: usize = 16 * 1024 * 1024;
+const MAX_BYTES: usize = 32 * 1024 * 1024;
 /// Efeito legado com duração em ticks de simulação (tempo offline não avança).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,6 +24,9 @@ pub struct PlayerExtras {
     pub effects: Vec<StoredEffect>,
     /// Experiência acumulada, limitada pelo servidor.
     pub experience: u32,
+    /// Server-owned table seed; old snapshots initialize it on first login.
+    #[serde(default, skip_serializing_if = "zero_seed")]
+    pub enchanting_seed: u64,
     /// Saúde temporária de absorção.
     pub absorption: u8,
     /// Fogo restante em ticks.
@@ -99,6 +102,9 @@ pub struct VehicleState {
     pub fall_distance: f32,
     /// Passageiro mob persistente; jogadores usam vínculo de sessão, nunca EID reutilizável.
     pub passenger: Option<u64>,
+}
+fn zero_seed(value: &u64) -> bool {
+    *value == 0
 }
 fn zero_float(value: &f32) -> bool {
     *value == 0.0
@@ -219,7 +225,7 @@ pub struct StoredEntity {
     /// Ausência em AESM0004 permite migrar veículos antigos sem perder sua variante.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vehicle: Option<VehicleState>,
-    /// Estado de espécie; leituras antigas são migradas, escrita usa AESM0007, ou AESM0008 quando há estado de ecologia.
+    /// Estado de espécie; leituras antigas são migradas, escrita usa AESM0007, ou AESM0010 quando há estado de ecologia.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mob: Option<MobState>,
 }
@@ -252,12 +258,12 @@ impl StoredEntity {
                 })
             }
             && self.fire_ticks <= 7200
-            && self.flags <= 3
+            && self.flags <= if self.kind == 80 { 11 } else { 3 }
             && (self.flags & 2 == 0 || self.kind == 80)
             && self.hurt_ticks <= 20
             && self.owner_key.is_none_or(|key| key[0] <= 1)
             && self.id >= (1u64 << 63)
-            && matches!(self.kind, 0 | 10..=27 | 32..=48 | 65 | 68 | 69 | 80..=82 | 84 | 85 | 86 | 90 | 94 | 96..=98)
+            && matches!(self.kind, 0 | 10..=27 | 32..=48 | 65 | 68 | 69 | 77 | 80..=82 | 84 | 85 | 86 | 90 | 94 | 96..=98)
             && self
                 .position
                 .iter()
@@ -328,15 +334,18 @@ impl StoredCircuit {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SimulationSnapshot {
-    /// Placas migradas; AESM0009 preserva seu texto ao reiniciar.
+    /// Placas migradas; AESM0010 preserva seu texto ao reiniciar.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub signs: Vec<StoredSign>,
-    /// Prazos históricos; AESM0009 impede leitores antigos de descartá-los.
+    /// Prazos históricos; AESM0010 impede leitores antigos de descartá-los.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scheduled_ticks: Vec<ScheduledBlockTick>,
     /// Fechamento de portas por IA, preservado no mesmo journal; máximo 256.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mob_doors: Vec<MobDoorClose>,
+    /// Livros e mapas do mundo, ausentes nos formatos anteriores.
+    #[serde(default, skip_serializing_if = "crate::Documents::is_empty")]
+    pub documents: crate::Documents,
     /// Ordered normal block callbacks not yet completed at the checkpoint.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub block_updates: Vec<[i32; 3]>,
@@ -372,6 +381,7 @@ impl Default for SimulationSnapshot {
             signs: Vec::new(),
             scheduled_ticks: Vec::new(),
             mob_doors: Vec::new(),
+            documents: Default::default(),
             block_updates: Vec::new(),
             fluid_random: None,
             fluid_ticks: Vec::new(),
@@ -421,6 +431,35 @@ impl SimulationSnapshot {
                 .collect::<std::collections::BTreeSet<_>>()
                 .len()
                 == self.mob_doors.len()
+            && self.documents.valid()
+            && self
+                .players
+                .iter()
+                .filter_map(|p| p.station.as_ref())
+                .flat_map(|s| &s.items)
+                .all(|i| self.documents.contains(i.properties))
+            && self.entities.iter().all(|e| {
+                self.documents.contains(e.item.properties)
+                    && e.armor
+                        .iter()
+                        .all(|i| self.documents.contains(i.properties))
+                    && e.vehicle.as_ref().is_none_or(|v| {
+                        v.items
+                            .iter()
+                            .all(|i| self.documents.contains(i.properties))
+                    })
+                    && e.mob
+                        .as_ref()
+                        .and_then(|m| m.equipment.as_ref())
+                        .is_none_or(|eq| {
+                            eq.items()
+                                .iter()
+                                .all(|i| self.documents.contains(i.properties))
+                                && eq
+                                    .chest
+                                    .is_none_or(|i| self.documents.contains(i.properties))
+                        })
+            })
             && self.block_updates.len() <= 65536
             && self.block_updates.iter().all(|p| valid_cell(*p))
             && self
@@ -575,6 +614,56 @@ impl SimulationSnapshot {
         self.entities.iter().any(|e| e.item.name != [0; 32])
             || self.players.iter().any(|p| p.station.is_some())
     }
+    fn requires_v10(&self) -> bool {
+        self.mob_version() == 8 || !self.signs.is_empty() || !self.scheduled_ticks.is_empty()
+    }
+    fn requires_v8(&self) -> bool {
+        self.players.iter().any(|p| {
+            p.enchanting_seed != 0
+                || p.station
+                    .as_ref()
+                    .is_some_and(|s| s.items.iter().any(|i| i.repair_cost > 0))
+        }) || self.entities.iter().any(|e| {
+            e.kind == 77
+                || (e.kind == 80 && e.flags > 3)
+                || e.item.repair_cost > 0
+                || e.armor.iter().any(|i| i.repair_cost > 0)
+                || e.vehicle
+                    .as_ref()
+                    .is_some_and(|v| v.items.iter().any(|i| i.repair_cost > 0))
+                || e.mob
+                    .as_ref()
+                    .and_then(|m| m.equipment.as_ref())
+                    .is_some_and(|eq| {
+                        eq.items().iter().any(|i| i.repair_cost > 0)
+                            || eq.chest.is_some_and(|i| i.repair_cost > 0)
+                    })
+        })
+    }
+    fn requires_v9(&self) -> bool {
+        !self.documents.is_empty()
+            || self.players.iter().any(|p| {
+                p.station
+                    .as_ref()
+                    .is_some_and(|s| s.items.iter().any(|i| i.properties != Default::default()))
+            })
+            || self.entities.iter().any(|e| {
+                e.item.properties != Default::default()
+                    || e.armor.iter().any(|i| i.properties != Default::default())
+                    || e.vehicle
+                        .as_ref()
+                        .is_some_and(|v| v.items.iter().any(|i| i.properties != Default::default()))
+                    || e.mob
+                        .as_ref()
+                        .and_then(|m| m.equipment.as_ref())
+                        .is_some_and(|eq| {
+                            eq.items()
+                                .iter()
+                                .any(|i| i.properties != Default::default())
+                                || eq.chest.is_some_and(|i| i.properties != Default::default())
+                        })
+            })
+    }
     pub(super) fn encode(&self) -> Result<Vec<u8>, StorageError> {
         if !self.valid() {
             return Err(StorageError::Simulation);
@@ -584,9 +673,11 @@ impl SimulationSnapshot {
             return Err(StorageError::Simulation);
         }
         // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
-        let mut bytes = if !self.scheduled_ticks.is_empty() || !self.signs.is_empty() {
+        let mut bytes = if self.requires_v10() {
+            b"AESM0010".to_vec()
+        } else if self.requires_v9() {
             b"AESM0009".to_vec()
-        } else if self.mob_version() == 8 {
+        } else if self.requires_v8() {
             b"AESM0008".to_vec()
         } else if self.mob_version() > 0 {
             b"AESM0007".to_vec()
@@ -617,7 +708,8 @@ impl SimulationSnapshot {
                 && &bytes[..8] != b"AESM0006"
                 && &bytes[..8] != b"AESM0007"
                 && &bytes[..8] != b"AESM0008"
-                && &bytes[..8] != b"AESM0009")
+                && &bytes[..8] != b"AESM0009"
+                && &bytes[..8] != b"AESM0010")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -627,7 +719,7 @@ impl SimulationSnapshot {
         }
         let state: Self = serde_json::from_slice(&bytes[12..bytes.len() - 4])
             .map_err(|_| StorageError::Simulation)?;
-        let version = bytes[7] - b'0';
+        let version = (bytes[6] - b'0') * 10 + (bytes[7] - b'0');
         let minimum = state
             .mob_version()
             .max(
@@ -637,11 +729,20 @@ impl SimulationSnapshot {
                     9
                 },
             )
+            .max(if state.requires_v9() { 9 } else { 0 })
+            .max(if state.requires_v8() { 8 } else { 0 })
             .max(if state.requires_v5() { 5 } else { 0 })
             .max(if state.requires_v4() { 4 } else { 0 })
             .max(if state.weather.is_some() { 3 } else { 0 })
             .max(if state.requires_v2() { 2 } else { 1 });
-        if !state.valid() || version < minimum || (state.mixed_extensions() && version < 7) {
+        // Formatos privados 8/9 eram ecologia/placas. Formatos publicados 8/9
+        // são encantamentos/documentos. Somente 10 representa ambos sem ambiguidade.
+        let mixed_v10 = state.requires_v10() && (state.requires_v8() || state.requires_v9());
+        if !state.valid()
+            || version < minimum
+            || (state.mixed_extensions() && version < 7)
+            || (mixed_v10 && version < 10)
+        {
             return Err(StorageError::Simulation);
         }
         Ok(state)
@@ -759,6 +860,7 @@ mod tests {
         station.kind = 9;
         assert!(!station.valid());
         let player = PlayerExtras {
+            enchanting_seed: 0,
             key: [0; 17],
             effects: Vec::new(),
             experience: 0,
@@ -780,6 +882,8 @@ mod tests {
             health: 0,
             age: 0,
             item: StoredItem {
+                properties: Default::default(),
+                repair_cost: 0,
                 name: [0; 32],
                 enchantments: [0; 25],
                 id: 264,
@@ -802,6 +906,7 @@ mod tests {
             signs: Vec::new(),
             scheduled_ticks: Vec::new(),
             mob_doors: Vec::new(),
+            documents: Default::default(),
             block_updates: Vec::new(),
             fluid_random: None,
             fluid_ticks: Vec::new(),
@@ -900,6 +1005,7 @@ mod tests {
         assert!(state.encode().is_err());
         state.entities.clear();
         state.players.push(PlayerExtras {
+            enchanting_seed: 0,
             key: [0; 17],
             effects: vec![StoredEffect {
                 id: 19,

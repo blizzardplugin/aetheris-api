@@ -52,7 +52,7 @@ fn enderman_transfer_is_conservative_vetoable_and_persistent() {
     assert_eq!(store.load_simulation().unwrap().entities, vec![e]);
     assert_eq!(
         &std::fs::read(d.path().join("world/simulation.aesm")).unwrap()[..8],
-        b"AESM0008"
+        b"AESM0010"
     );
 }
 use aetheris_plugin_api::{PluginId, block_updates::BlockUpdateCause as Cause};
@@ -710,7 +710,7 @@ fn wasm_additive_causes_veto_transfer_doors_and_full_mob_explosion_before_mutati
       (func(export "on_load"))(func(export "on_enable")i32.const 8 i32.const 0 call $s drop)
       (func(export "on_disable"))(func(export "on_unload"))(func(export "on_error"))
       (func(export "on_event")(param i32 i64)(result i32)i32.const 0 i32.const 4096 call $r drop
-       i32.const 0 i32.load8_u i32.const 20 i32.ge_u i32.const 0 i32.load8_u i32.const 23 i32.le_u i32.and))"#;
+       i32.const 0 i32.load8_u i32.const 20 i32.ge_u i32.const 0 i32.load8_u i32.const 25 i32.le_u i32.and))"#;
     plugins.install(manifest, wasm.as_bytes()).unwrap();
     g.install_plugins(plugins).unwrap();
     let id = mob(&mut g, 38, [5.5, 4.0, 5.5]);

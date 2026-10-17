@@ -57,14 +57,22 @@ pub(crate) fn armor_points(items: &[ItemStack; 4]) -> u8 {
         .min(20)
 }
 pub(crate) fn wear(item: &mut ItemStack, amount: u16) {
+    if item.properties.unbreakable {
+        return;
+    }
     if amount == 0 {
         return;
     }
-    if item.enchantments[17] > 0
-        && !random::next().is_multiple_of(u64::from(item.enchantments[17]) + 1)
-    {
-        return;
-    }
+    let level = item.enchantments[17].min(3);
+    let armor = catalog::armor_slot(item.id).is_some();
+    let amount = (0..amount)
+        .filter(|_| {
+            level == 0
+                || (armor && random::next() % 100 < 60)
+                || random::next().is_multiple_of(u64::from(level) + 1)
+        })
+        .count() as u16;
+
     if let Some(limit) = catalog::durability(item.id) {
         item.data = item.data.saturating_add(amount);
         if item.data >= limit {
@@ -167,9 +175,10 @@ impl Game {
             .last_attack = Some(self.now);
         let a = &self.players[&attacker];
         let t = &self.players[&target];
-        let (raw, weapon_wear) = weapon(a.held_item().id);
+        let original_weapon = crate::enchantments::active(a.held_item());
+        let (raw, weapon_wear) = weapon(original_weapon.id);
         let raw = raw
-            .saturating_add(a.held_item().enchantments[9])
+            .saturating_add(crate::enchantments::attack_bonus(a.held_item(), None))
             .saturating_add(self.effect_level(attacker, 5) * 3)
             .saturating_sub(self.effect_level(attacker, 18) * 4)
             .max(1);
@@ -182,7 +191,8 @@ impl Game {
             raw
         };
         let mut inventory = a.inventory;
-        let mut armor = t.armor;
+        let original_armor = t.armor;
+        let mut armor = original_armor;
         if let Some(slot) = a.hotbar[a.selected] {
             wear(&mut inventory[slot as usize], weapon_wear);
         }
@@ -227,27 +237,26 @@ impl Game {
         self.players.get_mut(&target).expect("alvo validado").armor = armor;
         self.exhaust_player(attacker, 30);
         self.checkpoint_inventory(attacker);
+        self.player_thorns_from(target, attacker.0, original_armor);
         self.commit_damage(target, damage);
-        let flame = self.players[&attacker].held_item().enchantments[13];
+        let flame = original_weapon.enchantments[13];
         if flame > 0
             && self
                 .players
                 .get(&target)
                 .is_some_and(|p| p.vitals.health > 0)
         {
-            self.players
-                .get_mut(&target)
-                .expect("alvo existe")
-                .fire_ticks = u16::from(flame) * 80;
+            self.ignite_enchanted_player(target, u16::from(flame) * 80);
         }
         self.knockback_player(
             target,
             [from.x, from.y, from.z],
-            0.4 + 0.2 * f32::from(self.players[&attacker].held_item().enchantments[12]),
+            0.4 + 0.2 * f32::from(original_weapon.enchantments[12]),
         );
         if self.players.contains_key(&attacker) {
             self.resync_inventory(attacker);
         }
+        let armor = self.players.get(&target).map_or(armor, |p| p.armor);
         if self.players.contains_key(&target)
             && !self.send(target, game::armor_equipment(0, &armor))
         {

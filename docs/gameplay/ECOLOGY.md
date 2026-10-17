@@ -42,9 +42,9 @@ A bola de ghast pode iniciar até nove células de fogo numa decisão separada c
 
 ## API, persistência e validação
 
-Causas aditivas no kind 8: MobExplosion=20 preservada, EndermanPickup=21, EndermanPlace=22 e MobDoor=23. Layout, IDs 1..20 e limite 128 por lote permanecem. O SDK aceita até 23 e rejeita desconhecidas. Plugins que impõem limite antigo devem ser recompilados.
+Causas aditivas no kind 8: MobExplosion=20 preservada, Anvil=21 e ItemFrame=22 preservadas; EndermanPickup=23, EndermanPlace=24 e MobDoor=25. Layout, IDs 1..22 e limite 128 por lote permanecem. O SDK aceita até 25 e rejeita desconhecidas. Plugins que impõem limite antigo devem ser recompilados.
 
-**AESM0008** protege campos novos, famílias e fechamento de portas, lendo snapshots 1..7 anteriores. Um payload novo sob cabeçalho antigo é recusado mesmo com CRC válido. Antes de atualizar um mundo real, faça backup integral parado; restaurar um binário antigo exige restaurar um backup integral compatível.
+**AESM0010** protege campos novos, famílias e fechamento de portas, lendo snapshots 1..9 anteriores (incluindo as variantes locais de ecologia/placas). Payloads que combinam ecologia/placas com encantamentos ou documentos sob cabeçalhos 8/9 são recusados mesmo com CRC válido; as antigas variantes locais sem essa combinação continuam legíveis. Antes de atualizar um mundo real, faça backup integral parado; restaurar um binário antigo exige restaurar um backup integral compatível.
 
 Testes: `cargo test --workspace`, parsers SDK, `scripts/ecology_smoke.py` e `bash scripts/check.sh`. Recuperação interrompida cobre terreno, custódia, família e porta no mesmo journal. O cenário UDP prepara apenas arquivos temporários com o processo parado, conecta pelo protocolo 84 e verifica metadata, nascimento, explosão e restart. Resultados da revisão ficam em `docs/validation/ecology.json`. Testes sintéticos não certificam o visual/IA integral do vanilla. Novos benchmarks: **NOT MEASURED**. Windows/Docker e o iPhone original desta revisão: **NOT VERIFIED**.
 

@@ -419,7 +419,13 @@ impl Game {
                 && inside(e.position)
         })
     }
-    fn rs_spawn_space(&self, at: [f32; 3], w: f32, h: f32, changes: &[BlockChange]) -> bool {
+    pub(crate) fn rs_spawn_space(
+        &self,
+        at: [f32; 3],
+        w: f32,
+        h: f32,
+        changes: &[BlockChange],
+    ) -> bool {
         if at[1] < 0.0 || at[1] + h > 128.0 {
             return false;
         }

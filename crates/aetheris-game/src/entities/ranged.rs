@@ -154,9 +154,12 @@ impl Game {
         e: &StoredEntity,
         target: Option<ConnectionId>,
         mob: Option<u64>,
-    ) {
+    ) -> bool {
         if e.kind == 85 {
-            self.mob_explosion(e, 3.0, 6.0);
+            if !self.mob_explosion(e, 1.0) {
+                return false;
+            }
+            self.ghast_ignite(e.position);
         } else if e.kind == 94 {
             if let Some(id) = target {
                 let before = self
@@ -188,6 +191,7 @@ impl Game {
                 self.dynamics.dirty = true;
             }
         }
+        true
     }
     pub(super) fn deflect_fireball(&mut self, attacker: ConnectionId, target: u64) -> bool {
         let Some(e) = self

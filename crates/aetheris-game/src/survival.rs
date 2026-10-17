@@ -490,6 +490,7 @@ impl Game {
             return None;
         }
         let npc = matches!(cause, DamageCause::MobAttack { .. })
+            || matches!(cause, DamageCause::MobExplosion { attacker } if attacker==0 || attacker >= (1<<63))
             || matches!(cause,DamageCause::Projectile{attacker} if attacker >= (1<<63));
         let amount = if npc {
             match self.world_difficulty() {
@@ -505,6 +506,7 @@ impl Game {
             cause,
             DamageCause::PlayerAttack { .. }
                 | DamageCause::Explosion
+                | DamageCause::MobExplosion { .. }
                 | DamageCause::MobAttack { .. }
                 | DamageCause::Projectile { .. }
         );
@@ -522,7 +524,9 @@ impl Game {
                     + match cause {
                         DamageCause::Fall => u16::from(item.enchantments[2]) * 3,
                         DamageCause::Fire => u16::from(item.enchantments[1]) * 2,
-                        DamageCause::Explosion => u16::from(item.enchantments[3]) * 2,
+                        DamageCause::Explosion | DamageCause::MobExplosion { .. } => {
+                            u16::from(item.enchantments[3]) * 2
+                        }
                         DamageCause::Projectile { .. } => u16::from(item.enchantments[4]) * 2,
                         _ => 0,
                     }
@@ -565,14 +569,17 @@ impl Game {
         };
         if matches!(
             cause,
-            DamageCause::MobAttack { .. } | DamageCause::Explosion
+            DamageCause::MobAttack { .. }
+                | DamageCause::Explosion
+                | DamageCause::MobExplosion { .. }
         ) && !self.wear_damage_armor(id, amount)
         {
             return;
         }
 
         self.commit_damage(id, damage);
-        if let DamageCause::MobAttack { attacker } = cause {
+        if let DamageCause::MobAttack { attacker } | DamageCause::MobExplosion { attacker } = cause
+        {
             self.remember_mob_threat(id, attacker);
         }
     }

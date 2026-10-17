@@ -3,6 +3,11 @@ use super::*;
 use aetheris_plugin_api::InventoryAction;
 use aetheris_storage::{MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StoredEntity};
 mod animals;
+mod doors;
+#[cfg(test)]
+mod ecology_tests;
+mod enderman;
+mod villages;
 pub(crate) fn is_baby(e: &StoredEntity) -> bool {
     animals::baby(e)
 }
@@ -19,7 +24,16 @@ mod species;
 #[cfg(test)]
 mod tests;
 pub(super) struct Dynamics {
+    pub signs: Vec<aetheris_storage::StoredSign>,
+    pub scheduled_ticks: Vec<aetheris_storage::ScheduledBlockTick>,
+    pub historical_tick: Option<u64>,
     pub block_updates: Vec<[i32; 3]>,
+    pub mob_doors: Vec<aetheris_storage::MobDoorClose>,
+    pub(super) village_houses: BTreeMap<[i32; 3], [i32; 3]>,
+    pub(super) ecology_tick: Option<u64>,
+    pub(super) ecology_budget: usize,
+    pub(super) ecology_after: u64,
+    pub(super) ecology_floor: u64,
     pub circuit_frame: Option<u64>,
     pub circuit_advanced: BTreeSet<[i32; 3]>,
     pub circuit_started: BTreeSet<[i32; 3]>,
@@ -98,7 +112,16 @@ impl Dynamics {
             }
         }
         Ok(Self {
+            signs: state.signs,
+            scheduled_ticks: state.scheduled_ticks,
+            historical_tick: None,
             block_updates: state.block_updates,
+            mob_doors: state.mob_doors,
+            village_houses: BTreeMap::new(),
+            ecology_tick: None,
+            ecology_budget: 0,
+            ecology_after: 0,
+            ecology_floor: 0,
             circuit_frame: None,
             circuit_advanced: BTreeSet::new(),
             circuit_started: BTreeSet::new(),
@@ -135,6 +158,9 @@ impl Dynamics {
     }
     pub fn snapshot(&self) -> SimulationSnapshot {
         SimulationSnapshot {
+            signs: self.signs.clone(),
+            scheduled_ticks: self.scheduled_ticks.clone(),
+            mob_doors: self.mob_doors.clone(),
             block_updates: self.block_updates.clone(),
             fluid_random: self.fluid_random,
             pistons: self.pistons.clone(),
@@ -621,6 +647,8 @@ impl Game {
     }
     pub(super) fn tick_entities(&mut self) {
         self.cleanup_rides();
+        self.tick_mob_doors();
+        self.discover_village_houses();
         if self.config.gameplay.daylight_cycle
             && self.players.values().any(|p| p.phase == Phase::Spawned)
         {

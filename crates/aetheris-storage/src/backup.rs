@@ -133,7 +133,7 @@ impl ChunkStore {
                     x: parts[1].parse().map_err(|_| "x inválido")?,
                     z: parts[2].parse().map_err(|_| "z inválido")?,
                 };
-                let raw = bytes(&entry.path(), 32768)?;
+                let raw = bytes(&entry.path(), 131072)?;
                 super::containers::decode(pos, &raw).map_err(|e| e.to_string())?;
             }
         }
@@ -455,5 +455,51 @@ mod tests {
         assert!(s.check_integrity().is_ok());
         std::fs::write(s.root.join("world.toml"), b"bad").unwrap();
         assert!(s.check_integrity().is_err());
+    }
+}
+
+#[cfg(test)]
+mod dense_container_tests {
+    use super::*;
+    #[test]
+    fn integrity_and_backup_accept_the_full_named_container_codec_capacity() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ChunkStore::open(dir.path(), 0).unwrap();
+        let p = ChunkPos { x: 0, z: 0 };
+        let mut chunk = Chunk::flat(p);
+        let mut containers = Vec::new();
+        for n in 0..32 {
+            let x = n % 16;
+            let z = n / 16;
+            chunk
+                .set_block(x, 4, z, aetheris_world::Block { id: 54, data: 2 })
+                .unwrap();
+            let mut c =
+                BlockContainer::empty([i32::from(x), 4, i32::from(z)], ContainerKind::Chest);
+            let mut name = [0; 32];
+            name[..6].copy_from_slice(b"Brasil");
+            c.items.fill(StoredItem {
+                id: 264,
+                count: 64,
+                name,
+                ..Default::default()
+            });
+            containers.push(c);
+        }
+        store
+            .commit(&DurableBatch {
+                chunks: vec![chunk],
+                containers: vec![(p, containers)],
+                ..Default::default()
+            })
+            .unwrap();
+        assert!(
+            std::fs::metadata(dir.path().join("containers_0_0.aect"))
+                .unwrap()
+                .len()
+                > 32768
+        );
+        store.check_integrity().unwrap();
+        store.backup_command("create").unwrap();
     }
 }

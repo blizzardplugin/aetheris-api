@@ -24,6 +24,10 @@ impl World {
     pub fn redstone_cells(&mut self, limit: usize) -> Vec<[i32; 3]> {
         self.indexed_cells(limit, 2)
     }
+    /// Varredura independente para IA; não rouba o cursor de circuitos/fios.
+    pub fn mob_component_cells(&mut self, limit: usize) -> Vec<[i32; 3]> {
+        self.indexed_cells(limit, 4)
+    }
     /// Independent fair wire scan; shares the component bitmap without extra chunk memory.
     pub fn wire_cells(&mut self, limit: usize) -> Vec<[i32; 3]> {
         self.indexed_cells(limit, 3)
@@ -189,5 +193,34 @@ mod wire_cursor_tests {
         w.set_block(-15, 4, 2, Block::default()).unwrap();
         assert_eq!(w.wire_cells(1), vec![[-14, 4, 2]]);
         assert_eq!(w.loaded(), 1);
+    }
+}
+#[cfg(test)]
+mod mob_index_tests {
+    use super::*;
+    #[test]
+    fn mob_scan_does_not_consume_redstone_or_wire_cursors() {
+        fn fixture() -> World {
+            let mut w = World::new(CACHE_ENTRY_BYTES * 2).unwrap();
+            w.insert(Chunk::flat(ChunkPos { x: 0, z: 0 }), &[]).unwrap();
+            for (p, id) in [
+                ([1, 4, 1], 55),
+                ([2, 4, 2], 64),
+                ([3, 4, 3], 69),
+                ([4, 4, 4], 55),
+            ] {
+                w.set_block(p[0], p[1] as u8, p[2], Block { id, data: 0 })
+                    .unwrap();
+            }
+            w
+        }
+        let mut a = fixture();
+        let mut b = fixture();
+        for _ in 0..12 {
+            assert_eq!(a.redstone_cells(1), b.redstone_cells(1));
+            assert_eq!(a.wire_cells(1), b.wire_cells(1));
+            assert_eq!(a.mob_component_cells(1).len(), 1);
+        }
+        assert_eq!(a.mob_component_cells(64).len(), 4);
     }
 }

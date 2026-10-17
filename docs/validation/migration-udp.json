@@ -1,0 +1,19 @@
+{
+  "result": "PASS",
+  "formats": {
+    "anvil": {
+      "source_unchanged": "PASS",
+      "25_chunks_udp": "PASS",
+      "entities_containers_signs_timers_restart": "PASS",
+      "source_and_archive_offline": "PASS"
+    },
+    "leveldb": {
+      "source_unchanged": "PASS",
+      "25_chunks_udp": "PASS",
+      "entities_containers_signs_timers_restart": "PASS",
+      "source_and_archive_offline": "PASS"
+    }
+  },
+  "original_client": "NOT VERIFIED",
+  "fixture_origin": "Python independente, layout PMMP 2.x"
+}

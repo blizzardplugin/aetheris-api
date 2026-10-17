@@ -1,4 +1,6 @@
 //! Formatos fixos MCPE 84. Nenhum varint, subchunk ou resource-pack moderno.
+/// Catálogo numérico legado comum ao gameplay e à migração.
+pub mod catalog;
 mod enchantments;
 mod entities;
 use crate::ProtocolError;
@@ -7,9 +9,9 @@ pub use entities::*;
 mod containers;
 mod crafting;
 pub use containers::{
-    block_entity, block_entity_named, block_event, chest_lid, container_content, container_data,
-    container_open, entity_container_open, entity_event, equine_open, food, health, moving_block,
-    piston_arm, piston_arm_motion, respawn,
+    block_entity, block_entity_named, block_entity_sign, block_event, chest_lid, container_content,
+    container_data, container_open, entity_container_open, entity_event, equine_open, food, health,
+    moving_block, piston_arm, piston_arm_motion, respawn,
 };
 pub use crafting::{CraftingEvent, CraftingRecipe, crafting_data};
 

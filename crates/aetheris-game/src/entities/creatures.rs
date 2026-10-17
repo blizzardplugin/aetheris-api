@@ -299,6 +299,10 @@ pub(super) fn metadata(e: &StoredEntity) -> Option<Vec<u8>> {
     let default = MobState::default();
     let state = e.mob.as_ref().unwrap_or(&default);
     match e.kind {
+        38 => Some(game::enderman_carried(
+            e.id,
+            state.carried.unwrap_or([0, 0]),
+        )),
         12 => game::creature_byte(e.id, 16, u8::from(state.saddled == Some(true))).ok(),
         23..=25 => Some(game::equine_metadata(
             e.id,

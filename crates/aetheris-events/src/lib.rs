@@ -89,6 +89,23 @@ impl Event for EntityInteractEvent {
         self.cancelled
     }
 }
+/// Coleta física por criatura; não inventa um jogador para autorizar a ação.
+#[derive(Debug)]
+pub struct EntityItemPickupEvent {
+    /// EID do coletor.
+    pub collector: u64,
+    /// EID da pilha física.
+    pub item_entity: u64,
+    /// Quantidade a transferir; imutável para a decisão do host.
+    pub count: u8,
+    /// Cancela sem consumir a pilha.
+    pub cancelled: bool,
+}
+impl Event for EntityItemPickupEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}
 /// Nascimento antes de criar EID ou alterar os pais; não é um evento de jogador fictício.
 #[derive(Debug)]
 pub struct EntityBreedEvent {
@@ -196,6 +213,11 @@ pub enum DamageCause {
     },
     /// Explosão autoritativa de TNT/mecanismo.
     Explosion,
+    /// Explosão de criatura/projétil, distinta de impacto direto para encantamentos.
+    MobExplosion {
+        /// EID da criatura/lançador; zero representa origem ambiental.
+        attacker: u64,
+    },
     /// Contato com fogo ou lava.
     Fire,
     /// Ataque melee validado; o handle identifica o agressor na conexão corrente.

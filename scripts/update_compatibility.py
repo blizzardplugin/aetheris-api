@@ -7,7 +7,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "docs/POCKETMINE_COMPATIBILITY.md"
-CRATES = ["aetheris-plugin-api", "aetheris-plugin-wasm", "aetheris-events", "aetheris-scheduler", "aetheris-auth", "aetheris-world", "aetheris-game", "aetheris-protocol", "aetheris-storage", "aetheris-anvil", "aetheris-leveldb", "aetheris-plugin-lua"]
+CRATES = ["aetheris-plugin-api", "aetheris-plugin-wasm", "aetheris-events", "aetheris-scheduler", "aetheris-auth", "aetheris-world", "aetheris-game", "aetheris-protocol", "aetheris-storage", "aetheris-anvil", "aetheris-leveldb", "aetheris-plugin-lua", "aetheris-migration"]
 
 
 def generate():
@@ -57,8 +57,12 @@ PHP não é executado pelo servidor. O conversor offline lê pasta/ZIP/PHAR e tr
 | Weather / WeatherChangeEvent | ciclo persistente por mundo, comando weather e evento kind 9 | IMPLEMENTED no contrato documentado; estados históricos e eventos 3001..3004; raios audiovisuais finitos, sem dano/incêndio; neve, gelo, precipitação por bioma e gerador climate-v1 no contrato documentado; sem estações |
 | Geração de mundo | Chunk::flat / TerrainGenerator / BiomeGenerator / UndergroundGenerator / NatureGenerator / LandscapeGenerator / ClimateGenerator / WaterSimulation | PARTIAL; relevo, biomas, cavernas/minérios, árvores/plantas e ravinas abertas/subterrâneas em geradores separados; lagos/ruínas, baldes e fluidos/fogo com prazos persistentes AESM0005; sem reprodução vanilla integral, natação/iluminação lateral |
 | Transmissão de chunks | FullChunkData columns 128 de altura | VERIFIED sintético; mundo acessado no iPhone segundo relato manual, sem certificação de todas as variantes |
-| Anvil / LevelDB | ChunkStore .aech, Region Anvil e Database LevelDB read-only | PARTIAL: fontes Anvil/LevelDB históricas com overlay .aech; snapshot parado, limites e recursos rejeitados explícitos |
+| Anvil / LevelDB / saves Aetheris | Region/Database read-only e aetheris-cli world migrate | Migração offline com arquivo integral, mobs/custódias convertíveis, contêineres, placas, note blocks, clima/seed/spawn e ticks de fluidos/fogo; AESM 1..8/9, recuperação na cópia, preview e publicação local exclusiva. PARTIAL para formatos/tags sem equivalente no motor: recusa explícita, sem alegação de migração vanilla integral; ver [MIGRATION.md](world/MIGRATION.md) |
 | Plugins Lua/PHP | LuaManager/worker isolado; PHP ausente | PARTIAL: comandos/tick assíncrono Lua Linux; sem eventos canceláveis Lua, PHP convertido para WASM no subconjunto modular documentado; sem runtime PHP |
+
+## Ecologia nativa da revisão atual
+
+Enderman transfere um bloco com custódia e journal; aldeias usam portas/casas, alimento/reprodução, abrigo, reputação, defensores e ataques de zumbis. Navegação abre portas de madeira por aldeões e permite quebra por zumbis em difícil. Creepers/ghasts compartilham o motor completo de explosões da TNT. Campos novos usam AESM0008; causas WASM 21/22/23 são aditivas. EntityItemPickupEvent e EntityBreedEvent são buses nativos, sem equivalência automática no ABI WASM. Contratos, cotas, diferenças e validação original pendente estão em [ECOLOGY.md](gameplay/ECOLOGY.md). Isso não estabelece paridade integral com vanilla, comércio moderno ou execução PHP.
 
 ## Persistência e transações: diferença intencional
 

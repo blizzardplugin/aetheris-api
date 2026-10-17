@@ -34,6 +34,7 @@ impl World {
             1 => self.winter_cursor,
             2 => self.redstone_cursor,
             3 => self.wire_cursor,
+            4 => self.mob_cursor,
             _ => self.farm_cursor,
         };
         let positions: Vec<_> = self.chunks.keys().copied().collect();
@@ -49,7 +50,7 @@ impl World {
                 }
                 let bits = match kind {
                     1 => &self.chunks[&pos].winter,
-                    2 | 3 => &self.chunks[&pos].redstone,
+                    2..=4 => &self.chunks[&pos].redstone,
                     _ => &self.chunks[&pos].farm,
                 };
                 for (word, &bits) in bits.iter().enumerate() {
@@ -92,6 +93,7 @@ impl World {
                                 1 => self.winter_cursor = Some(key),
                                 2 => self.redstone_cursor = Some(key),
                                 3 => self.wire_cursor = Some(key),
+                                4 => self.mob_cursor = Some(key),
                                 _ => self.farm_cursor = Some(key),
                             }
                         }

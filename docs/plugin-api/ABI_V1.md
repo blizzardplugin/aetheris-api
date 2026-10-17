@@ -148,15 +148,18 @@ Kinds 10=VehicleInventory, 11=VehicleInteract e 12=Explosion usam os payloads e 
 
 Guests da entrega local anterior que codificaram Graze=13/MobExplosion=14 precisam migrar para 19/20 e ser recompilados. Os valores publicados 13/14 permanecem Redstone/Piston; a integração não altera esse contrato.
 
-O kind 8 aceita também Graze=19 e MobExplosion=20, preservando o layout e os
-IDs anteriores. Graze restaura lã somente após aprovação do lote grama→terra;
-MobExplosion descreve os blocos frágeis propostos pelo creeper/bola de fogo de ghast. Dano às
-entidades permanece uma decisão separada. O decoder SDK rejeita causas acima de
-20. Interações de domesticação/tosa/tintura com diferenças de slots passam por
-InventoryTransaction (kind 6), ação Animal=12. Mão vazia/criativo sem diferenças
-não emite uma transação fictícia; há veto nativo EntityInteractEvent, ainda sem
-um ABI WASM dedicado a todas as decisões de criatura. Contrato e limitações em
-[MOBS.md](../gameplay/MOBS.md).
+O kind 8 aceita Graze=19, MobExplosion=20, EndermanPickup=21,
+EndermanPlace=22 e MobDoor=23, preservando layout e discriminantes anteriores.
+Graze restaura lã após aprovação; pegar/recolocar transfere custódia somente
+após o veto; porta por IA não fabrica ator jogador. MobExplosion agora descreve
+os lotes completos de terreno de creeper/ghast. O veto de terreno impede a
+explosão inteira, inclusive dano; cada alvo conserva veto de dano independente.
+Explosion kind 12 permanece o veto inicial da explosão completa.
+`EntityItemPickupEvent` e `EntityBreedEvent` são apenas nativos nesta revisão;
+não se anuncia exposição WASM automática. Interações de domesticação/tosa/tintura
+com diferenças de slots continuam em InventoryTransaction (kind 6), ação Animal=12.
+Mão vazia/criativo sem diferenças não emite transação fictícia; EntityInteractEvent
+permanece o veto nativo dessas decisões. Contrato: [ECOLOGY.md](../gameplay/ECOLOGY.md).
 
 ## Equipamento de equinos
 

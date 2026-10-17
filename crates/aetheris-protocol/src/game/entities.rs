@@ -217,6 +217,17 @@ pub fn explosion_effect_blocks(
     at: Position,
     blocks: &[[i32; 3]],
 ) -> Result<Vec<u8>, ProtocolError> {
+    explosion_effect_strength(at, 4.0, blocks)
+}
+/// Explode 0x15 com força explícita; preserva o layout fixo do protocolo 84.
+pub fn explosion_effect_strength(
+    at: Position,
+    strength: f32,
+    blocks: &[[i32; 3]],
+) -> Result<Vec<u8>, ProtocolError> {
+    if !(0.1..=4.0).contains(&strength) {
+        return Err(DecodeError::Invalid.into());
+    }
     if [at.x, at.y, at.z]
         .iter()
         .any(|v| !v.is_finite() || v.abs() > 30_000_000.0)
@@ -227,7 +238,7 @@ pub fn explosion_effect_blocks(
     let origin = [at.x, at.y, at.z].map(|v| v.floor() as i32);
     let mut out = vec![0x15];
     put_position(&mut out, at);
-    out.extend(4.0f32.to_be_bytes());
+    out.extend(strength.to_be_bytes());
     out.extend((blocks.len() as i32).to_be_bytes());
     for p in blocks {
         for i in 0..3 {
@@ -455,4 +466,61 @@ pub fn equine_metadata(entity: u64, tamed: bool, saddled: bool, chested: bool) -
     out.extend(flags.to_be_bytes());
     out.push(0x7f);
     out
+}
+
+/// Enderman legado: ID short BE no índice 16 e metadata byte no índice 17.
+/// A apresentação no cliente original permanece uma verificação separada do codec.
+pub fn enderman_carried(entity: u64, block: [u8; 2]) -> Vec<u8> {
+    let mut out = vec![0x22];
+    out.extend(entity.to_be_bytes());
+    out.push((1 << 5) | 16);
+    out.extend(u16::from(block[0]).to_be_bytes());
+    out.extend([17, block[1] & 15, 0x7f]);
+    out
+}
+
+#[cfg(test)]
+mod ecology_tests {
+    use super::*;
+    #[test]
+    fn explosion_strength_and_carried_metadata_use_fixed_legacy_widths() {
+        for strength in [1.0f32, 3.0, 4.0] {
+            let p = explosion_effect_strength(
+                Position {
+                    x: 8.5,
+                    y: 4.0,
+                    z: 8.5,
+                },
+                strength,
+                &[[9, 4, 8]],
+            )
+            .unwrap();
+            assert_eq!(&p[13..17], &strength.to_be_bytes());
+            assert_eq!(&p[17..21], &1i32.to_be_bytes());
+            assert_eq!(&p[21..], &[1, 0, 0]);
+            assert_eq!(p.len(), 24);
+        }
+        for strength in [0.0f32, 5.0, f32::NAN, f32::INFINITY] {
+            assert!(
+                explosion_effect_strength(
+                    Position {
+                        x: 0.0,
+                        y: 4.0,
+                        z: 0.0
+                    },
+                    strength,
+                    &[]
+                )
+                .is_err()
+            );
+        }
+        assert_eq!(
+            &enderman_carried(5, [12, 1])[9..],
+            &[0x30, 0, 12, 17, 1, 0x7f]
+        );
+        assert_eq!(
+            &enderman_carried(5, [0, 0])[9..],
+            &[0x30, 0, 0, 17, 0, 0x7f]
+        );
+    }
 }

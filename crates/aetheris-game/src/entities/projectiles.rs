@@ -163,7 +163,10 @@ impl Game {
             }
             if !self.entity_free(point, 0.1, 0.1) {
                 if matches!(e.kind, 85 | 94) {
-                    self.fireball_impact(e, None, None);
+                    if !self.fireball_impact(e, None, None) {
+                        e.motion = [0.0; 3];
+                        return true;
+                    }
                     if e.kind == 94 {
                         let _ = self.rs_projectile_impact(e);
                     }
@@ -211,7 +214,10 @@ impl Game {
                     return self.rs_projectile_impact(e).unwrap_or(false);
                 }
                 if matches!(e.kind, 85 | 94) {
-                    self.fireball_impact(e, Some(target), None);
+                    if !self.fireball_impact(e, Some(target), None) {
+                        e.motion = [0.0; 3];
+                        return true;
+                    }
                     return false;
                 }
                 if e.kind == 86 {
@@ -274,7 +280,10 @@ impl Game {
                     }
                 }
                 if matches!(e.kind, 85 | 94) {
-                    self.fireball_impact(e, None, Some(target));
+                    if !self.fireball_impact(e, None, Some(target)) {
+                        e.motion = [0.0; 3];
+                        return true;
+                    }
                     return false;
                 }
                 if e.kind == 86 {

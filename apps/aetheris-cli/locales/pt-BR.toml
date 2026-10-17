@@ -27,3 +27,7 @@ world_block_light = "Luz de bloco: mínimo, máximo, blocos com luz"
 world_read_only = "Nenhum dado foi modificado. O servidor pode usar a fonte Anvil somente leitura com overlay separado."
 
 activated = "Resposta HTTPS assinada verificada e persistida."
+
+migration_usage = 'Uso: aetheris-cli world migrate --format aetheris|anvil|leveldb --source DIRETORIO --destination NOVO_DIRETORIO [--check] [--identities JSON] [--max-source-mb N] [--max-chunks N] [--json] [--language pt-BR|en-US]'
+migration_checked = 'Migração simulada e validada; destino não publicado e origem preservada.'
+migration_completed = 'Migração validada e salva localmente; consulte migration-report.json e world-config.toml. Nenhuma publicação no Git.'

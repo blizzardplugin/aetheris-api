@@ -4,6 +4,7 @@ use aetheris_world::{Chunk, ChunkPos};
 use std::path::{Path, PathBuf};
 pub(crate) enum Source {
     Flat,
+    Imported,
     Terrain(aetheris_world::terrain::TerrainGenerator),
     Biomes(aetheris_world::biomes::BiomeGenerator),
     Underground(aetheris_world::underground::UndergroundGenerator),
@@ -43,6 +44,7 @@ impl Source {
     pub fn open(config: &WorldConfig) -> Result<(Self, String), String> {
         let Some(source) = &config.source else {
             return Ok(match config.generator {
+                WorldGenerator::Imported => (Self::Imported, "imported-v1".into()),
                 WorldGenerator::Flat => (Self::Flat, "flat-v1".into()),
                 WorldGenerator::Terrain => (
                     Self::Terrain(aetheris_world::terrain::TerrainGenerator::new(config.seed)),
@@ -94,6 +96,9 @@ impl Source {
     }
     pub fn load(&self, pos: ChunkPos) -> Result<Chunk, String> {
         match self {
+            Self::Imported => {
+                Err("chunk fora dos limites do mundo migrado; nenhum terreno foi gerado".into())
+            }
             Self::Flat => Ok(Chunk::flat(pos)),
             Self::Terrain(generator) => Ok(generator.generate(pos)),
             Self::Biomes(generator) => Ok(generator.generate(pos)),

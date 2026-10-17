@@ -47,6 +47,7 @@ version = "0.1.0"
 dependencies = [
  "aetheris-anvil",
  "aetheris-licensing",
+ "aetheris-migration",
  "aetheris-world",
  "base64 0.22.1",
  "flate2",
@@ -146,6 +147,25 @@ dependencies = [
  "seccompiler",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "aetheris-migration"
+version = "0.1.0"
+dependencies = [
+ "aetheris-anvil",
+ "aetheris-leveldb",
+ "aetheris-protocol",
+ "aetheris-storage",
+ "aetheris-world",
+ "crc32fast",
+ "flate2",
+ "rusty-leveldb",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "toml",
 ]
 
 [[package]]

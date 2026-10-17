@@ -37,6 +37,10 @@ fn state(e: &StoredEntity) -> AnimalState {
 }
 pub(super) fn baby(e: &StoredEntity) -> bool {
     e.animal.is_some_and(|a| a.growth_ticks > 0)
+        || e.mob
+            .as_ref()
+            .and_then(|m| m.villager.as_ref())
+            .is_some_and(|v| v.growth_ticks > 0)
 }
 pub(super) fn dimensions(e: &StoredEntity) -> Option<(f32, f32)> {
     let d = mobs::definition(e.kind)?;
@@ -50,7 +54,7 @@ pub(super) fn dimensions(e: &StoredEntity) -> Option<(f32, f32)> {
     Some((d.width * scale, d.height * scale))
 }
 pub(super) fn metadata(e: &StoredEntity) -> Option<Vec<u8>> {
-    AnimalState::supports(e.kind).then(|| game::animal_age(e.id, baby(e)))
+    (AnimalState::supports(e.kind) || e.kind == 15).then(|| game::animal_age(e.id, baby(e)))
 }
 impl Game {
     pub(crate) fn interact_animal(&mut self, id: ConnectionId, target: u64) {

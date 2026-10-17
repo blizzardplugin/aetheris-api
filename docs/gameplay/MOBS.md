@@ -1,3 +1,5 @@
+**Revisão atual:** [Ecologia, aldeias, portas e explosões](ECOLOGY.md) substitui as limitações correspondentes deste registro histórico; estado novo usa AESM0008.
+
 **Integração atual:** as criaturas deste contrato foram conciliadas com `462b5e7`. A escrita conjunta usa AESM0007 e aceita as entregas antigas 1..6. As causas WASM Graze/MobExplosion foram realocadas para 19/20 antes da primeira publicação, preservando os IDs 13..18 de redstone/física já publicados. Os números e a ausência de publicação abaixo são históricos.
 
 # Criaturas nativas da MCPE 0.15.10

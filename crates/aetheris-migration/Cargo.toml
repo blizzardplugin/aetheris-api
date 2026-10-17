@@ -1,0 +1,22 @@
+[package]
+name = "aetheris-migration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+aetheris-protocol = { path = "../aetheris-protocol" }
+aetheris-anvil = { path = "../aetheris-anvil" }
+aetheris-leveldb = { path = "../aetheris-leveldb" }
+aetheris-storage = { path = "../aetheris-storage" }
+aetheris-world = { path = "../aetheris-world" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+flate2.workspace = true
+crc32fast.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+[dev-dependencies]
+rusty-leveldb = "4"
+[lints]
+workspace = true

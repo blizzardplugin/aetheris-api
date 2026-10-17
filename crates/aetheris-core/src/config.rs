@@ -210,6 +210,8 @@ pub struct WorldConfig {
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum WorldGenerator {
+    /// Mundo migrado finito: nenhum chunk ausente é gerado implicitamente.
+    Imported,
     /// Plano histórico inicial.
     #[default]
     Flat,

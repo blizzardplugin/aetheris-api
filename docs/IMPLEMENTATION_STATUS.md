@@ -1,5 +1,31 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Migração offline — entrega local sobre 7716cef e ecologia anterior
+
+**IMPLEMENTED:** `aetheris-migration` e `aetheris-cli world migrate` para upgrade nativo e conversão de snapshots Anvil/LevelDB. Arquivo histórico integral com inventário de tamanho/CRC, origem preservada, preview, cotas, destino novo, marcadores de publicação incompleta e reabertura/verificação. Journal nativo recuperado exclusivamente na cópia. Catálogo único para gameplay/importação; contêineres, mobs/custódias convertíveis, placas/notas, seed/spawn/hora/clima e prazos de água/lava/fogo. AESM0009 protege placas e prazos longos, conservando leitura de 1..8. A identidade `imported-v1` não gera terreno ausente. Contrato, fontes de referência, diferenças e comandos em [MIGRATION.md](world/MIGRATION.md).
+
+**PARTIAL — migração universal:** inventários PHP por nome, estados de plugins/NPCs, dimensões extras, spawners, cabeças/vasos/item frames com estado, mapas/livros/NBT arbitrário, outras callbacks de bloco e campos de espécies sem equivalente continuam sem conversão. Registros incompatíveis são recusados; arquivos arquivados não são apresentados como estado executável. Nenhum mundo real do operador foi fornecido. A representação de ticks LevelDB aceita tem fixtures, mas não foi verificada em todas as variantes do cliente original.
+
+**VALIDAÇÃO VERIFIED:** `bash scripts/check.sh` integral, exit 0; **594 testes Rust da workspace, 11 parsers SDK e 39 testes Python**, formato, Clippy estrito/all-targets, release e guests WASM aprovados. Fixtures independentes converteram 25 chunks de cada formato, entraram por UDP84 com origem e arquivo histórico fora do caminho e reiniciaram conservando mobs, contêineres, placas e prazos. As 300 fontes/configurações foram conferidas por SHA-256 ao concluir. Evidência em [migration.json](validation/migration.json), [migration-udp.json](validation/migration-udp.json) e [log integral](validation/migration-check.txt).
+
+**PRÓXIMO MARCO:** rodar `--check` em um snapshot real e revisar o relatório; implementar os primeiros registros recusados com contratos e testes de custódia específicos, sem aceitar perda silenciosa. Conferir spawn, área disponível e distância de visão no iPhone original. Windows/Docker e benchmark de migração grande: NOT VERIFIED / NOT MEASURED.
+
+**PUBLICAÇÃO:** sem commit, stage, push ou PR. As alterações locais da ecologia anterior foram preservadas.
+
+
+## Ecologia sobre 7716cef — entrega exclusivamente local
+
+**IMPLEMENTED:** custódia persistente de bloco por enderman; aldeias por casas/portas, abrigo, alimento, agricultores, reprodução/idade, reputação, defensores e ataques de zumbis; abertura/fechamento/quebra de portas pela IA; explosões completas de creeper/ghast usando o motor da TNT, incluindo contêineres, resistência, exposição/recuo, encadeamento e vetos. Novas causas WASM 21..23; AESM0008 protege as novas custódias e lê os formatos anteriores. Contrato detalhado em [ECOLOGY.md](gameplay/ECOLOGY.md).
+
+**BASE:** origin/main consultado e confirmado em `7716cefaf29abbe1fbcf1db39c7faa102d572de0`. Checkout limpo no início. Não há autorização de publicação nesta etapa: alterações e evidências permanecem locais, sem commit/push/PR.
+
+**VALIDATION VERIFIED:** `bash scripts/check.sh` integral, exit 0, sobre as fontes finais: **572 testes Rust** (307 gameplay, 41 protocolo, 40 armazenamento e 54 mundo), **11 parsers SDK**, **39 testes Python** e **29 cenários JSON**, além de fmt, Clippy estrito/all-targets, release e guests WASM. As 23 regressões novas de gameplay incluem percurso físico pela última célula da porta, nascimento em simulação completa, vetos nativos/WASM, custódia e explosão com cobertura/proteção. Duas regressões de armazenamento e duas de mundo cobrem migração/recuperação e geometria/cursor. Evidências, resultados e hashes em [ecology.json](validation/ecology.json), [log completo](validation/ecology-check.txt) e [UDP](validation/ecology-udp.json).
+
+**LIMITAÇÕES:** novos visuais/metadata no iPhone original: NOT VERIFIED. Benchmarks de ecologia/densidade: NOT MEASURED. Windows/Docker desta revisão: NOT VERIFIED. Não há alegação de paridade vanilla integral; o contrato documenta agrupamento/rotinas limitadas de aldeias, recursos posteriores excluídos e inferência de metadata de enderman. Estado novo usa AESM0008 e exige backup integral para downgrade.
+
+**PRÓXIMO MARCO:** reteste visual no iPhone 0.15.10, principalmente metadata do bloco carregado, travessia de portas, família de aldeões e efeitos/recuo de explosão. Antes de usar um mundo real, manter backup integral parado compatível com AESM0008.
+
+
 ## Integração com 462b5e7 — publicação autorizada
 
 **BASE:** `462b5e7` de origin/main, preservando redstone, veículos, física, inventários e testes já publicados. Backup completo da entrega local anterior mantido fora do repositório. A publicação foi autorizada pelo operador nesta sessão e usará avanço normal de main, sem force push. Os registros de entregas locais abaixo são históricos.

@@ -232,3 +232,35 @@ pub(crate) fn lookup(path: &Path, size: u64, wanted: &[u8]) -> Result<Option<Ent
     }
     Ok(best)
 }
+
+/// Visita somente as chaves internas, com os mesmos limites e CRC do lookup.
+pub(crate) fn visit_keys(
+    path: &Path,
+    size: u64,
+    mut visit: impl FnMut(&[u8]) -> Result<()>,
+) -> Result<()> {
+    let mut file = File::open(path)?;
+    let index = footer(&mut file, size)?;
+    let index = entries(&block(&mut file, size, index)?)?;
+    if index.len() > 16384 {
+        return Err(Error::Invalid("índice longo"));
+    }
+    let mut previous: Option<Vec<u8>> = None;
+    for (_, h) in index {
+        for (key, _) in entries(&block(&mut file, size, handle(&h)?)?)? {
+            if key.len() < 8 || key.len() > 264 {
+                return Err(Error::Invalid("key interna"));
+            }
+            let n = key.len() - 8;
+            if previous.as_deref().is_some_and(|p| p > &key[..n]) {
+                return Err(Error::Invalid("ordem global SST"));
+            }
+            if key[n] > 1 {
+                return Err(Error::Unsupported("tipo de key interna"));
+            }
+            visit(&key[..n])?;
+            previous = Some(key[..n].to_vec());
+        }
+    }
+    Ok(())
+}

@@ -7,6 +7,7 @@ mod containers;
 mod crafting;
 mod effects;
 mod entities;
+mod historical_ticks;
 mod input;
 mod inventory;
 mod random;
@@ -104,6 +105,8 @@ pub struct GameEvents {
     pub entity_interact: EventManager<EntityInteractEvent>,
     /// Reprodução antes de alterar ambos os pais e criar o filhote.
     pub entity_breed: EventManager<EntityBreedEvent>,
+    /// Coleta de alimento por criaturas, antes de transferir custódia.
+    pub entity_item_pickup: EventManager<EntityItemPickupEvent>,
 }
 impl Default for GameEvents {
     fn default() -> Self {
@@ -125,6 +128,7 @@ impl Default for GameEvents {
             death: EventManager::new(1024, 64),
             entity_interact: EventManager::new(1024, 64),
             entity_breed: EventManager::new(1024, 64),
+            entity_item_pickup: EventManager::new(1024, 64),
         }
     }
 }
@@ -881,6 +885,13 @@ impl Game {
         {
             return;
         }
+        let count = self.dynamics.signs.len();
+        self.dynamics.signs.retain(|s| {
+            self.world
+                .resident_block(s.position)
+                .is_none_or(|b| b.id == s.block)
+        });
+        self.dynamics.dirty |= self.dynamics.signs.len() != count;
         let updates = self.world.pending_block_updates();
         if updates != self.dynamics.block_updates {
             self.dynamics.block_updates = updates;
@@ -2078,6 +2089,11 @@ impl Game {
         }
     }
     fn publish_block(&mut self, x: i32, y: u8, z: i32, block: Block, broken: Option<Block>) {
+        let count = self.dynamics.signs.len();
+        self.dynamics
+            .signs
+            .retain(|s| s.position != [x, i32::from(y), z] || s.block == block.id);
+        self.dynamics.dirty |= self.dynamics.signs.len() != count;
         self.schedule_fluid_change(x, y, z, block, broken);
         self.publish_block_packets(x, y, z, block, broken);
     }
@@ -2517,8 +2533,18 @@ impl Game {
         }
     }
     fn step_water(&mut self) {
+        self.tick_historical_blocks();
         self.water.set_difficulty(self.world_difficulty());
+        let historical_holds: BTreeSet<_> = self
+            .dynamics
+            .scheduled_ticks
+            .iter()
+            .map(|t| t.position)
+            .collect();
         for ((x, y, z), old, block) in self.water.proposals(&mut self.world, self.tick) {
+            if historical_holds.contains(&[x, i32::from(y), z]) {
+                continue;
+            }
             if self.world.resident_block([x, i32::from(y), z]) != Some(old) {
                 continue;
             }

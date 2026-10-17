@@ -416,3 +416,47 @@ mod equine_tests {
         );
     }
 }
+
+/// Texto de placa com quatro linhas UTF-8 limitadas, via BlockEntityData 0x32.
+pub fn block_entity_sign(position: [i32; 3], lines: [&str; 4]) -> Option<Vec<u8>> {
+    if !(1..128).contains(&position[1])
+        || position[0].unsigned_abs() > 30_000_000
+        || position[2].unsigned_abs() > 30_000_000
+        || lines
+            .iter()
+            .any(|s| s.len() > 256 || s.chars().any(char::is_control))
+    {
+        return None;
+    }
+    let mut out = block_entity_named(position, "Sign", None);
+    out.pop();
+    for (n, text) in lines.into_iter().enumerate() {
+        let key = format!("Text{}", n + 1);
+        out.push(8);
+        out.extend((key.len() as u16).to_le_bytes());
+        out.extend(key.as_bytes());
+        out.extend((text.len() as u16).to_le_bytes());
+        out.extend(text.as_bytes());
+    }
+    out.push(0);
+    Some(out)
+}
+
+#[cfg(test)]
+mod migrated_sign_tests {
+    use super::*;
+    #[test]
+    fn sign_text_is_little_endian_nbt_with_big_endian_packet_coordinates() {
+        let p = block_entity_sign([1, 4, -2], ["Brasil", "", "", "Aetheris"]).unwrap();
+        assert_eq!(
+            &p[..13],
+            &[0x32, 0, 0, 0, 1, 0, 0, 0, 4, 255, 255, 255, 254]
+        );
+        assert!(
+            p.windows(16)
+                .any(|v| v == b"\x08\x05\x00Text1\x06\x00Brasil")
+        );
+        assert_eq!(p.last(), Some(&0));
+        assert!(block_entity_sign([0, 4, 0], ["\0", "", "", ""]).is_none());
+    }
+}

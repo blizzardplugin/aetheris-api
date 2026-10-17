@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+aetheris-migration = { path = "../../crates/aetheris-migration" }
 aetheris-licensing = { path = "../../crates/aetheris-licensing" }
 aetheris-anvil = { path = "../../crates/aetheris-anvil" }
 aetheris-world = { path = "../../crates/aetheris-world" }

@@ -66,6 +66,10 @@ fn support(b: Block) -> bool {
         || (matches!(b.id, 44 | 158 | 182) && b.data & 8 != 0)
 }
 impl Game {
+    pub(crate) fn mob_door_powered(&self, p: [i32; 3]) -> bool {
+        self.rs_input(p, None, true) > 0 || self.rs_input([p[0], p[1] + 1, p[2]], None, true) > 0
+    }
+
     fn rs_block(&self, p: [i32; 3]) -> Option<Block> {
         self.world.resident_block(p)
     }

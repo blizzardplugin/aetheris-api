@@ -88,3 +88,11 @@ Os [sete módulos oficiais](docs/plugin-api/BUILTINS.md) são compilados no serv
 A [política comercial](tools/commercial-policy/README.md) avalia pagamento único de R$ 50 e proibição de compartilhamento, conforme LICENSE. O [conversor PHP/PHAR](tools/php-migrate/README.md) produz módulos WASM para um subconjunto modular com estado, argumentos, eventos, configuração e tarefas; APIs sem conversão impedem emissão. Não é compatibilidade PHP universal.
 
 Continuação de survival: [criação de animais e mesa de encantamento](docs/gameplay/ANIMALS_ENCHANTING.md). Inclui reprodução/crescimento de seis espécies, alimentação, ordenha/ovos e escolha entre três ofertas históricas; não declara survival vanilla completo.
+
+## Migração offline de mundos
+
+A CLI converte snapshots parados de Anvil/LevelDB e atualiza saves Aetheris em um diretório novo, com arquivo histórico, validação e preview. Contêineres, estado convertível de entidades, placas e prazos passam a usar a persistência própria. Registros sem equivalente executável são recusados; não há alegação de migração vanilla integral. Consulte [formatos, limites e roteiro Windows/Docker](docs/world/MIGRATION.md).
+
+```sh
+cargo run --release -p aetheris-cli -- world migrate --format anvil --source ./backup-mundo --destination ./migrado --check --json
+```

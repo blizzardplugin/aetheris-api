@@ -347,7 +347,7 @@ fn navigation_avoids_lava_missing_chunks_and_exhaustion_is_bounded() {
     }
     g.tick += 1;
     for _ in 0..64 {
-        g.navigate_mob(&e, [10.0, 0.0]);
+        g.navigate_mob(&mut e.clone(), [10.0, 0.0]);
     }
     assert!(g.dynamics.navigation_budget <= 2048);
     assert!(g.dynamics.paths.len() <= MAX_ENTITIES);
@@ -364,12 +364,12 @@ fn new_obstacles_invalidate_cached_path_before_motion() {
     let eid = spawn(&mut g, 32, [2.5, 4.0, 2.5]);
     let e = g.dynamics.entities[&eid].clone();
     g.tick += 1;
-    g.navigate_mob(&e, [5.0, 0.0]);
+    g.navigate_mob(&mut e.clone(), [5.0, 0.0]);
     let next = *g.dynamics.paths[&eid].points.front().unwrap();
     g.world
         .set_block(next[0], next[1] as u8, next[2], Block { id: 1, data: 0 })
         .unwrap();
-    assert_eq!(g.navigate_mob(&e, [5.0, 0.0]).0, [0.0; 2]);
+    assert_eq!(g.navigate_mob(&mut e.clone(), [5.0, 0.0]).0, [0.0; 2]);
     assert!(!g.dynamics.paths.contains_key(&eid));
 }
 #[test]
@@ -505,12 +505,12 @@ fn reflected_fireball_respects_pvp_policy_and_can_hurt_a_ghast() {
         .new_entity(85, [2.0, 4.0, 1.5], [0.0; 3], ItemStack::default(), id.0)
         .unwrap();
     let e = g.dynamics.entities[&fire].clone();
-    g.mob_explosion(&e, 3.0, 6.0);
+    g.mob_explosion(&e, 1.0);
     assert_eq!(g.players[&other].vitals.health, 20);
     let ghast = spawn(&mut g, 41, [3.5, 4.0, 3.5]);
     let mut reflected = e;
     reflected.position = [3.5, 4.0, 3.5];
-    g.mob_explosion(&reflected, 3.0, 6.0);
+    g.mob_explosion(&reflected, 1.0);
     assert_eq!(g.dynamics.entities[&ghast].health, 0);
 }
 #[test]
@@ -580,7 +580,7 @@ fn aquatic_paths_and_flying_steering_never_require_loading_a_neighbor() {
     let squid = spawn(&mut g, 17, [3.5, 4.0, 3.5]);
     let e = g.dynamics.entities[&squid].clone();
     g.tick += 1;
-    let (v, _) = g.navigate_mob(&e, [2.0, 0.0]);
+    let (v, _) = g.navigate_mob(&mut e.clone(), [2.0, 0.0]);
     assert!(v[0] > 0.0);
     assert!(g.dynamics.paths[&squid].points.iter().all(|c| {
         g.world
@@ -618,13 +618,13 @@ fn navigation_has_a_shared_tick_budget_not_a_budget_per_mob() {
         mobs.push(g.dynamics.entities[&id].clone());
     }
     g.tick += 1;
-    for e in &mobs {
+    for e in &mut mobs {
         g.navigate_mob(e, [6.0, 0.0]);
     }
     assert_eq!(g.dynamics.navigation_budget, 0);
     assert!(g.dynamics.paths.len() <= 32);
     let before = g.dynamics.paths.len();
-    let e = mobs.last().unwrap();
+    let e = mobs.last_mut().unwrap();
     g.navigate_mob(e, [6.0, 0.0]);
     assert_eq!(g.dynamics.paths.len(), before);
 }

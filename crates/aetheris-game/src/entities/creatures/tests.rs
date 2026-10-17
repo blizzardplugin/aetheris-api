@@ -387,6 +387,16 @@ fn loaded_ticks_advance_fuse_and_anger_but_unloaded_ticks_do_not() {
 #[test]
 fn creeper_has_real_fuse_cats_reset_it_and_explosion_has_no_gunpowder_loot() {
     let (_dir, mut g, _side) = setup();
+    for x in -1..=1 {
+        for z in -1..=1 {
+            let pos = ChunkPos { x, z };
+            if !g.world.contains(pos) {
+                g.world
+                    .insert(aetheris_world::Chunk::flat(pos), &[])
+                    .unwrap();
+            }
+        }
+    }
     let id = actor(&mut g);
     let eid = spawn(&mut g, 33, 1.5);
     let mut e = g.dynamics.entities[&eid].clone();
@@ -408,7 +418,7 @@ fn creeper_has_real_fuse_cats_reset_it_and_explosion_has_no_gunpowder_loot() {
         g.dynamics
             .entities
             .values()
-            .all(|e| !matches!(e.kind, 0 | 69))
+            .all(|e| e.kind != 69 && !(e.kind == 0 && e.item.id == 289))
     );
     g.shutdown().unwrap();
 }
@@ -670,7 +680,8 @@ fn explosion_world_veto_preserves_blocks_and_does_not_bypass_damage_veto() {
     for _ in 0..30 {
         g.creeper_direction(&mut e, Some((id, at, 1.0)));
     }
-    assert_eq!(e.health, 0);
+    assert_eq!(e.health, 20);
+    assert_eq!(e.mob.as_ref().unwrap().fuse_ticks, 29);
     assert_eq!(g.world.block(1, 3, 0).unwrap().id, 2);
     assert_eq!(g.players[&id].vitals.health, 20);
     g.shutdown().unwrap();

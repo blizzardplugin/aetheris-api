@@ -1,0 +1,68 @@
+# Migração offline de mundos
+
+A ferramenta `aetheris-cli world migrate` converte um snapshot parado para um **diretório novo**, sem alterar a origem. O resultado contém `world/` executável, `archive/` com os arquivos históricos integrais, `migration-report.json` e, para Anvil/LevelDB, `world-config.toml`. Não usa o loader de terreno como substituto da conversão de estado. Não mescla mundos, não publica no Git e não modifica a configuração do servidor existente.
+
+O contrato abaixo está implementado. **A migração universal de todos os dados/recursos vanilla não está concluída:** registros sem representação executável são recusados antes da publicação. Preservar bytes em `archive/` não significa executar aquele comportamento. Pastas de jogadores/dimensões extras e chaves globais de jogador LevelDB são recusadas, não arquivadas como substituto da conversão. Dados de jogadores PHP por nome, NPCs/plugins, spawners, mapas/livros com NBT arbitrário, dimensões modernas, tags de espécies sem equivalente, extra-data não vazio e ticks de outros blocos continuam sem conversão. Nenhum mundo real do operador foi fornecido nesta sessão.
+
+## Caminhos e escopo
+
+| Origem | Aplicado ao mundo novo | Condições e diferenças |
+| --- | --- | --- |
+| Aetheris | chunks, inventários/domínios/UUIDs, contêineres e snapshot completo; versões AESM 1..9 | Abre exclusivamente a **cópia** para recuperar `pending.aetx`; valida CRCs e limites. Reescreve AESM0008, ou AESM0009 se há placas/prazos históricos. Não reduz um v9 para v8 com campos novos. |
+| PocketMine Anvil | regiões MCA 128 de altura, metadatas, sky/block light, heightmap e biome colors | Diretório raiz contém `level.dat` gzip e `region/r.x.z.mca`. Não é Anvil Java moderno. Rejeita IDs altos, paletas, biomas Java ou chunks não populados. |
+| PocketMine LevelDB | tabelas/WAL vivos, tombstones e terrain v2, entidades/tiles em NBT LE | Raiz contém `level.dat` versão 3 e `db/`. Chaves são x/z LE: `0` terreno, **`1` tiles, `2` entidades**, `3` ticks, `4` extra-data. Não há escrita/recovery/compactação no banco de origem. |
+| Entidades | tipos reconhecidos pelo contrato, posição, velocidade, saúde, fogo, efeitos, item/idade/pickup, TNT/falling block, veículos e carga | EIDs novos e determinísticos, separados dos jogadores. Filhotes/criação, lã, companhia/dono mapeado, sela, equipamento equino convertível, armadura e bloco carregado de enderman são validados por espécie. Layout `Equipment`, nome personalizado de entidade e campos desconhecidos são recusados. Não importa relações de passageiro/lançador por EID transitório. |
+| Contêineres | baús por metade, fornalhas e progresso, hopper/cooldown, dispenser/dropper, brewing e layouts nativos reconhecidos | Slots únicos e capacidade exata; nomes de itens e encantamentos tipados; catálogo compartilhado com gameplay. O par do baú é derivado da adjacência pela regra do Aetheris. Não reproduz estados de plugins ou tempos de máquina não representáveis. |
+| Placas / note blocks | quatro linhas de texto e tom da nota, persistentes | Placas enviadas por BlockEntityData nativo; quebra remove texto do save. Edição de placas pela interface original não é implementada por esta importação. Sem spawners, cabeças, vasos ou item frames com estado específico. |
+| Ticks | água/lava/fogo, prazo relativo exato até 1.728.000 ticks, bloco correspondente e prioridade zero | AESM0009, até 8.192 registros; pausa se descarregado, não avança offline e executa no máximo 128 vencidos por tick. Mudança do bloco invalida o registro. Outras callbacks/prioridades são recusadas. |
+| level.dat | seed i32, spawn, hora e clima dentro dos limites do motor | Arquivo original integral arquivado; regras, gerador histórico, spawn de jogador individual e metadados administrativos não são aplicados automaticamente. `Time` é convertido módulo 24.000. IA/colisão seguem o motor Aetheris; rotação de mobs e Air/OnGround/FallDistance permanecem arquivados. |
+
+O importador não inventa autenticação a partir de um nome/UUID do PocketMine. Para donos de animais, `--identities mapa.json` recebe explicitamente `{"dono-historico":"0000112233445546778899aabbccddeeff"}`: exatamente **34 dígitos hexadecimais**, primeiro byte `00` local ou `01` autenticado, seguido de 16 bytes de UUID. O valor mostrado é apenas um exemplo de formato. O operador precisa fornecer uma associação já conhecida; o arquivo não autentica ninguém e não migra inventários PHP. Ausência de associação necessária recusa a conversão.
+
+Mundos estrangeiros usam `generator = "imported"` e identidade `imported-v1`: **não geram chunks novos**. O servidor lê somente os chunks convertidos. Um chunk solicitado fora da área disponível retorna erro explícito; não fabrica plano nem reproduz a geração do PocketMine. Para entrar, forneça a área de chunks necessária ao spawn e à distância de visão configurada. Um upgrade de overlay Aetheris `historical-*` mantém sua dependência da fonte configurada; o relatório marca `self_contained = false`. Para eliminar essa dependência, migrar o mundo histórico inteiro, não apenas seu overlay.
+
+## Execução
+
+Parar servidor/cliente de origem e servidor de destino. Usar backup íntegro, nunca copiar um LevelDB enquanto o escritor está ativo. O lock nativo é obrigatório e precisa estar livre; fontes históricas precisam ser snapshots parados. Arquivos da origem são inventariados por tamanho/CRC, copiados, conferidos e inventariados novamente. A conversão usa somente o arquivo copiado. Isso detecta mudanças/corrupção, mas não substitui snapshot consistente nem assinatura criptográfica contra um escritor local adversarial.
+
+```sh
+cargo build --release --locked
+# Converter/verificar em temporário, sem criar ./migrado:
+./target/release/aetheris-cli world migrate --format anvil --source ./backup-mundo --destination ./migrado --check --json
+# Publicar apenas no disco local, quando a verificação passar:
+./target/release/aetheris-cli world migrate --format anvil --source ./backup-mundo --destination ./migrado --json
+# Outros formatos usam o mesmo contrato:
+./target/release/aetheris-cli world migrate --format leveldb --source ./backup-leveldb --destination ./migrado-leveldb --json
+./target/release/aetheris-cli world migrate --format aetheris --source ./save-antigo --destination ./save-atualizado --json
+```
+
+O pai do destino deve existir. O destino **não pode existir**, mesmo vazio. Não há `--force`, alteração in-place nem remoção de dados do operador. Padrão: até 8 GiB de origem, 131.072 arquivos, 65.536 chunks; limites podem ser reduzidos por `--max-source-mb` e `--max-chunks`. Há limites adicionais dos leitores e da simulação (1.024 entidades, 32 contêineres/chunk, 4.096 placas, 8.192 ticks). A operação usa espaço para arquivo histórico e mundo convertido; cotas não reservam espaço livre no disco.
+
+Mesclar **manualmente** o fragmento `world-config.toml` na configuração do servidor, conferindo o caminho no ambiente de execução. Remover uma seção `[world.source]` anterior; usar a seed/spawn importados e `spawn_on_surface = false`. O fragmento não substitui o arquivo de configuração inteiro, nem modifica autenticação, permissões, plugins, rede, dificuldade ou modo de jogo. Para upgrade nativo, conservar o gerador/seed/configuração existente e trocar somente `world.path` para o novo `world/`.
+
+Na publicação local, um diretório exclusivo é reservado; `MIGRATION_INCOMPLETE` impede que um save parcialmente publicado seja aberto. Remoção dos marcadores ocorre somente após dados, relatório e configuração estarem gravados/sincronizados. Uma interrupção nessa janela pode deixar o destino reservado/incompleto: manter para diagnóstico e repetir em **outro diretório novo**, sem remover os marcadores manualmente para iniciar. Não existe retomada automática de destino parcial. Nenhum arquivo da origem é apagado.
+
+## Windows com Docker
+
+É necessário reconstruir a imagem com estas fontes locais antes de usar o comando novo. A imagem antiga não recebe esta atualização via Git, pois a publicação não foi autorizada. Com `C:\Aetheris\origem` contendo o mundo parado e `C:\Aetheris\migracoes` já criado, exemplo PowerShell:
+
+```powershell
+docker run --rm --network none --entrypoint /usr/local/bin/aetheris-cli --mount "type=bind,source=C:\Aetheris\origem,target=/input,readonly" --mount "type=bind,source=C:\Aetheris\migracoes,target=/output" aetheris-enterprise:ios world migrate --format anvil --source /input --destination /output/mundo-convertido --check --json
+```
+
+Depois de revisar o relatório, repetir sem `--check`; para LevelDB trocar `--format`. Não iniciar a nova instância sobre a origem. O caminho no fragmento será o caminho **do contêiner** (`/output/.../world`); montar esse diretório no mesmo caminho ou ajustar `world.path` na configuração do servidor. Esse roteiro é documentado, **não executado em Windows/Docker nesta sessão**.
+
+## Referência e verificação
+
+Pesquisa de layout, sem copiar implementações PHP: [repositório fornecido](https://github.com/yToqst/PMMP-API-2.0.0-MCPE-0.15.10-), `level/format/{anvil,leveldb}/Chunk.php`, `leveldb/LevelDB.php`, `entity/Entity.php`, `Living.php`, `Item.php` e `tile/{Chest,Furnace,BrewingStand}.php`. Os dados normalizados e codecs Rust são independentes. SHA-256 dos arquivos consultados no snapshot local:
+
+| Arquivo | SHA-256 |
+| --- | --- |
+| LevelDB.php | `13c0cd611563be59a8b5069d180682ad63f598775bed16527ff15ea3fe8ad2f6` |
+| leveldb/Chunk.php | `b497c678c97e0ed104931c20f3b090155fa9564373dc154e93568c6207e1a55c` |
+| anvil/Chunk.php | `66d8365c43afd41af4571fe08cb37a3317e9eb8af88c9605d8d6173b71918027` |
+| Entity.php | `cd00d47e9111a5e2e9351dd0185d4b20e8ac3f758b33a0fa19c6cbcaa576ce45` |
+
+A referência declara a chave LevelDB `3`, mas não implementa seu salvamento/leitura. O conversor aceita **somente** raízes NBT de ticks com `x/y/z/i/t/p` inteiros, bloco correspondente e prioridade zero. Esse contrato tem fixtures, mas **não comprova** que todos os produtores MCPE 0.15.10 escrevam essa mesma representação. Um registro diferente é recusado, nunca interpretado por tentativa.
+
+`cargo test -p aetheris-migration` cobre conversão, arquivo íntegro, preview, upgrade AESM1..8, recuperação de journal somente na cópia, contêineres/itens/mobs, identidade explícita, placas/notas, prazos, corrupção, cotas, links e diretórios sobrepostos. `scripts/migration_smoke.py` usa fixtures Python independentes e executáveis release: importa 25 chunks, tira origem **e arquivo histórico** do caminho, conecta via UDP84, recebe placa/mundo e reinicia conservando estado. O runner integra a verificação em `scripts/check.sh`. Resultados finais em `docs/validation/migration.json`; cliente original, mundo real, Windows e desempenho de migração em grande escala continuam separados e não medidos nesta sessão.

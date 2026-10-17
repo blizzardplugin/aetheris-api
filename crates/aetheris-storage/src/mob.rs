@@ -35,6 +35,15 @@ pub struct MobAttackState {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MobState {
+    /// Custódia física exclusiva; nenhuma pilha é simultaneamente bloco e item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried: Option<[u8; 2]>,
+    /// Dinâmica histórica de aldeias, restrita à espécie 15.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub villager: Option<VillagerState>,
+    /// Trabalho residente de quebra de porta por zumbi.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door_break: Option<DoorBreakState>,
     /// Equipamento/carga requer AESM0006; None mantém a sela legada no bool.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equipment: Option<EquineEquipment>,
@@ -70,6 +79,16 @@ impl MobState {
     /// Rejeita combinações impossíveis antes de aceitar disco/journal.
     pub fn valid(&self, kind: u8) -> bool {
         matches!(kind, 10..=27 | 32..=48)
+            && self
+                .carried
+                .is_none_or(|[id, data]| kind == 38 && enderman_block(id, data))
+            && self
+                .villager
+                .as_ref()
+                .is_none_or(|v| kind == 15 && v.valid())
+            && self
+                .door_break
+                .is_none_or(|d| matches!(kind, 32 | 44 | 47) && d.valid())
             && self.equipment.as_ref().is_none_or(|e| {
                 e.valid(kind)
                     && self.companion.is_some()

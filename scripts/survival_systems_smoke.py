@@ -171,7 +171,7 @@ def run(binary):
                 for index,value in initial.items():propose(client,value,slot=index)
                 barrier(client);shutdown()
                 # Offline fixture only: seed XP with the actual AESM envelope and both length/CRC checks.
-                statefile=path/'world/simulation.aesm';data=statefile.read_bytes();assert data[:8] in (b'AESM0003',b'AESM0004',b'AESM0005',b'AESM0007') and struct.unpack_from('>I',data,8)[0]==len(data)-16 and zlib.crc32(data[:-4])==struct.unpack_from('>I',data,len(data)-4)[0]
+                statefile=path/'world/simulation.aesm';data=statefile.read_bytes();assert data[:8] in (b'AESM0003',b'AESM0004',b'AESM0005',b'AESM0007',b'AESM0008') and struct.unpack_from('>I',data,8)[0]==len(data)-16 and zlib.crc32(data[:-4])==struct.unpack_from('>I',data,len(data)-4)[0]
                 state=json.loads(data[12:-4]);assert len(state['players'])==1;state['players'][0]['experience']=100
                 payload=json.dumps(state,separators=(',',':')).encode();data=data[:8]+struct.pack('>I',len(payload))+payload;statefile.write_bytes(data+struct.pack('>I',zlib.crc32(data)))
                 manifest=path/'guard.toml';manifest.write_text('name="WorldGuard"\nversion="1"\nauthor="Aetheris tests"\ndescription="Cancela automação sem falso jogador"\napi_version=1\nruntime="wasm"\n[permissions]\nevents=true\n[limits]\nmemory_mb=2\nexecution_fuel=100000\n')

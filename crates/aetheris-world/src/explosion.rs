@@ -219,7 +219,11 @@ impl World {
                 for z in 0..=steps[2] {
                     let sample = [x, y, z];
                     let at = std::array::from_fn(|i| {
-                        min[i] + (max[i] - min[i]) * sample[i] as f32 / steps[i] as f32
+                        // Amostras no interior evitam vazamento por planos inteiros entre cubos.
+                        let inset = ((max[i] - min[i]) * 0.001).min(0.001);
+                        min[i]
+                            + inset
+                            + (max[i] - min[i] - 2.0 * inset) * sample[i] as f32 / steps[i] as f32
                     });
                     total += 1;
                     visible += usize::from(self.segment_clear(at, center));
@@ -302,5 +306,25 @@ mod tests {
                 .iter()
                 .all(|(p, _, _)| w.resident_block(*p) == Some(Block::default()))
         );
+    }
+}
+#[cfg(test)]
+mod boundary_tests {
+    use super::*;
+    use crate::{CACHE_ENTRY_BYTES, Chunk, ChunkPos};
+    #[test]
+    fn full_wall_does_not_leak_exposure_through_coplanar_bottom_samples() {
+        let mut w = World::new(CACHE_ENTRY_BYTES).unwrap();
+        w.insert(Chunk::flat(ChunkPos { x: 0, z: 0 }), &[]).unwrap();
+        for z in 5..12 {
+            for y in 3..9 {
+                w.set_block(9, y, z, Block { id: 1, data: 0 }).unwrap();
+            }
+        }
+        assert_eq!(
+            w.explosion_exposure([8.5, 4.0, 8.5], [10.2, 4.0, 8.2], [10.8, 5.8, 8.8]),
+            0.0
+        );
+        assert!(w.explosion_exposure([8.5, 4.0, 8.5], [8.2, 4.0, 10.2], [8.8, 5.8, 10.8]) > 0.9);
     }
 }

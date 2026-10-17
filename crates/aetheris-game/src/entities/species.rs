@@ -51,6 +51,9 @@ impl Game {
                 state.anger_ticks = 1200;
             }
         }
+        if kind == 15 {
+            self.village_reputation(from, key, -1);
+        }
         if matches!(kind, 14 | 36) {
             for other in self.dynamics.entities.values_mut() {
                 if other.kind == kind
@@ -401,8 +404,12 @@ impl Game {
             state.fuse_ticks.saturating_sub(2)
         };
         if state.fuse_ticks == 30 {
-            self.creeper_explode(e);
-            e.health = 0;
+            if self.mob_explosion(e, 3.0) {
+                e.health = 0;
+            } else {
+                // Veto/cota/borda ausente não consomem o mob nem geram explosão parcial.
+                e.mob.as_mut().unwrap().fuse_ticks = 29;
+            }
             return Some([0.0; 2]);
         }
         if state.fuse_ticks > 0 {
@@ -411,101 +418,7 @@ impl Game {
             None
         }
     }
-    fn creeper_explode(&mut self, e: &StoredEntity) {
-        self.mob_explosion(e, 6.0, 12.0);
-    }
-    pub(super) fn mob_explosion(&mut self, e: &StoredEntity, radius: f32, damage: f32) {
-        let players: Vec<_> = self
-            .players
-            .iter()
-            .filter(|(_, p)| {
-                p.phase == Phase::Spawned
-                    && p.survival
-                    && distance(e.position, coordinates(p.position)) < radius
-                    && self.creature_visible(position(e.position), p.position)
-            })
-            .map(|(id, p)| (*id, distance(e.position, coordinates(p.position))))
-            .collect();
-        for (id, d) in players {
-            let amount = ((1.0 - d / radius) * damage).ceil().max(1.0) as u8;
-            if matches!(e.kind, 85 | 94) {
-                self.projectile_damage_player(id, amount, e.owner, e.owner_key, e.position);
-            } else {
-                self.hurt(id, amount, DamageCause::MobAttack { attacker: e.id });
-            }
-        }
-        let targets: Vec<_> = self
-            .dynamics
-            .entities
-            .values()
-            .filter(|m| {
-                m.id != e.id
-                    && mobs::definition(m.kind).is_some()
-                    && distance(m.position, e.position) < radius
-                    && self.creature_visible(position(e.position), position(m.position))
-            })
-            .cloned()
-            .collect();
-        for mut target in targets {
-            let mut raw = ((1.0 - distance(e.position, target.position) / radius) * damage)
-                .ceil()
-                .max(1.0) as u8;
-            let cause = if matches!(e.kind, 85 | 94) {
-                if target.kind == 41 && e.owner < (1 << 63) && e.owner_key.is_some() {
-                    raw = 100;
-                }
-                DamageCause::Projectile { attacker: e.owner }
-            } else {
-                DamageCause::MobAttack { attacker: e.id }
-            };
-            if self.species_hurt(&mut target, raw, cause) {
-                self.dynamics.entities.insert(target.id, target);
-                self.dynamics.dirty = true;
-            }
-        }
-        // Resistência conservadora: não explode contêineres, bedrock, estruturas ou blocos duros.
-        // Nunca força carregamento de chunks; cada lote passa pelos vetos de mundo/WASM.
-        let center = e.position.map(|v| v.floor() as i32);
-        let mut changes = Vec::new();
-        for dx in -2i32..=2 {
-            for dy in -2i32..=2 {
-                for dz in -2i32..=2 {
-                    if dx * dx + dy * dy + dz * dz > 6 {
-                        continue;
-                    }
-                    let p = [center[0] + dx, center[1] + dy, center[2] + dz];
-                    if let Some(block) = self.world.resident_block(p)
-                        && matches!(
-                            block.id,
-                            2 | 3 | 12 | 13 | 18 | 20 | 31 | 37 | 38 | 39 | 40 | 78 | 161
-                        )
-                        && self.creature_visible(
-                            position(e.position),
-                            Position {
-                                x: p[0] as f32 + 0.5,
-                                y: p[1] as f32,
-                                z: p[2] as f32 + 0.5,
-                            },
-                        )
-                    {
-                        changes.push(BlockChange {
-                            position: p,
-                            before: [block.id, block.data],
-                            after: [0, 0],
-                        });
-                    }
-                }
-            }
-        }
-        if !changes.is_empty() {
-            self.farm_commit(
-                None,
-                BlockUpdateCause::MobExplosion,
-                changes,
-                None,
-                Vec::new(),
-            );
-        }
-        self.broadcast(game::creature_explosion(position(e.position)));
+    pub(super) fn mob_explosion(&mut self, e: &StoredEntity, strength: f32) -> bool {
+        self.rs_mob_explode(e, strength)
     }
 }

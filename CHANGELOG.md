@@ -1,6 +1,16 @@
 # Alterações
 
+## Migração offline — alterações locais não publicadas
+
+- CLI para Anvil/LevelDB → mundo próprio e upgrade de saves Aetheris, com arquivo histórico integral, preview, cotas, checksums, recuperação de journal somente na cópia e destino exclusivo.
+- Mobs/custódias convertíveis, contêineres/itens tipados, placas/notas, metadados e prazos longos de água/lava/fogo; AESM0009 protege placas e ticks importados e lê 1..8.
+- Catálogo compartilhado entre protocolo/gameplay/importação; correção da cota de integridade de contêineres nomeados.
+- Fontes read-only/overlay existentes preservadas; registros sem conversão segura continuam recusados. Contrato e limitações em docs/world/MIGRATION.md.
+
+
 ## 0.1.0 — em desenvolvimento
+
+Entrega local de ecologia sobre `7716cef`: custódia de bloco de enderman, aldeias por portas/alimento/famílias/reputação/defensores, travessia/quebra de portas de madeira por IA e explosões de creeper/ghast unificadas com TNT. Journal AESM0008 lê os formatos anteriores; causas WASM 21..23 preservam as anteriores. Testes e diferenças em [ECOLOGY.md](docs/gameplay/ECOLOGY.md). Sem publicação desta revisão; visuais no iPhone e novos benchmarks permanecem separados da validação sintética.
 
 Integração com `462b5e7`: redstone, veículos e física preservados junto de criaturas, montaria e equipamento. IDs WASM 13..18 mantidos; Graze/MobExplosion usam 19/20. AESM0007 reúne as duas frentes com leitura dos snapshots anteriores e proteção contra downgrade misto. Publicação autorizada após validação integrada.
 

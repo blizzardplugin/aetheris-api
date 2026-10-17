@@ -219,6 +219,70 @@ impl Database {
     }
     /// Layout PMMP 2.x: x/z LE + tags ASCII v/f/0/1/2/3/4, terrain 83.200 bytes.
     pub fn read_chunk(&self, pos: ChunkPos) -> Result<Option<Chunk>> {
+        self.read_chunk_data(pos, false)
+    }
+    /// Terreno e registros NBT concatenados, sem ativação nem descarte de estado.
+    /// A ordem dos registros retornados é entities, tiles, ticks e extra-data.
+    pub fn read_chunk_with_history(&self, pos: ChunkPos) -> Result<Option<(Chunk, [Vec<u8>; 4])>> {
+        let Some(chunk) = self.read_chunk_data(pos, true)? else {
+            return Ok(None);
+        };
+        let mut records: [Vec<u8>; 4] = std::array::from_fn(|_| Vec::new());
+        for (n, tag) in b"2134".iter().enumerate() {
+            let mut key = Vec::from(pos.x.to_le_bytes());
+            key.extend(pos.z.to_le_bytes());
+            key.push(*tag);
+            records[n] = self.get(&key)?.unwrap_or_default();
+        }
+        Ok(Some((chunk, records)))
+    }
+    /// Enumera chunks vivos; tombstones e arquivos obsoletos não ressuscitam terreno.
+    pub fn chunk_positions(&self) -> Result<Vec<ChunkPos>> {
+        let mut keys = std::collections::BTreeSet::new();
+        let mut add = |key: &[u8]| -> Result<()> {
+            if key.len() > 256 || keys.len() >= 262144 {
+                return Err(LevelDbError::Invalid("cota de keys"));
+            }
+            keys.insert(key.to_vec());
+            Ok(())
+        };
+        for key in self.wal.keys() {
+            add(key)?;
+        }
+        for (number, size) in &self.tables {
+            table::visit_keys(&self.table_path(*number)?, *size, &mut add)?;
+        }
+        let mut positions = std::collections::BTreeSet::new();
+        for key in keys {
+            if key.len() == 9 && b"vf01234".contains(&key[8]) {
+                if self.get(&key)?.is_none() {
+                    continue;
+                }
+                let mut version_key = key.clone();
+                version_key[8] = b'v';
+                if self.get(&version_key)?.is_none() {
+                    return Err(LevelDbError::Invalid("registro órfão sem versão"));
+                }
+                positions.insert(ChunkPos {
+                    x: i32::from_le_bytes(key[..4].try_into().expect("4")),
+                    z: i32::from_le_bytes(key[4..8].try_into().expect("4")),
+                });
+            } else if key.len() == 13 && b"vf01234".contains(&key[12]) {
+                if self.get(&key)?.is_some() {
+                    return Err(LevelDbError::Unsupported("dimensões LevelDB modernas"));
+                }
+            } else if self.get(&key)?.is_some() {
+                return Err(LevelDbError::Unsupported(
+                    "registro global ou chave de chunk sem conversão; inclui dados de jogador local",
+                ));
+            }
+            if positions.len() > 65536 {
+                return Err(LevelDbError::Invalid("cota de chunks"));
+            }
+        }
+        Ok(positions.into_iter().collect())
+    }
+    fn read_chunk_data(&self, pos: ChunkPos, history: bool) -> Result<Option<Chunk>> {
         let mut key = Vec::with_capacity(9);
         key.extend(pos.x.to_le_bytes());
         key.extend(pos.z.to_le_bytes());
@@ -234,6 +298,7 @@ impl Database {
             if self
                 .get(&key)?
                 .is_some_and(|v| !v.is_empty() && !(tag == b'4' && v == [0; 4]))
+                && !history
             {
                 return Err(LevelDbError::Unsupported("entities/tiles/ticks/extra-data"));
             }

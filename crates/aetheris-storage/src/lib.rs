@@ -2,10 +2,14 @@
 mod backup;
 use aetheris_world::{COLUMNS_BYTES, Chunk, ChunkPos};
 mod containers;
+mod ecology;
 mod equine;
+mod history;
 mod inventory;
+pub use history::{ScheduledBlockTick, StoredSign};
 mod journal;
 mod mob;
+pub use ecology::{DoorBreakState, MobDoorClose, VillagerState, enderman_block};
 pub use equine::EquineEquipment;
 mod simulation;
 pub use containers::{BlockContainer, ContainerKind, MAX_CONTAINERS};
@@ -91,6 +95,35 @@ pub struct ChunkStore {
     _lock: File,
 }
 impl ChunkStore {
+    /// Abre um save nativo existente e recupera seu journal; requer uso exclusivo.
+    /// Para migração, chamar somente sobre a cópia, nunca sobre a origem.
+    pub fn open_existing(root: &Path) -> Result<Self, StorageError> {
+        let mut bytes = Vec::new();
+        File::open(root.join("world.toml"))?
+            .take(4097)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() > 4096 {
+            return Err(StorageError::Metadata);
+        }
+        let metadata: Metadata =
+            toml::from_str(std::str::from_utf8(&bytes).map_err(|_| StorageError::Metadata)?)
+                .map_err(|_| StorageError::Metadata)?;
+        Self::open_with_generator(root, metadata.seed, &metadata.generator)
+    }
+    /// Reescreve um snapshot validado em AESM0008 (0009 se há prazos históricos), preservando o conteúdo.
+    /// Journals são recuperados por open_existing antes desta operação offline.
+    pub fn upgrade_simulation(&self) -> Result<(), StorageError> {
+        let state = self.load_simulation()?;
+        let mut bytes = state.encode()?;
+        if &bytes[..8] != b"AESM0009" {
+            bytes[..8].copy_from_slice(b"AESM0008");
+        }
+        let n = bytes.len() - 4;
+        let crc = crc32fast::hash(&bytes[..n]);
+        bytes[n..].copy_from_slice(&crc.to_be_bytes());
+        SimulationSnapshot::decode(&bytes)?;
+        atomic_write(&self.root, &self.root.join("simulation.aesm"), &bytes)
+    }
     /// Cria/carrega mundo plano v1. Não sobrescreve seed/generator de mundo existente.
     pub fn open(root: &Path, seed: i32) -> Result<Self, StorageError> {
         Self::open_with_generator(root, seed, "flat-v1")
@@ -103,6 +136,9 @@ impl ChunkStore {
     ) -> Result<Self, StorageError> {
         if generator.is_empty() || generator.len() > 2048 || generator.chars().any(char::is_control)
         {
+            return Err(StorageError::Metadata);
+        }
+        if root.join("MIGRATION_INCOMPLETE").exists() {
             return Err(StorageError::Metadata);
         }
         std::fs::create_dir_all(root)?;

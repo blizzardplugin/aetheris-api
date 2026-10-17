@@ -140,6 +140,7 @@ impl Game {
         let d = definition(e.kind).expect("mob validado");
         self.tick_animal(e);
         self.tick_species(e);
+        self.tick_enderman(e);
         if e.health == 0 {
             return;
         }
@@ -174,9 +175,12 @@ impl Game {
         if e.health == 0 {
             return;
         }
+        let raid = self.village_raid(e, target.map(|(_, _, d)| d));
         let mut direction = special
+            .or(raid)
             .or_else(|| self.guardian_direction(e))
             .or_else(|| self.companion_direction(e))
+            .or_else(|| self.village_direction(e))
             .or_else(|| self.animal_direction(e));
         // Pigzombies/endermen are neutral until actually attacked. Spiders are neutral by daylight.
         let hostile = d.hostile
@@ -184,6 +188,7 @@ impl Game {
             && (e.kind != 35 || self.dynamics.time >= 13000);
         if special.is_none()
             && e.kind != 33
+            && raid.is_none()
             && (hostile || neutral.is_some())
             && let Some((id, at, dist)) = target
         {
@@ -528,6 +533,14 @@ impl Game {
             loot.clear();
         }
         loot.extend(Self::equine_death_items(&entity));
+        if let Some([id, data]) = entity.mob.as_ref().and_then(|m| m.carried) {
+            loot.push(ItemStack {
+                id: u16::from(id),
+                data: u16::from(data),
+                count: 1,
+                ..Default::default()
+            });
+        }
         if entity.kind == 12 && entity.mob.as_ref().and_then(|m| m.saddled) == Some(true) {
             loot.push(ItemStack {
                 id: 329,

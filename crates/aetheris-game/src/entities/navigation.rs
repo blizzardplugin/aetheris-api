@@ -42,7 +42,7 @@ impl Game {
                         e.position[1] + dy * step,
                         e.position[2] + direction[1] * step,
                     ];
-                    if !self.entity_free(at, width, height) {
+                    if !self.mob_navigation_space(e, at, width, height) {
                         safe = false;
                         break;
                     }
@@ -54,9 +54,16 @@ impl Game {
         }
         ([0.0; 2], 0.04)
     }
-    fn navigation_cell(&mut self, cell: Cell, width: f32, height: f32, aquatic: bool) -> bool {
+    fn navigation_cell(
+        &mut self,
+        e: &StoredEntity,
+        cell: Cell,
+        width: f32,
+        height: f32,
+        aquatic: bool,
+    ) -> bool {
         let at = center(cell);
-        if !(1..126).contains(&cell[1]) || !self.entity_free(at, width, height) {
+        if !(1..126).contains(&cell[1]) || !self.mob_navigation_space(e, at, width, height) {
             return false;
         }
         let Some(feet) = self.world.resident_block(cell) else {
@@ -78,8 +85,15 @@ impl Game {
         })
     }
     /// O caminho fornece um objetivo local, nunca um teleporte.
-    pub(super) fn navigate_mob(&mut self, e: &StoredEntity, desired: [f32; 2]) -> ([f32; 2], bool) {
+    pub(super) fn navigate_mob(
+        &mut self,
+        e: &mut StoredEntity,
+        desired: [f32; 2],
+    ) -> ([f32; 2], bool) {
         if desired[0].hypot(desired[1]) < 0.01 {
+            if let Some(m) = &mut e.mob {
+                m.door_break = None;
+            }
             return ([0.0; 2], false);
         }
         let Some((width, height)) = animals::dimensions(e) else {
@@ -132,7 +146,7 @@ impl Game {
                 if estimate(at, goal) < estimate(best, goal) {
                     best = at;
                 }
-                if estimate(at, goal) <= 1 {
+                if at == goal {
                     best = at;
                     break;
                 }
@@ -144,7 +158,7 @@ impl Game {
                     } {
                         let next = [at[0] + dx, at[1] + dy, at[2] + dz];
                         if estimate(next, start) > 24
-                            || !self.navigation_cell(next, width, height, aquatic)
+                            || !self.navigation_cell(e, next, width, height, aquatic)
                         {
                             continue;
                         }
@@ -201,9 +215,21 @@ impl Game {
         let Some(next) = path.points.front().copied() else {
             return ([0.0; 2], false);
         };
-        if !self.navigation_cell(next, width, height, aquatic) {
+        if !self.navigation_cell(e, next, width, height, aquatic) {
             self.dynamics.paths.remove(&e.id);
             return ([0.0; 2], false);
+        }
+        let mut door = false;
+        for cell in [start, next] {
+            if self.mob_door_pair(cell).is_some() {
+                door = true;
+                if !self.navigate_door(e, cell) {
+                    return ([0.0; 2], false);
+                }
+            }
+        }
+        if !door && let Some(m) = &mut e.mob {
+            m.door_break = None;
         }
         let next = center(next);
         (

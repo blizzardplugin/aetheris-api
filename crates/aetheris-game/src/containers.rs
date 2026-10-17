@@ -183,6 +183,17 @@ impl Game {
         if self.piston_motion_busy(position) {
             return None;
         }
+        if let Some(sign) = self.dynamics.signs.iter().find(|s| s.position == position)
+            && self
+                .world
+                .resident_block(position)
+                .is_some_and(|b| b.id == sign.block)
+        {
+            return game::block_entity_sign(
+                position,
+                std::array::from_fn(|n| sign.lines[n].as_str()),
+            );
+        }
         let c = self.container_at(position)?;
         let pair = (c.kind == ContainerKind::Chest)
             .then(|| self.chest_pair(position))
@@ -208,13 +219,20 @@ impl Game {
         }
     }
     pub(super) fn stream_containers(&mut self, id: ConnectionId, pos: ChunkPos) {
-        let packets: Vec<_> = self
+        let mut packets: Vec<_> = self
             .containers
             .get(&pos)
             .into_iter()
             .flatten()
             .filter_map(|c| self.tile_packet(c.position))
             .collect();
+        packets.extend(
+            self.dynamics
+                .signs
+                .iter()
+                .filter(|s| ChunkPos::from_block(s.position[0], s.position[2]) == pos)
+                .filter_map(|s| self.tile_packet(s.position)),
+        );
         for packet in packets {
             if !self.send(id, packet) {
                 self.pending_kicks.insert(id);

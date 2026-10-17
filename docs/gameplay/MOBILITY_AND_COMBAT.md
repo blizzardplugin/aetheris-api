@@ -1,3 +1,5 @@
+**Revisão atual:** [Ecologia, aldeias, portas e explosões](ECOLOGY.md) substitui as limitações correspondentes deste registro histórico; estado novo usa AESM0008.
+
 **Integração atual:** preserva veículos/redstone de `462b5e7`, com ocupação exclusiva de veículo/animal e persistência conjunta AESM0007. Graze/MobExplosion usam 19/20; IDs publicados 13..18 permanecem estáveis. O registro abaixo descreve a etapa anterior.
 
 # Montaria, navegação e ataques — MCPE 0.15.10

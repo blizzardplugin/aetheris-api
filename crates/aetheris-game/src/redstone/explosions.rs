@@ -2,13 +2,39 @@
 use super::*;
 impl Game {
     pub(crate) fn rs_explode(&mut self, point: [f32; 3]) -> bool {
+        self.blast(point, 4.0, None)
+    }
+    pub(crate) fn rs_mob_explode(
+        &mut self,
+        source: &aetheris_storage::StoredEntity,
+        strength: f32,
+    ) -> bool {
+        self.blast(source.position, strength, Some(source))
+    }
+    fn blast(
+        &mut self,
+        point: [f32; 3],
+        strength: f32,
+        source: Option<&aetheris_storage::StoredEntity>,
+    ) -> bool {
+        if !(0.1..=4.0).contains(&strength) || point.iter().any(|v| !v.is_finite()) {
+            return false;
+        }
+        let cause = if source.is_some() {
+            Cause::MobExplosion
+        } else {
+            Cause::Explosion
+        };
+        let damage_cause = source.map_or(DamageCause::Explosion, |e| DamageCause::MobExplosion {
+            attacker: if e.kind == 85 { e.owner } else { e.id },
+        });
         if !self.rs_reserve_action(true) {
             return false;
         }
         let mut event = ExplosionEvent {
             world: self.active_world_handle().0.get(),
             center: point,
-            strength: 4.0,
+            strength,
             cancelled: false,
         };
         let report = self.events.explosion.dispatch(&mut event);
@@ -18,14 +44,14 @@ impl Game {
             &GameplayEvent::Explosion {
                 world: self.active_world_handle(),
                 center: point,
-                strength: 4.0,
+                strength,
             },
             event.cancelled,
         ) {
             return false;
         }
         let seed = self.config.world.seed as u64 ^ self.tick.rotate_left(17) ^ random::next();
-        let Ok(affected) = self.world.explosion_blocks(point, 4.0, seed) else {
+        let Ok(affected) = self.world.explosion_blocks(point, strength, seed) else {
             return false;
         };
         let mut changes = Vec::new();
@@ -33,6 +59,24 @@ impl Game {
         let mut tiles = Vec::new();
         let mut slots = Vec::new();
         let mut drops = Vec::new();
+        let mut affected: BTreeMap<_, _> = affected.into_iter().collect();
+        let doors: Vec<_> = affected
+            .iter()
+            .filter(|(_, b)| matches!(b.id, 64 | 71 | 193..=197))
+            .map(|(p, b)| (*p, *b))
+            .collect();
+        for (p, b) in doors {
+            let q = [p[0], p[1] + if b.data & 8 == 0 { 1 } else { -1 }, p[2]];
+            let Some(other) = self.world.resident_block(q) else {
+                return false;
+            };
+            if other.id == b.id && (other.data & 8 != 0) != (b.data & 8 != 0) {
+                affected.insert(q, other);
+            }
+        }
+        if affected.len() > 4096 {
+            return false;
+        }
         for (p, b) in affected {
             if b.id == 46 {
                 tnt.push(p);
@@ -48,7 +92,10 @@ impl Game {
                     });
                 }
             }
-            if b.id != 46 && random::next().is_multiple_of(4) {
+            if b.id != 46
+                && !(matches!(b.id, 64 | 71 | 193..=197) && b.data & 8 != 0)
+                && random::next().is_multiple_of(strength.ceil() as u64)
+            {
                 let drop = self
                     .agricultural_drops(p, b, ItemStack::default())
                     .unwrap_or_else(|| {
@@ -67,7 +114,7 @@ impl Game {
         }
         if !changes
             .chunks(128)
-            .all(|b| self.authorize_block_changes(None, Cause::Explosion, b))
+            .all(|b| self.authorize_block_changes(None, cause, b))
         {
             return false;
         }
@@ -77,6 +124,21 @@ impl Game {
             .players
             .iter()
             .filter(|(_, p)| p.phase == Phase::Spawned)
+            .filter(|_| {
+                source.is_none_or(|e| {
+                    e.kind != 85
+                        || e.owner == 0
+                        || e.owner >= (1 << 63)
+                        || (self.config.gameplay.pvp
+                            && e.owner_key.is_some()
+                            && self
+                                .players
+                                .get(&ConnectionId(e.owner))
+                                .and_then(|p| p.identity.as_ref())
+                                .map(inventory::key)
+                                == e.owner_key)
+                })
+            })
             .map(|(id, p)| (*id, [p.position.x, p.position.y, p.position.z], 0.6, 1.8))
             .collect();
         let entities: Vec<_> = self
@@ -84,9 +146,10 @@ impl Game {
             .entities
             .values()
             .filter(|e| {
-                self.redstone_mob_dimensions(e.kind).is_some()
-                    || e.vehicle.is_some()
-                    || matches!(e.kind, 0 | 65)
+                source.is_none_or(|s| s.id != e.id)
+                    && (self.redstone_mob_dimensions(e.kind).is_some()
+                        || e.vehicle.is_some()
+                        || matches!(e.kind, 0 | 65))
             })
             .map(|e| {
                 let (w, h) = self.redstone_entity_dimensions(e);
@@ -95,11 +158,17 @@ impl Game {
             .collect();
         let player_hits: Vec<_> = players
             .into_iter()
-            .filter_map(|(id, p, w, h)| self.blast_hit(point, p, w, h).map(|hit| (id, hit)))
+            .filter_map(|(id, p, w, h)| {
+                self.blast_hit(point, p, w, h, strength)
+                    .map(|hit| (id, hit))
+            })
             .collect();
         let entity_hits: Vec<_> = entities
             .into_iter()
-            .filter_map(|(id, p, w, h)| self.blast_hit(point, p, w, h).map(|hit| (id, hit)))
+            .filter_map(|(id, p, w, h)| {
+                self.blast_hit(point, p, w, h, strength)
+                    .map(|hit| (id, hit))
+            })
             .collect();
         let batch: Vec<_> = changes
             .iter()
@@ -158,11 +227,21 @@ impl Game {
             self.dynamics.entities.get_mut(&id).unwrap().delay = 10 + (random::next() % 21) as u16;
         }
         for (id, (damage, motion)) in player_hits {
-            if let Some(amount) = self.prepare_damage(id, damage, DamageCause::Explosion) {
+            if let Some(amount) = self.prepare_damage(id, damage, damage_cause) {
                 if !self.wear_damage_armor(id, damage) {
                     continue;
                 }
                 self.commit_damage(id, amount);
+                if let Some(source) = source {
+                    self.remember_mob_threat(
+                        id,
+                        if source.kind == 85 {
+                            source.owner
+                        } else {
+                            source.id
+                        },
+                    );
+                }
                 if let Some(p) = self.players.get_mut(&id).filter(|p| p.vitals.health > 0) {
                     p.impulse = motion;
                     p.jump_base = p.position.y;
@@ -172,16 +251,24 @@ impl Game {
             }
         }
         for (id, (damage, motion)) in entity_hits {
+            let reflected = source
+                .is_some_and(|s| s.kind == 85 && s.owner < (1 << 63) && s.owner_key.is_some())
+                && self
+                    .dynamics
+                    .entities
+                    .get(&id)
+                    .is_some_and(|e| e.kind == 41);
+            let damage = if reflected { 100 } else { damage };
             let mut event = EntityDamageEvent {
                 entity: id,
                 amount: damage,
-                cause: DamageCause::Explosion,
+                cause: damage_cause,
                 cancelled: false,
             };
             let report = self.events.damage.dispatch(&mut event);
             event.cancelled |= !report.failures.is_empty();
             self.report(report);
-            if event.cancelled {
+            if event.cancelled || event.amount == 0 {
                 continue;
             }
             let Some(target) = self.dynamics.entities.get(&id).cloned() else {
@@ -231,7 +318,7 @@ impl Game {
             if center_loaded || !records.is_empty() {
                 self.send_checked(
                     id,
-                    game::explosion_effect_blocks(at(point), &records)
+                    game::explosion_effect_strength(at(point), strength, &records)
                         .expect("bounded TNT ray records"),
                 );
             }
@@ -244,22 +331,23 @@ impl Game {
         p: [f32; 3],
         width: f32,
         height: f32,
+        strength: f32,
     ) -> Option<(u8, [f32; 3])> {
         let distance = (0..3)
             .map(|i| (p[i] - center[i]).powi(2))
             .sum::<f32>()
             .sqrt();
-        if distance > 8.0 {
+        if distance > strength * 2.0 {
             return None;
         }
         let min = [p[0] - width / 2.0, p[1], p[2] - width / 2.0];
         let max = [p[0] + width / 2.0, p[1] + height, p[2] + width / 2.0];
         let exposure = self.world.explosion_exposure(center, min, max);
-        let impact = (1.0 - distance / 8.0) * exposure;
+        let impact = (1.0 - distance / (strength * 2.0)) * exposure;
         if impact <= 0.0 {
             return None;
         }
-        let amount = (((impact * impact + impact) / 2.0) * 64.0 + 1.0).floor() as u8;
+        let amount = (((impact * impact + impact) / 2.0) * (strength * 16.0) + 1.0).floor() as u8;
         let d = [
             p[0] - center[0],
             p[1] + height * 0.85 - center[1],

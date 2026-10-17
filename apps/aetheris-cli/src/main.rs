@@ -1,5 +1,6 @@
 //! Operações administrativas de licença assinada e inspeção somente leitura de mundos.
 mod world_inspect;
+mod world_migrate;
 use aetheris_licensing::{
     InstanceStore, LicenseError, LicenseState, LicenseVerifier, MAX_ENVELOPE_BYTES, VerifierConfig,
 };
@@ -19,6 +20,8 @@ const MAX_CONFIG_BYTES: usize = 16384;
 
 #[derive(Debug, thiserror::Error)]
 enum CliError {
+    #[error(transparent)]
+    Migration(#[from] aetheris_migration::Error),
     #[error("argumentos inválidos; use --help")]
     Arguments,
     #[error(transparent)]
@@ -310,11 +313,20 @@ fn state_key(state: &LicenseState) -> &'static str {
 fn run() -> Result<u8, CliError> {
     let mut input = std::env::args_os().skip(1).peekable();
     if input.peek().is_some_and(|first| first == "world") {
-        return world_inspect::run(input);
+        let args: Vec<_> = input.collect();
+        if args.get(1).is_some_and(|v| v == "migrate") {
+            return world_migrate::run(args);
+        }
+        return world_inspect::run(args);
     }
     let Some(arguments) = arguments(input)? else {
         let catalog = Catalog::new("pt-BR");
-        println!("{}\n{}", catalog.get("usage"), catalog.get("world_usage"));
+        println!(
+            "{}\n{}\n{}",
+            catalog.get("usage"),
+            catalog.get("world_usage"),
+            catalog.get("migration_usage")
+        );
         return Ok(0);
     };
     let (report, catalog) = execute(&arguments)?;

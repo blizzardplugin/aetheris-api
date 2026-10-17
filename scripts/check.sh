@@ -38,6 +38,7 @@ python3 scripts/animals_smoke.py
 python3 scripts/mobs_smoke.py
 python3 scripts/mobility_smoke.py
 python3 scripts/equine_equipment_smoke.py
+python3 scripts/ecology_smoke.py
 python3 scripts/agriculture_smoke.py
 python3 scripts/weather_smoke.py
 python3 scripts/snow_biomes_smoke.py
@@ -47,6 +48,7 @@ python3 scripts/water_smoke.py
 python3 scripts/landscape_smoke.py
 python3 scripts/plugin_gameplay_smoke.py
 python3 scripts/historical_world_smoke.py
+python3 scripts/migration_smoke.py
 python3 scripts/sdk_lua_smoke.py
 python3 scripts/compatibility_capture_test.py
 python3 scripts/login_diagnostics_test.py

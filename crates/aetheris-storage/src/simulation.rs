@@ -219,7 +219,7 @@ pub struct StoredEntity {
     /// Ausência em AESM0004 permite migrar veículos antigos sem perder sua variante.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vehicle: Option<VehicleState>,
-    /// Estado de espécie; leituras antigas são migradas, escrita usa envelope AESM0007.
+    /// Estado de espécie; leituras antigas são migradas, escrita usa AESM0007, ou AESM0008 quando há estado de ecologia.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mob: Option<MobState>,
 }
@@ -328,6 +328,15 @@ impl StoredCircuit {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SimulationSnapshot {
+    /// Placas migradas; AESM0009 preserva seu texto ao reiniciar.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub signs: Vec<StoredSign>,
+    /// Prazos históricos; AESM0009 impede leitores antigos de descartá-los.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scheduled_ticks: Vec<ScheduledBlockTick>,
+    /// Fechamento de portas por IA, preservado no mesmo journal; máximo 256.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mob_doors: Vec<MobDoorClose>,
     /// Ordered normal block callbacks not yet completed at the checkpoint.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub block_updates: Vec<[i32; 3]>,
@@ -360,6 +369,9 @@ fn default_time() -> u32 {
 impl Default for SimulationSnapshot {
     fn default() -> Self {
         Self {
+            signs: Vec::new(),
+            scheduled_ticks: Vec::new(),
+            mob_doors: Vec::new(),
             block_updates: Vec::new(),
             fluid_random: None,
             fluid_ticks: Vec::new(),
@@ -382,7 +394,34 @@ impl SimulationSnapshot {
         let mut piston_bases = std::collections::BTreeSet::new();
         let mut moving_targets = std::collections::BTreeSet::new();
         let mut passengers = std::collections::BTreeSet::new();
-        self.block_updates.len() <= 65536
+        self.signs.len() <= 4096
+            && self.signs.iter().all(StoredSign::valid)
+            && self
+                .signs
+                .iter()
+                .map(|s| s.position)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                == self.signs.len()
+            && self.scheduled_ticks.len() <= 8192
+            && self.scheduled_ticks.iter().all(|t| t.valid())
+            && self
+                .scheduled_ticks
+                .iter()
+                .map(|t| t.position)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                == self.scheduled_ticks.len()
+            && self.mob_doors.len() <= 256
+            && self.mob_doors.iter().all(MobDoorClose::valid)
+            && self
+                .mob_doors
+                .iter()
+                .map(|d| d.position)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                == self.mob_doors.len()
+            && self.block_updates.len() <= 65536
             && self.block_updates.iter().all(|p| valid_cell(*p))
             && self
                 .block_updates
@@ -492,6 +531,15 @@ impl SimulationSnapshot {
     // As duas frentes antigas usaram 4/5 com extensões distintas. O leitor
     // identifica requisitos pelo payload; combinações novas são exclusivas de 7.
     fn mob_version(&self) -> u8 {
+        if !self.mob_doors.is_empty()
+            || self.entities.iter().any(|e| {
+                e.mob.as_ref().is_some_and(|m| {
+                    m.carried.is_some() || m.villager.is_some() || m.door_break.is_some()
+                })
+            })
+        {
+            return 8;
+        }
         if self
             .entities
             .iter()
@@ -536,7 +584,11 @@ impl SimulationSnapshot {
             return Err(StorageError::Simulation);
         }
         // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
-        let mut bytes = if self.mob_version() > 0 {
+        let mut bytes = if !self.scheduled_ticks.is_empty() || !self.signs.is_empty() {
+            b"AESM0009".to_vec()
+        } else if self.mob_version() == 8 {
+            b"AESM0008".to_vec()
+        } else if self.mob_version() > 0 {
             b"AESM0007".to_vec()
         } else if self.requires_v5() {
             b"AESM0005".to_vec()
@@ -563,7 +615,9 @@ impl SimulationSnapshot {
                 && &bytes[..8] != b"AESM0004"
                 && &bytes[..8] != b"AESM0005"
                 && &bytes[..8] != b"AESM0006"
-                && &bytes[..8] != b"AESM0007")
+                && &bytes[..8] != b"AESM0007"
+                && &bytes[..8] != b"AESM0008"
+                && &bytes[..8] != b"AESM0009")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -576,6 +630,13 @@ impl SimulationSnapshot {
         let version = bytes[7] - b'0';
         let minimum = state
             .mob_version()
+            .max(
+                if state.scheduled_ticks.is_empty() && state.signs.is_empty() {
+                    0
+                } else {
+                    9
+                },
+            )
             .max(if state.requires_v5() { 5 } else { 0 })
             .max(if state.requires_v4() { 4 } else { 0 })
             .max(if state.weather.is_some() { 3 } else { 0 })
@@ -738,6 +799,9 @@ mod tests {
             mob: None,
         };
         let mut state = SimulationSnapshot {
+            signs: Vec::new(),
+            scheduled_ticks: Vec::new(),
+            mob_doors: Vec::new(),
             block_updates: Vec::new(),
             fluid_random: None,
             fluid_ticks: Vec::new(),

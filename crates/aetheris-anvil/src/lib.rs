@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 
-mod nbt;
+pub mod nbt;
 use nbt::Tag;
 
 const SECTOR: u64 = 4096;
@@ -92,6 +92,9 @@ impl Region {
         if !std::fs::metadata(path)?.is_file() {
             return Err(AnvilError::Region("origem deve ser arquivo regular"));
         }
+        if region_x.unsigned_abs() > 58593 || region_z.unsigned_abs() > 58593 {
+            return Err(AnvilError::Coordinate);
+        }
         let mut file = File::open(path)?;
         let metadata = file.metadata()?;
         if !metadata.is_file() {
@@ -162,6 +165,36 @@ impl Region {
     ///
     /// Terreno ou entidades sem suporte e bytes inválidos resultam em erro.
     pub fn read_chunk(&mut self, pos: ChunkPos) -> Result<Option<ImportedChunk>, AnvilError> {
+        self.read_chunk_data(pos, false)
+            .map(|value| value.map(|v| v.0))
+    }
+
+    /// Lê terreno e NBT original para migração sem descartar entidades/tiles/ticks.
+    /// O chamador deve converter e validar todos os registros antes de publicar.
+    pub fn read_chunk_with_history(
+        &mut self,
+        pos: ChunkPos,
+    ) -> Result<Option<(ImportedChunk, Vec<u8>)>, AnvilError> {
+        self.read_chunk_data(pos, true)
+    }
+
+    /// Coordenadas ocupadas no cabeçalho, sem gerar chunks ausentes.
+    pub fn chunk_positions(&self) -> Vec<ChunkPos> {
+        self.locations
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.sectors != 0)
+            .map(|(n, _)| ChunkPos {
+                x: self.region_x * 32 + (n % 32) as i32,
+                z: self.region_z * 32 + (n / 32) as i32,
+            })
+            .collect()
+    }
+    fn read_chunk_data(
+        &mut self,
+        pos: ChunkPos,
+        history: bool,
+    ) -> Result<Option<(ImportedChunk, Vec<u8>)>, AnvilError> {
         if pos.x.div_euclid(32) != self.region_x || pos.z.div_euclid(32) != self.region_z {
             return Err(AnvilError::Coordinate);
         }
@@ -194,7 +227,10 @@ impl Region {
         self.file.read_exact(&mut compressed)?;
         let expanded = expand(&compressed, prefix[4])?;
         let root = nbt::parse(&expanded)?;
-        Ok(Some(convert(&root, pos, location.timestamp)?))
+        Ok(Some((
+            convert(&root, pos, location.timestamp, history)?,
+            expanded,
+        )))
     }
 }
 
@@ -325,7 +361,12 @@ fn optional_bool(level: &Tag<'_>, key: &str) -> Result<Option<bool>, AnvilError>
     }
 }
 
-fn convert(root: &Tag<'_>, pos: ChunkPos, timestamp: u32) -> Result<ImportedChunk, AnvilError> {
+fn convert(
+    root: &Tag<'_>,
+    pos: ChunkPos,
+    timestamp: u32,
+    history: bool,
+) -> Result<ImportedChunk, AnvilError> {
     let level = required(root, "Level")?;
     if int(required(level, "xPos")?)? != pos.x || int(required(level, "zPos")?)? != pos.z {
         return Err(AnvilError::Nbt(
@@ -341,6 +382,7 @@ fn convert(root: &Tag<'_>, pos: ChunkPos, timestamp: u32) -> Result<ImportedChun
         if let Some(tag) = field(level, key)? {
             match tag {
                 Tag::List(kind, values) if matches!(kind, 0 | 10) && values.is_empty() => (),
+                Tag::List(10, _) if history => (),
                 Tag::List(_, values) if !values.is_empty() => {
                     return Err(AnvilError::Unsupported(
                         "entidades, tile entities ou ticks agendados não vazios",

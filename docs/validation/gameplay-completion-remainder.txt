@@ -1,0 +1,679 @@
+{
+  "result": "PASS",
+  "protocol_84_riding": [
+    "saddle_survival_consumption",
+    "legacy_entity_link",
+    "player_input_control",
+    "teleport_forgery_rejected",
+    "input_expiration",
+    "rider_jump_bounded",
+    "leave_vehicle",
+    "disconnect_releases_seat",
+    "saddle_persists_restart",
+    "wasm_veto_reverts_vehicle_and_passenger"
+  ],
+  "rate_limited_packets": 0,
+  "original_client": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "equine_equipment": [
+    "entity_bound_window",
+    "saddle_and_armor_conserved_transfer",
+    "legacy_metadata_fields",
+    "donkey_15_cargo_slots",
+    "shared_inventory_entity_restart",
+    "wasm_transfer_veto",
+    "zero_rate_limits"
+  ],
+  "fixture_owner": "prepared_offline_only_in_temporary_world",
+  "original_iphone_gui_and_metadata": "NOT VERIFIED",
+  "metadata_indices_and_window_type": "HISTORICAL_INFERENCE_NOT_ORIGINAL_CAPTURE"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "enderman_metadata": "PASS",
+  "single_block_custody": "PASS",
+  "ghast_strength_one": "PASS",
+  "village_birth": "PASS",
+  "family_restart": "PASS",
+  "original_iphone_visuals": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "base": "d278216",
+  "test_random_tick_speed": 4096,
+  "production_default": 3,
+  "survival_hoe_wear_and_seed_consumption": "PASS",
+  "natural_hydration_and_four_crop_maturation": "PASS",
+  "native_physical_harvest_and_pickup": "PASS",
+  "automatic_cactus_harvest_with_high_obstacle": "PASS",
+  "wasm_plant_growth_and_fertilizer_veto": "PASS",
+  "restart_soil_crop_tool_inventory_and_harvest": "PASS",
+  "pending_journal_after_shutdown": false,
+  "original_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "legacy_weather_packets": "PASS",
+  "permissions": "PASS",
+  "rain_hydrates_real_farmland": "PASS",
+  "four_states": "PASS",
+  "finite_lightning_entity_and_sound": "PASS",
+  "journal_restart_and_join_sync": "PASS",
+  "wasm_weather_veto": "PASS",
+  "natural_storm_clear_cycle": "PASS",
+  "original_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "biome_ids_and_rgb_in_full_chunks": "PASS",
+  "cold_snow_dry_desert_wet_farmland": "PASS",
+  "roof_and_wasm_veto": "PASS",
+  "source_water_freezing": "PASS",
+  "manual_layers_and_survival_consumption": "PASS",
+  "shovel_physical_snowball_and_pickup": "PASS",
+  "live_glowstone_melting": "PASS",
+  "joint_restart_biomes_snow_ice_inventory": "PASS",
+  "default_surface_speed_and_100_pps_session": "PASS",
+  "clean_climate_v1_install_and_spawn": "PASS",
+  "original_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "dust_strength_and_power_off": "PASS",
+  "repeater_and_container_comparator": "PASS",
+  "sticky_piston_negative_chunk_and_arm_tile": "PASS",
+  "moving_block_250_nbt_halfsteps_and_final_order": "PASS",
+  "dispenser_bucket_exchange_and_persistent_edge": "PASS",
+  "system_actor_wasm_veto": "PASS",
+  "joint_restart_and_container_contents": "PASS",
+  "survival_dust_consumption": "PASS",
+  "production_network_limit": 100,
+  "retail_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "lava_flow": "PASS",
+  "cart_real_eid_window_and_transfer": "PASS",
+  "boat_variant_link_input_leave": "PASS",
+  "vehicle_and_inventory_joint_restart": "PASS",
+  "retail_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "bucket_source_and_horizontal_level": "PASS",
+  "falling_level_8": "PASS",
+  "source_collection_and_retraction": "PASS",
+  "collected_bucket_authoritative": "PASS",
+  "restart_source_persistence": "PASS",
+  "water_updates_observed": 27.0,
+  "pending_within_quota": true,
+  "lava_swimming_and_infinite_sources": "EXERCISED BY DEDICATED PHYSICS TESTS",
+  "survival_breath": "NOT EXERCISED BY THIS TEST",
+  "original_ios": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "torch_light_in_real_columns": "PASS",
+  "removed_torch_has_no_ghost_light": "PASS",
+  "two_water_sources_regenerate_middle": "PASS",
+  "regenerated_source_and_light_after_restart": "PASS",
+  "survival_swim_ascent_and_teleport_rejection": "PASS",
+  "submerged_oxygen_metadata": "PASS",
+  "original_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "fixtures": [
+    {
+      "kind": "spawn",
+      "result": "PASS",
+      "center": [
+        0,
+        0
+      ],
+      "level": 81,
+      "chunks": 25,
+      "columns_sha256": "5ee675e536218d67ba6b723c9eb02eb337130b54b8877c378262991f37a9c14e",
+      "restart_terrain_identical": "PASS"
+    },
+    {
+      "kind": "lake",
+      "result": "PASS",
+      "center": [
+        -1429,
+        -809
+      ],
+      "level": 62,
+      "chunks": 25,
+      "columns_sha256": "09086ba72afed7bebf4afaaf5b08d63433c69aac900c9f296ff1dae5b605ad90",
+      "restart_terrain_identical": "PASS"
+    },
+    {
+      "kind": "ruin",
+      "result": "PASS",
+      "center": [
+        -1499,
+        -964
+      ],
+      "level": 60,
+      "chunks": 25,
+      "columns_sha256": "a7140245b2a6de911f7ddfe5718f902d73682b623fd730040ddabeef3a6a0954",
+      "restart_terrain_identical": "PASS"
+    }
+  ],
+  "vanilla_structures_loot_and_entities": "NOT IMPLEMENTED",
+  "original_ios": "NOT VERIFIED"
+}
+   Compiling aetheris-world v0.1.0 (/workspace/aetheris-api/crates/aetheris-world)
+   Compiling aetheris-items v0.1.0 (/workspace/aetheris-api/crates/aetheris-items)
+   Compiling aetheris-storage v0.1.0 (/workspace/aetheris-api/crates/aetheris-storage)
+    Finished `release` profile [optimized] target(s) in 26.44s
+{
+  "result": "PASS",
+  "offline_profiles": [
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663350,
+      "elapsed_seconds": 0.025295032,
+      "generation_p50_ms": 0.067091,
+      "generation_p95_ms": 0.106891,
+      "generation_p99_ms": 0.179731,
+      "generator": "flat-v1",
+      "manifest_crc32": 3668597487,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3407872,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.14595,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663353,
+      "elapsed_seconds": 0.029963261,
+      "generation_p50_ms": 0.12479900000000001,
+      "generation_p95_ms": 0.19874899999999998,
+      "generation_p99_ms": 0.25735800000000003,
+      "generator": "terrain-v1",
+      "manifest_crc32": 2323880605,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3383296,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.180492,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663352,
+      "elapsed_seconds": 0.029580845,
+      "generation_p50_ms": 0.130637,
+      "generation_p95_ms": 0.236317,
+      "generation_p99_ms": 0.290609,
+      "generator": "biomes-v1",
+      "manifest_crc32": 1056129889,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3371008,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.116346,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663357,
+      "elapsed_seconds": 0.051288987,
+      "generation_p50_ms": 0.67589,
+      "generation_p95_ms": 0.916702,
+      "generation_p99_ms": 1.006989,
+      "generator": "underground-v1",
+      "manifest_crc32": 786585201,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3407872,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.111568,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663352,
+      "elapsed_seconds": 0.05503437,
+      "generation_p50_ms": 0.7740969999999999,
+      "generation_p95_ms": 0.954049,
+      "generation_p99_ms": 1.0319470000000002,
+      "generator": "nature-v1",
+      "manifest_crc32": 493284039,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3387392,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.12593000000000001,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663355,
+      "elapsed_seconds": 0.055018281,
+      "generation_p50_ms": 0.767427,
+      "generation_p95_ms": 0.981981,
+      "generation_p99_ms": 1.1414520000000001,
+      "generator": "landscape-v1",
+      "manifest_crc32": 493284039,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3391488,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.13838899999999998,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663353,
+      "elapsed_seconds": 0.058658896,
+      "generation_p50_ms": 0.820127,
+      "generation_p95_ms": 1.133079,
+      "generation_p99_ms": 2.536105,
+      "generator": "climate-v1",
+      "manifest_crc32": 1050841576,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3362816,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.20098300000000002,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    }
+  ],
+  "network": {
+    "result": "PASS",
+    "generator": "climate-v1",
+    "phases": [
+      {
+        "center_chunk": [
+          -2,
+          -2
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 25,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          31,
+          -33
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 50,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          62496,
+          -62497
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 75,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          -62497,
+          62496
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 100,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          0,
+          0
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 116,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          -2,
+          -2
+        ],
+        "received_chunks": 81,
+        "resident_chunks": 81,
+        "stored_chunks": 156,
+        "view_distance": 4,
+        "cache_mb": 16
+      }
+    ],
+    "maximum_view_distance": 4,
+    "existing_terrain_preserved": "PASS",
+    "block_mutation_restart": "PASS",
+    "coordinate_quadrants_and_region_boundaries": "PASS",
+    "original_ios": "NOT VERIFIED"
+  },
+  "conditions": {
+    "platform": "Linux-6.18.55-x86_64-with-glibc2.41",
+    "cpu_count": 5,
+    "cgroup": {
+      "cpu.max": "400000 100000",
+      "memory.max": "34359738368"
+    },
+    "concurrent_probes": 1,
+    "warmup_chunks": 0,
+    "filesystem": "diretório temporário do SO; fsync real",
+    "network_latency_or_commercial_density": "NOT MEASURED"
+  },
+  "vanilla_same_seed_chunks": "NOT IMPLEMENTED; geradores próprios, sem identidade com o executável vanilla",
+  "publication": false
+}
+{
+  "result": "PASS",
+  "wasm_cancellation_and_persistence": "PASS",
+  "trap_containment": "PASS",
+  "chat_and_command": "PASS",
+  "legacy_controls": "PASS",
+  "original_client": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "formats": {
+    "anvil": {
+      "source_load_25_chunks": "PASS",
+      "overlay_restart": "PASS",
+      "source_unchanged": "PASS"
+    },
+    "leveldb": {
+      "source_load_25_chunks": "PASS",
+      "overlay_restart": "PASS",
+      "source_unchanged": "PASS"
+    }
+  },
+  "original_client": "NOT VERIFIED",
+  "fixtures": "independentes, geradas em Python"
+}
+{
+  "result": "PASS",
+  "formats": {
+    "anvil": {
+      "source_unchanged": "PASS",
+      "25_chunks_udp": "PASS",
+      "entities_containers_signs_timers_restart": "PASS",
+      "source_and_archive_offline": "PASS"
+    },
+    "leveldb": {
+      "source_unchanged": "PASS",
+      "25_chunks_udp": "PASS",
+      "entities_containers_signs_timers_restart": "PASS",
+      "source_and_archive_offline": "PASS"
+    }
+  },
+  "original_client": "NOT VERIFIED",
+  "fixture_origin": "Python independente, layout PMMP 2.x"
+}
+{
+  "result": "PASS",
+  "formats": {
+    "anvil": {
+      "preview_no_destination": "PASS",
+      "sources_unchanged": "PASS",
+      "php_inventory_opaque_nbt_transfer_protocol_restart": "PASS",
+      "slapper_skin_name_click_command_restart": "PASS",
+      "compiled_wasm_sdk_opaque_transfers": "PASS",
+      "lua_migrated_files_nbt_commands_shutdown_restart": "PASS",
+      "large_nbt_24kb_protocol_sdk_transfer_restart": "PASS",
+      "frames_and_passive_tiles_protocol_restart": "PASS",
+      "books_maps_plugins_spawner_native_state": "PASS",
+      "sources_and_archive_offline": "PASS"
+    },
+    "leveldb": {
+      "preview_no_destination": "PASS",
+      "sources_unchanged": "PASS",
+      "php_inventory_opaque_nbt_transfer_protocol_restart": "PASS",
+      "slapper_skin_name_click_command_restart": "PASS",
+      "compiled_wasm_sdk_opaque_transfers": "PASS",
+      "lua_migrated_files_nbt_commands_shutdown_restart": "PASS",
+      "large_nbt_24kb_protocol_sdk_transfer_restart": "PASS",
+      "frames_and_passive_tiles_protocol_restart": "PASS",
+      "books_maps_plugins_spawner_native_state": "PASS",
+      "sources_and_archive_offline": "PASS"
+    }
+  },
+  "fixtures": "Python independentes, PMMP API 2 / Slapper 1.3.0",
+  "original_client": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "formats": {
+    "anvil": "PASS: preview/archive/2 realms/palette/global inventory/links/variants/UDP/restart without source",
+    "leveldb": "PASS: preview/archive/2 realms/palette/global inventory/links/variants/UDP/restart without source"
+  },
+  "original_client": "NOT VERIFIED",
+  "git_publication": false
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "ignition": "PASS",
+  "inventory_custody_both_directions": "PASS",
+  "change_dimension_0x36_without_second_start_game": "PASS",
+  "nether_zero_sunlight": "PASS",
+  "restart_reconnect_in_destination": "PASS",
+  "cooldown": "PASS",
+  "original_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "generator": "nether-v1",
+  "seed": 12345,
+  "protocol": 84,
+  "nether_dimension": 1,
+  "chunks_per_phase": 25,
+  "chest": [
+    169,
+    70,
+    -70
+  ],
+  "taken_loot": [
+    265,
+    1,
+    0
+  ],
+  "joint_inventory_chest_restart": "PASS",
+  "offline_equal_and_different_reference": "PASS",
+  "no_output_overwrite": "PASS",
+  "columns_sha256": "b143eea7ecfbf778892917605d41cba468356f35dd3250470ff552d8336d9aff",
+  "original_mcpe_seed_equivalence": "NOT IMPLEMENTED",
+  "original_ios": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "compiled_rust_sdk": "PASS",
+  "player_world_getters_in_gameplay": "PASS",
+  "isolated_lua_command": "PASS",
+  "compiled_sdk_entity_inventory_sender": "PASS",
+  "wasm_and_lua_scheduled_tasks": "PASS",
+  "synchronous_lua_chat_veto": "PASS",
+  "cross_runtime_command_conflict": "PASS",
+  "original_client": "NOT VERIFIED"
+}
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 1.056s
+
+OK
+..............
+----------------------------------------------------------------------
+Ran 14 tests in 0.057s
+
+OK
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.026s
+
+OK
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.130s
+
+OK
+{
+  "capture_complete": true,
+  "real_client_compatibility": "NOT VERIFIED",
+  "client_declared": "synthetic",
+  "parser_errors": 0,
+  "relay_counters": {
+    "client_datagrams": 100,
+    "server_datagrams": 100
+  },
+  "observed": {
+    "discovery_reply": true,
+    "open_reply_1": true,
+    "open_reply_2": true,
+    "server_handshake": true,
+    "client_handshake": true,
+    "login": true,
+    "login_success": true,
+    "start_game": true,
+    "chunks": 25,
+    "spawn_status": true,
+    "movement": true,
+    "chat": true,
+    "disconnect": false
+  },
+  "application_ids_client": {
+    "0x01": 1,
+    "0x07": 1,
+    "0x10": 1
+  },
+  "result": "PASS",
+  "evidence_source": "cliente sintético Python independente passando pelo relay UDP real, mesma porta e endereços loopback distintos",
+  "binary_sha256": "3b86ad9b7d4913e250aa186bc86f3208a43e5014315b2a9fb78d7a074bd8fad1",
+  "original_mcpe_0_15_10": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "legacy_hook_77_and_owner_metadata": "PASS",
+  "cast_retrieve_and_real_lure_bite": "PASS",
+  "actual_udp_catch_rod_wear_loot_xp_and_restart": "PASS",
+  "fixture": "stopped temporary world only",
+  "iphone_visuals": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "native_sign_edit_and_replay_rejection": "PASS",
+  "cauldron_bucket_bottle_dye_leather_wash_and_mismatch": "PASS",
+  "weakness_apple_cure_timer_and_restart": "PASS",
+  "actual_hook_collision_pull_and_wear": "PASS",
+  "inventory_and_world_restart": "PASS",
+  "fixture": "temporary world; final cure timer accelerated offline",
+  "original_client_visuals": "NOT VERIFIED"
+}
+test_checksum_failure_happens_before_creating_destination (__main__.InstallationTests.test_checksum_failure_happens_before_creating_destination) ... ok
+test_idempotent_install_and_new_version_preserve_empty_and_modified_operator_files (__main__.InstallationTests.test_idempotent_install_and_new_version_preserve_empty_and_modified_operator_files) ... ok
+test_mismatched_panel_version_and_changed_existing_runtime_are_refused (__main__.InstallationTests.test_mismatched_panel_version_and_changed_existing_runtime_are_refused) ... ok
+test_other_platform_package_is_refused (__main__.InstallationTests.test_other_platform_package_is_refused) ... ok
+test_paths_duplicates_and_windows_device_names_are_rejected_before_write (__main__.InstallationTests.test_paths_duplicates_and_windows_device_names_are_rejected_before_write) ... ok
+test_source_and_destination_links_cannot_escape_package_or_instance (__main__.InstallationTests.test_source_and_destination_links_cannot_escape_package_or_instance) ... ok
+test_unlisted_payload_is_rejected (__main__.InstallationTests.test_unlisted_payload_is_rejected) ... ok
+test_amp_includes_resolve_ports_are_distinct_and_stops_use_stdin (__main__.TemplateTests.test_amp_includes_resolve_ports_are_distinct_and_stops_use_stdin) ... ok
+test_multicraft_native_launcher_commands_and_json_parser (__main__.TemplateTests.test_multicraft_native_launcher_commands_and_json_parser) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.021s
+
+OK

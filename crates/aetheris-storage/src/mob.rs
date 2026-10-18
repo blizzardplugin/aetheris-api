@@ -35,6 +35,9 @@ pub struct MobAttackState {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MobState {
+    /// Repouso em teto, exclusivo do morcego e protegido por AESM0015.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub resting: bool,
     /// Cura de zumbi-aldeão, em ticks residentes; offline não avança.
     #[serde(default, skip_serializing_if = "is_zero_ticks")]
     pub cure_ticks: u16,
@@ -78,6 +81,9 @@ pub struct MobState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slime_size: Option<u8>,
 }
+fn is_false(value: &bool) -> bool {
+    !*value
+}
 fn is_zero(value: &u8) -> bool {
     *value == 0
 }
@@ -88,6 +94,7 @@ impl MobState {
     /// Rejeita combinações impossíveis antes de aceitar disco/journal.
     pub fn valid(&self, kind: u8) -> bool {
         matches!(kind, 10..=27 | 32..=48)
+            && (!self.resting || kind == 19)
             && self.cure_ticks <= 6000
             && self.fishing_pull_ticks <= 8
             && (self.cure_ticks == 0 || kind == 44)

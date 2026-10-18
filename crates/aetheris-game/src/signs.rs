@@ -135,6 +135,7 @@ mod tests {
         g.place_block(
             actor,
             game::BlockUse {
+                hit: [0.5; 3],
                 x: 2,
                 y: 3,
                 z: 0,

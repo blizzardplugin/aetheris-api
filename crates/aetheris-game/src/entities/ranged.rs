@@ -40,7 +40,10 @@ impl Game {
                 if e.delay == 0 {
                     match state.drink {
                         21 => {
-                            e.health = e.health.saturating_add(4).min(creatures::maximum_health(e))
+                            e.set_health(
+                                (e.precise_health() + 4.0)
+                                    .min(f32::from(creatures::maximum_health(e))),
+                            );
                         }
                         meta => {
                             if let Some((id, ticks, amplifier)) =
@@ -77,7 +80,7 @@ impl Game {
                     12
                 } else if feet.is_some_and(|b| matches!(b.id, 8 | 9)) && !has(13) {
                     19
-                } else if e.health < creatures::maximum_health(e) {
+                } else if e.precise_health() < f32::from(creatures::maximum_health(e)) {
                     21
                 } else if target.is_some_and(|(_, _, d)| d > 11.0) && !has(1) {
                     14
@@ -162,16 +165,19 @@ impl Game {
             self.ghast_ignite(e.position);
         } else if e.kind == 94 {
             if let Some(id) = target {
-                let before = self
-                    .players
-                    .get(&id)
-                    .map(|p| (p.vitals.health, p.absorption));
+                let before = self.players.get(&id).map(|p| {
+                    (
+                        p.vitals.precise_health(),
+                        aetheris_items::health::value(p.absorption, p.absorption_debt),
+                    )
+                });
                 self.projectile_damage_player(id, 5, e.owner, e.owner_key, e.position);
-                if self
-                    .players
-                    .get(&id)
-                    .map(|p| (p.vitals.health, p.absorption))
-                    != before
+                if self.players.get(&id).map(|p| {
+                    (
+                        p.vitals.precise_health(),
+                        aetheris_items::health::value(p.absorption, p.absorption_debt),
+                    )
+                }) != before
                     && let Some(p) = self.players.get_mut(&id)
                 {
                     p.fire_ticks = p.fire_ticks.max(100);
@@ -264,5 +270,34 @@ impl Game {
         self.checkpoint_inventory(attacker);
         self.resync_inventory(attacker);
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::setup;
+
+    #[test]
+    fn witch_heals_a_fractional_wound_below_the_integer_ceiling() {
+        let (_dir, mut g, _) = setup();
+        let id = g
+            .spawn_mob(
+                45,
+                Position {
+                    x: 2.5,
+                    y: 4.0,
+                    z: 2.5,
+                },
+            )
+            .unwrap();
+        let mut e = g.dynamics.entities[&id].clone();
+        e.set_health(25.875);
+        e.delay = 0;
+        assert!(g.ranged_attack(&mut e, None));
+        assert_eq!(e.mob.as_ref().unwrap().attack.unwrap().drink, 21);
+        e.delay = 0;
+        assert!(g.ranged_attack(&mut e, None));
+        assert_eq!(e.precise_health(), 26.0);
     }
 }

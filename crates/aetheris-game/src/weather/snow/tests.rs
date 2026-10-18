@@ -209,6 +209,7 @@ fn cancellations_and_wasm_cause_ten_prevent_natural_snow_and_item_consumption() 
     p.hotbar[0] = Some(0);
     p.selected = 0;
     let request = game::BlockUse {
+        hit: [0.5; 3],
         x: 2,
         y: 3,
         z: 2,
@@ -236,6 +237,7 @@ fn manual_layers_conserve_items_reject_bad_support_and_do_not_entomb_players() {
         g.place_block(
             id,
             game::BlockUse {
+                hit: [0.5; 3],
                 x: 2,
                 y: if n == 0 { 3 } else { 4 },
                 z: 2,
@@ -252,6 +254,7 @@ fn manual_layers_conserve_items_reject_bad_support_and_do_not_entomb_players() {
     g.place_block(
         id,
         game::BlockUse {
+            hit: [0.5; 3],
             x: 3,
             y: 3,
             z: 3,

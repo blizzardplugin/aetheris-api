@@ -202,6 +202,7 @@ fn catalog_items_variants_and_armor_work_without_truncating_non_block_ids() {
     game.place_block(
         id,
         game::BlockUse {
+            hit: [0.5; 3],
             x: 2,
             y: 3,
             z: 0,
@@ -234,6 +235,7 @@ fn catalog_items_variants_and_armor_work_without_truncating_non_block_ids() {
     game.place_block(
         id,
         game::BlockUse {
+            hit: [0.5; 3],
             x: 2,
             y: 3,
             z: 0,
@@ -249,6 +251,7 @@ fn catalog_items_variants_and_armor_work_without_truncating_non_block_ids() {
     game.place_block(
         id,
         game::BlockUse {
+            hit: [0.5; 3],
             x: 3,
             y: 4,
             z: 0,
@@ -899,6 +902,7 @@ fn placement_next_to_player_is_accepted_and_overlap_is_restored() {
     joined(&mut game, id);
     game.players.get_mut(&id).unwrap().position.x = 0.2;
     let use_item = game::BlockUse {
+        hit: [0.5; 3],
         x: 1,
         y: 3,
         z: 0,
@@ -1300,6 +1304,7 @@ fn water_bucket_respects_cancellable_block_events_and_creative_inventory() {
         })
         .unwrap();
     let request = game::BlockUse {
+        hit: [0.5; 3],
         x: 2,
         y: 3,
         z: 0,
@@ -1492,6 +1497,7 @@ fn cancelled_bucket_inventory_keeps_both_source_and_empty_bucket() {
     game.place_block(
         id,
         game::BlockUse {
+            hit: [0.5; 3],
             x: 2,
             y: 4,
             z: 0,
@@ -1544,4 +1550,5 @@ mod reconciliation;
 #[path = "tests/world_growth.rs"]
 mod world_growth;
 
+mod gameplay_completion;
 mod plugin_platform;

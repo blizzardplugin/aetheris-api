@@ -12,7 +12,7 @@ from smoke import ROOT, free_port, http
 from mcpe_smoke import public, start, stop, wait_ready
 from inventory_crafting_smoke import connect
 from catalog_smoke import confirmed, propose
-from survival_systems_smoke import content, equip, use, stack, barrier, entity_id, read, drain, mob_position, pose
+from survival_systems_smoke import content, equip, use, stack, raw, barrier, entity_id, read, drain, mob_position, pose
 # The actor walks 0.16 blocks per sample while a passive mob can keep moving.
 # Budget for a conservative 0.08-block closing distance, capped at 512 samples.
 WALK_STEP = 0.16
@@ -95,7 +95,7 @@ def run(binary):
             try:
                 launch(config)
                 mobs = {}
-                for kind, x in [(13, 1), (14, 2), (22, 3), (16, 4)]:
+                for kind, x in [(14, 2), (22, 3), (16, 4)]:
                     confirmed(client, (383, 1, kind))
                     mark = len(client.records)
                     use(client, x, 3, 1, stack(383, 1, kind))
@@ -106,14 +106,6 @@ def run(binary):
                 barrier(client)
                 shutdown()
                 launch(survival)
-                equip(client, 10)
-                interact(client, mobs[13])
-                client.until(lambda: content(client)[10][:3] == (351, 1, 4))
-                equip(client, 9)
-                mark = len(client.records)
-                interact(client, mobs[13])
-                client.until(lambda: content(client)[9][:3] == (359, 1, 1))
-                client.until(lambda: any(p[0] == 0x0d and read(p,9)[0][:3][::2] == (35,11) for p in client.records[mark:]))
                 equip(client, 11)
                 for _ in range(16):
                     interact(client, mobs[14])
@@ -122,6 +114,30 @@ def run(binary):
                 for _ in range(16):
                     interact(client, mobs[22])
                 assert content(client)[12][1] < 64
+                # Lobos selvagens agora caçam ovelhas: testa domesticação antes de introduzir a presa.
+                # Preserva o comportamento do engine e evita uma fixture que depende de IA ausente.
+                shutdown()
+                launch(config)
+                kind=13
+                confirmed(client, (383, 1, kind))
+                # Confirma a mão com o item recém-proposto; content() ainda pode conter o snapshot anterior.
+                client.application(b'\x1b'+bytes(8)+raw(stack(383,1,kind))+bytes([9,0]))
+                barrier(client)
+                mark=len(client.records)
+                at=actor_position(client)
+                use(client,math.floor(at[0])+2,3,math.floor(at[2])+1,stack(383,1,kind))
+                client.until(lambda: any(p[0]==0x0b and struct.unpack_from('>I',p,9)[0]==kind for p in client.records[mark:]))
+                mobs[kind]=next(entity_id(p) for p in client.records[mark:] if p[0]==0x0b and struct.unpack_from('>I',p,9)[0]==kind)
+                shutdown()
+                launch(survival)
+                equip(client, 10)
+                interact(client, mobs[13])
+                client.until(lambda: content(client)[10][:3] == (351, 1, 4))
+                equip(client, 9)
+                mark = len(client.records)
+                interact(client, mobs[13])
+                client.until(lambda: content(client)[9][:3] == (359, 1, 1))
+                client.until(lambda: any(p[0] == 0x0d and read(p,9)[0][:3][::2] == (35,11) for p in client.records[mark:]))
                 equip(client, 9)
                 interact(client, mobs[16])
                 client.until(lambda: content(client)[9][:3] == (359,1,2))
@@ -149,6 +165,8 @@ def run(binary):
                 assert after[mobs[14]]['mob']['companion']['owner'] == owner
                 return {'result':'PASS', 'protocol_84_interactions':'PASS', 'wool_color_and_physical_drop':'PASS', 'shears_durability':'PASS', 'wolves_and_cats_tamed':'PASS', 'mooshroom_conversion':'PASS', 'joint_inventory_and_species_restart':'PASS', 'wasm_consumption_veto':'PASS', 'iphone_visuals':'NOT VERIFIED', 'benchmark':'NOT MEASURED'}
             except Exception:
+                if client:
+                    print([p[1:].decode(errors="replace") for p in client.records if p[:1]==b"\x05"])
                 if process and process.poll() is None:
                     try:
                         metrics = http(admin, '/metrics')[1].decode()

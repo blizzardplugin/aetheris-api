@@ -1,5 +1,7 @@
 # Roteiro por portas de aceitação
 
+IA/drops, orientação/conexão e saúde fracionária ampliados sobre `80b7823`: [contrato e limites reais](gameplay/SPECIES_BLOCKS_COMBAT_PRECISION.md). Próxima aceitação inclui iPhone e carga; a entrega não certifica paridade universal vanilla.
+
 Transição reutilizável por cliente: [comando e guia](world/CLIENT_TRANSITION.md), [skill de adaptação salva](../.agents/skills/aetheris-client-transition/SKILL.md) e [evidência](validation/client-transition.json). O mecanismo prepara backups isolados e registra pendências; homologação usa os plugins reais fornecidos em cada entrega.
 
 ## Integração histórica com 5b40850 — publicação autorizada

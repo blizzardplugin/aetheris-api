@@ -48,11 +48,11 @@ impl Game {
                     }
                 }
                 if safe {
-                    return (direction, dy + 0.04);
+                    return (direction, dy);
                 }
             }
         }
-        ([0.0; 2], 0.04)
+        ([0.0; 2], 0.0)
     }
     fn navigation_cell(
         &mut self,

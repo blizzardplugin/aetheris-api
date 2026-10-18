@@ -224,6 +224,7 @@ fn survival_mining_consumption_durability_and_denied_creative_proposals() {
     game.place_block(
         id,
         game::BlockUse {
+            hit: [0.5; 3],
             x: 2,
             y: 3,
             z: 2,

@@ -186,7 +186,7 @@ pub(crate) fn active(mut item: ItemStack) -> ItemStack {
     }
     item
 }
-pub(crate) fn attack_bonus(item: ItemStack, kind: Option<u8>) -> u8 {
+pub(crate) fn attack_bonus(item: ItemStack, kind: Option<u8>) -> f32 {
     let item = active(item);
     let sharp = u16::from(item.enchantments[9].min(5)) * 5;
     let specific = if kind.is_some_and(|k| matches!(k, 26 | 27 | 32 | 34 | 36 | 44 | 46..=48)) {
@@ -196,7 +196,35 @@ pub(crate) fn attack_bonus(item: ItemStack, kind: Option<u8>) -> u8 {
     } else {
         0
     };
-    sharp.max(specific).div_ceil(4) as u8
+    f32::from(sharp.max(specific)) / 4.0
+}
+
+/// Reduções físicas compartilhadas, sem arredondar entre armadura, EPF e resistência.
+pub(crate) fn mob_damage_precise(
+    e: &aetheris_storage::StoredEntity,
+    raw: f32,
+    specific: Option<usize>,
+) -> f32 {
+    let armor = e.armor.map(crate::inventory::item);
+    let points = crate::survival::combat::armor_points(&armor);
+    let horse = crate::Game::mob_armor_damage(e, 25);
+    let epf = e
+        .armor
+        .iter()
+        .map(|i| {
+            u16::from(i.enchantments[0].min(4))
+                + specific.map_or(0, |n| u16::from(i.enchantments[n].min(4)) * 2)
+        })
+        .sum::<u16>()
+        .min(20);
+    let resistance = e
+        .effects
+        .iter()
+        .find(|s| s.id == 11)
+        .map_or(0, |s| (s.amplifier + 1).min(5));
+    raw * f32::from(horse) / 25.0 * f32::from(25 - points) / 25.0 * f32::from(25 - epf) / 25.0
+        * f32::from(5 - resistance)
+        / 5.0
 }
 
 use crate::*;
@@ -214,7 +242,6 @@ impl Game {
             p.fire_ticks = p.fire_ticks.max(reduced as u16);
         }
     }
-    /// Thorns is secondary damage: it cannot recursively trigger another thorns callback.
     #[cfg(test)]
     pub(crate) fn player_thorns(&mut self, defender: ConnectionId, attacker: u64) {
         let Some(source) = self.players.get(&defender).map(|p| p.armor) else {
@@ -298,7 +325,7 @@ impl Game {
             }
             self.players.get_mut(&defender).unwrap().armor = armor;
             if let Some(e) = self.dynamics.entities.get_mut(&attacker) {
-                e.health = e.health.saturating_sub(event.amount);
+                e.set_health((e.precise_health() - f32::from(event.amount)).max(0.0));
                 self.dynamics.dirty = true;
             }
         }
@@ -341,9 +368,9 @@ impl Game {
 
 pub(crate) fn mob_protection(
     e: &aetheris_storage::StoredEntity,
-    raw: u8,
+    raw: f32,
     specific: Option<usize>,
-) -> u8 {
+) -> f32 {
     let epf = e
         .armor
         .iter()
@@ -353,7 +380,12 @@ pub(crate) fn mob_protection(
         })
         .sum::<u16>()
         .min(20);
-    (u16::from(raw) * (25 - epf)).div_ceil(25) as u8
+    let resistance = e
+        .effects
+        .iter()
+        .find(|s| s.id == 11)
+        .map_or(0, |s| (s.amplifier + 1).min(5));
+    raw * f32::from(25 - epf) / 25.0 * f32::from(5 - resistance) / 5.0
 }
 
 #[cfg(test)]
@@ -405,13 +437,13 @@ mod tests {
             ..Default::default()
         };
         item.enchantments[10] = 5;
-        assert_eq!(attack_bonus(item, None), 0);
-        assert_eq!(attack_bonus(item, Some(32)), 13);
-        assert_eq!(attack_bonus(item, Some(35)), 0);
+        assert_eq!(attack_bonus(item, None), 0.0);
+        assert_eq!(attack_bonus(item, Some(32)), 12.5);
+        assert_eq!(attack_bonus(item, Some(35)), 0.0);
         item.enchantments[10] = 0;
         item.enchantments[11] = 5;
-        assert_eq!(attack_bonus(item, Some(35)), 13);
-        assert_eq!(attack_bonus(item, Some(32)), 0);
+        assert_eq!(attack_bonus(item, Some(35)), 12.5);
+        assert_eq!(attack_bonus(item, Some(32)), 0.0);
     }
     #[test]
     fn unbreaking_is_probabilistic_per_durability_point_and_armor_is_less_protected() {
@@ -539,7 +571,7 @@ mod tests {
         book.enchantments[13] = 2;
         book.enchantments[16] = 1;
         book.enchantments[18] = 3;
-        assert_eq!(attack_bonus(book, None), 0);
+        assert_eq!(attack_bonus(book, None), 0.0);
         assert_eq!(active(book).enchantments, [0; 25]);
         assert_eq!(active(book).repair_cost, 7);
         assert_eq!(book.enchantments[9], 5);

@@ -550,7 +550,7 @@ impl Game {
                         || (self.world_difficulty() == 2 && random::next().is_multiple_of(2)))
                 {
                     victim.kind = 44;
-                    victim.health = 20;
+                    victim.set_health(20.0);
                     let villager = victim.mob.take().and_then(|m| m.villager);
                     victim.mob = Some(aetheris_storage::MobState {
                         villager,

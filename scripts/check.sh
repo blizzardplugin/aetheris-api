@@ -47,6 +47,7 @@ python3 scripts/crafting_smelting_smoke.py
 python3 scripts/inventory_events_smoke.py
 python3 scripts/containers_survival_smoke.py
 python3 scripts/survival_progress_smoke.py
+python3 scripts/gameplay_precision_smoke.py
 python3 scripts/survival_systems_smoke.py
 python3 scripts/animals_smoke.py
 python3 scripts/mobs_fixture_test.py

@@ -39,6 +39,7 @@ fn use_at(g: &mut Game, id: ConnectionId, p: [i32; 3], held: ItemStack, face: u8
     g.place_block(
         id,
         game::BlockUse {
+            hit: [0.5; 3],
             x: p[0],
             y: p[1],
             z: p[2],

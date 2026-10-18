@@ -605,7 +605,7 @@ impl Game {
                 self.report(report);
                 if !event.cancelled {
                     if let Some(e) = self.dynamics.entities.get_mut(&state.id) {
-                        e.health = e.health.saturating_sub(event.amount);
+                        e.set_health((e.precise_health() - f32::from(event.amount)).max(0.0));
                         self.dynamics.dirty = true;
                     }
                     if self

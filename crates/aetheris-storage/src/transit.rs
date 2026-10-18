@@ -347,6 +347,7 @@ mod tests {
             experience: 123,
             enchanting_seed: 99,
             absorption: 0,
+            absorption_debt: 0,
             fire_ticks: 0,
             station: None,
         }

@@ -3,6 +3,10 @@ use crate::World;
 /// Intersected media; fluid metadata controls the surface height.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MediumContact {
+    /// Escada ou trepadeira intercepta o volume.
+    pub climbable: bool,
+    /// Teia intercepta o volume.
+    pub web: bool,
     /// Water intersects the body.
     pub water: bool,
     /// Lava intersects the body.
@@ -38,6 +42,8 @@ impl World {
                     let Some(b) = self.resident_block([x, y, z]) else {
                         continue;
                     };
+                    out.climbable |= matches!(b.id, 65 | 106);
+                    out.web |= b.id == 30;
                     if b.id == 51 {
                         out.fire = true;
                     }

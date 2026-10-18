@@ -3,6 +3,7 @@ use super::*;
 use aetheris_plugin_api::InventoryAction;
 use aetheris_storage::{MAX_ENTITIES, PlayerExtras, SimulationSnapshot, StoredEntity};
 mod animals;
+mod bats;
 mod curing;
 mod doors;
 #[cfg(test)]
@@ -21,6 +22,7 @@ mod mobs;
 mod navigation;
 mod projectiles;
 mod ranged;
+mod relations;
 mod riding;
 mod species;
 #[cfg(test)]
@@ -47,6 +49,9 @@ pub(super) struct Dynamics {
     pub block_updates: Vec<[i32; 3]>,
     pub mob_doors: Vec<aetheris_storage::MobDoorClose>,
     pub(super) village_houses: BTreeMap<[i32; 3], [i32; 3]>,
+    pub(super) relation_tick: Option<u64>,
+    pub(super) relation_cursor: u64,
+    pub(super) relation_due: BTreeSet<u64>,
     pub(super) ecology_tick: Option<u64>,
     pub(super) ecology_budget: usize,
     pub(super) ecology_after: u64,
@@ -164,6 +169,9 @@ impl Dynamics {
             block_updates: state.block_updates,
             mob_doors: state.mob_doors,
             village_houses: BTreeMap::new(),
+            relation_tick: None,
+            relation_cursor: 0,
+            relation_due: BTreeSet::new(),
             ecology_tick: None,
             ecology_budget: 0,
             ecology_after: 0,
@@ -274,6 +282,7 @@ impl Game {
         let id = self.dynamics.next_id;
         let next = id.checked_add(1)?;
         let entity = StoredEntity {
+            health_debt: 0,
             id,
             kind,
             position: at,
@@ -353,6 +362,7 @@ impl Game {
                 experience: p.experience,
                 enchanting_seed: p.enchanting_seed,
                 absorption: p.absorption,
+                absorption_debt: p.absorption_debt,
                 fire_ticks: p.fire_ticks,
                 station: p.station.clone(),
             };
@@ -393,7 +403,30 @@ impl Game {
         width: f32,
         height: f32,
     ) -> bool {
-        e.motion[1] = (e.motion[1] - 0.04).max(-1.5);
+        let medium = self.world.medium_contact(e.position, width, height);
+        let flying = matches!(e.kind, 19 | 41 | 43);
+        let gravity = if flying {
+            0.0
+        } else if e.kind == 10 && e.motion[1] < 0.0 {
+            0.02
+        } else if e.kind == 0 {
+            0.04
+        } else if medium.water || medium.lava {
+            0.02
+        } else {
+            0.08
+        };
+        e.motion[1] = (e.motion[1] - gravity).max(if e.kind == 10 { -0.125 } else { -1.5 });
+        let impact = e.motion[1];
+        if self
+            .world
+            .resident_block(e.position.map(|v| v.floor() as i32))
+            .is_some_and(|b| b.id == 30)
+        {
+            e.motion[0] *= 0.25;
+            e.motion[1] *= 0.05;
+            e.motion[2] *= 0.25;
+        }
         let mut grounded = false;
         for axis in [1, 0, 2] {
             let steps = (e.motion[axis].abs() / 0.1).ceil().max(1.0) as usize;
@@ -411,9 +444,43 @@ impl Game {
                 }
             }
         }
-        e.motion[0] *= if grounded { 0.6 } else { 0.98 };
-        e.motion[1] *= 0.98;
-        e.motion[2] *= if grounded { 0.6 } else { 0.98 };
+        let below = self.world.resident_block([
+            e.position[0].floor() as i32,
+            (e.position[1] - 0.01).floor() as i32,
+            e.position[2].floor() as i32,
+        ]);
+        let drag = if medium.water {
+            0.8
+        } else if medium.lava {
+            0.5
+        } else if e.kind == 0 {
+            0.98
+        } else {
+            0.91
+        };
+        let friction = if grounded && below.is_some_and(|b| matches!(b.id, 79 | 174)) {
+            0.98
+        } else if grounded && below.is_some_and(|b| b.id == 165) {
+            0.8
+        } else if grounded {
+            0.6
+        } else {
+            1.0
+        };
+        e.motion[0] *= drag * friction;
+        e.motion[2] *= drag * friction;
+        e.motion[1] *= if medium.water || medium.lava {
+            drag
+        } else {
+            0.98
+        };
+        if grounded && below.is_some_and(|b| b.id == 88) {
+            e.motion[0] *= 0.4;
+            e.motion[2] *= 0.4;
+        }
+        if grounded && impact < -0.1 && below.is_some_and(|b| b.id == 165) {
+            e.motion[1] = -impact * if e.kind == 0 { 0.8 } else { 1.0 };
+        }
         grounded
     }
     fn sync_entities(&mut self) {
@@ -842,16 +909,16 @@ impl Game {
                         .dynamics
                         .entities
                         .get(&id)
-                        .map_or(e.health, |v| v.health);
+                        .map_or(e.precise_health(), |v| v.precise_health());
                     self.step_mob(&mut e);
                     let after_counter = self
                         .dynamics
                         .entities
                         .get(&id)
-                        .map_or(before_counter, |v| v.health);
-                    e.health = e
-                        .health
-                        .saturating_sub(before_counter.saturating_sub(after_counter));
+                        .map_or(before_counter, |v| v.precise_health());
+                    e.set_health(
+                        (e.precise_health() - (before_counter - after_counter).max(0.0)).max(0.0),
+                    );
                     let def = mobs::definition(e.kind).expect("mob validado");
                     if !def.flying {
                         let peak = self

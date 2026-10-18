@@ -6,6 +6,8 @@ Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, protocolo 
 
 ## Estado atual
 
+[IA, drops, conexões de blocos e combate fracionário](docs/gameplay/SPECIES_BLOCKS_COMBAT_PRECISION.md): saúde/absorção preservadas em rede e saves, com resolução de 1/10000 de ponto e leitura dos formatos antigos.
+
 Inventário/armadura/hotbar agora têm snapshots persistentes, e o [livro de crafting/fundição](docs/gameplay/CRAFTING_AND_SMELTING.md) anuncia 469 receitas de crafting e 27 de fornalha, com XP na coleta survival e validação/commit atômico. Transações implementadas podem ser canceladas por eventos nativos/WASM, com snapshots limitados e decoder no SDK Rust. [Contrato e limites](docs/gameplay/INVENTORY.md). Baldes e água básica possuem simulação limitada por tick; o novo [landscape-v1](docs/world/LANDSCAPE.md) acrescenta lagos e ruínas sem alterar mundos existentes. A interface de crafting no iPhone e a paridade integral de survival continuam pendentes conforme a matriz de cada recurso.
 
 | Frente | Recursos implementados |

@@ -68,6 +68,7 @@ impl Game {
             extra.effects.clear();
             extra.fire_ticks = 0;
             extra.absorption = 0;
+            extra.absorption_debt = 0;
         }
         if extra.station.is_some() {
             self.reply(job.id, "feche a estação antes de viajar");

@@ -1,5 +1,6 @@
 //! Propriedades compactas de itens, compartilhadas com o SDK e sem alocação.
 #![no_std]
+pub mod health;
 /// Tamanho estável do registro de propriedades em disco e no ABI.
 pub const PROPERTY_BYTES: usize = 297;
 /// Bounded historical NBT fields, independent of interpreted properties.

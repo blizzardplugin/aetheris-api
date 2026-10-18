@@ -517,6 +517,7 @@ fn explosion_quota_missing_chunks_and_plugin_veto_never_consume_creeper() {
     assert_eq!(e.mob.as_ref().unwrap().fuse_ticks, 29);
     assert!(!g.mob_explosion(
         &StoredEntity {
+            health_debt: 0,
             position: [1000.0, 4.0, 1000.0],
             ..e.clone()
         },

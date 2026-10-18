@@ -106,13 +106,13 @@ fn normalized<'a>(tag: &Tag<'a>) -> Result<Tag<'a>> {
     }
     if let Some(health) = field(tag, "Health")? {
         let n = number(health)?;
-        if !(0. ..=20.).contains(&n) || n.fract() != 0. {
+        if !n.is_finite() || !(0. ..=20.).contains(&n) {
             return Err(Error::Unsupported(
-                "fractional player health has no integer-native equivalent".into(),
+                "player health outside native range".into(),
             ));
         }
         out.retain(|(name, _)| *name != "Health");
-        out.push(("Health", Tag::Short(n as i16)));
+        out.push(("Health", Tag::Double(n)));
     }
     Ok(Tag::Compound(out))
 }
@@ -173,4 +173,21 @@ pub(crate) fn import(
         count += 1;
     }
     Ok(count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn leveldb_normalization_keeps_fractional_health() {
+        let tag = Tag::Compound(vec![("Health", Tag::Float(17.875))]);
+        let tag = normalized(&tag).unwrap();
+        let inventory =
+            historical::inventory(&tag, &mut Default::default(), &BTreeMap::new()).unwrap();
+        assert_eq!(inventory.vitals.unwrap().precise_health(), 17.875);
+        for value in [-1.0, f32::NAN, f32::INFINITY, 20.5] {
+            let tag = Tag::Compound(vec![("Health", Tag::Float(value))]);
+            assert!(normalized(&tag).is_err());
+        }
+    }
 }

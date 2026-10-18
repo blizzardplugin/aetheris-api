@@ -110,6 +110,7 @@ impl Game {
                 .checked_add(drops.len() as u64)
                 .is_none()
         {
+            e.set_health(9.125);
             e.mob.as_mut().unwrap().cure_ticks = 1;
             return;
         }
@@ -121,7 +122,7 @@ impl Game {
         let previous = e.mob.take().unwrap_or_default();
         let villager = previous.villager.unwrap_or_default();
         e.kind = 15;
-        e.health = 20;
+        e.set_health(20.0);
         e.owner = 0;
         e.owner_key = None;
         e.delay = 0;
@@ -225,6 +226,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         let mut e = g.dynamics.entities[&z].clone();
+        e.set_health(9.125);
         e.mob.as_mut().unwrap().cure_ticks = 1;
         e.armor[0] = aetheris_storage::StoredItem {
             id: 298,
@@ -233,6 +235,7 @@ mod tests {
         };
         g.tick_zombie_cure(&mut e);
         assert_eq!(e.kind, 15);
+        assert_eq!(e.precise_health(), 20.0);
         assert!(e.armor.iter().all(|i| i.id == 0));
         assert!(e.effects.iter().any(|e| e.id == 9));
         assert!(e.valid());

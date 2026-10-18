@@ -57,7 +57,9 @@ impl StoredItem {
 /// Necessidades básicas do survival; valores fracionários usam centésimos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Vitals {
-    /// Saúde de 0 a 20; zero conserva a morte entre reconexões.
+    /// Resto subtraído da saúde inteira, em 1/10000 de ponto.
+    pub health_debt: u16,
+    /// Teto da saúde (até 40 com efeito); subtrair health_debt ou usar precise_health().
     pub health: u8,
     /// Fome de 0 a 20.
     pub food: u8,
@@ -70,6 +72,7 @@ impl Default for Vitals {
     fn default() -> Self {
         Self {
             health: 20,
+            health_debt: 0,
             food: 20,
             saturation: 500,
             exhaustion: 0,
@@ -77,9 +80,29 @@ impl Default for Vitals {
     }
 }
 impl Vitals {
+    /// Saúde autoritativa fracionária.
+    pub fn precise_health(self) -> f32 {
+        aetheris_items::health::value(self.health, self.health_debt)
+    }
+    /// Define saúde validada sem perder a fração na persistência.
+    pub fn set_health(&mut self, value: f32) -> bool {
+        let Some(n) = aetheris_items::health::quantize(value) else {
+            return false;
+        };
+        if n > 40 * aetheris_items::health::SCALE {
+            return false;
+        }
+        (self.health, self.health_debt) = aetheris_items::health::split(n);
+        true
+    }
+
     /// Contrato binário independente da simulação.
     pub fn valid(self) -> bool {
-        self.health <= 40 && self.food <= 20 && self.saturation <= 2000 && self.exhaustion < 400
+        aetheris_items::health::valid(self.health, self.health_debt)
+            && self.health <= 40
+            && self.food <= 20
+            && self.saturation <= 2000
+            && self.exhaustion < 400
     }
     pub(super) fn bytes(self) -> [u8; 6] {
         let s = self.saturation.to_be_bytes();
@@ -89,6 +112,11 @@ impl Vitals {
     pub(super) fn read(b: &[u8]) -> Self {
         Self {
             health: b[0],
+            health_debt: if b.len() == 8 {
+                u16::from_be_bytes([b[6], b[7]])
+            } else {
+                0
+            },
             food: b[1],
             saturation: u16::from_be_bytes([b[2], b[3]]),
             exhaustion: u16::from_be_bytes([b[4], b[5]]),
@@ -175,7 +203,8 @@ impl ChunkStore {
         if bytes.len() < SIZE || key[0] > 1 {
             return Err(StorageError::Inventory);
         }
-        let document = &bytes[..8] == b"AEIN0008";
+        let precise = &bytes[..8] == b"AEIN0009";
+        let document = precise || &bytes[..8] == b"AEIN0008";
         let opaque = document || &bytes[..8] == b"AEIN0007";
         let properties = opaque || &bytes[..8] == b"AEIN0006";
         let worked = properties || &bytes[..8] == b"AEIN0005";
@@ -210,9 +239,9 @@ impl ChunkStore {
             return Err(StorageError::Inventory);
         }
         let size = if extended {
-            SIZE + 40 * (stride - 5) + 1 + usize::from(has_vitals) * 6
+            SIZE + 40 * (stride - 5) + 1 + usize::from(has_vitals) * if precise { 8 } else { 6 }
         } else {
-            SIZE + usize::from(has_vitals) * 6
+            SIZE + usize::from(has_vitals) * if precise { 8 } else { 6 }
         };
         if bytes.len() != size
             || (!extended && &bytes[..8] != MAGIC && &bytes[..8] != b"AEIN0002")
@@ -262,7 +291,8 @@ impl ChunkStore {
                 value => Some(value),
             }),
             selected: bytes[item_end + 9],
-            vitals: has_vitals.then(|| Vitals::read(&bytes[vitals_at..vitals_at + 6])),
+            vitals: has_vitals
+                .then(|| Vitals::read(&bytes[vitals_at..vitals_at + if precise { 8 } else { 6 }])),
         };
         if !snapshot.valid() || (!extended && snapshot.vitals.is_some_and(|v| v.health > 20)) {
             return Err(StorageError::Inventory);
@@ -284,11 +314,13 @@ impl ChunkStore {
         #[cfg(unix)]
         File::open(&self.root)?.sync_all()?;
         let mut bytes = Vec::with_capacity(SIZE);
-        let properties = snapshot
-            .slots
-            .iter()
-            .chain(&snapshot.armor)
-            .any(|i| i.properties != Default::default());
+        let precise = snapshot.vitals.is_some_and(|v| v.health_debt != 0);
+        let properties = precise
+            || snapshot
+                .slots
+                .iter()
+                .chain(&snapshot.armor)
+                .any(|i| i.properties != Default::default());
         let worked = properties
             || snapshot
                 .slots
@@ -313,12 +345,15 @@ impl ChunkStore {
             .iter()
             .chain(&snapshot.armor)
             .any(|i| i.properties.opaque_len > 0);
-        let document = snapshot
-            .slots
-            .iter()
-            .chain(&snapshot.armor)
-            .any(|i| i.properties.external_nbt != [0; 16]);
-        bytes.extend(if document {
+        let document = precise
+            || snapshot
+                .slots
+                .iter()
+                .chain(&snapshot.armor)
+                .any(|i| i.properties.external_nbt != [0; 16]);
+        bytes.extend(if precise {
+            b"AEIN0009"
+        } else if document {
             b"AEIN0008"
         } else if opaque {
             b"AEIN0007"
@@ -366,6 +401,9 @@ impl ChunkStore {
         }
         if let Some(vitals) = snapshot.vitals {
             bytes.extend(vitals.bytes());
+            if precise {
+                bytes.extend(vitals.health_debt.to_be_bytes());
+            }
         }
         bytes.extend(crc32fast::hash(&bytes).to_be_bytes());
         atomic_write(&root, &root.join(filename(key)), &bytes)

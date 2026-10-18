@@ -215,9 +215,9 @@ fn upstream_tnt_damage_respects_equine_armor_without_using_humanoid_slots() {
             Ok(())
         })
         .unwrap();
-    let before = g.dynamics.entities[&eid].health;
+    let before = g.dynamics.entities[&eid].precise_health();
     assert!(g.rs_explode([3.5, 4.5, 2.5]));
-    assert_eq!(g.dynamics.entities[&eid].health, before - 6);
+    assert!((g.dynamics.entities[&eid].precise_health() - (before - 5.6)).abs() < 0.0001);
     assert_eq!(equines::equipment(&g.dynamics.entities[&eid]).armor.id, 419);
     assert!(g.dynamics.entities[&eid].armor.iter().all(|i| i.id == 0));
     g.shutdown().unwrap();

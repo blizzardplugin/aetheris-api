@@ -234,7 +234,7 @@ fn leave_death_disconnect_entity_removal_and_teleport_release_the_seat() {
                     target: 0,
                 },
             ),
-            1 => g.commit_damage(id, 100),
+            1 => g.commit_damage(id, 100.0),
             2 => g.cleanup(id),
             3 => g.remove_world_entity(eid),
             _ => {

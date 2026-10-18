@@ -432,24 +432,12 @@ pub(crate) fn entities(
         // permanecem no arquivo histórico e constam na política do relatório.
         let age = value(tag, "Age", 0)?;
         let mut e = StoredEntity {
+            health_debt: 0,
             id: crate::historical::entity_id(snapshot)?,
             kind,
             position,
             motion,
-            health: checked(
-                value(
-                    tag,
-                    "Health",
-                    if kind == 0 {
-                        5
-                    } else if matches!(kind,10..=27|32..=48) {
-                        20
-                    } else {
-                        0
-                    },
-                )?,
-                "Health",
-            )?,
+            health: 0,
             age: 0,
             item: StoredItem::default(),
             experience: None,
@@ -466,6 +454,20 @@ pub(crate) fn entities(
             vehicle: VehicleState::new(kind),
             mob: None,
         };
+        let health = field(tag, "Health")?
+            .map(number)
+            .transpose()?
+            .unwrap_or(if kind == 0 {
+                5.0
+            } else if matches!(kind,10..=27|32..=48) {
+                20.0
+            } else {
+                0.0
+            });
+        if !(0.0..=200.0).contains(&health) || !e.set_health(health as f32) {
+            return Err(Error::Data("historical health outside range".into()));
+        }
+
         if matches!(kind,10..=27|32..=48) {
             e.mob = Some(MobState::default());
         }

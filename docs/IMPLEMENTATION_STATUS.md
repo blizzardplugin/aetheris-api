@@ -1,5 +1,13 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## IA, blocos, combate e precisão — sobre 80b7823
+
+**IMPLEMENTADO:** saúde/absorção em unidades de 1/10000, reduções sem arredondamentos inteiros intermediários, atributos/snapshots decimais e recuperação AEIN9/AETX9/AESM15. Relações predador/presa, fuga/distância de arqueiros/ghasts/bruxas, repouso de morcegos, perfis de drops, hit position histórica, slabs/escadas/pilares e conexões, arrasto/atrito/queda/escadas/vinhas/teias. [Contrato detalhado](gameplay/SPECIES_BLOCKS_COMBAT_PRECISION.md).
+
+**VALIDAÇÃO VERIFIED:** comandos de `scripts/check.sh` cobertos por execução inicial e retomada após corrigir a fixture de domesticação (lobo selvagem agora caça ovelha); repetição do cenário e comandos restantes com exit 0: **826 testes Rust + 19 parsers SDK**, fmt, Clippy estrito/all-targets, release/guests WASM e cenários UDP/CLI aprovados. Combate UDP confirmou saúde 19,9375 → 18,6875 e preservou o resultado após reinício. [Relatório e hashes](validation/gameplay-completion.json), [execução inicial](validation/gameplay-completion-initial-check.txt), [domesticação corrigida](validation/gameplay-completion-mobs.txt), [comandos restantes](validation/gameplay-completion-remainder.txt). Cliente original, visual, Windows nativo e desempenho sob carga desta revisão não verificados. **PARTIAL:** equivalência universal com todo combate/física/IA vanilla, sequência RNG e XP exato por contexto não certificada.
+
+**CONTINUIDADE:** conferir os resultados e retestar esta revisão no iPhone; não misturar evidências históricas de versões anteriores com homologação desta revisão. Publicação Git autorizada pelo pedido atual.
+
 ## Geração Nether e fortalezas — entrega local sobre e93a2fd
 
 **ESTADO DO OBJETIVO: PARTIAL.** Terreno Nether e fortalezas funcionais foram acrescentados em `nether-v1`. A reprodução exata dos mundos **MCPE 0.15.10 vanilla pela mesma seed não está implementada**, no Nether nem no Overworld. PocketMine API 2 usa Simplex próprio e não inclui fortalezas; a referência MIT do Glowstone também não estabelece essa equivalência. Não apresentar esta entrega como conclusão integral do pedido.

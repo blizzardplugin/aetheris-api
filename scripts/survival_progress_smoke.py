@@ -29,7 +29,17 @@ SOUP=(282,1,0)
 
 def attribute(client,name):
     packets=[p for p in client.records if p[:1]==b'\x1d' and p[25:]==name.encode()]
-    return int(struct.unpack_from('>f',packets[-1],19)[0]) if packets else None
+    return struct.unpack_from('>f',packets[-1],19)[0] if packets else None
+
+
+def read_vitals(path):
+    raw=path.read_bytes();assert zlib.crc32(raw[:-4])==struct.unpack('>I',raw[-4:])[0]
+    version=int(raw[:8][-4:]);assert raw[:4]==b'AEIN' and 2<=version<=9
+    stride={2:5,3:30,4:62,5:66,6:363,7:877,8:893,9:893}[version]
+    offset=25+40*stride+10+int(version>=3)
+    health=raw[offset]
+    debt=struct.unpack_from('>H',raw,offset+6)[0] if version==9 else 0
+    return health-debt/10000.0
 
 
 def armor(client):
@@ -119,10 +129,10 @@ execution_fuel=100000
                 data=bytearray(player.read_bytes());assert data[:8]==b'AEIN0002' and len(data)==245
                 data[236]=8;data[237:241]=bytes(4);data[-4:]=struct.pack('>I',zlib.crc32(data[:-4]));player.write_bytes(data)
                 process=launch(survival);target=joined_pair();strike(a,target);strike(a,target)
-                b.until(lambda:attribute(b,'generic.health')==15)
+                b.until(lambda:abs(attribute(b,'generic.health')-15.6)<0.0001)
                 assert snapshot(a)[0][0]==(268,1,1)
                 b.until(lambda:armor(b)[0]==(310,1,1))
-                assert attribute(b,'generic.health')==15,'burst de ataques ultrapassou cooldown'
+                assert abs(attribute(b,'generic.health')-15.6)<0.0001,'burst de ataques ultrapassou cooldown'
                 a.application(b'\x1b'+bytes(8)+item_bytes(SOUP)+bytes([10,1]));snapshot(a)
                 packet=b'\x1f'+struct.pack('>iiiB',0,0,0,255)+struct.pack('>ffffffi',0.5,1,0.5,0.5,4,0.5,1)+item_bytes(SOUP)
                 # Confirma processamento ordenado de StartUse antes de contar os 1600 ms.
@@ -132,10 +142,12 @@ execution_fuel=100000
                 expected=snapshot(a);assert expected[0][1]==(281,1,0)
                 close_clients();stop(process);process=None
                 victim=path/'world/players'/('01'+uuid.UUID(B_UUID).hex+'.aein')
-                saved_health=victim.read_bytes()[235];assert saved_health<20
+                saved_health=read_vitals(victim)
+                # A regeneração pode ocorrer durante os 1600 ms de consumo da sopa.
+                assert 15.5999<=saved_health<20 and abs(saved_health%1-0.6)<0.0001,saved_health
                 process=launch(survival);joined_pair()
                 assert snapshot(a)==expected
-                assert attribute(b,'generic.health')==saved_health and armor(b)[0]==(310,1,1)
+                assert abs(attribute(b,'generic.health')-saved_health)<0.0001 and armor(b)[0]==(310,1,1)
                 close_clients();stop(process);process=None
                 assert not (path/'world/pending.aetx').exists()
                 return {'result':'PASS','fractional_chest_top_without_server_correction':'PASS','historical_interact_fixed_be64':'PASS','wasm_second_participant_veto_preserves_health_and_both_inventories':'PASS','melee_damage_weapon_and_armor_wear':'PASS','attack_burst_rate_limited':'PASS','soup_consumed_and_bowl_returned':'PASS','joint_restart_health_armor_weapon_food':'PASS','original_iphone_ui':'NOT VERIFIED','full_survival':'PARTIAL'}

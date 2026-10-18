@@ -30,12 +30,17 @@ impl DurableBatch {
         {
             return Err(StorageError::Journal);
         }
-        let properties = self.inventories.iter().any(|(_, s)| {
-            s.slots
-                .iter()
-                .chain(&s.armor)
-                .any(|i| i.properties != Default::default())
-        });
+        let precise = self
+            .inventories
+            .iter()
+            .any(|(_, s)| s.vitals.is_some_and(|v| v.health_debt != 0));
+        let properties = precise
+            || self.inventories.iter().any(|(_, s)| {
+                s.slots
+                    .iter()
+                    .chain(&s.armor)
+                    .any(|i| i.properties != Default::default())
+            });
         let worked = properties
             || self
                 .inventories
@@ -61,12 +66,15 @@ impl DurableBatch {
             .iter()
             .flat_map(|(_, s)| s.slots.iter().chain(&s.armor))
             .any(|i| i.properties.opaque_len > 0);
-        let document = self
-            .inventories
-            .iter()
-            .flat_map(|(_, s)| s.slots.iter().chain(&s.armor))
-            .any(|i| i.properties.external_nbt != [0; 16]);
-        let mut bytes = if document {
+        let document = precise
+            || self
+                .inventories
+                .iter()
+                .flat_map(|(_, s)| s.slots.iter().chain(&s.armor))
+                .any(|i| i.properties.external_nbt != [0; 16]);
+        let mut bytes = if precise {
+            b"AETX0009".to_vec()
+        } else if document {
             b"AETX0008".to_vec()
         } else if opaque {
             b"AETX0007".to_vec()
@@ -129,6 +137,9 @@ impl DurableBatch {
             bytes.push(u8::from(state.vitals.is_some()));
             if let Some(vitals) = state.vitals {
                 bytes.extend(vitals.bytes());
+                if precise {
+                    bytes.extend(vitals.health_debt.to_be_bytes());
+                }
             }
         }
         seen.clear();
@@ -167,13 +178,15 @@ impl DurableBatch {
                 && &bytes[..8] != b"AETX0005"
                 && &bytes[..8] != b"AETX0006"
                 && &bytes[..8] != b"AETX0007"
-                && &bytes[..8] != b"AETX0008")
+                && &bytes[..8] != b"AETX0008"
+                && &bytes[..8] != b"AETX0009")
             || crc32fast::hash(&bytes[..bytes.len() - 4])
                 != u32::from_be_bytes(bytes[bytes.len() - 4..].try_into().expect("CRC"))
         {
             return Err(StorageError::Journal);
         }
-        let document = &bytes[..8] == b"AETX0008";
+        let precise = &bytes[..8] == b"AETX0009";
+        let document = precise || &bytes[..8] == b"AETX0008";
         let opaque = document || &bytes[..8] == b"AETX0007";
         let properties = opaque || &bytes[..8] == b"AETX0006";
         let worked = properties || &bytes[..8] == b"AETX0005";
@@ -251,7 +264,7 @@ impl DurableBatch {
             let selected = reader.take(1)?[0];
             let vitals = match reader.take(1)?[0] {
                 0 => None,
-                1 => Some(Vitals::read(reader.take(6)?)),
+                1 => Some(Vitals::read(reader.take(if precise { 8 } else { 6 })?)),
                 _ => return Err(StorageError::Journal),
             };
             result.inventories.push((
@@ -564,6 +577,7 @@ mod tests {
             effects: Vec::new(),
             experience: 250,
             absorption: 0,
+            absorption_debt: 0,
             fire_ticks: 0,
             station: Some(station),
         };
@@ -656,6 +670,7 @@ mod dynamic_recovery_tests {
     use super::*;
     fn entity() -> StoredEntity {
         StoredEntity {
+            health_debt: 0,
             id: 1 << 63,
             kind: 0,
             position: [0.5, 4.0, 0.5],
@@ -799,7 +814,7 @@ mod dynamic_recovery_tests {
             b"AESM0004",
             b"AESM0005",
             b"AESM0006",
-            b"AESM0015",
+            b"AESM0016",
         ] {
             assert!(
                 SimulationSnapshot::decode(&envelope(&state, version)).is_err(),
@@ -1531,6 +1546,7 @@ mod document_recovery_tests {
             assert!(SimulationSnapshot::decode(&bad).is_err());
         }
         let entity = StoredEntity {
+            health_debt: 0,
             id: 1 << 63,
             kind: 0,
             position: [2.5, 4.0, 2.5],

@@ -317,14 +317,12 @@ impl Game {
                 e.delay = e.delay.min(10 + (random::next() % 21) as u16);
                 self.dynamics.dirty = true;
             } else if let Some(e) = self.dynamics.entities.get_mut(&id) {
-                let armor = e.armor.map(inventory::item);
-                let amount = (u16::from(crate::enchantments::mob_protection(
+                let amount = crate::enchantments::mob_damage_precise(
                     e,
-                    Self::mob_armor_damage(e, event.amount.min(200)),
+                    f32::from(event.amount.min(200)),
                     Some(3),
-                )) * u16::from(25 - crate::survival::combat::armor_points(&armor)))
-                .div_ceil(25) as u8;
-                e.health = e.health.saturating_sub(amount);
+                );
+                e.set_health((e.precise_health() - amount).max(0.0));
                 e.motion = motion;
                 self.dynamics.dirty = true;
             }

@@ -1,5 +1,12 @@
 # Alterações
 
+## IA, geometria e combate fracionário
+
+- Saúde e absorção decimais em combate, atributos, snapshots e recuperação; formatos antigos legíveis, AEIN0009/AETX0009/AESM0015 quando necessários.
+- Predação/fuga por espécie, distância de arqueiros/ghasts/bruxas, repouso de morcegos e drops limitados por espécie/abate/Saque.
+- Hit position histórica, slabs superiores/duplas, eixos de pilares, cantos de escadas e conexões de cercas/painéis compartilhadas com colisão.
+- Gravidade/arrasto/atrito por meio, subida em escadas/vinhas, teias, slime/feno e críticos condicionais. [Contrato e limites](docs/gameplay/SPECIES_BLOCKS_COMBAT_PRECISION.md).
+
 ## Dimensões históricas e portais — integração com c4a0432
 
 - Migração multidimensional Anvil/LevelDB, perfis globais, mapas Java em paleta e relações/variantes históricas, conciliados com as alterações de plugins/Lua e hospedagem.

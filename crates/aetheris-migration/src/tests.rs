@@ -391,6 +391,7 @@ fn native_upgrade_preserves_old_state_items_chunks_metadata_and_unknown_files() 
             ..Default::default()
         };
         let e = StoredEntity {
+            health_debt: 0,
             id: (1 << 63) + 1,
             kind: 13,
             position: [5., 4., 5.],
@@ -1430,3 +1431,20 @@ fn unmodeled_world_metadata_is_indexed_with_correct_integer_array_endianness() {
 }
 
 mod dimension_completion;
+
+#[test]
+fn historical_health_preserves_fraction_and_rejects_invalid_values() {
+    let raw = c(vec![("Health", N::Float(17.875))]).bytes(true);
+    let tags = aetheris_anvil::nbt::parse_many(&raw, true).unwrap();
+    let inventory =
+        crate::historical::inventory(&tags[0], &mut Default::default(), &BTreeMap::new()).unwrap();
+    assert_eq!(inventory.vitals.unwrap().precise_health(), 17.875);
+    for value in [-1., f32::NAN, f32::INFINITY, 201.] {
+        let raw = c(vec![("Health", N::Float(value))]).bytes(true);
+        let tags = aetheris_anvil::nbt::parse_many(&raw, true).unwrap();
+        assert!(
+            crate::historical::inventory(&tags[0], &mut Default::default(), &BTreeMap::new())
+                .is_err()
+        );
+    }
+}

@@ -245,10 +245,12 @@ impl Game {
                 if e.kind == 86 {
                     self.splash_potion(e);
                 } else if e.kind == 80 {
-                    let before = self
-                        .players
-                        .get(&target)
-                        .map(|p| (p.vitals.health, p.absorption));
+                    let before = self.players.get(&target).map(|p| {
+                        (
+                            p.vitals.precise_health(),
+                            aetheris_items::health::value(p.absorption, p.absorption_debt),
+                        )
+                    });
                     self.projectile_damage_player(
                         target,
                         e.health.max(1),
@@ -256,11 +258,12 @@ impl Game {
                         e.owner_key,
                         e.position,
                     );
-                    if self
-                        .players
-                        .get(&target)
-                        .map(|p| (p.vitals.health, p.absorption))
-                        != before
+                    if self.players.get(&target).map(|p| {
+                        (
+                            p.vitals.precise_health(),
+                            aetheris_items::health::value(p.absorption, p.absorption_debt),
+                        )
+                    }) != before
                         && self.players.contains_key(&target)
                     {
                         if e.fire_ticks > 0 {
@@ -334,16 +337,18 @@ impl Game {
                         return false;
                     }
                     let original_armor = self.dynamics.entities[&target].armor;
+                    let precise = crate::enchantments::mob_damage_precise(
+                        &self.dynamics.entities[&target],
+                        f32::from(damage),
+                        Some(4),
+                    );
                     let mut event = EntityDamageEvent {
                         entity: target,
-                        amount: crate::enchantments::mob_protection(
-                            &self.dynamics.entities[&target],
-                            Self::mob_armor_damage(&self.dynamics.entities[&target], damage),
-                            Some(4),
-                        ),
+                        amount: precise.ceil() as u8,
                         cause: DamageCause::Projectile { attacker: e.owner },
                         cancelled: false,
                     };
+                    let original_amount = event.amount;
                     let report = self.events.damage.dispatch(&mut event);
                     event.cancelled =
                         self.plugin_damage(&event, event.cancelled || !report.failures.is_empty());
@@ -354,11 +359,12 @@ impl Game {
                         && event.amount > 0
                         && let Some(mob) = self.dynamics.entities.get_mut(&target)
                     {
-                        let armor = mob.armor.map(inventory::item);
-                        let damage = (u16::from(event.amount)
-                            * u16::from(25 - crate::survival::combat::armor_points(&armor)))
-                        .div_ceil(25) as u8;
-                        mob.health = mob.health.saturating_sub(damage);
+                        let damage = if event.amount == original_amount {
+                            precise
+                        } else {
+                            f32::from(event.amount)
+                        };
+                        mob.set_health((mob.precise_health() - damage).max(0.0));
                         for slot in &mut mob.armor {
                             let mut it = inventory::item(*slot);
                             crate::survival::combat::wear(

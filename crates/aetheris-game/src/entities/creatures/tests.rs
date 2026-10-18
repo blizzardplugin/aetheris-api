@@ -601,11 +601,16 @@ fn slime_splits_are_bounded_and_small_slime_drops_do_not_split_again() {
             .count(),
         children.len() - 1
     );
+    let balls: u16 = g
+        .dynamics
+        .entities
+        .values()
+        .filter(|e| e.kind == 0 && e.item.id == 341)
+        .map(|e| u16::from(e.item.count))
+        .sum();
     assert!(
-        g.dynamics
-            .entities
-            .values()
-            .any(|e| e.kind == 0 && e.item.id == 341)
+        balls <= 2,
+        "slime pequeno não duplica loot ou cria nova divisão"
     );
     g.shutdown().unwrap();
 }

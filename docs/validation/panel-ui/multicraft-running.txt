@@ -1,0 +1,69 @@
+Home
+Servers
+Users
+Settings
+Dark mode
+Logout
+Multicraft
+AETHERIS HOMOLOGACAO
+Chat
+Console
+Players
+Files
+Advanced
+Monetization
+Suspend Server
+Delete Server
+Help
+Update check failed
+Servers
+Aetheris Homologacao
+
+
+
+
+Name
+
+Player Slots
+
+Status	Online, 1/10 players (PID: 3354)
+Banner
+
+Assign to user
+
+
+IP
+
+
+Port
+
+
+Memory
+
+
+JAR File
+
+
+
+Owner selectable JAR
+Owner can set Name
+Minecraft EULA
+
+
+	Show Advanced Settings
+	Show Permissions
+
+
+Resource usage
+CPU
+0%
+Memory
+5%
+
+
+Connected players
+
+
+ClienteBR
+Kick
+Powered by Multicraft Control Panel

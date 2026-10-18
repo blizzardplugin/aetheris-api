@@ -1,0 +1,76 @@
+Failed to create instance
+
+An AMP licence key must be specified in settings to create new instances. See Configuration > Instance Deployment > Deployment Defaults > Licence Key.
+
+OK
+Instances
+help
+splitscreen
+view_list
+dns
+group_work
+sortcheck_indeterminate_small
+Local Instances
+refresh
+Refresh
+play_arrow
+Start All
+stop
+Stop All
+system_update_alt
+Update All
+add_circle
+Create Instance
+Debian  12 | 33GB RAM
+AMD EPYC 9V74 (5 Cores)
+Create Instance
++
+Create your first server
+
+Click the add button to create your first instance.
+
+Once created, you can manage it to configure and start the application.
+
+⬅
+paneltest
+Main Menu
+dns
+Instances
+storage
+Datastores
+terminal
+Deployment Log
+calendar_month
+Schedule
+manufacturing
+Configuration
+arrow_forward_ios
+Configuration
+arrow_back_ios_new
+Back
+manage_accounts
+User Management
+groups
+Role Management
+user_attributes
+Active Sessions
+browse_activity
+Event Log
+linked_services
+External Services
+draft
+File Manager
+deployed_code
+Instance Deployment
+policy
+Security and Privacy
+settings
+System Settings
+draft
+File Manager
+shopping_bag
+Store (Beta)
+support
+Support and Updates
+AMP Release "Proteus"
+v2.8.0.8, built 27/09/2026 01:11

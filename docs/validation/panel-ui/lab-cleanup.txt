@@ -1,0 +1,21 @@
+Owned laboratory only; no customer processes modified.
+
+AMP stop:
+[Info/1] AMP Instance Manager v2.8.0.8 build 20260927.1 built 27/09/2026 01:12
+[Info/1] Stream: Mainline / Release - built by CUBECODERS/buildbot on CCL-DEV
+[Info/1] Stopping Instance: 'amp'
+[Info/1] Stopping instance amp...
+[Info/1] Requesting soft-stop...
+[Info/11] Waiting for instance to stop...
+[Activity/8] Instance amp has stopped
+[Info/8] Instance stopped without needing to be forced.
+[Info/8] Instance amp has stopped.
+
+Multicraft stop:
+Multicraft 2.5.0 - Minecraft Server Manager Daemon
+Loading configuration from /lab/multicraft/multicraft.conf
+Shutting down running Daemon (pid 1197)...
+Daemon shut down.
+
+Container state: exited
+Panel and native test HTTP endpoints closed.

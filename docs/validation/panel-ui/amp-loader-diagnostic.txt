@@ -1,0 +1,1 @@
+[04:59:26] [System:paneltest Warning/14] : Unable to load Generic Manifest /lab/amp/Plugins/ADSModule/DeploymentTemplates/LOCAL-Aetheris-main/aetheris.kvp - missing required keys: GenericModule.Meta.DisplayImageSource

@@ -1,5 +1,7 @@
 **/target
 /data
+/dist
+/transitions
 /.git
 **/__pycache__
 *.log

@@ -18,7 +18,9 @@ RUN --mount=type=bind,target=/build-context,readonly \
     # Atualiza fontes locais para impedir reuse de código anterior; dependências mantêm cache.
     && find crates apps -type f -name '*.rs' -exec touch {} + \
     && cargo +1.99.0 build --locked --release -p aetheris-server -p aetheris-cli -p aetheris-lua-worker \
-    && mkdir -p /out && cp target/release/aetheris-server target/release/aetheris-cli target/release/aetheris-lua-worker /out/
+    && mkdir -p /out && cp target/release/aetheris-server target/release/aetheris-cli target/release/aetheris-lua-worker /out/ \
+    && export RUSTUP_TOOLCHAIN=1.99.0 \
+    && python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts"); from package_release import notices; p=Path("/out/notices"); p.mkdir(); notices(p,"x86_64-unknown-linux-gnu")'
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
@@ -26,9 +28,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && groupadd --gid 1000 aetheris \
     && useradd --uid 1000 --gid aetheris --home-dir /srv/aetheris --create-home aetheris
 WORKDIR /srv/aetheris
+ARG RELEASE_VERSION=dev
+ARG SOURCE_REVISION=unknown
+ARG SOURCE_FINGERPRINT=unknown
+LABEL org.opencontainers.image.title="Aetheris Enterprise" \
+      org.opencontainers.image.version="$RELEASE_VERSION" \
+      org.opencontainers.image.revision="$SOURCE_REVISION" \
+      io.aetheris.source-fingerprint="$SOURCE_FINGERPRINT" \
+      org.opencontainers.image.source="https://github.com/blizzardplugin/aetheris-api" \
+      org.opencontainers.image.licenses="LicenseRef-Aetheris-Proprietary"
 COPY --from=build /out/aetheris-server /usr/local/bin/aetheris-server
 COPY --from=build /out/aetheris-cli /usr/local/bin/aetheris-cli
 COPY --from=build /out/aetheris-lua-worker /usr/local/bin/aetheris-lua-worker
+COPY --from=build /out/notices /usr/share/doc/aetheris
+COPY --chmod=0644 LICENSE /usr/share/doc/aetheris/LICENSE
 COPY --chown=aetheris:aetheris config ./config
 COPY --chown=aetheris:aetheris plugins ./plugins
 COPY --chown=aetheris:aetheris scripts/pterodactyl.sh ./pterodactyl.sh

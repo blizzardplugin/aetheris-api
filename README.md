@@ -107,3 +107,5 @@ A CLI converte snapshots parados de Anvil/LevelDB e atualiza saves Aetheris em u
 ```sh
 cargo run --release -p aetheris-cli -- world migrate --format anvil --source ./backup-mundo --destination ./migrado --check --json
 ```
+
+Hospedagem e distribuição: [Multicraft/AMP](docs/hosting/PANELS.md), [pacotes e imagens de release](docs/hosting/RELEASES.md). A entrega local gera artefatos verificáveis sem publicar; a publicação futura é manual e independente.

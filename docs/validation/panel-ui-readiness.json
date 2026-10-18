@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "observed_at_utc": "2026-10-18T05:04:00.618774+00:00",
+  "scope": "Proprietary panel interfaces with official binaries and real Aetheris process; not adapter substitution tests",
+  "result": "PARTIAL",
+  "publication": {
+    "git_commit_created": false,
+    "git_push": false,
+    "tag_created": false,
+    "github_release_created": false,
+    "registry_push": false
+  },
+  "git_head": "f354169839dd3f2fe224d147af3b530e4bc8d678",
+  "user_provided_panel_installations": false,
+  "lab": {
+    "os": "Debian 12 Linux x86_64 container, isolated temporary fixture directories",
+    "php": "8.2.34 with PDO SQLite",
+    "browser": "Chromium via Playwright, actual frontend interactions",
+    "container": "aetheris-panel-homologation",
+    "customers_modified": false,
+    "shutdown": "PASS: AMP stopped without forcing; Multicraft daemon stopped; PHP workers stopped; owned container exited; HTTP test endpoints closed.",
+    "container_state": "exited"
+  },
+  "multicraft": {
+    "result": "PASS",
+    "product": "Multicraft",
+    "version": "2.5.0 build 913188 / panel 2.5.0-64",
+    "license": "official free mode, one test server, 10 player slots",
+    "automation": "Playwright Chromium actual PHP UI + official proprietary daemon + real Aetheris process",
+    "server_sha256": "6727530aa507edc443c86f3a70cbe4fe8032bd230be2c669c085e2ce3e3f36b0",
+    "cycles": [
+      {
+        "cycle": "initial",
+        "jar": "aetheris-test.py",
+        "ui_start_online_console_player_count_stop_offline": "PASS",
+        "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"
+      },
+      {
+        "cycle": "restart",
+        "jar": "aetheris-test.py",
+        "ui_start_online_console_player_count_stop_offline": "PASS",
+        "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"
+      },
+      {
+        "cycle": "upgrade",
+        "jar": "aetheris-next.py",
+        "ui_start_online_console_player_count_stop_offline": "PASS",
+        "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"
+      },
+      {
+        "cycle": "rollback",
+        "jar": "aetheris-test.py",
+        "ui_start_online_console_player_count_stop_offline": "PASS",
+        "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"
+      }
+    ],
+    "version_switch_scope": "Upgrade fixture changes release manifest version but keeps binary bytes; no schema downgrade claim.",
+    "config_sha256": "e75288eddd840a5cb4e1d99d93b7b46c3085d3c4b498949c22fe2c330e143b8e"
+  },
+  "amp": {
+    "result": "PARTIAL",
+    "product": "AMP",
+    "version": "2.8.0.8 Proteus / Instance Manager 2.8.0.8",
+    "actual_ui": {
+      "installation_startup": "PASS",
+      "administrator_login": "PASS",
+      "first_time_setup_without_license": "PASS",
+      "ads_dashboard": "PASS",
+      "local_repository_registration_and_fetch": "PASS",
+      "aetheris_template_discovery_and_selection": "PASS",
+      "create_instance": "BLOCKED_MISSING_VENDOR_LICENSE",
+      "native_aetheris_lifecycle": "NOT RUN"
+    },
+    "selected_application": "Aetheris / Aetheris Enterprise MCPE 0.15.10",
+    "local_template_directory": "Plugins/ADSModule/DeploymentTemplates/LOCAL-Aetheris-main",
+    "registered_source": "LOCAL/Aetheris:main",
+    "blocker": "An AMP licence key must be specified in settings to create new instances. See Configuration > Instance Deployment > Deployment Defaults > Licence Key.",
+    "license_supplied": false,
+    "license_activation_attempted": false,
+    "license_purchased": false,
+    "instance_created": false,
+    "native_loader_issue_fixed": {
+      "before": "missing required keys: GenericModule.Meta.DisplayImageSource",
+      "after": "Meta.DisplayImageSource=internal:MinecraftBedrock; template appears and can be selected in the actual ADS interface"
+    },
+    "scope_limit": "Creating, updating, starting, console, gameplay, stopping, restart and rollback of Aetheris under AMP still require a valid vendor licence and real execution.",
+    "automation": "Playwright Chromium against official ADS; loader, local source registration, template selection and native Create Instance rejection recorded"
+  },
+  "contract_tests": {
+    "command": "python3 scripts/hosting_release_tests.py",
+    "passed": 9,
+    "failed": 0,
+    "exit_code": 0,
+    "regression": "Mandatory AMP Meta.DisplayImageSource is now checked, after rejection by real vendor loader."
+  },
+  "network": {
+    "initial": "Official vendor requests rejected with proxy CONNECT403",
+    "resolved": "Official vendor downloads subsequently succeeded over verified HTTPS after adding domains to environment draft; existing public cloud CA was installed in the owned container trust store",
+    "tls_verification_disabled": false,
+    "added_domains": [
+      "multicraft.org",
+      "www.multicraft.org",
+      "cubecoders.com",
+      "getamp.sh",
+      "repo.cubecoders.com",
+      "discourse.cubecoders.com",
+      "cdn-downloads.c7rs.com",
+      "cdn-repo.c7rs.com"
+    ],
+    "configuration_draft_saved": true,
+    "requires_review_and_publication_for_reuse": true
+  },
+  "official_downloads": {
+    "multicraft.tar.gz": {
+      "bytes": 52839408,
+      "sha256": "176f300649b9ad98d7cb784d78b0f7d96b668af9e2db29cb7652c03590a9ec5f"
+    },
+    "AMP_Latest.zip": {
+      "bytes": 256585623,
+      "sha256": "901ad016f5d3bf71c4f8dac1a7309f9de74048031108375a12265a32291e9308"
+    },
+    "ampinstmgr.tgz": {
+      "bytes": 63537551,
+      "sha256": "0a5645bd31914a5e3615825c0e25836740428170aaab401ccb2ae212ad2291b9"
+    }
+  },
+  "download_urls": {
+    "multicraft.tar.gz": "https://www.multicraft.org/download/linux64/multicraft.tar.gz",
+    "AMP_Latest.zip": "https://cubecoders.com/Downloads/AMP_Latest.zip",
+    "ampinstmgr.tgz": "https://repo.cubecoders.com/ampinstmgr-2.8.0.8.x86_64.tgz"
+  },
+  "native_aetheris_gameplay_source_changed": false,
+  "native_server_sha256": "6727530aa507edc443c86f3a70cbe4fe8032bd230be2c669c085e2ce3e3f36b0",
+  "previous_native_packages_and_offline_image_changed": false,
+  "corrected_amp_bundle": {
+    "path": "dist/aetheris-panel-homologation/aetheris-amp-2.8.0.8-reviewed.zip",
+    "sha256": "717de3d8a79e901c43ed22ecbc1a096d63431f4ccb78df0e7fafd3189fc63712",
+    "files": 6,
+    "layout": "flat; imports outside immutable server package"
+  },
+  "previous_evidence": "docs/validation/hosting-release.json remains the historical adapter/package/Docker validation snapshot; this report supersedes its Multicraft proprietary UI NOT VERIFIED status only. Windows and AMP native lifecycle are not promoted.",
+  "evidence": {
+    "docs/validation/panel-ui/amp-aetheris-template.png": "549ac644620ded43ab3cf831a17fa4b7085b706ecb228465b437b2601a313b2e",
+    "docs/validation/panel-ui/amp-aetheris-template.txt": "67b4732889b98aeb4bd9b76dce56e89f4f54740c393702f2aa14cfeaf5a40413",
+    "docs/validation/panel-ui/amp-create-test.py": "10be2af95c51293f7bb7e4b1ed924df4a53b66720b6cdad944a517964a61941e",
+    "docs/validation/panel-ui/amp-creation-result.png": "16a15aefcb55d93fdbf9c3becb23e7dd23a5ba49db70df6382f51f598cf3d3bd",
+    "docs/validation/panel-ui/amp-creation-result.txt": "8009c4086eb587f79d2b9ff820703c4eec038db8f563584551327d8d9b98f998",
+    "docs/validation/panel-ui/amp-licence-required.png": "c99fbde131fe154819058316311099a0fde3968ad76d03452ba346e0a8d53275",
+    "docs/validation/panel-ui/amp-licence-required.txt": "0c0b6aaab44d5c31d2f7127ec0b35e7a20189652324ff960eb44d17f28acfaa6",
+    "docs/validation/panel-ui/amp-loader-diagnostic.txt": "9d129fad69abcc0bea3756682b9ddb3af712109a1ddd03101cfe6a6a66275ac9",
+    "docs/validation/panel-ui/amp-result.json": "24c04a282d3a073d342572612a921f5a1a5ad2368d99888e4baac13afb2ffd8c",
+    "docs/validation/panel-ui/amp-template-test.py": "ea0dbd61cddd66b8879ffa913fb0e8edcb303fe649496d423d4ef3f1fa825093",
+    "docs/validation/panel-ui/amp-ui.py": "81eb0502d91f6d475f6b3b7a5e361ba7cc47dfe5d2919ff5c8ba13021686dbfe",
+    "docs/validation/panel-ui/hosting-release-tests.log": "ee0ce4e12e9a20c8baad27d3da9abbd5c9c36a6cbb6d6076f1bef64c5e3c8faa",
+    "docs/validation/panel-ui/multicraft-console.png": "4ac498ef796e350daf74a0a5838e5e2b88bf4257e58a5e621633a718a283e17d",
+    "docs/validation/panel-ui/multicraft-console.txt": "fa794f0e5ff79ab3a2b173091efad3eb31c718e3ef9f95598233eec3ca30f2be",
+    "docs/validation/panel-ui/multicraft-result.json": "45d3b8ccfac93abe2b54e059c11d59aa9276f78a9bd00e822ef8bdc0fad5ec8f",
+    "docs/validation/panel-ui/multicraft-running.png": "2e1a7ece93514739078f0e683d1f3d4e85e1c6858a85847d1b095a60192d6e80",
+    "docs/validation/panel-ui/multicraft-running.txt": "c7fc056e3396c3e4d9f044c3d6d99fea4756af97a6f3d402844d090bdb776538",
+    "docs/validation/panel-ui/multicraft-stopped.png": "32c146abf3d4eab04abb59f3a32896995ef8cca72a3332e0589a97a94cf10528",
+    "docs/validation/panel-ui/multicraft-ui-smoke.log": "ce8959c9a606473a9a1dc326213bb34955a556088b950a2c1bbd5251e52c03fb",
+    "docs/validation/panel-ui/multicraft-ui-smoke.py": "30bf589377dfdcbcbb8f9f992d4e6912d2f98a08e8a94ceccf754b30b31c5cdd",
+    "docs/validation/panel-ui/lab-cleanup.txt": "a38f85fb0eb3b708179676c4802877a46cfd9b5da8086e5fb1a9eb1c6a39d64f"
+  },
+  "source_files": {
+    "deploy/amp/aetheris.kvp": "6cf2ad40b4c0334ecd354e7bee2df04d40439e044fc3c5d1631245b5147db385",
+    "scripts/hosting_release_tests.py": "612cd6fe8b1b611e7908ba274243271dd4e8ea80373a8b621d32ef60853daf45",
+    "docs/hosting/PANELS.md": "fffdba20b26eb59124a23d6b421fddac0705d99c6b78ad70fb94c3426474be76",
+    "docs/hosting/PANEL_HOMOLOGATION.md": "c3415894111310985bd44bdb2dac35726deea673b818519742bc7ead7f6d4116",
+    "docs/hosting/DEPLOYMENT.md": "de4dd7dfa0a60f8ebbdcb78e3a54e2c4c63494e3f503c493b282cc469874410c",
+    "docs/IMPLEMENTATION_STATUS.md": "55d001c5d69d52ef275b20a5c40c075a3286388ddcebfc09f116047f1462e091",
+    "docs/ROADMAP.md": "808c41f82a07ace1bda53a414647f4abbe72605e7eb13291fcabb6346dad36a1"
+  },
+  "original_server_package_integrity": {
+    "command": "python3 /tmp/aetheris-package-ready/release_installer.py verify --package /tmp/aetheris-package-ready",
+    "result": "PASS",
+    "files": 581,
+    "version": "0.1.0-local.f354169"
+  },
+  "text_normalization": "Text evidence preserves content; trailing whitespace from browser DOM transcription is removed for source control."
+}

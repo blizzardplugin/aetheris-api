@@ -1,0 +1,28 @@
+{
+  "result": "PARTIAL",
+  "product": "AMP",
+  "version": "2.8.0.8 Proteus / Instance Manager 2.8.0.8",
+  "actual_ui": {
+    "installation_startup": "PASS",
+    "administrator_login": "PASS",
+    "first_time_setup_without_license": "PASS",
+    "ads_dashboard": "PASS",
+    "local_repository_registration_and_fetch": "PASS",
+    "aetheris_template_discovery_and_selection": "PASS",
+    "create_instance": "BLOCKED_MISSING_VENDOR_LICENSE",
+    "native_aetheris_lifecycle": "NOT RUN"
+  },
+  "selected_application": "Aetheris / Aetheris Enterprise MCPE 0.15.10",
+  "local_template_directory": "Plugins/ADSModule/DeploymentTemplates/LOCAL-Aetheris-main",
+  "registered_source": "LOCAL/Aetheris:main",
+  "blocker": "An AMP licence key must be specified in settings to create new instances. See Configuration > Instance Deployment > Deployment Defaults > Licence Key.",
+  "license_supplied": false,
+  "license_activation_attempted": false,
+  "license_purchased": false,
+  "instance_created": false,
+  "native_loader_issue_fixed": {
+    "before": "missing required keys: GenericModule.Meta.DisplayImageSource",
+    "after": "Meta.DisplayImageSource=internal:MinecraftBedrock; template appears and can be selected in the actual ADS interface"
+  },
+  "scope_limit": "Creating, updating, starting, console, gameplay, stopping, restart and rollback of Aetheris under AMP still require a valid vendor licence and real execution."
+}

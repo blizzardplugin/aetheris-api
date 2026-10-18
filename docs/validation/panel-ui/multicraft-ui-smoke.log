@@ -1,0 +1,5 @@
+{"cycle": "initial", "jar": "aetheris-test.py", "ui_start_online_console_player_count_stop_offline": "PASS", "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"}
+{"cycle": "restart", "jar": "aetheris-test.py", "ui_start_online_console_player_count_stop_offline": "PASS", "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"}
+{"cycle": "upgrade", "jar": "aetheris-next.py", "ui_start_online_console_player_count_stop_offline": "PASS", "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"}
+{"cycle": "rollback", "jar": "aetheris-test.py", "ui_start_online_console_player_count_stop_offline": "PASS", "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"}
+PASS actual Multicraft UI

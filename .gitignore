@@ -1,6 +1,7 @@
 **/target/
 /data/
 /transitions/
+/dist/
 *.log
 *.pid
 __pycache__/

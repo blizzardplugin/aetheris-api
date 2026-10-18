@@ -20,7 +20,7 @@ docker stop --time 20 aetheris-dev
 
 ## Pterodactyl prioritário
 
-Egg PTDL_v2: deploy/pterodactyl/egg-aetheris.json. Construir/publicar imagem no registry do operador ou carregá-la no Docker do host Wings. Não existe registry público do produto. Installer/runtime usam a mesma imagem.
+Egg PTDL_v2: deploy/pterodactyl/egg-aetheris.json. Construir/publicar imagem no registry do operador ou carregá-la no Docker do host Wings. A distribuição agora pode gerar imagem offline e preparar publicação manual em um registry do operador; [releases](RELEASES.md). Nenhuma imagem foi publicada nesta entrega local. Installer/runtime usam a mesma imagem.
 
 Installer completa somente arquivos ausentes em /mnt/server. Launcher /srv/aetheris/pterodactyl.sh preserva TOML/plugins e aplica SERVER_PORT sem reescrever arquivos; diretório de mundo segue configuração. Porta principal UDP; stop via console; ready_for_login=true identifica operação pronta. Fazer backup do volume antes de atualizar.
 
@@ -28,12 +28,16 @@ Launcher foi testado no Docker, incluindo preservação byte a byte do TOML. Imp
 
 ## systemd
 
-Unit: deploy/systemd/aetheris.service. Instalar binário/config/plugins em /opt/aetheris, criar usuário/grupo aetheris e data com dono apropriado. Configuração usa filesystem readonly exceto data, NoNewPrivileges, PrivateTmp, limites e restart on-failure. Wasmtime JIT requer memória executável; MemoryDenyWriteExecute não é usado. Proteger /etc/aetheris/environment para credenciais opcionais. Host systemd real: NOT VERIFIED.
+Unit: deploy/systemd/aetheris.service. Instalar binário/config/plugins em /opt/aetheris, criar usuário/grupo aetheris e data com dono apropriado. Configuração usa filesystem readonly exceto data, NoNewPrivileges, PrivateTmp, limites e restart on-failure. Wasmtime JIT requer memória executável; MemoryDenyWriteExecute não é usado. Proteger /etc/aetheris/environment para credenciais opcionais. Ao usar o instalador versionado, ajuste ExecStart para `/opt/aetheris/versions/VERSAO/aetheris-server` mantendo o diretório de trabalho da instância. Host systemd real: NOT VERIFIED.
 
 ## Limites
 
-Multicraft/AMP, licenciamento comercial, release e densidade de instâncias continuam pendentes. Quatro clientes locais não comprovam escala comercial. BuildKit/caches são reproduzíveis; não apagar dados do mundo para resolver falta de espaço de build.
+Integrações [Multicraft/AMP](PANELS.md), instalação por versão e [distribuição de binários/imagem](RELEASES.md) foram implementadas e testadas localmente. A [interface real do Multicraft 2.5.0/Linux](PANEL_HOMOLOGATION.md) passou pelos quatro ciclos de operação com preservação dos dados. AMP 2.8.0.8 teve instalação/login/importação do template verificados, mas exige uma licença para criar a instância e homologar seu ciclo de vida. Execução Windows, publicação remota, licenciamento comercial do Aetheris aplicado e densidade de instâncias ainda têm validações próprias. Quatro clientes locais não comprovam escala comercial. BuildKit/caches são reproduzíveis; não apagar dados do mundo para resolver falta de espaço de build.
 
 Lua opcional: habilite [[lua_plugins]] conforme docs/plugin-api/LUA.md. O worker está ao lado do servidor na imagem; o filtro de syscalls precisa ser aplicado com sucesso dentro do container, sem desativar o sandbox para obter um resultado positivo. O SDK Rust é compilado fora da imagem final (sem toolchain); monte o guest WASM e manifesto conforme ABI. Fontes históricas devem ser montadas read-only, com overlay/volume separado e snapshot parado.
 
 O launcher completa arquivos ausentes dos exemplos hello-world/example-events/lua-hello-world, preservando arquivos e TOML existentes. O build Docker atualiza mtimes de fontes do workspace e serializa o cache de target: COPY pode preservar uma data anterior ao artefato de outro build, causando reutilização incorreta se a invalidação for omitida. Dependências mantêm seu cache; os testes verificam a capacidade atual da CLI dentro da imagem.
+
+## Evidência da entrega local
+
+[Relatório de hospedagem e releases](../validation/hosting-release.json): adaptadores com comandos extraídos dos perfis, login UDP assinado, console/stop/readiness, preservação e reinício/upgrade/rollback; Docker com 512 MiB/2 CPUs, UID não privilegiado, WASM e Lua isolado, autenticação HTTP e SIGTERM; launcher Pterodactyl; checksums e empacotamento determinístico. Nada foi enviado ao Git, GitHub Releases ou registry.

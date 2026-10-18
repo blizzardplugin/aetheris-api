@@ -1,0 +1,326 @@
+{
+  "schema_version": 1,
+  "result": "PASS",
+  "observed_at_utc": "2026-10-18T00:46:33.839356+00:00",
+  "base": "f354169839dd3f2fe224d147af3b530e4bc8d678",
+  "publication": {
+    "git_commit_created": false,
+    "git_push": false,
+    "tag_created": false,
+    "github_release_created": false,
+    "registry_push": false,
+    "artifacts": "local workspace only"
+  },
+  "scope": [
+    "Multicraft Linux adapter",
+    "AMP Generic native adapter",
+    "immutable version installer",
+    "Linux binary ZIP/tar.gz",
+    "offline Docker image",
+    "manual Linux/Windows release workflow"
+  ],
+  "references": [
+    {
+      "repository": "https://github.com/CubeCoders/AMPTemplates",
+      "commit": "aa716232ba4f1718043b8373bb6b6338b4cff3f0"
+    },
+    {
+      "repository": "https://github.com/CubeCoders/AMP.wiki",
+      "commit": "e622aa4d907058653757922df24e93df567f1a98"
+    },
+    {
+      "repository": "https://github.com/ClearSkyTeam/MulticraftConfig",
+      "commit": "5ffab93b7222d74c21a9f3032c566c4ad0069d56"
+    },
+    {
+      "repository": "https://github.com/ValentinTh/MultiCraft-JAR-Conf",
+      "commit": "9f05b095ecfb07ff007677d610fbec3cc804506e"
+    }
+  ],
+  "validation": {
+    "installer_and_contract_tests": {
+      "command": "python3 scripts/hosting_release_tests.py",
+      "passed": 9,
+      "failed": 0,
+      "exit_code": 0
+    },
+    "panels": {
+      "command": "python3 scripts/hosting_release_smoke.py --package EXTRACTED_PACKAGE",
+      "exit_code": 0,
+      "result": {
+        "result": "PASS",
+        "platform": "linux",
+        "scenarios": [
+          {
+            "result": "PASS",
+            "adapter": "amp",
+            "template_commands": "PASS",
+            "real_signed_udp_spawn": "PASS",
+            "ready_regex_and_console_stop": "PASS",
+            "inventory_restart_upgrade_rollback": "PASS",
+            "customer_configuration_and_plugins_preserved": "PASS",
+            "native_cli": "PASS",
+            "commercial_panel_ui": "NOT VERIFIED"
+          },
+          {
+            "result": "PASS",
+            "adapter": "multicraft",
+            "template_commands": "PASS",
+            "real_signed_udp_spawn": "PASS",
+            "ready_regex_and_console_stop": "PASS",
+            "inventory_restart_upgrade_rollback": "PASS",
+            "customer_configuration_and_plugins_preserved": "PASS",
+            "native_cli": "PASS",
+            "commercial_panel_ui": "NOT VERIFIED"
+          }
+        ],
+        "server_sha256": "6727530aa507edc443c86f3a70cbe4fe8032bd230be2c669c085e2ce3e3f36b0"
+      },
+      "version_switch_fixture": "The next package reuses binary bytes with a different version; proves selection/layout/data preservation, not schema downgrade compatibility."
+    },
+    "image": {
+      "command": "python3 scripts/release_image_smoke.py --image aetheris-enterprise:0.1.0-local.f354169",
+      "exit_code": 0,
+      "result": {
+        "result": "PASS",
+        "image_id": "sha256:fd81e9537b8bd5c16d431617f4cc58b1ee8584f1dfcbb291a7553b71b3898eb4",
+        "labels": {
+          "io.aetheris.source-fingerprint": "672e7de65f642979aa375c5165fab8b93a75e27aafc4620eefb7c33d488e4cb5",
+          "org.opencontainers.image.licenses": "LicenseRef-Aetheris-Proprietary",
+          "org.opencontainers.image.revision": "f354169839dd3f2fe224d147af3b530e4bc8d678",
+          "org.opencontainers.image.source": "https://github.com/blizzardplugin/aetheris-api",
+          "org.opencontainers.image.title": "Aetheris Enterprise",
+          "org.opencontainers.image.version": "0.1.0-local.f354169"
+        },
+        "non_root_and_512mb_2cpu": "PASS",
+        "signed_udp_spawn": "PASS",
+        "wasm_and_sandboxed_lua": "PASS",
+        "http_authentication": "PASS",
+        "sigterm_and_inventory_restart": "PASS",
+        "configuration_preserved": "PASS",
+        "image_healthcheck_command": "PASS"
+      }
+    },
+    "pterodactyl_regression": {
+      "command": "docker_smoke.scenario(IMAGE, panel=True)",
+      "exit_code": 0,
+      "result": {
+        "built_in_plugins_enabled": true,
+        "native_status_command": "PASS",
+        "plugin_count_with_origin": "PASS",
+        "container": "Pterodactyl launcher",
+        "mode": "trusted",
+        "generator": "flat",
+        "world_generation_golden": "N/A",
+        "underground_content": null,
+        "underground_mining": null,
+        "result": "PASS",
+        "crafting_atomic": "PASS",
+        "water_bucket_flow": "PASS",
+        "login_and_world": "PASS",
+        "grouped_movement_without_correction": "PASS",
+        "expired_local_reconnect": "N/A",
+        "legacy_inventory_sync": "PASS",
+        "block_break_effect": "PASS",
+        "graceful_shutdown": "PASS",
+        "cli_license_init": "PASS",
+        "cli_anvil_inspect": "PASS",
+        "lua_command": "PASS",
+        "lua_syscall_sandbox": "PASS",
+        "operator_config_preserved": "PASS"
+      }
+    },
+    "packaging": {
+      "result": "PASS",
+      "deterministic_zip_and_tar": "PASS",
+      "tar_manifest_verified": "PASS",
+      "glibc_2_36_binaries": "PASS",
+      "cloud_2_39_refused": "PASS",
+      "bundled_luajit_copyright": "PASS",
+      "scope": "packaging, not compiler bit-for-bit reproducibility"
+    },
+    "offline_image_load": "PASS; exported image reloaded locally, immutable image ID checked",
+    "actionlint": {
+      "version": "1.7.7",
+      "command": "actionlint -color=false -shellcheck= .github/workflows/release.yml",
+      "exit_code": 0,
+      "download_sha256_verified": "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757"
+    },
+    "artifact_checksums": "PASS",
+    "packaged_scripts_and_guides_match_workspace": "PASS",
+    "runtime_source_fingerprint": "PASS",
+    "full_gameplay_suite_rerun": false,
+    "native_gameplay_source_changes": false
+  },
+  "distribution": {
+    "directory": "dist/aetheris-ready",
+    "catalog": {
+      "schema_version": 1,
+      "version": "0.1.0-local.f354169",
+      "source_revision": "f354169839dd3f2fe224d147af3b530e4bc8d678",
+      "source_fingerprint": "672e7de65f642979aa375c5165fab8b93a75e27aafc4620eefb7c33d488e4cb5",
+      "image": {
+        "tag": "aetheris-enterprise:0.1.0-local.f354169",
+        "id": "sha256:fd81e9537b8bd5c16d431617f4cc58b1ee8584f1dfcbb291a7553b71b3898eb4",
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "artifacts": [
+        {
+          "name": "aetheris-0.1.0-local.f354169-x86_64-unknown-linux-gnu.zip",
+          "size": 12257109,
+          "sha256": "4de02f88b21b8b093498f9d739a319fd174295b1954f788fedf8243e659daf42"
+        },
+        {
+          "name": "aetheris-0.1.0-local.f354169-x86_64-unknown-linux-gnu.tar.gz",
+          "size": 11201618,
+          "sha256": "816e0a0dc2ed9090771ff4b95ad26fc1b157dbbd5e79471867c6b89ce12698d1"
+        },
+        {
+          "name": "aetheris-0.1.0-local.f354169-linux-amd64-image.tar",
+          "size": 128226816,
+          "sha256": "f192301af480d13a35150b5145b77c4c23d112410762cc79c292d1595c9e5ee1"
+        }
+      ]
+    },
+    "manifest_file_count": 581,
+    "source_dirty": true,
+    "binary_glibc_limit": "2.36",
+    "copyright_notices": "Rust, Cargo dependencies and embedded vendor notices, including LuaJIT"
+  },
+  "environment": {
+    "start_skill_draft": "saved; requires review/save/publication of the environment to reuse in future tasks",
+    "install_script": "preserved",
+    "network_policy": "preserved",
+    "runtime_not_published": true,
+    "adjustments": [
+      "Writable BUILDX_CONFIG under /workspace/.cache",
+      "Pinned installed Rust toolchain for license metadata; TLS checks preserved",
+      "One build RUN keeps VFS from duplicating the toolchain for a second notices stage",
+      "Only unused regular Docker build cache and obsolete artifacts generated by this task were cleaned; Cargo cache and customer data preserved"
+    ]
+  },
+  "limits": {
+    "proprietary_multicraft_amp_ui": "NOT VERIFIED; contracts executed against real server processes",
+    "windows_execution_and_windows_binary": "NOT RUN; native Windows build/package/smoke configured in workflow",
+    "remote_release_and_registry_publication": "NOT RUN by user request",
+    "compiler_bit_for_bit_reproducibility": "NOT CLAIMED"
+  },
+  "guides": [
+    "docs/hosting/PANELS.md",
+    "docs/hosting/RELEASES.md"
+  ],
+  "evidence_logs": {
+    "build": {
+      "path": "docs/validation/hosting-release-build.txt",
+      "sha256": "f8a5038627e392383d33556ed40bd1a9d71c9fde503d792263f0701c961977a5"
+    },
+    "tests": {
+      "path": "docs/validation/hosting-release-tests.txt",
+      "sha256": "ee0ce4e12e9a20c8baad27d3da9abbd5c9c36a6cbb6d6076f1bef64c5e3c8faa"
+    }
+  },
+  "sources_sha256": "e22c152370dcaacfe143a21699f5c94d3f1b0822a0598902c726e7072b187666",
+  "source_manifest": [
+    {
+      "path": ".dockerignore",
+      "sha256": "5a0e4de28157c1100ca2d55735b9778a35e6e4bd2d20b604b110d8fc14ebc15c"
+    },
+    {
+      "path": ".github/workflows/release.yml",
+      "sha256": "97b7515409242576ba58b5218d9ddff492bbdbf464e40cd8caf9b744daaac446"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "8b53cad64fae3aca9c228be26f7cfe19a13a92b20bda08db1ee32b65bf1f194d"
+    },
+    {
+      "path": "README.md",
+      "sha256": "ba1f47d120daf8865fd9ace983162ec2b3a4b8a7217c9442bd1609080353b030"
+    },
+    {
+      "path": "deploy/amp/aetheris.kvp",
+      "sha256": "03ed6f054d2362bd2e18170dcfc95883a747f597ceed53a810e0eb0951357a57"
+    },
+    {
+      "path": "deploy/amp/aetherisconfig.json",
+      "sha256": "6f81d8e09cf22a541676ad95aaa56077db0be8b2fa93583414e31322348881f9"
+    },
+    {
+      "path": "deploy/amp/aetherismetaconfig.json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "path": "deploy/amp/aetherisports.json",
+      "sha256": "28f8f736d310ac2abe9407d51567cc04547b1e594073614c05d9390ff0aa9ba7"
+    },
+    {
+      "path": "deploy/amp/aetherisupdates.json",
+      "sha256": "b95fabb2dc7dc1d126dd244c5f75b8936346363955843d5294707ee262065ca8"
+    },
+    {
+      "path": "deploy/amp/manifest.json",
+      "sha256": "d1303690ecb2b5464a1879dc03336a0fd8e5d12285ee1d5b069ac77a0a2c6fe5"
+    },
+    {
+      "path": "deploy/docker/Dockerfile",
+      "sha256": "8392db43ec77af67cb49eb082ab1e29f4b9cf5ca3c04f00ea54f7ca49c8afb7c"
+    },
+    {
+      "path": "deploy/multicraft/aetheris.conf",
+      "sha256": "8ab75eacbc201c973de64f7844a8fc17d74a373e4e73c577363f831264859659"
+    },
+    {
+      "path": "deploy/multicraft/aetheris.py",
+      "sha256": "fae401c0bf31bd89e995bc566cb5aa4baf34e62bf6e6e4d0db82936f3d1dee3b"
+    },
+    {
+      "path": "deploy/release/release_installer.py",
+      "sha256": "a9e2c635864342b7bd8d438b4d9c0eed8ce16b87f5ddbb97f07c0a576949f967"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_STATUS.md",
+      "sha256": "5e73e704792da7fd7f87f1746a3c12772d9ec54ca18bb18ee6d93caa9de65244"
+    },
+    {
+      "path": "docs/ROADMAP.md",
+      "sha256": "da27b094be5c5b0fe51db75b73359c7c64b91c3b61667ed462a93060b21c6103"
+    },
+    {
+      "path": "docs/hosting/DEPLOYMENT.md",
+      "sha256": "aa0e30b1b32a26679d987824ef484dd57b7f6dca6ed678e9ffc12c7fd271cbff"
+    },
+    {
+      "path": "docs/hosting/PANELS.md",
+      "sha256": "380318e53388fd8fd65c02b471dc97064daa8ef3de23518928650806e247e9c2"
+    },
+    {
+      "path": "docs/hosting/RELEASES.md",
+      "sha256": "18b4e5c651ea15b8d81f6067f789e2f98b1fac61dcd38f76a72683f972c54f2d"
+    },
+    {
+      "path": "scripts/build_release.py",
+      "sha256": "9d85831d974019d2170b0c034e72a775fb681d3855fc202d53889322aa800408"
+    },
+    {
+      "path": "scripts/check.sh",
+      "sha256": "f2c2f429d749c0474816fac1e598ed9c3a05a9210220a595d04b2444425e9c7b"
+    },
+    {
+      "path": "scripts/hosting_release_smoke.py",
+      "sha256": "aa4133a27b0e3f16402f55c4779abe486cff08c25eda5c691d431becf8ab03c1"
+    },
+    {
+      "path": "scripts/hosting_release_tests.py",
+      "sha256": "048015eb039426cb0dfc71cbed49d0aab89753e90d26a53db30732b98ddb77a6"
+    },
+    {
+      "path": "scripts/package_release.py",
+      "sha256": "98738646e7e15f8847db14dae7e1f142dc62a5cadf1dada633a27efe0e1962e9"
+    },
+    {
+      "path": "scripts/release_image_smoke.py",
+      "sha256": "3fc84bb616c0b958645b189713c41517ec2b96b507fef8589b299929acdce83c"
+    }
+  ]
+}

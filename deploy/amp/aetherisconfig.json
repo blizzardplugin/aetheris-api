@@ -1,0 +1,50 @@
+[
+  {
+    "DisplayName": "Versão instalada",
+    "Category": "Aetheris",
+    "Description": "Deve ser igual ao release.json do pacote. A troca permite rollback de binário, com backup compatível dos dados.",
+    "FieldName": "ReleaseVersion",
+    "ParamFieldName": "ReleaseVersion",
+    "InputType": "text",
+    "DefaultValue": "0.1.0",
+    "IncludeInCommandLine": false,
+    "EnumValues": {}
+  },
+  {
+    "DisplayName": "Pacote verificado",
+    "Category": "Aetheris",
+    "Description": "Caminho absoluto do pacote extraído após conferir o SHA-256 recebido do distribuidor.",
+    "FieldName": "PackagePath",
+    "ParamFieldName": "PackagePath",
+    "InputType": "text",
+    "DefaultValue": "",
+    "IncludeInCommandLine": false,
+    "EnumValues": {}
+  },
+  {
+    "DisplayName": "Porta MCPE",
+    "Category": "Aetheris",
+    "Description": "Porta UDP reservada para a instância.",
+    "FieldName": "$GamePort",
+    "ParamFieldName": "$GamePort",
+    "InputType": "number",
+    "DefaultValue": "19132",
+    "IncludeInCommandLine": false,
+    "EnumValues": {},
+    "minValue": "1",
+    "maxValue": "65535"
+  },
+  {
+    "DisplayName": "Porta administrativa local",
+    "Category": "Aetheris",
+    "Description": "Porta TCP local exclusiva para esta instância.",
+    "FieldName": "$HealthPort",
+    "ParamFieldName": "$HealthPort",
+    "InputType": "number",
+    "DefaultValue": "9090",
+    "IncludeInCommandLine": false,
+    "EnumValues": {},
+    "minValue": "1",
+    "maxValue": "65535"
+  }
+]

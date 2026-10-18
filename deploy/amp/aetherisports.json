@@ -1,0 +1,16 @@
+[
+  {
+    "Protocol": "UDP",
+    "Port": 19132,
+    "Ref": "GamePort",
+    "Name": "MCPE UDP",
+    "Description": "A porta do handshake deve coincidir com a porta externa."
+  },
+  {
+    "Protocol": "TCP",
+    "Port": 9090,
+    "Ref": "HealthPort",
+    "Name": "Admin local",
+    "Description": "Reservar por instância; bind fixo em 127.0.0.1. Não publicar na Internet."
+  }
+]

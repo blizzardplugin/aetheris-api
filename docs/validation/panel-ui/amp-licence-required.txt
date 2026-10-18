@@ -1,0 +1,36 @@
+Welcome to AMP
+For Application Deployment
+©CubeCoders Limited
+Username
+
+Password
+
+ Remember Me
+Login
+Passwordless Login
+
+
+
+
+
+
+Forgotten login details?
+Loading plugins
+one moment please...
+AMP First Time Setup
+AMP Licence
+
+Please enter the AMP licence key you'd like AMP to use.
+
+If you own more than one licence key it is recommended you add the largest first. Additional licences may be added later.
+
+AMP Licence Key
+
+
+Once you enter your licence key and activate AMP, you will consequently waive your right to withdraw from the purchase of the licence.
+
+You may continue setup without a licence key, but you will need to re-run this setup to activate the licence specific features or to create instances. Search for "Default Auth Server" at the top right and click the "Re-run Setup" button
+
+Need AMP licences? You can buy one here.
+
+<< Back Next >>

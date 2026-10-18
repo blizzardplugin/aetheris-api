@@ -1,0 +1,123 @@
+name: Artefatos de release (publicação manual)
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Sem prefixo v; deve corresponder ao Cargo.toml (prerelease permitida)'
+        required: true
+        type: string
+      publish:
+        description: 'Criar release draft e enviar imagem ao GHCR configurado'
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.version }}
+  cancel-in-progress: false
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
+        with:
+          toolchain: 1.99.0
+      - run: python3 -m pip install -r scripts/requirements-test.txt
+      - name: Build bookworm, pacote e imagem offline
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: python3 scripts/build_release.py --version "$RELEASE_VERSION" --out dist --require-clean
+      - name: Validar pacote e adaptadores
+        run: |
+          mkdir /tmp/aetheris-package
+          python3 -c 'import glob,zipfile; zipfile.ZipFile(glob.glob("dist/*.zip")[0]).extractall("/tmp/aetheris-package")'
+          python3 scripts/hosting_release_tests.py
+          python3 scripts/hosting_release_smoke.py --package /tmp/aetheris-package
+          python3 scripts/release_image_smoke.py --image "aetheris-enterprise:$RELEASE_VERSION"
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-linux
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
+        with:
+          toolchain: 1.99.0
+      - run: cargo build --locked --release -p aetheris-server -p aetheris-cli -p aetheris-lua-worker
+        env:
+          CARGO_BUILD_JOBS: 3
+      - name: Empacotar e validar Windows
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          python -m pip install -r scripts/requirements-test.txt
+          python scripts/package_release.py --binary-dir target/release --target x86_64-pc-windows-msvc --version "$env:RELEASE_VERSION" --out dist --require-clean
+          python -c 'import glob,zipfile; zipfile.ZipFile(glob.glob("dist/*.zip")[0]).extractall("release-test")'
+          python scripts/hosting_release_tests.py
+          python scripts/hosting_release_smoke.py --package release-test --amp-only
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    if: ${{ inputs.publish }}
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: artifacts
+      - name: Verificar arquivos recebidos e preparar catálogo
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd artifacts/release-linux && sha256sum -c SHA256SUMS)
+          for file in artifacts/release-windows/*.sha256; do (cd artifacts/release-windows && sha256sum -c "$(basename "$file")"); done
+          mkdir publish
+          cp artifacts/release-linux/* publish/
+          cp artifacts/release-windows/* publish/
+          (cd publish && sha256sum aetheris-* release-catalog.json > SHA256SUMS)
+      - name: Enviar imagem versionada ao GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          REPOSITORY: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -c 'import re,os; assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?",os.environ["RELEASE_VERSION"])'
+          existing_tag="$(git ls-remote origin "refs/tags/v$RELEASE_VERSION")"
+          test -z "$existing_tag" || { echo "A tag já existe; use uma versão nova." >&2; exit 1; }
+          docker load --input "publish/aetheris-$RELEASE_VERSION-linux-amd64-image.tar"
+          image="ghcr.io/${REPOSITORY,,}:$RELEASE_VERSION"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          docker tag "aetheris-enterprise:$RELEASE_VERSION" "$image"
+          docker push "$image" | tee publish/image-push.txt
+          docker inspect --format '{{json .RepoDigests}}' "$image" > publish/image-digests.json
+          docker logout ghcr.io
+          (cd publish && sha256sum aetheris-* release-catalog.json image-digests.json image-push.txt > SHA256SUMS)
+      - name: Criar release draft privada ou do repositório selecionado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          REPOSITORY: ${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "v$RELEASE_VERSION" publish/* --repo "$REPOSITORY" --target "$REVISION" --draft --title "Aetheris $RELEASE_VERSION" --notes-file docs/hosting/RELEASES.md

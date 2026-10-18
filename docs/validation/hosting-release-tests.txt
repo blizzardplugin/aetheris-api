@@ -1,0 +1,14 @@
+test_checksum_failure_happens_before_creating_destination (__main__.InstallationTests.test_checksum_failure_happens_before_creating_destination) ... ok
+test_idempotent_install_and_new_version_preserve_empty_and_modified_operator_files (__main__.InstallationTests.test_idempotent_install_and_new_version_preserve_empty_and_modified_operator_files) ... ok
+test_mismatched_panel_version_and_changed_existing_runtime_are_refused (__main__.InstallationTests.test_mismatched_panel_version_and_changed_existing_runtime_are_refused) ... ok
+test_other_platform_package_is_refused (__main__.InstallationTests.test_other_platform_package_is_refused) ... ok
+test_paths_duplicates_and_windows_device_names_are_rejected_before_write (__main__.InstallationTests.test_paths_duplicates_and_windows_device_names_are_rejected_before_write) ... ok
+test_source_and_destination_links_cannot_escape_package_or_instance (__main__.InstallationTests.test_source_and_destination_links_cannot_escape_package_or_instance) ... ok
+test_unlisted_payload_is_rejected (__main__.InstallationTests.test_unlisted_payload_is_rejected) ... ok
+test_amp_includes_resolve_ports_are_distinct_and_stops_use_stdin (__main__.TemplateTests.test_amp_includes_resolve_ports_are_distinct_and_stops_use_stdin) ... ok
+test_multicraft_native_launcher_commands_and_json_parser (__main__.TemplateTests.test_multicraft_native_launcher_commands_and_json_parser) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.016s
+
+OK

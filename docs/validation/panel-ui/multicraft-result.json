@@ -1,0 +1,36 @@
+{
+  "result": "PASS",
+  "product": "Multicraft",
+  "version": "2.5.0 build 913188 / panel 2.5.0-64",
+  "license": "official free mode, one test server, 10 player slots",
+  "automation": "Playwright Chromium actual PHP UI + official proprietary daemon + real Aetheris process",
+  "server_sha256": "6727530aa507edc443c86f3a70cbe4fe8032bd230be2c669c085e2ce3e3f36b0",
+  "cycles": [
+    {
+      "cycle": "initial",
+      "jar": "aetheris-test.py",
+      "ui_start_online_console_player_count_stop_offline": "PASS",
+      "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"
+    },
+    {
+      "cycle": "restart",
+      "jar": "aetheris-test.py",
+      "ui_start_online_console_player_count_stop_offline": "PASS",
+      "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"
+    },
+    {
+      "cycle": "upgrade",
+      "jar": "aetheris-next.py",
+      "ui_start_online_console_player_count_stop_offline": "PASS",
+      "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"
+    },
+    {
+      "cycle": "rollback",
+      "jar": "aetheris-test.py",
+      "ui_start_online_console_player_count_stop_offline": "PASS",
+      "signed_udp_spawn_inventory_config_plugins_preserved": "PASS"
+    }
+  ],
+  "version_switch_scope": "Upgrade fixture changes release manifest version but keeps binary bytes; no schema downgrade claim.",
+  "config_sha256": "e75288eddd840a5cb4e1d99d93b7b46c3085d3c4b498949c22fe2c330e143b8e"
+}

@@ -1,5 +1,17 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Homologação dos painéis — interfaces reais
+
+Multicraft 2.5.0/build 913188 e painel 2.5.0-64 em Debian 12/PHP 8.2.34: **VERIFIED** por Chromium/Playwright, daemon proprietário e servidor Aetheris real. Quatro ciclos passaram: inicial, reinício, atualização e rollback, com console, contagem de jogador conectado por UDP assinado, parada graciosa e preservação de sete diamantes, configuração e plugin do operador. A troca de versão reutiliza o executável e não certifica downgrade entre esquemas distintos.
+
+AMP 2.8.0.8: instalação, login, dashboard e seleção do template Aetheris **VERIFIED**. Corrigidos o campo obrigatório `Meta.DisplayImageSource` e o cadastro da origem local. A tentativa real de criar a instância foi bloqueada pelo AMP: exige uma licença em Deployment Defaults → Licence Key. Sem chave fornecida, ciclo de vida do Aetheris pelo AMP **NOT VERIFIED**. [Roteiro e limites](hosting/PANEL_HOMOLOGATION.md), [relatório](validation/panel-ui-readiness.json). Nenhuma publicação realizada.
+
+## Hospedagem e distribuição — entrega local sem publicação
+
+Adaptadores Multicraft Linux/AMP Generic, instalador com versões imutáveis e preservação de configurações/plugins/dados, ZIP/tar.gz com manifesto/checksums/avisos de terceiros, imagem Docker offline e workflow manual de release Linux/Windows. Publicação desativada por padrão e separada da geração. [Uso nos painéis](hosting/PANELS.md), [build/distribuição](hosting/RELEASES.md) e [evidência](validation/hosting-release.json).
+
+Validação original da entrega local: nove testes de instalação/contratos; ambos os adaptadores executados com servidor real e login UDP, console/stop, readiness, reinício, upgrade e rollback; imagem não root com WASM/Lua/HTTP autenticado e persistência; regressão do launcher Pterodactyl; ZIP/tar determinísticos e reimportação da imagem offline. Workflow aprovado no actionlint. Essa rodada não executou Windows, interfaces comerciais instaladas ou publicação remota; a homologação posterior dos painéis está registrada acima. Não houve commit, push, tag ou envio de imagem.
+
 ## Cura, anzol, placas e caldeirão
 
 Os quatro caminhos nativos estão implementados: cura com fraqueza/maçã e contador persistente; anzol com colisão/tração, custo e veto; colocação/edição de placas por BlockEntityData; caldeirão com baldes, garrafas, poções, tinturas e couro. **AESM0013** protege a conversão e a família infectada; causas WASM aditivas 26/27, sem renumerar as anteriores. [Contrato e limites](gameplay/LEGACY_INTERACTIONS.md), [evidência](validation/legacy-interactions.json). Validação: `scripts/check.sh` completo, 713 testes Rust e 17 parsers SDK; nova rodada nativa/Clippy e cenário UDP no binário final, além de 53 testes Python/7 Rust e quatro cenários reais do conversor. Interface original continua sem homologação nesta revisão.

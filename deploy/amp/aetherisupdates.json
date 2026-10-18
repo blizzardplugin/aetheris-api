@@ -1,0 +1,18 @@
+[
+  {
+    "UpdateStageName": "Verificar e instalar versão local",
+    "UpdateSourcePlatform": "Linux",
+    "UpdateSource": "Executable",
+    "UpdateSourceData": "python3",
+    "UpdateSourceArgs": "\"{{PackagePath}}/release_installer.py\" install --package \"{{PackagePath}}\" --destination \"{{$FullBaseDir}}.\" --require-version \"{{ReleaseVersion}}\"",
+    "SkipOnFailure": false
+  },
+  {
+    "UpdateStageName": "Verificar e instalar versão local",
+    "UpdateSourcePlatform": "Windows",
+    "UpdateSource": "Executable",
+    "UpdateSourceData": "python",
+    "UpdateSourceArgs": "\"{{PackagePath}}/release_installer.py\" install --package \"{{PackagePath}}\" --destination \"{{$FullBaseDir}}.\" --require-version \"{{ReleaseVersion}}\"",
+    "SkipOnFailure": false
+  }
+]

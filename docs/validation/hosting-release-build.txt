@@ -1,0 +1,283 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 3.46kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/rust:1.99.0-bookworm
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/debian:bookworm-slim
+#3 DONE 0.4s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 102B done
+#4 DONE 0.0s
+
+#5 [build 1/2] FROM docker.io/library/rust:1.99.0-bookworm
+#5 CACHED
+
+#6 [stage-1  1/12] FROM docker.io/library/debian:bookworm-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587
+#6 CACHED
+
+#7 [internal] load build context
+#7 transferring context: 39.32kB 0.0s done
+#7 DONE 0.0s
+
+#8 [build 2/2] RUN --mount=type=bind,target=/build-context,readonly     --mount=type=secret,id=build_ca,required=false     --mount=type=cache,target=/usr/local/cargo/registry     --mount=type=cache,target=/src/aetheris/target,sharing=locked     mkdir -p /src/aetheris && cp -a /build-context/. /src/aetheris/ && cd /src/aetheris     && if [ -f /run/secrets/build_ca ]; then       export CARGO_HTTP_CAINFO=/run/secrets/build_ca;     fi     &&     test "$(rustc +1.99.0 --version | cut -d' ' -f2)" = "1.99.0"     && find crates apps -type f -name '*.rs' -exec touch {} +     && cargo +1.99.0 build --locked --release -p aetheris-server -p aetheris-cli -p aetheris-lua-worker     && mkdir -p /out && cp target/release/aetheris-server target/release/aetheris-cli target/release/aetheris-lua-worker /out/     && export RUSTUP_TOOLCHAIN=1.99.0     && python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts"); from package_release import notices; p=Path("/out/notices"); p.mkdir(); notices(p,"x86_64-unknown-linux-gnu")'
+#8 4.688    Compiling aetheris-items v0.1.0 (/src/aetheris/crates/aetheris-items)
+#8 4.693    Compiling aetheris-core v0.1.0 (/src/aetheris/crates/aetheris-core)
+#8 4.695    Compiling aetheris-world v0.1.0 (/src/aetheris/crates/aetheris-world)
+#8 4.920    Compiling aetheris-plugin-api v0.1.0 (/src/aetheris/crates/aetheris-plugin-api)
+#8 ...
+
+#9 [stage-1  2/12] RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl     && rm -rf /var/lib/apt/lists/*     && groupadd --gid 1000 aetheris     && useradd --uid 1000 --gid aetheris --home-dir /srv/aetheris --create-home aetheris
+#9 0.896 Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#9 1.016 Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#9 1.118 Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#9 1.151 Get:4 http://deb.debian.org/debian bookworm/main amd64 Packages [8790 kB]
+#9 1.311 Get:5 http://deb.debian.org/debian bookworm-updates/main amd64 Packages [6924 B]
+#9 1.346 Get:6 http://deb.debian.org/debian-security bookworm-security/main amd64 Packages [354 kB]
+#9 2.081 Fetched 9393 kB in 1s (7418 kB/s)
+#9 2.081 Reading package lists...
+#9 2.609 Reading package lists...
+#9 3.073 Building dependency tree...
+#9 3.213 Reading state information...
+#9 3.325 The following additional packages will be installed:
+#9 3.325   libbrotli1 libcurl4 libgssapi-krb5-2 libk5crypto3 libkeyutils1 libkrb5-3
+#9 3.325   libkrb5support0 libldap-2.5-0 libnghttp2-14 libpsl5 librtmp1 libsasl2-2
+#9 3.325   libsasl2-modules-db libssh2-1 libssl3 openssl
+#9 3.325 Suggested packages:
+#9 3.325   krb5-doc krb5-user
+#9 3.325 Recommended packages:
+#9 3.325   krb5-locales libldap-common publicsuffix libsasl2-modules
+#9 3.405 The following NEW packages will be installed:
+#9 3.405   ca-certificates curl libbrotli1 libcurl4 libgssapi-krb5-2 libk5crypto3
+#9 3.405   libkeyutils1 libkrb5-3 libkrb5support0 libldap-2.5-0 libnghttp2-14 libpsl5
+#9 3.406   librtmp1 libsasl2-2 libsasl2-modules-db libssh2-1 libssl3 openssl
+#9 3.488 0 upgraded, 18 newly installed, 0 to remove and 1 not upgraded.
+#9 3.488 Need to get 5847 kB of archives.
+#9 3.488 After this operation, 14.8 MB of additional disk space will be used.
+#9 3.488 Get:1 http://deb.debian.org/debian-security bookworm-security/main amd64 libssl3 amd64 3.0.22-1~deb12u1 [2039 kB]
+#9 3.593 Get:2 http://deb.debian.org/debian-security bookworm-security/main amd64 openssl amd64 3.0.22-1~deb12u1 [1442 kB]
+#9 3.676 Get:3 http://deb.debian.org/debian-security bookworm-security/main amd64 ca-certificates all 20250419~deb12u1 [162 kB]
+#9 3.719 Get:4 http://deb.debian.org/debian bookworm/main amd64 libbrotli1 amd64 1.0.9-2+b6 [275 kB]
+#9 3.765 Get:5 http://deb.debian.org/debian bookworm/main amd64 libkrb5support0 amd64 1.20.1-2+deb12u5 [33.2 kB]
+#9 3.801 Get:6 http://deb.debian.org/debian bookworm/main amd64 libk5crypto3 amd64 1.20.1-2+deb12u5 [79.7 kB]
+#9 3.833 Get:7 http://deb.debian.org/debian bookworm/main amd64 libkeyutils1 amd64 1.6.3-2 [8808 B]
+#9 3.879 Get:8 http://deb.debian.org/debian bookworm/main amd64 libkrb5-3 amd64 1.20.1-2+deb12u5 [332 kB]
+#9 3.914 Get:9 http://deb.debian.org/debian bookworm/main amd64 libgssapi-krb5-2 amd64 1.20.1-2+deb12u5 [135 kB]
+#9 3.953 Get:10 http://deb.debian.org/debian bookworm/main amd64 libsasl2-modules-db amd64 2.1.28+dfsg-10 [20.3 kB]
+#9 3.993 Get:11 http://deb.debian.org/debian bookworm/main amd64 libsasl2-2 amd64 2.1.28+dfsg-10 [59.7 kB]
+#9 4.035 Get:12 http://deb.debian.org/debian bookworm/main amd64 libldap-2.5-0 amd64 2.5.13+dfsg-5 [183 kB]
+#9 4.069 Get:13 http://deb.debian.org/debian bookworm/main amd64 libnghttp2-14 amd64 1.52.0-1+deb12u3 [72.4 kB]
+#9 4.104 Get:14 http://deb.debian.org/debian bookworm/main amd64 libpsl5 amd64 0.21.2-1 [58.7 kB]
+#9 4.143 Get:15 http://deb.debian.org/debian bookworm/main amd64 librtmp1 amd64 2.4+20151223.gitfa8646d.1-2+b2 [60.8 kB]
+#9 4.212 Get:16 http://deb.debian.org/debian-security bookworm-security/main amd64 libssh2-1 amd64 1.10.0-3+deb12u1 [176 kB]
+#9 4.270 Get:17 http://deb.debian.org/debian bookworm/main amd64 libcurl4 amd64 7.88.1-10+deb12u15 [392 kB]
+#9 4.300 Get:18 http://deb.debian.org/debian bookworm/main amd64 curl amd64 7.88.1-10+deb12u15 [316 kB]
+#9 4.405 debconf: delaying package configuration, since apt-utils is not installed
+#9 4.432 Fetched 5847 kB in 1s (6509 kB/s)
+#9 4.453 Selecting previously unselected package libssl3:amd64.
+#9 4.453 (Reading database ...
+(Reading database ... 5%
+(Reading database ... 10%
+(Reading database ... 15%
+(Reading database ... 20%
+(Reading database ... 25%
+(Reading database ... 30%
+(Reading database ... 35%
+(Reading database ... 40%
+(Reading database ... 45%
+(Reading database ... 50%
+(Reading database ... 55%
+(Reading database ... 60%
+(Reading database ... 65%
+(Reading database ... 70%
+(Reading database ... 75%
+(Reading database ... 80%
+(Reading database ... 85%
+(Reading database ... 90%
+(Reading database ... 95%
+(Reading database ... 100%
+(Reading database ... 6096 files and directories currently installed.)
+#9 4.456 Preparing to unpack .../00-libssl3_3.0.22-1~deb12u1_amd64.deb ...
+#9 4.459 Unpacking libssl3:amd64 (3.0.22-1~deb12u1) ...
+#9 4.585 Selecting previously unselected package openssl.
+#9 4.585 Preparing to unpack .../01-openssl_3.0.22-1~deb12u1_amd64.deb ...
+#9 4.585 Unpacking openssl (3.0.22-1~deb12u1) ...
+#9 4.679 Selecting previously unselected package ca-certificates.
+#9 4.679 Preparing to unpack .../02-ca-certificates_20250419~deb12u1_all.deb ...
+#9 4.681 Unpacking ca-certificates (20250419~deb12u1) ...
+#9 4.745 Selecting previously unselected package libbrotli1:amd64.
+#9 4.745 Preparing to unpack .../03-libbrotli1_1.0.9-2+b6_amd64.deb ...
+#9 4.746 Unpacking libbrotli1:amd64 (1.0.9-2+b6) ...
+#9 4.782 Selecting previously unselected package libkrb5support0:amd64.
+#9 4.782 Preparing to unpack .../04-libkrb5support0_1.20.1-2+deb12u5_amd64.deb ...
+#9 4.783 Unpacking libkrb5support0:amd64 (1.20.1-2+deb12u5) ...
+#9 4.803 Selecting previously unselected package libk5crypto3:amd64.
+#9 4.803 Preparing to unpack .../05-libk5crypto3_1.20.1-2+deb12u5_amd64.deb ...
+#9 4.804 Unpacking libk5crypto3:amd64 (1.20.1-2+deb12u5) ...
+#9 4.828 Selecting previously unselected package libkeyutils1:amd64.
+#9 4.828 Preparing to unpack .../06-libkeyutils1_1.6.3-2_amd64.deb ...
+#9 4.829 Unpacking libkeyutils1:amd64 (1.6.3-2) ...
+#9 4.846 Selecting previously unselected package libkrb5-3:amd64.
+#9 4.846 Preparing to unpack .../07-libkrb5-3_1.20.1-2+deb12u5_amd64.deb ...
+#9 4.847 Unpacking libkrb5-3:amd64 (1.20.1-2+deb12u5) ...
+#9 4.894 Selecting previously unselected package libgssapi-krb5-2:amd64.
+#9 4.894 Preparing to unpack .../08-libgssapi-krb5-2_1.20.1-2+deb12u5_amd64.deb ...
+#9 4.896 Unpacking libgssapi-krb5-2:amd64 (1.20.1-2+deb12u5) ...
+#9 4.930 Selecting previously unselected package libsasl2-modules-db:amd64.
+#9 4.930 Preparing to unpack .../09-libsasl2-modules-db_2.1.28+dfsg-10_amd64.deb ...
+#9 4.932 Unpacking libsasl2-modules-db:amd64 (2.1.28+dfsg-10) ...
+#9 4.952 Selecting previously unselected package libsasl2-2:amd64.
+#9 4.952 Preparing to unpack .../10-libsasl2-2_2.1.28+dfsg-10_amd64.deb ...
+#9 4.955 Unpacking libsasl2-2:amd64 (2.1.28+dfsg-10) ...
+#9 4.980 Selecting previously unselected package libldap-2.5-0:amd64.
+#9 4.980 Preparing to unpack .../11-libldap-2.5-0_2.5.13+dfsg-5_amd64.deb ...
+#9 4.981 Unpacking libldap-2.5-0:amd64 (2.5.13+dfsg-5) ...
+#9 5.012 Selecting previously unselected package libnghttp2-14:amd64.
+#9 5.012 Preparing to unpack .../12-libnghttp2-14_1.52.0-1+deb12u3_amd64.deb ...
+#9 5.013 Unpacking libnghttp2-14:amd64 (1.52.0-1+deb12u3) ...
+#9 5.032 Selecting previously unselected package libpsl5:amd64.
+#9 5.032 Preparing to unpack .../13-libpsl5_0.21.2-1_amd64.deb ...
+#9 5.034 Unpacking libpsl5:amd64 (0.21.2-1) ...
+#9 5.054 Selecting previously unselected package librtmp1:amd64.
+#9 5.054 Preparing to unpack .../14-librtmp1_2.4+20151223.gitfa8646d.1-2+b2_amd64.deb ...
+#9 5.055 Unpacking librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+#9 5.078 Selecting previously unselected package libssh2-1:amd64.
+#9 5.078 Preparing to unpack .../15-libssh2-1_1.10.0-3+deb12u1_amd64.deb ...
+#9 5.080 Unpacking libssh2-1:amd64 (1.10.0-3+deb12u1) ...
+#9 5.107 Selecting previously unselected package libcurl4:amd64.
+#9 5.107 Preparing to unpack .../16-libcurl4_7.88.1-10+deb12u15_amd64.deb ...
+#9 5.108 Unpacking libcurl4:amd64 (7.88.1-10+deb12u15) ...
+#9 5.146 Selecting previously unselected package curl.
+#9 5.146 Preparing to unpack .../17-curl_7.88.1-10+deb12u15_amd64.deb ...
+#9 5.148 Unpacking curl (7.88.1-10+deb12u15) ...
+#9 5.184 Setting up libkeyutils1:amd64 (1.6.3-2) ...
+#9 5.189 Setting up libpsl5:amd64 (0.21.2-1) ...
+#9 5.191 Setting up libbrotli1:amd64 (1.0.9-2+b6) ...
+#9 5.194 Setting up libssl3:amd64 (3.0.22-1~deb12u1) ...
+#9 5.196 Setting up libnghttp2-14:amd64 (1.52.0-1+deb12u3) ...
+#9 5.199 Setting up libkrb5support0:amd64 (1.20.1-2+deb12u5) ...
+#9 5.202 Setting up libsasl2-modules-db:amd64 (2.1.28+dfsg-10) ...
+#9 5.204 Setting up librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+#9 5.206 Setting up libk5crypto3:amd64 (1.20.1-2+deb12u5) ...
+#9 5.209 Setting up libsasl2-2:amd64 (2.1.28+dfsg-10) ...
+#9 5.211 Setting up libssh2-1:amd64 (1.10.0-3+deb12u1) ...
+#9 5.214 Setting up libkrb5-3:amd64 (1.20.1-2+deb12u5) ...
+#9 5.216 Setting up openssl (3.0.22-1~deb12u1) ...
+#9 5.220 Setting up libldap-2.5-0:amd64 (2.5.13+dfsg-5) ...
+#9 5.222 Setting up ca-certificates (20250419~deb12u1) ...
+#9 5.283 debconf: unable to initialize frontend: Dialog
+#9 5.283 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#9 5.283 debconf: falling back to frontend: Readline
+#9 5.283 debconf: unable to initialize frontend: Readline
+#9 5.283 debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC contains: /etc/perl /usr/local/lib/x86_64-linux-gnu/perl/5.36.0 /usr/local/share/perl/5.36.0 /usr/lib/x86_64-linux-gnu/perl5/5.36 /usr/share/perl5 /usr/lib/x86_64-linux-gnu/perl-base /usr/lib/x86_64-linux-gnu/perl/5.36 /usr/share/perl/5.36 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 7.)
+#9 5.283 debconf: falling back to frontend: Teletype
+#9 5.681 Updating certificates in /etc/ssl/certs...
+#9 6.288 150 added, 0 removed; done.
+#9 6.311 Setting up libgssapi-krb5-2:amd64 (1.20.1-2+deb12u5) ...
+#9 6.316 Setting up libcurl4:amd64 (7.88.1-10+deb12u15) ...
+#9 6.320 Setting up curl (7.88.1-10+deb12u15) ...
+#9 6.323 Processing triggers for libc-bin (2.36-9+deb12u14) ...
+#9 6.333 Processing triggers for ca-certificates (20250419~deb12u1) ...
+#9 6.341 Updating certificates in /etc/ssl/certs...
+#9 ...
+
+#8 [build 2/2] RUN --mount=type=bind,target=/build-context,readonly     --mount=type=secret,id=build_ca,required=false     --mount=type=cache,target=/usr/local/cargo/registry     --mount=type=cache,target=/src/aetheris/target,sharing=locked     mkdir -p /src/aetheris && cp -a /build-context/. /src/aetheris/ && cd /src/aetheris     && if [ -f /run/secrets/build_ca ]; then       export CARGO_HTTP_CAINFO=/run/secrets/build_ca;     fi     &&     test "$(rustc +1.99.0 --version | cut -d' ' -f2)" = "1.99.0"     && find crates apps -type f -name '*.rs' -exec touch {} +     && cargo +1.99.0 build --locked --release -p aetheris-server -p aetheris-cli -p aetheris-lua-worker     && mkdir -p /out && cp target/release/aetheris-server target/release/aetheris-cli target/release/aetheris-lua-worker /out/     && export RUSTUP_TOOLCHAIN=1.99.0     && python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts"); from package_release import notices; p=Path("/out/notices"); p.mkdir(); notices(p,"x86_64-unknown-linux-gnu")'
+#8 6.420    Compiling aetheris-raknet v0.1.0 (/src/aetheris/crates/aetheris-raknet)
+#8 ...
+
+#9 [stage-1  2/12] RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl     && rm -rf /var/lib/apt/lists/*     && groupadd --gid 1000 aetheris     && useradd --uid 1000 --gid aetheris --home-dir /srv/aetheris --create-home aetheris
+#9 6.776 0 added, 0 removed; done.
+#9 6.776 Running hooks in /etc/ca-certificates/update.d...
+#9 6.777 done.
+#9 DONE 6.8s
+
+#10 [stage-1  3/12] WORKDIR /srv/aetheris
+#10 DONE 0.6s
+
+#8 [build 2/2] RUN --mount=type=bind,target=/build-context,readonly     --mount=type=secret,id=build_ca,required=false     --mount=type=cache,target=/usr/local/cargo/registry     --mount=type=cache,target=/src/aetheris/target,sharing=locked     mkdir -p /src/aetheris && cp -a /build-context/. /src/aetheris/ && cd /src/aetheris     && if [ -f /run/secrets/build_ca ]; then       export CARGO_HTTP_CAINFO=/run/secrets/build_ca;     fi     &&     test "$(rustc +1.99.0 --version | cut -d' ' -f2)" = "1.99.0"     && find crates apps -type f -name '*.rs' -exec touch {} +     && cargo +1.99.0 build --locked --release -p aetheris-server -p aetheris-cli -p aetheris-lua-worker     && mkdir -p /out && cp target/release/aetheris-server target/release/aetheris-cli target/release/aetheris-lua-worker /out/     && export RUSTUP_TOOLCHAIN=1.99.0     && python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts"); from package_release import notices; p=Path("/out/notices"); p.mkdir(); notices(p,"x86_64-unknown-linux-gnu")'
+#8 7.343    Compiling aetheris-protocol v0.1.0 (/src/aetheris/crates/aetheris-protocol)
+#8 7.859    Compiling aetheris-leveldb v0.1.0 (/src/aetheris/crates/aetheris-leveldb)
+#8 8.160    Compiling aetheris-anvil v0.1.0 (/src/aetheris/crates/aetheris-anvil)
+#8 8.364    Compiling aetheris-storage v0.1.0 (/src/aetheris/crates/aetheris-storage)
+#8 8.381    Compiling aetheris-observability v0.1.0 (/src/aetheris/crates/aetheris-observability)
+#8 8.419    Compiling aetheris-plugin-lua v0.1.0 (/src/aetheris/crates/aetheris-plugin-lua)
+#8 9.418    Compiling aetheris-network v0.1.0 (/src/aetheris/crates/aetheris-network)
+#8 9.735    Compiling aetheris-plugin-wasm v0.1.0 (/src/aetheris/crates/aetheris-plugin-wasm)
+#8 11.44    Compiling aetheris-auth v0.1.0 (/src/aetheris/crates/aetheris-auth)
+#8 12.86    Compiling aetheris-events v0.1.0 (/src/aetheris/crates/aetheris-events)
+#8 12.93    Compiling aetheris-game v0.1.0 (/src/aetheris/crates/aetheris-game)
+#8 13.61    Compiling aetheris-migration v0.1.0 (/src/aetheris/crates/aetheris-migration)
+#8 16.64    Compiling aetheris-licensing v0.1.0 (/src/aetheris/crates/aetheris-licensing)
+#8 18.27    Compiling aetheris-scheduler v0.1.0 (/src/aetheris/crates/aetheris-scheduler)
+#8 18.66    Compiling aetheris-lua-worker v0.1.0 (/src/aetheris/apps/aetheris-lua-worker)
+#8 19.71    Compiling aetheris-cli v0.1.0 (/src/aetheris/apps/aetheris-cli)
+#8 39.44    Compiling aetheris-server v0.1.0 (/src/aetheris/apps/aetheris-server)
+#8 97.34     Finished `release` profile [optimized] target(s) in 1m 32s
+#8 DONE 97.8s
+
+#11 [stage-1  4/12] COPY --from=build /out/aetheris-server /usr/local/bin/aetheris-server
+#11 DONE 0.2s
+
+#12 [stage-1  5/12] COPY --from=build /out/aetheris-cli /usr/local/bin/aetheris-cli
+#12 DONE 0.2s
+
+#13 [stage-1  6/12] COPY --from=build /out/aetheris-lua-worker /usr/local/bin/aetheris-lua-worker
+#13 DONE 0.2s
+
+#14 [stage-1  7/12] COPY --from=build /out/notices /usr/share/doc/aetheris
+#14 DONE 0.2s
+
+#15 [stage-1  8/12] COPY --chmod=0644 LICENSE /usr/share/doc/aetheris/LICENSE
+#15 DONE 0.2s
+
+#16 [stage-1  9/12] COPY --chown=aetheris:aetheris config ./config
+#16 DONE 0.2s
+
+#17 [stage-1 10/12] COPY --chown=aetheris:aetheris plugins ./plugins
+#17 DONE 0.2s
+
+#18 [stage-1 11/12] COPY --chown=aetheris:aetheris scripts/pterodactyl.sh ./pterodactyl.sh
+#18 DONE 0.2s
+
+#19 [stage-1 12/12] RUN mkdir data /home/container && chown aetheris:aetheris data /home/container     && chmod 755 /usr/local/bin/aetheris-server /usr/local/bin/aetheris-cli /usr/local/bin/aetheris-lua-worker pterodactyl.sh
+#19 DONE 0.3s
+
+#20 exporting to image
+#20 exporting layers
+#20 exporting layers 1.0s done
+#20 writing image sha256:fd81e9537b8bd5c16d431617f4cc58b1ee8584f1dfcbb291a7553b71b3898eb4 done
+#20 naming to docker.io/library/aetheris-enterprise:0.1.0-local.f354169 done
+#20 DONE 1.0s
+{
+  "schema_version": 1,
+  "version": "0.1.0-local.f354169",
+  "source_revision": "f354169839dd3f2fe224d147af3b530e4bc8d678",
+  "source_fingerprint": "672e7de65f642979aa375c5165fab8b93a75e27aafc4620eefb7c33d488e4cb5",
+  "image": {
+    "tag": "aetheris-enterprise:0.1.0-local.f354169",
+    "id": "sha256:fd81e9537b8bd5c16d431617f4cc58b1ee8584f1dfcbb291a7553b71b3898eb4",
+    "os": "linux",
+    "architecture": "amd64"
+  },
+  "artifacts": [
+    {
+      "name": "aetheris-0.1.0-local.f354169-x86_64-unknown-linux-gnu.zip",
+      "size": 12257109,
+      "sha256": "4de02f88b21b8b093498f9d739a319fd174295b1954f788fedf8243e659daf42"
+    },
+    {
+      "name": "aetheris-0.1.0-local.f354169-x86_64-unknown-linux-gnu.tar.gz",
+      "size": 11201618,
+      "sha256": "816e0a0dc2ed9090771ff4b95ad26fc1b157dbbd5e79471867c6b89ce12698d1"
+    },
+    {
+      "name": "aetheris-0.1.0-local.f354169-linux-amd64-image.tar",
+      "size": 128226816,
+      "sha256": "f192301af480d13a35150b5145b77c4c23d112410762cc79c292d1595c9e5ee1"
+    }
+  ]
+}

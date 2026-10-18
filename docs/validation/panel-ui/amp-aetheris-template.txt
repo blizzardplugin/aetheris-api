@@ -1,0 +1,348 @@
+Instances
+help
+splitscreen
+view_list
+dns
+group_work
+sortcheck_indeterminate_small
+Local Instances
+refresh
+Refresh
+play_arrow
+Start All
+stop
+Stop All
+system_update_alt
+Update All
+add_circle
+Create Instance
+Debian  12 | 33GB RAM
+AMD EPYC 9V74 (5 Cores)
+Create Instance
++
+Create your first server
+
+Click the add button to create your first instance.
+
+Once created, you can manage it to configure and start the application.
+
+⬅
+Create new instance
+close
+Select Application
+Select Application
+Abiotic Factor
+Aetheris / Aetheris Enterprise MCPE 0.15.10
+Alchemy Factory
+American Truck Simulator
+ANEURISM IV
+Archean
+ARK: Survival Ascended
+ARK: Survival Ascended (Minimal)
+ARK: Survival Evolved
+ARK: Survival Evolved (Minimal with Server API)
+ARK: Survival Evolved (Minimal)
+Arma 3
+Arma Reforger
+ASKA
+Assetto Corsa
+Assetto Corsa Competizione
+Astro Colony
+Astroneer
+Avorion
+Barotrauma
+BeamMP
+Beasts of Bermuda
+Black Mesa
+Blackwake
+Broke Protocol
+Bun App Runner
+Call of Duty 4: Modern Warfare
+Call of Duty: Black Ops (Plutonium Mod)
+Call of Duty: Black Ops II (Plutonium Mod)
+Call of Duty: Modern Warfare 2 (2009)
+Call of Duty: Modern Warfare 3 (2011 - Plutonium Mod)
+Call of Duty: Modern Warfare 3 (2011)
+Call of Duty: World at War (Plutonium Mod)
+Carrier Command 2
+Chivalry: Medieval Warfare
+Clone Hero
+code-server
+Colony Survival
+Conan Exiles (Legacy)
+Conan Exiles Enhanced
+Contagion
+Core Keeper
+Counter-Strike 1.6
+Counter-Strike 2
+Counter-Strike: Condition Zero
+Counter-Strike: Global Offensive
+Counter-Strike: Source
+Craftopia
+Creativerse
+CryoFall
+Cube 2: Sauerbraten
+Cubic Odyssey
+Day of Defeat
+Day of Defeat: Source
+Day of Dragons
+DayZ (Experimental)
+DayZ (Stable)
+Dead Matter
+DeadPoly
+Deno App Runner
+Desynced
+Don't Starve Together
+DOOM II (Zandronum Mod)
+Dota 2
+Dotnet App Runner
+Dune Awakening
+E.Y.E: Divine Cybermancy
+Eco
+Empyrion Galactic Survival
+Enshrouded
+ET: Legacy
+Euro Truck Simulator 2
+EXFIL
+Factorio
+Farming Simulator 19
+Farming Simulator 22
+Farming Simulator 25
+Fistful of Frags
+FiveM - Grand Theft Auto V Server
+FOUNDRY
+Foundry Virtual Tabletop
+Frozen Flame
+Garry's Mod
+Garry's Mod (64 Bit)
+Geyser
+Ground Branch
+Half-Life
+Half-Life 2: Deathmatch
+Half-Life Deathmatch: Source
+Half-Life: Opposing Force
+HumanitZ
+Hurtworld
+Hytale
+Icarus
+Impostor - Among Us Server
+Insurgency Sandstorm
+Java App Runner
+Just Cause 3 Multiplayer Mod
+Kaboom!
+Killing Floor
+Killing Floor 2
+Last Oasis
+Left 4 Dead
+Left 4 Dead 2
+Longvinter
+Longvinter (Linux Wine)
+Luanti
+MariaDB
+Mindustry
+Minecraft Bedrock
+Minecraft BungeeCord Proxy
+Minecraft Java Edition
+Minetest (Legacy)
+Miscreated
+MongoDB
+Mordhau
+Mount & Blade II: Bannerlord
+Multi Theft Auto: San Andreas
+MX Bikes
+MySQL
+Myth of Empires
+NEBULOUS: Fleet Command
+Necesse
+Night of the Dead
+Nightingale
+No More Room in Hell
+No One Survived
+Node.js App Runner
+Nuclear Option
+Nukkit
+Open World - RimWorld Server
+open.mp - Grand Theft Auto: San Andreas Server
+OpenRA - Dune 2000
+OpenRA - Red Alert
+OpenRA - Tiberian Dawn
+OpenRCT2
+OpenStarbound
+OpenTTD
+Operation: Harsh Doorstop
+Palworld
+Palworld (Modded)
+Path of Titans
+Pavlov VR
+Pirates, Vikings, & Knights II
+PixARK
+Plains of Pain
+PocketMine-MP
+Portal Knights
+PostgreSQL
+Pre-Fortress 2
+Project 5: Sightseer
+Project Zomboid
+Puck
+Pumpkin
+Python App Runner
+Quake III Arena
+Quake Live
+RAGE:MP - Grand Theft Auto V Server
+RedM - Red Dead Redemption 2 Server
+Reign Of Kings
+Renown
+Rimworld Together - RimWorld Server
+Rising Storm 2: Vietnam
+Rising World (Unity Version)
+Romestead
+RuneScape: Dragonwilds
+Rust
+San Andreas Multiplayer
+Sapiens
+Satisfactory
+SCP: Secret Laboratory
+SCUM
+Seven Days To Die
+SinusBot
+Skyrim Together Reborn
+Smalland: Survive the Wilds
+Soldat
+Sons Of The Forest
+Soulmask
+Space Engineers
+Space Engineers (Torch)
+Spellmasons
+Squad
+Squad 44
+STAR WARS Jedi Knight - Jedi Academy
+Starbound
+Stardew Valley
+Starmade
+StarRupture
+Stationeers
+Staxel
+Stormworks
+Subnautica (Nitrox Mod)
+Subsistence
+Sunkenland
+Sven Co-op
+Swords 'n Magic and Stuff
+Synergy
+Tarkov (Fika Mod) (Legacy)
+Tarkov (Fika Mod) 4.0.0+
+Tarkov (Fika Mod) 4.1.0+
+Team Fortress 2
+Team Fortress 2 (64 Bit)
+Team Fortress 2 Classified
+Team Fortress Classic
+TeamSpeak 3
+TeamSpeak 6
+TeaSpeak
+Teeworlds
+Terraria
+TerraTech Worlds
+TES3MP - The Elder Scrolls III: Morrowind Server
+The Forest
+The Front
+The Isle (EVRIMA)
+The Isle (Legacy)
+The Lord of the Rings: Return to Moria
+Titanfall 2
+tModLoader (Legacy)
+tModLoader 1.4+
+Tower Unite
+TShock - Terraria Server
+Turbo Sliders Unlimited
+txAdmin
+Unreal Tournament 2004
+Unreal Tournament 99
+Unturned
+V Rising
+Valheim
+VEIN
+Veloren
+Vintage Story (Legacy)
+Vintage Story 1.18.8+
+Voyagers of Nera
+Windrose
+Windward
+Windward Horizon
+Wolfenstein: Enemy Territory
+Wreckfest
+Wreckfest 2
+Wurm Unlimited
+Xonotic
+Zombie Panic! Source
+
+Learn about Community Contributed Content
+
+Application you're looking for not in this list?
+Create a custom configuration
+
+Friendly Name (Optional)
+A shortened version of this will be used to generate the instance name if specified.
+Start instance on boot
+Supported Platforms
+
+After Creation
+Do Nothing
+Update Once
+Update Always
+Update and Start Once
+Update and Start Always
+Start Always
+You can change the default under Configuration > New Instance Defaults
+
+
+Cancel
+Create Instance
+expand_more
+Notifications
+(
+1
+)
+Updating remote sources
+Fetching latest configurations...
+paneltest
+Main Menu
+dns
+Instances
+storage
+Datastores
+terminal
+Deployment Log
+calendar_month
+Schedule
+manufacturing
+Configuration
+arrow_forward_ios
+Configuration
+arrow_back_ios_new
+Back
+manage_accounts
+User Management
+groups
+Role Management
+user_attributes
+Active Sessions
+browse_activity
+Event Log
+linked_services
+External Services
+draft
+File Manager
+deployed_code
+Instance Deployment
+policy
+Security and Privacy
+settings
+System Settings
+draft
+File Manager
+shopping_bag
+Store (Beta)
+support
+Support and Updates
+AMP Release "Proteus"
+v2.8.0.8, built 27/09/2026 01:11

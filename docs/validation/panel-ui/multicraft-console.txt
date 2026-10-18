@@ -1,0 +1,143 @@
+Home
+Servers
+Users
+Settings
+Dark mode
+Logout
+Multicraft
+CONSOLE
+Back
+Update check failed
+Servers
+Aetheris Homologacao
+Console
+ Server Console
+
+
+
+18.10 04:50:12 [Server] INFO {"message":"Transporte RakNet disponível; aceitação com MCPE original ainda não verificada","address":"127.0.0.1:19142"}
+18.10 04:50:12 [Server] INFO {"message":"Observabilidade HTTP disponível","address":"127.0.0.1:19143"}
+18.10 04:50:12 [Server] Startup {"message":"Motor pronto para login e transmissão do mundo; MCPE original ainda não verificado","ready_for_login":true}
+18.10 04:50:16 [Connect] User ClienteBR, IP unknown
+18.10 04:50:16 [Multicraft] ClienteBR ran command Message of the Day
+18.10 04:50:16 [Server] INFO {"message":"command_result","message":"Salvamento integral solicitado; conclusão será registrada após persistência"}
+18.10 04:50:17 [Server] INFO {"message":"save_all_complete","world":"default"}
+18.10 04:50:18 [Multicraft] Received stop command
+18.10 04:50:18 [Multicraft] Stopping server!
+18.10 04:50:18 [Server] INFO {"message":"command_result","message":"Salvamento integral solicitado; conclusão será registrada após persistência"}
+18.10 04:50:18 [Server] INFO {"message":"command_result","message":"Encerramento ordenado solicitado"}
+18.10 04:50:18 [Server] INFO {"message":"Encerramento ordenado concluído","ticks":117}
+18.10 04:50:18 [Multicraft] Server shut down (stopping)
+18.10 04:50:18 [Multicraft] Server stopped
+18.10 04:50:18 [Disconnect] User ClienteBR has disconnected, reason: Server shutting down
+18.10 04:50:21 [Multicraft] Loading server properties
+18.10 04:50:21 [Multicraft] Received start command
+18.10 04:50:21 [Multicraft] Loading server properties
+18.10 04:50:21 [Multicraft] Starting server!
+18.10 04:50:21 [Multicraft] Loaded config for "Aetheris Enterprise MCPE 0.15.10 (Linux x86_64)"
+18.10 04:50:22 [Server] INFO === AETHERIS ENTERPRISE v0.1.0 | Engenharia brasileira. Desempenho sem fronteiras. ===
+18.10 04:50:22 [Server] INFO {"message":"Inicializando o motor Aetheris Enterprise"}
+18.10 04:50:22 [Server] INFO {"message":"Carregando terreno e política de autenticação","mode":"Trusted"}
+18.10 04:50:22 [Server] INFO {"message":"Transporte RakNet disponível; aceitação com MCPE original ainda não verificada","address":"127.0.0.1:19142"}
+18.10 04:50:22 [Server] INFO {"message":"Observabilidade HTTP disponível","address":"127.0.0.1:19143"}
+18.10 04:50:22 [Server] Startup {"message":"Motor pronto para login e transmissão do mundo; MCPE original ainda não verificado","ready_for_login":true}
+18.10 04:50:26 [Connect] User ClienteBR, IP unknown
+18.10 04:50:26 [Multicraft] ClienteBR ran command Message of the Day
+18.10 04:50:43 [Disconnect] User ClienteBR has disconnected, reason: unknown
+18.10 04:51:17 [Multicraft] Received stop command
+18.10 04:51:17 [Multicraft] Stopping server!
+18.10 04:51:17 [Server] INFO {"message":"command_result","message":"Salvamento integral solicitado; conclusão será registrada após persistência"}
+18.10 04:51:17 [Server] INFO {"message":"command_result","message":"Encerramento ordenado solicitado"}
+18.10 04:51:17 [Server] INFO {"message":"Encerramento ordenado concluído","ticks":1115}
+18.10 04:51:17 [Multicraft] Server shut down (stopping)
+18.10 04:51:17 [Multicraft] Server stopped
+18.10 04:51:18 [Multicraft] Loading server properties
+18.10 04:51:20 [Multicraft] Received start command
+18.10 04:51:20 [Multicraft] Loading server properties
+18.10 04:51:20 [Multicraft] Starting server!
+18.10 04:51:20 [Multicraft] Loaded config for "Aetheris Enterprise MCPE 0.15.10 (Linux x86_64)"
+18.10 04:51:21 [Server] INFO === AETHERIS ENTERPRISE v0.1.0 | Engenharia brasileira. Desempenho sem fronteiras. ===
+18.10 04:51:21 [Server] INFO {"message":"Inicializando o motor Aetheris Enterprise"}
+18.10 04:51:21 [Server] INFO {"message":"Carregando terreno e política de autenticação","mode":"Trusted"}
+18.10 04:51:21 [Server] INFO {"message":"Transporte RakNet disponível; aceitação com MCPE original ainda não verificada","address":"127.0.0.1:19142"}
+18.10 04:51:21 [Server] INFO {"message":"Observabilidade HTTP disponível","address":"127.0.0.1:19143"}
+18.10 04:51:21 [Server] Startup {"message":"Motor pronto para login e transmissão do mundo; MCPE original ainda não verificado","ready_for_login":true}
+18.10 04:51:25 [Connect] User ClienteBR, IP unknown
+18.10 04:51:25 [Multicraft] ClienteBR ran command Message of the Day
+18.10 04:51:25 [Server] INFO {"message":"command_result","message":"Comandos (8400): "}
+18.10 04:51:25 [Server] INFO {"message":"command_result","message":"Salvamento integral solicitado; conclusão será registrada após persistência"}
+18.10 04:51:25 [Server] INFO {"message":"save_all_complete","world":"default"}
+18.10 04:51:27 [Multicraft] Received stop command
+18.10 04:51:27 [Multicraft] Stopping server!
+18.10 04:51:27 [Server] INFO {"message":"command_result","message":"Salvamento integral solicitado; conclusão será registrada após persistência"}
+18.10 04:51:27 [Server] INFO {"message":"command_result","message":"Encerramento ordenado solicitado"}
+18.10 04:51:27 [Server] INFO {"message":"Encerramento ordenado concluído","ticks":119}
+18.10 04:51:27 [Multicraft] Server shut down (stopping)
+18.10 04:51:27 [Multicraft] Server stopped
+18.10 04:51:27 [Disconnect] User ClienteBR has disconnected, reason: Server shutting down
+18.10 04:51:30 [Multicraft] Loading server properties
+18.10 04:51:30 [Multicraft] Received start command
+18.10 04:51:30 [Multicraft] Loading server properties
+18.10 04:51:30 [Multicraft] Starting server!
+18.10 04:51:30 [Multicraft] Loaded config for "Aetheris Enterprise MCPE 0.15.10 (Linux x86_64)"
+18.10 04:51:30 [Server] INFO === AETHERIS ENTERPRISE v0.1.0 | Engenharia brasileira. Desempenho sem fronteiras. ===
+18.10 04:51:30 [Server] INFO {"message":"Inicializando o motor Aetheris Enterprise"}
+18.10 04:51:30 [Server] INFO {"message":"Carregando terreno e política de autenticação","mode":"Trusted"}
+18.10 04:51:30 [Server] INFO {"message":"Transporte RakNet disponível; aceitação com MCPE original ainda não verificada","address":"127.0.0.1:19142"}
+18.10 04:51:30 [Server] INFO {"message":"Observabilidade HTTP disponível","address":"127.0.0.1:19143"}
+18.10 04:51:30 [Server] Startup {"message":"Motor pronto para login e transmissão do mundo; MCPE original ainda não verificado","ready_for_login":true}
+18.10 04:51:35 [Connect] User ClienteBR, IP unknown
+18.10 04:51:35 [Multicraft] ClienteBR ran command Message of the Day
+18.10 04:51:35 [Server] INFO {"message":"command_result","message":"Comandos (8401): "}
+18.10 04:51:35 [Server] INFO {"message":"command_result","message":"Salvamento integral solicitado; conclusão será registrada após persistência"}
+18.10 04:51:35 [Server] INFO {"message":"save_all_complete","world":"default"}
+18.10 04:51:36 [Multicraft] Received stop command
+18.10 04:51:36 [Multicraft] Stopping server!
+18.10 04:51:36 [Server] INFO {"message":"command_result","message":"Salvamento integral solicitado; conclusão será registrada após persistência"}
+18.10 04:51:36 [Server] INFO {"message":"command_result","message":"Encerramento ordenado solicitado"}
+18.10 04:51:36 [Server] INFO {"message":"Encerramento ordenado concluído","ticks":118}
+18.10 04:51:36 [Multicraft] Server shut down (stopping)
+18.10 04:51:36 [Multicraft] Server stopped
+18.10 04:51:36 [Disconnect] User ClienteBR has disconnected, reason: Server shutting down
+18.10 04:51:40 [Multicraft] Loading server properties
+18.10 04:51:40 [Multicraft] Received start command
+18.10 04:51:40 [Multicraft] Loading server properties
+18.10 04:51:40 [Multicraft] Starting server!
+18.10 04:51:40 [Multicraft] Loaded config for "Aetheris Enterprise MCPE 0.15.10 (Linux x86_64)"
+18.10 04:51:40 [Server] INFO === AETHERIS ENTERPRISE v0.1.0 | Engenharia brasileira. Desempenho sem fronteiras. ===
+18.10 04:51:40 [Server] INFO {"message":"Inicializando o motor Aetheris Enterprise"}
+18.10 04:51:40 [Server] INFO {"message":"Carregando terreno e política de autenticação","mode":"Trusted"}
+18.10 04:51:40 [Server] INFO {"message":"Transporte RakNet disponível; aceitação com MCPE original ainda não verificada","address":"127.0.0.1:19142"}
+18.10 04:51:40 [Server] INFO {"message":"Observabilidade HTTP disponível","address":"127.0.0.1:19143"}
+18.10 04:51:40 [Server] Startup {"message":"Motor pronto para login e transmissão do mundo; MCPE original ainda não verificado","ready_for_login":true}
+18.10 04:51:44 [Connect] User ClienteBR, IP unknown
+18.10 04:51:44 [Multicraft] ClienteBR ran command Message of the Day
+18.10 04:52:02 [Disconnect] User ClienteBR has disconnected, reason: unknown
+18.10 04:52:47 [Multicraft] Received stop command
+18.10 04:52:47 [Multicraft] Stopping server!
+18.10 04:52:47 [Server] INFO {"message":"command_result","message":"Salvamento integral solicitado; conclusão será registrada após persistência"}
+18.10 04:52:47 [Server] INFO {"message":"command_result","message":"Encerramento ordenado solicitado"}
+18.10 04:52:47 [Server] INFO {"message":"Encerramento ordenado concluído","ticks":1344}
+18.10 04:52:47 [Multicraft] Server shut down (stopping)
+18.10 04:52:47 [Multicraft] Server stopped
+18.10 04:52:48 [Multicraft] Loading server properties
+18.10 04:52:50 [Multicraft] Received start command
+18.10 04:52:50 [Multicraft] Loading server properties
+18.10 04:52:50 [Multicraft] Starting server!
+18.10 04:52:50 [Multicraft] Loaded config for "Aetheris Enterprise MCPE 0.15.10 (Linux x86_64)"
+18.10 04:52:50 [Server] INFO === AETHERIS ENTERPRISE v0.1.0 | Engenharia brasileira. Desempenho sem fronteiras. ===
+18.10 04:52:50 [Server] INFO {"message":"Inicializando o motor Aetheris Enterprise"}
+18.10 04:52:50 [Server] INFO {"message":"Carregando terreno e política de autenticação","mode":"Trusted"}
+18.10 04:52:50 [Server] INFO {"message":"Transporte RakNet disponível; aceitação com MCPE original ainda não verificada","address":"127.0.0.1:19142"}
+18.10 04:52:50 [Server] INFO {"message":"Observabilidade HTTP disponível","address":"127.0.0.1:19143"}
+18.10 04:52:50 [Server] Startup {"message":"Motor pronto para login e transmissão do mundo; MCPE original ainda não verificado","ready_for_login":true}
+18.10 04:52:55 [Connect] User ClienteBR, IP unknown
+18.10 04:52:55 [Multicraft] ClienteBR ran command Message of the Day
+18.10 04:52:55 [Server] INFO {"message":"command_result","message":"Comandos (8400): "}
+18.10 04:52:55 [Server] INFO {"message":"command_result","message":"Salvamento integral solicitado; conclusão será registrada após persistência"}
+
+
+Clear log
+
+
+Powered by Multicraft Control Panel

@@ -9,6 +9,9 @@ commands = true
 events = true
 players_read = true
 world_read = true
+entities_read = true
+inventory_read = true
+tasks = true
 historical_nbt = true
 [limits]
 memory_mb = 4

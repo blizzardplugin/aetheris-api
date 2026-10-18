@@ -1,0 +1,13 @@
+name = "HistoricoBrasil"
+version = "1.0.0"
+author = "Aetheris Brasil"
+description = "Estado binário persistido pelo host, sem filesystem no processo Lua."
+api_version = 1
+runtime = "lua"
+[permissions]
+commands = true
+legacy_data = true
+historical_nbt = true
+[limits]
+memory_mb = 8
+execution_fuel = 100000

@@ -2,7 +2,7 @@
 
 Os adaptadores usam STDIN/STDOUT, `stop` gracioso, a prontidão JSON `ready_for_login=true` e portas por instância. Não implementam RCON Java nem tratam uma porta aberta como servidor pronto. Configuração do jogo, autenticação e plugins continuam em `config/server.toml`/`config/aetheris.yml`; o painel não reescreve esses arquivos.
 
-Pré-requisitos: pacote [verificado](RELEASES.md), Python 3.11+ para a instalação, Linux x86_64 com glibc 2.36+ ou Windows x86_64 para o AMP. Lua requer Linux. A licença do painel é fornecida pelo operador; nenhum painel proprietário é incluído no pacote.
+Pré-requisitos: pacote [verificado](RELEASES.md), Python 3.11+ para a instalação, Linux x86_64 com glibc 2.36+ ou Windows x86_64 para o AMP. Lua tem isolamento seccomp em Linux e AppContainer/Job Object em Windows x86_64; a execução nativa Windows requer validação no runner próprio. A licença do painel é fornecida pelo operador; nenhum painel proprietário é incluído no pacote.
 
 ## Multicraft — Linux
 

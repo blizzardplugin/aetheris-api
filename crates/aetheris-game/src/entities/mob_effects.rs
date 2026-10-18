@@ -68,6 +68,8 @@ impl Game {
             cancelled: false,
         };
         let report = self.events.damage.dispatch(&mut event);
+        event.cancelled =
+            self.plugin_damage(&event, event.cancelled || !report.failures.is_empty());
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
         event.cancelled |= self.legacy_invulnerable(event.entity);
@@ -100,6 +102,8 @@ impl Game {
                     cancelled: false,
                 };
                 let report = self.events.damage.dispatch(&mut event);
+                event.cancelled =
+                    self.plugin_damage(&event, event.cancelled || !report.failures.is_empty());
                 event.cancelled |= !report.failures.is_empty();
                 self.report(report);
                 event.cancelled |= self.legacy_invulnerable(event.entity);
@@ -147,6 +151,8 @@ impl Game {
                     cancelled: false,
                 };
                 let report = self.events.damage.dispatch(&mut event);
+                event.cancelled =
+                    self.plugin_damage(&event, event.cancelled || !report.failures.is_empty());
                 event.cancelled |= !report.failures.is_empty();
                 self.report(report);
                 event.cancelled |= self.legacy_invulnerable(event.entity);

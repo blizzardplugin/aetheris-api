@@ -69,9 +69,14 @@ impl Game {
         if !lua_files.is_empty() {
             let worker = std::env::current_exe()
                 .map_err(|e| GameError::Service(e.to_string()))?
-                .with_file_name("aetheris-lua-worker");
-            let lua =
-                aetheris_plugin_lua::LuaManager::load_with_hook(&worker, &lua_files, |manifest| {
+                .with_file_name(format!(
+                    "aetheris-lua-worker{}",
+                    std::env::consts::EXE_SUFFIX
+                ));
+            let lua = aetheris_plugin_lua::LuaManager::load_with_data(
+                &worker,
+                &lua_files,
+                |manifest| {
                     while cursor < order.len() && order[cursor] != manifest.name {
                         if let Some(("wasm", p)) = files.get(&order[cursor])
                             && let Err(e) = wasm.load_files(&p.manifest, &p.module)
@@ -83,10 +88,14 @@ impl Game {
                     }
                     cursor += 1;
                     Ok(())
-                })
-                .map_err(|e| {
-                    GameError::Service(dependency_error.unwrap_or_else(|| e.to_string()))
-                })?;
+                },
+                aetheris_plugin_lua::data::DataContext {
+                    world: self.active_world_handle().0.get(),
+                    legacy: self.dynamics.plugin_data.clone(),
+                    nbt: self.dynamics.historical_nbt.clone(),
+                },
+            )
+            .map_err(|e| GameError::Service(dependency_error.unwrap_or_else(|| e.to_string())))?;
             self.lua = Some(lua);
         }
         for name in order.iter().skip(cursor) {

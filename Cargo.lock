@@ -144,9 +144,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "aetheris-lua-isolation"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "aetheris-lua-worker"
 version = "0.1.0"
 dependencies = [
+ "aetheris-lua-isolation",
  "aetheris-plugin-api",
  "aetheris-plugin-lua",
  "libc",
@@ -213,6 +222,7 @@ dependencies = [
 name = "aetheris-plugin-lua"
 version = "0.1.0"
 dependencies = [
+ "aetheris-lua-isolation",
  "aetheris-plugin-api",
  "serde",
  "serde_json",

@@ -1,5 +1,9 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Integração da hospedagem com e94c4b0
+
+A atualização remota de plugins, dados históricos Lua e isolamento Windows foi preservada junto das integrações Multicraft/AMP e distribuição. Conflitos de conteúdo em README e neste histórico foram resolvidos mantendo as duas entregas; o runner conserva tanto a validação de expansão quanto os testes de hospedagem. As instruções e o manifesto de release agora reconhecem AppContainer/Job Object em Windows. A publicação Git desta integração está autorizada; referências anteriores a “sem publicação” são registros da entrega indicada e não acionam publicação de binários/imagens. A homologação dos painéis abaixo foi executada no binário f354169, identificado nos respectivos relatórios; não equivale a novo ensaio das interfaces após a atualização do motor.
+
 ## Homologação dos painéis — interfaces reais
 
 Multicraft 2.5.0/build 913188 e painel 2.5.0-64 em Debian 12/PHP 8.2.34: **VERIFIED** por Chromium/Playwright, daemon proprietário e servidor Aetheris real. Quatro ciclos passaram: inicial, reinício, atualização e rollback, com console, contagem de jogador conectado por UDP assinado, parada graciosa e preservação de sete diamantes, configuração e plugin do operador. A troca de versão reutiliza o executável e não certifica downgrade entre esquemas distintos.
@@ -12,6 +16,24 @@ Adaptadores Multicraft Linux/AMP Generic, instalador com versões imutáveis e p
 
 Validação original da entrega local: nove testes de instalação/contratos; ambos os adaptadores executados com servidor real e login UDP, console/stop, readiness, reinício, upgrade e rollback; imagem não root com WASM/Lua/HTTP autenticado e persistência; regressão do launcher Pterodactyl; ZIP/tar determinísticos e reimportação da imagem offline. Workflow aprovado no actionlint. Essa rodada não executou Windows, interfaces comerciais instaladas ou publicação remota; a homologação posterior dos painéis está registrada acima. Não houve commit, push, tag ou envio de imagem.
 
+## Lua: dados históricos e Windows — revisão sobre f354169
+
+**IMPLEMENTED:** serviço host→worker para legacy_data/historical_nbt, namespace do manifesto, leituras binárias/NBT, substituições em trechos, cotas por callback/mundo/backlog, descarte por erro/prazo e captura do mundo ao enfileirar. Integração ao journal e shutdown do proprietário; exemplo `plugins/lua-historical`. [Contrato](plugin-api/LUA.md).
+
+**IMPLEMENTED / NOT VERIFIED nativo Windows:** launcher AppContainer sem capabilities, Job Object (um processo/512 MiB/kill-on-close), cópia privada com ACL de leitura, pipes explicitamente herdados, ambiente vazio, verificação fail-closed no worker e executável `.exe` resolvido pelo servidor. FFI confinada a `aetheris-lua-isolation`; as demais crates conservam unsafe proibido. Windows x86_64 e Linux x86_64 são caminhos distintos; Lua não executa com os privilégios irrestritos do host.
+
+**VALIDAÇÃO VERIFIED Linux:** suíte integral `scripts/check.sh` exit 0 (748 testes Rust, 18 SDK e 42 Python), seguida pelos checks finais de fmt, Clippy, **749 testes Rust**, release e cenários UDP Lua/históricos sobre as fontes finais. A rodada final acrescenta a regressão do contexto de shutdown. Leitura/escrita Lua em mundo migrado Anvil/LevelDB, comando, shutdown e restart aprovados. [Relatório e hashes](validation/lua-history-platform.json), [suíte integral](validation/lua-history-full-check.txt) e [checks finais](validation/lua-history-final-check.txt). Clippy estrito/all-targets e build do worker Windows GNU por compilação cruzada aprovados. Testes de execução nativa Windows registrados no job existente `windows` da CI, mas não executados neste ambiente Linux. Não confundir compilação com homologação do sandbox Windows. Acesso ao status de Actions pela API pública indisponível neste ambiente (proxy HTTP 403).
+
+**REVISÃO REMOTA / PUBLICAÇÃO:** `git fetch origin main` confirmou `f354169839dd3f2fe224d147af3b530e4bc8d678` como base remota. As entregas locais de bordas e plataforma foram integradas junto desta continuação e verificadas pela suíte integral. A solicitação atual autoriza publicação; notas “sem publicação” abaixo descrevem o estado histórico das entregas anteriores. Sem force push.
+
+**LIMITAÇÕES:** hot reload público entre runtimes, iPhone nesta revisão, carga comercial e sandbox Windows em execução continuam portas de aceitação independentes. Dados confirmados pelo callback seguem o journal normal; não significam fsync imediato.
+
+## Plataforma de plugins — entrega local sobre f354169
+
+**IMPLEMENTED:** leituras Entity/Inventory/CommandSender, tarefas por instância WASM/Lua, eventos nativos de entrada/saída/dano/morte/interação/reprodução/coleta/placas e decisões Lua síncronas em processo isolado. SDK, parsers e exemplos Rust/Lua atualizados. [Contrato e limites](plugin-api/PLATFORM_EXTENSION.md). Alterações sem stage ao entregar; nenhum novo commit na branch, push ou PR desta entrega; o stash de segurança das alterações anteriores foi preservado.
+
+**VALIDAÇÃO VERIFIED:** suíte integral exit 0, 739 testes Rust, 18 parsers SDK, 42 testes Python; fmt, Clippy estrito/all-targets, release e guests compilados. Cenário UDP aprovou getters do SDK compilado, tarefas WASM/Lua e veto Lua antes do broadcast. 348 fontes/configurações conferidas por SHA-256. [Relatório](validation/plugin-platform.json) e [log](validation/plugin-platform-check.txt). Nesta evidência histórica as APIs legacy_data/historical_nbt ainda eram específicas do WASM; a continuação Lua está registrada acima. Reload público entre runtimes não integra este escopo. Não há alegação de paridade vanilla ou homologação nova no iPhone.
+
 ## Cura, anzol, placas e caldeirão
 
 Os quatro caminhos nativos estão implementados: cura com fraqueza/maçã e contador persistente; anzol com colisão/tração, custo e veto; colocação/edição de placas por BlockEntityData; caldeirão com baldes, garrafas, poções, tinturas e couro. **AESM0013** protege a conversão e a família infectada; causas WASM aditivas 26/27, sem renumerar as anteriores. [Contrato e limites](gameplay/LEGACY_INTERACTIONS.md), [evidência](validation/legacy-interactions.json). Validação: `scripts/check.sh` completo, 713 testes Rust e 17 parsers SDK; nova rodada nativa/Clippy e cenário UDP no binário final, além de 53 testes Python/7 Rust e quatro cenários reais do conversor. Interface original continua sem homologação nesta revisão.
@@ -23,6 +45,17 @@ Comando `transition` e [skill salva](../.agents/skills/aetheris-client-transitio
 ## Continuação da migração histórica sobre 8c8ed6a
 
 NBT extenso por biblioteca compartilhada, índice de extensões históricas, dados de plugins com leitura/escrita durável no SDK, tiles históricas e correções de FallingSand/XPOrb/ThrownPotion. Conversão PHP em lote identifica pastas/PHARs/ZIPs sem lista de nomes, aplica configurações escalares e relata conflitos, dependências e código sem equivalente. Contrato em [MIGRATION.md](world/MIGRATION.md), uso em [README do conversor](../tools/php-migrate/README.md) e resultados desta continuação em [historical-completion.json](validation/historical-completion.json). Preservação de bytes não equivale a executar regras desconhecidas; compatibilidade PHP universal e cliente original permanecem sem certificação. As seções seguintes registram entregas anteriores.
+## Bordas, expansão e mundos grandes — entrega local sobre 8c8ed6a
+
+**BASE:** `8c8ed6a7b1ce57cce0f8933642ed9e9639f1c15a`, consultada em origin/main e integrada por fast-forward antes das alterações. A publicação foi expressamente proibida nesta etapa: sem stage, commit, push ou PR. Autorizações e números das seções seguintes são históricos.
+
+**IMPLEMENTADO:** validação de coordenadas de chunk antes de cache/geração, retenção limitada de regiões com falha preservando dados residentes, validação antecipada de cache/visão, inclusão de Landscape na matriz de identidades e dez regressões novas de mundo/jogo. Probe reproduzível de expansão/persistência/cache e cenário UDP de múltiplas áreas/reinícios no runner. Contrato, cargas e referência PocketMine em [EXPANSION_VALIDATION.md](world/EXPANSION_VALIDATION.md).
+
+**MEDIÇÃO:** oito perfis offline (1.024 chunks por gerador e 8.192 flat, 15.360 no total), sempre no máximo oito residentes; saída medida preservada. `/tmp` é tmpfs: os tempos não representam SSD e o RSS do probe não inclui arquivos tmpfs/servidor completo. Os geradores v1 preservam seus algoritmos/identidades; paridade vanilla por seed continua ausente.
+
+**VALIDAÇÃO VERIFIED:** `bash scripts/check.sh` integral, exit 0: **696 testes Rust, 16 parsers SDK e 42 testes Python**, fmt, Clippy estrito/all-targets, release e guests WASM. O cenário novo passou em seis áreas/reinícios UDP, com terreno e mutação preservados, caches de 8/16 MiB e visões 2/4; os oito perfis grandes também passaram. As 330 fontes/configurações foram conferidas por SHA-256 após a execução. [Relatório](validation/world-expansion.json), [UDP](validation/world-expansion-udp.json), [medições](validation/world-expansion-benchmark.json) e [log completo](validation/world-expansion-check.txt). A regressão anterior à correção está registrada separadamente. Cliente original não executado nesta máquina.
+
+**CONTINUIDADE:** homologar mundo real/iPhone/Windows e definir separadamente eventual gerador novo ou comparação voxel a voxel com referência original. A presença de testes não equivale a implementar todos os recursos da geração vanilla.
 
 ## Integração histórica com 5b40850 — publicação autorizada
 

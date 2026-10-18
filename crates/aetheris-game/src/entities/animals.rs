@@ -146,6 +146,8 @@ impl Game {
             cancelled: false,
         };
         let report = self.events.entity_interact.dispatch(&mut event);
+        event.cancelled =
+            self.plugin_interact(&event, event.cancelled || !report.failures.is_empty());
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
         let changes = transactions::differences(&self.players[&id].inventory, &next);
@@ -294,6 +296,7 @@ impl Game {
             cancelled: false,
         };
         let report = self.events.entity_breed.dispatch(&mut event);
+        event.cancelled = self.plugin_breed(&event, event.cancelled || !report.failures.is_empty());
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
         if event.cancelled {

@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 [dependencies]
+aetheris-lua-isolation = { path = "../aetheris-lua-isolation" }
 aetheris-plugin-api = { path = "../aetheris-plugin-api" }
 serde.workspace = true
 serde_json.workspace = true

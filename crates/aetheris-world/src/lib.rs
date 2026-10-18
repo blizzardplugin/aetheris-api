@@ -47,6 +47,15 @@ impl ChunkPos {
             z: z.div_euclid(16),
         }
     }
+    /// Origem de um chunk inteiramente endereçável por coordenadas de bloco i32.
+    /// Geradores matemáticos aceitam domínio maior; o cache simulado não o aceita.
+    pub fn block_origin(self) -> Result<[i32; 2], WorldError> {
+        let x = self.x.checked_mul(16).ok_or(WorldError::Invalid)?;
+        let z = self.z.checked_mul(16).ok_or(WorldError::Invalid)?;
+        x.checked_add(15).ok_or(WorldError::Invalid)?;
+        z.checked_add(15).ok_or(WorldError::Invalid)?;
+        Ok([x, z])
+    }
     /// Coordenadas locais verificáveis, também para negativos.
     pub fn local(x: i32, z: i32) -> (u8, u8) {
         (x.rem_euclid(16) as u8, z.rem_euclid(16) as u8)
@@ -252,6 +261,7 @@ impl World {
     /// Insere chunk carregado. LRU elimina somente entradas persistidas e não fixadas.
     pub fn insert(&mut self, chunk: Chunk, pinned: &[ChunkPos]) -> Result<(), WorldError> {
         let pos = chunk.position();
+        pos.block_origin()?;
         if self.chunks.contains_key(&pos) {
             return Ok(());
         }
@@ -409,3 +419,6 @@ mod tests {
         assert!(view_chunks(center, 255).is_err());
     }
 }
+
+#[cfg(test)]
+mod generation_tests;

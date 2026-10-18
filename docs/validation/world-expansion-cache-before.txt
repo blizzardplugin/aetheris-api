@@ -1,0 +1,19 @@
+   Compiling aetheris-game v0.1.0 (/workspace/aetheris-api/crates/aetheris-game)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.50s
+     Running unittests src/lib.rs (target/debug/deps/aetheris_game-4ef98ddf647293d8)
+
+running 1 test
+
+thread 'tests::world_growth::undersized_cache_is_rejected_before_creating_the_world' (34327) panicked at crates/aetheris-game/src/tests/world_growth.rs:45:13:
+cache incapaz de conter a visão foi aceito
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test tests::world_growth::undersized_cache_is_rejected_before_creating_the_world ... FAILED
+
+failures:
+
+failures:
+    tests::world_growth::undersized_cache_is_rejected_before_creating_the_world
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 368 filtered out; finished in 0.08s
+
+error: test failed, to rerun pass `-p aetheris-game --lib`

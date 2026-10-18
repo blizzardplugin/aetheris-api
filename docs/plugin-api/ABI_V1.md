@@ -64,7 +64,7 @@ O WAT completo é executado diretamente por Wasmtime. Os testes cobrem leitura d
 
 `plugins/hello-world` registra `ola` e assina ticks. `on_command` recebe somente índice, sem argumentos/CommandSender; no servidor, a saída do comando é encaminhada ao jogador que o invocou e ao console. `log` em callback de evento continua saída operacional, não uma função de mensagem arbitrária para Player.
 
-Recarga por `PluginManager::install` inicializa o candidato antes da troca. Falha do candidato mantém o anterior. Se shutdown antigo falhar após aprovação, a nova instância permanece instalada e o erro declara esse resultado. Não há rollback de efeitos de shutdown nem promessa de preservação de estado; o comando público de reload ainda não existe. Lua opcional já possui supervisor isolado (LUA.md). Dependências declarativas têm validação/grafo antes de aceitar tráfego. Recarga pública entre runtimes, scheduler WASM e setters arbitrários de gameplay permanecem ausentes.
+Recarga por `PluginManager::install` inicializa o candidato antes da troca. Falha do candidato mantém o anterior. Se shutdown antigo falhar após aprovação, a nova instância permanece instalada e o erro declara esse resultado. Não há rollback de efeitos de shutdown nem promessa de preservação de estado; o comando público de reload ainda não existe. Lua opcional já possui supervisor isolado (LUA.md). Dependências declarativas têm validação/grafo antes de aceitar tráfego. Recarga pública entre runtimes e setters arbitrários de gameplay permanecem ausentes. Scheduler WASM e extensões de snapshots/eventos estão implementados no [contrato aditivo](PLATFORM_EXTENSION.md).
 
 Overhead de eventos WASM sob carga: **NOT MEASURED**. As cotas tornam o trabalho finito, mas não provam 20 TPS; os testes de correção não substituem profiling/benchmarks.
 
@@ -98,7 +98,7 @@ Só o jogador corrente pode ser consultado durante on_event. O contexto usa esta
 
 InventoryAction::Combat=7 é aditivo e mantém os bytes de 1..6. Um ataque valida alcance/visibilidade/cooldown, consulta EntityDamageEvent nativo (DamageCause::PlayerAttack contém o handle do agressor) e consulta lotes de equipamento de ambos os participantes antes de mudar qualquer inventário/saúde. Cancelamento em qualquer participante preserva ambos; a interface é corrigida. Com dano aceito, os snapshots de ambos entram no journal conjunto existente. Isso não oferece um snapshot mutável multiparte ao guest. Trap cancela o ataque atual e segue a política existente de desativar o módulo.
 
-Guests antigos que recusam origem desconhecida podem cancelar combate com desgaste; recompile com o SDK atualizado ou trate a nova origem explicitamente. Eventos Damage/Death seguem nativos: não se anuncia callback WASM dedicado de dano. Sopas/beterraba/cenoura dourada/variantes de peixe usam Consume=6, incluindo diferenças da tigela devolvida antes do commit. Efeitos, poções e drops como entidades foram implementados nos [contratos de survival](../gameplay/SURVIVAL_SYSTEMS.md); isso não acrescenta automaticamente novos kinds WASM.
+Guests antigos que recusam origem desconhecida podem cancelar combate com desgaste; recompile com o SDK atualizado ou trate a nova origem explicitamente. Eventos Damage/Death agora possuem kinds aditivos 15/16 no [contrato compartilhado](PLATFORM_EXTENSION.md); a morte é notificação, não decisão reversível. Sopas/beterraba/cenoura dourada/variantes de peixe usam Consume=6, incluindo diferenças da tigela devolvida antes do commit. Efeitos, poções e drops como entidades foram implementados nos [contratos de survival](../gameplay/SURVIVAL_SYSTEMS.md); isso não acrescenta automaticamente novos kinds WASM.
 
 ## Extensão de survival: tags e automação
 
@@ -209,3 +209,7 @@ Dados de callbacks de evento/comando pertencem ao mundo ativo; ticks globais e d
 ## Placas e caldeirão — extensão aditiva do lote kind 8
 
 Causas **26 Cauldron** e **27 SignEdit**, sem renumerar 1..25. SignEdit descreve o mesmo bloco antes/depois, pois a alteração é no texto da tile; o texto só é alterável pelo evento nativo `SignChangeEvent`. Caldeirão inclui níveis antes/depois e consulta inventário antes do commit. SDK `agriculture` aceita 1..27. `EntityInteractEvent` nativo acrescenta Cure/FishingPull ao final das variantes; não há novos kinds WASM para eles. [Contrato](../gameplay/LEGACY_INTERACTIONS.md).
+
+## Extensão local de plataforma
+
+Entity/Inventory/CommandSender, tarefas por instância e todos os tipos de evento de gameplay expostos pelo GameEvents têm os contratos e limites em [PLATFORM_EXTENSION.md](PLATFORM_EXTENSION.md). Numeração 1..12 e causas 1..27 anteriores preservadas. Exemplos Rust/Lua atualizados; APIs históricas permanecem específicas de WASM.

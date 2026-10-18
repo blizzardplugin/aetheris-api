@@ -133,7 +133,7 @@ def package(binary_dir, target, version, output, require_clean=False):
                                 'sha256': sha256(path), 'mode': mode})
         manifest = {'schema_version': 1, 'version': version, 'target': target, 'source_revision': revision,
                     'source_dirty': dirty, 'source_date_epoch': epoch,
-                    'minimum_runtime': 'glibc 2.36; Linux x86_64' if not ext else 'Windows x86_64; Lua sandbox unavailable',
+                    'minimum_runtime': 'glibc 2.36; Linux x86_64' if not ext else 'Windows 10/Server 2019+ x86_64; Visual C++ x64 runtime; Lua uses AppContainer/Job Object',
                     'files': entries}
         (tree/'release.json').write_text(json.dumps(manifest, sort_keys=True, indent=2)+'\n', encoding='utf-8')
         verify(tree)

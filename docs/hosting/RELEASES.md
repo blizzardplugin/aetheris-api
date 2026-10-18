@@ -2,7 +2,7 @@
 
 Os pacotes contêm servidor, CLI, worker, configurações iniciais separadas em `defaults/`, integrações, licença e inventário/avisos das dependências. Não incluem mundos, credenciais ou configurações de clientes. O fluxo de distribuição não emite nem valida pagamento de licenças.
 
-Linux x86_64 usa Debian bookworm/glibc 2.36. Windows 10/Server 2019+ x86_64 usa MSVC e requer o runtime Visual C++ x64; o sandbox Lua é exclusivo de Linux. Outras arquiteturas não são anunciadas.
+Linux x86_64 usa Debian bookworm/glibc 2.36. Windows 10/Server 2019+ x86_64 usa MSVC e requer o runtime Visual C++ x64; Lua usa seccomp em Linux ou AppContainer/Job Object em Windows x86_64; compilação cruzada não substitui a validação nativa Windows. Outras arquiteturas não são anunciadas.
 
 Antes de extrair, confira o SHA-256 do arquivo com um valor recebido por um canal confiável. Checksums e o manifesto detectam alteração; não autenticam o distribuidor sozinhos. Extraia num diretório novo. Python 3.11+ é necessário para instalação/atualização; o servidor é um executável nativo.
 

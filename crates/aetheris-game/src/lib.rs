@@ -14,6 +14,7 @@ mod historical_ticks;
 mod input;
 mod inventory;
 mod legacy;
+mod plugin_access;
 mod random;
 mod realms;
 mod redstone;
@@ -383,9 +384,29 @@ fn command_bytes(command: &NetworkCommand) -> usize {
         }
     }
 }
+// Uma visão completa e o spawn fixado precisam caber antes de abrir arquivos/workers.
+fn configured_world_cache(config: &aetheris_core::config::WorldConfig) -> Result<World, GameError> {
+    if !(1..=256).contains(&config.cache_mb) || !(1..=4).contains(&config.view_distance) {
+        return Err(GameError::Service(
+            "cache ou distância de visão inválidos".into(),
+        ));
+    }
+    let world = World::new(config.cache_mb * 1024 * 1024)?;
+    let side = usize::from(config.view_distance) * 2 + 1;
+    let required = side * side + 1;
+    if world.capacity() < required {
+        let minimum_mb = (required * aetheris_world::CACHE_ENTRY_BYTES).div_ceil(1024 * 1024);
+        return Err(GameError::Service(format!(
+            "cache de mundo insuficiente para visão {}: mínimo {minimum_mb} MiB para {required} chunks, incluindo spawn",
+            config.view_distance
+        )));
+    }
+    Ok(world)
+}
 impl Game {
     /// Abre store exclusivo e workers. I/O inicial ocorre antes do início da simulação.
     pub fn new(mut config: Config, side: GameSide, metrics: Metrics) -> Result<Self, GameError> {
+        let mut world = configured_world_cache(&config.world)?;
         let _ = random::next();
         let auth = Authenticator::new(&config.authentication)?;
         let lua = None;
@@ -475,7 +496,6 @@ impl Game {
         let pending_updates = simulation.block_updates.clone();
         let dynamics = entities::Dynamics::load(simulation).map_err(GameError::Service)?;
         let workers = Workers::start(auth, store, source);
-        let mut world = World::new(config.world.cache_mb * 1024 * 1024)?;
         world
             .restore_block_updates(&pending_updates)
             .map_err(|e| GameError::Service(e.to_string()))?;
@@ -665,7 +685,7 @@ impl Game {
         }
     }
     fn wasm_cancelled(&mut self, event: &GameplayEvent<'_>, cancelled: bool) -> bool {
-        if self.plugins.is_none() {
+        if self.plugins.is_none() && self.lua.is_none() {
             return cancelled;
         }
         let snapshot = event.player().and_then(|handle| {
@@ -705,12 +725,36 @@ impl Game {
             }
         }
         self.prepare_legacy_plugins();
-        let snapshot = snapshot.map(|player| EngineSnapshot { player, blocks });
-        let report = self
+        let snapshot = snapshot.map(|player| {
+            let access = self.plugin_access(player.handle);
+            EngineSnapshot {
+                player,
+                blocks,
+                access,
+            }
+        });
+        let world = self.plugin_world_snapshot(event, snapshot.as_ref());
+        let mut report = self
             .plugins
             .as_mut()
-            .expect("runtime presente")
-            .dispatch_with_snapshot(event, snapshot.as_ref(), cancelled);
+            .map(|plugins| {
+                plugins.dispatch_with_world(event, snapshot.as_ref(), Some(&world), cancelled)
+            })
+            .unwrap_or(aetheris_plugin_wasm::EventDispatch {
+                cancelled,
+                ..Default::default()
+            });
+        if let Some(lua) = &self.lua {
+            match lua.dispatch_with_world(event, snapshot.as_ref(), Some(&world), report.cancelled)
+            {
+                Ok(decision) => report.cancelled |= decision,
+                Err(error) => {
+                    report.cancelled = true;
+                    self.metrics.plugin_errors.inc();
+                    tracing::error!(%error, "Falha na decisão Lua");
+                }
+            }
+        }
         for (plugin, error) in report.errors {
             self.metrics.plugin_errors.inc();
             tracing::error!(%plugin, %error, "{}", self.locale.get("plugin_error"));
@@ -824,6 +868,21 @@ impl Game {
         Ok(())
     }
     fn cleanup(&mut self, id: ConnectionId) {
+        if self
+            .players
+            .get(&id)
+            .is_some_and(|p| p.phase == Phase::Spawned)
+        {
+            let _ = self.wasm_cancelled(
+                &GameplayEvent::Native {
+                    world: self.active_world_handle(),
+                    event: aetheris_plugin_api::native::NativeEvent::Quit {
+                        player: PlayerHandle::new(id.0).expect("conexão"),
+                    },
+                },
+                false,
+            );
+        }
         self.leave_vehicle(id, true);
         self.dismount(id);
         self.close_container(id, false);
@@ -900,6 +959,21 @@ impl Game {
     /// Drena comandos aceitos para o runtime de plugins, em ordem de recebimento.
     pub fn drain_commands(&mut self) -> Vec<PlayerCommand> {
         self.commands.drain(..).collect()
+    }
+    // Erros de regiões já visitadas não devem crescer com o tamanho explorado.
+    // Entradas residentes permanecem bloqueadas: nunca repetimos gravação incerta.
+    fn record_failed_chunk(&mut self, pos: ChunkPos) {
+        const MAX_NONRESIDENT_FAILURES: usize = 256;
+        self.blocked.insert(pos);
+        while self.blocked.len() > self.world.capacity() + MAX_NONRESIDENT_FAILURES {
+            let evict = self
+                .blocked
+                .iter()
+                .find(|p| !self.world.contains(**p))
+                .copied();
+            let Some(evict) = evict else { break };
+            self.blocked.remove(&evict);
+        }
     }
     fn request_load(&mut self, pos: ChunkPos) {
         if !self.world.contains(pos)
@@ -1240,7 +1314,7 @@ impl Game {
                     self.loading.remove(&pos);
                     self.preparing.remove(&pos);
                     self.saving.remove(&pos);
-                    self.blocked.insert(pos);
+                    self.record_failed_chunk(pos);
                     self.metrics.storage_errors.inc();
                     tracing::error!(x=pos.x,z=pos.z,%message,"{}",self.locale.get("storage_failed"));
                     if pos == self.spawn_chunk() {
@@ -1852,6 +1926,19 @@ impl Game {
             id,
             game::world_time(self.dynamics.time, self.config.gameplay.daylight_cycle),
         );
+        if let Some(p) = self.players.get(&id).and_then(|p| p.identity.as_ref()) {
+            let name = p.name.clone();
+            let _ = self.wasm_cancelled(
+                &GameplayEvent::Native {
+                    world: self.active_world_handle(),
+                    event: aetheris_plugin_api::native::NativeEvent::Join {
+                        player: PlayerHandle::new(id.0).expect("conexão"),
+                        name: &name,
+                    },
+                },
+                false,
+            );
+        }
         let report = self.events.join.dispatch(&mut PlayerJoinEvent {
             player: id.0,
             name: identity.name,
@@ -2872,6 +2959,9 @@ impl Game {
         self.commit_legacy_plugins();
         self.tick = tick;
         self.now = Instant::now();
+        if let Some(lua) = &self.lua {
+            lua.begin_tick(tick);
+        }
         self.lua_results(tick);
         self.activate_realm("default");
         if let Some(plugins) = self.plugins.as_mut() {
@@ -2962,6 +3052,10 @@ impl Game {
     pub fn shutdown(&mut self) -> Result<(), GameError> {
         self.activate_realm("default");
         self.commit_legacy_plugins();
+        if let Some(lua) = &mut self.lua {
+            lua.shutdown();
+        }
+        self.commit_legacy_plugins();
         if let Some(plugins) = &mut self.plugins {
             for error in plugins.shutdown() {
                 self.metrics.plugin_errors.inc();
@@ -2982,6 +3076,7 @@ impl Game {
         names.sort_by_key(|name| name == "default");
         for name in names {
             self.activate_realm(&name);
+            self.commit_legacy_plugins();
             if let Err(e) = self.shutdown_realm() {
                 failures.push(e.to_string());
             }

@@ -27,7 +27,13 @@ def run(binary):
                 client.until(lambda:any('<ClienteBR> Teste de Player/World'==m for m in messages(client)))
                 time.sleep(.55);client.application(chat('/brasil'));client.until(lambda:any('Engenharia brasileira. Desempenho sem fronteiras.'==m for m in messages(client)))
                 time.sleep(.55);client.application(chat('/luabrasil'));client.until(lambda:any('Lua isolado:' in m for m in messages(client)))
+                time.sleep(.55);client.application(chat('bloqueado_pelo_lua'))
+                time.sleep(.55);client.application(chat('depois_do_veto_lua'))
+                client.until(lambda:any('<ClienteBR> depois_do_veto_lua'==m for m in messages(client)))
+                assert not any('<ClienteBR> bloqueado_pelo_lua'==m for m in messages(client)), 'veto Lua não impediu o broadcast'
                 output.flush();output.seek(0);log=output.read();assert 'Player/World consultados com handles seguros.' in log
+                assert 'Tarefa WASM executada dentro das cotas.' in log
+                assert 'Tarefa Lua executada dentro das cotas.' in log
                 client.close();stop(process)
                 conflicting=path/'conflict.lua'
                 conflicting.write_text((ROOT/'plugins/lua-hello-world/plugin.lua').read_text().replace('luabrasil','brasil'))
@@ -35,7 +41,7 @@ def run(binary):
                 failed=start(binary,bad_config,path,output)
                 assert failed.wait(timeout=10)!=0, 'comandos de runtimes diferentes foram aceitos'
                 output.flush();output.seek(0);assert 'comando registrado por runtimes diferentes: brasil' in output.read()
-                return {'result':'PASS','compiled_rust_sdk':'PASS','player_world_getters_in_gameplay':'PASS','isolated_lua_command':'PASS','cross_runtime_command_conflict':'PASS','original_client':'NOT VERIFIED'}
+                return {'result':'PASS','compiled_rust_sdk':'PASS','player_world_getters_in_gameplay':'PASS','isolated_lua_command':'PASS','compiled_sdk_entity_inventory_sender':'PASS','wasm_and_lua_scheduled_tasks':'PASS','synchronous_lua_chat_veto':'PASS','cross_runtime_command_conflict':'PASS','original_client':'NOT VERIFIED'}
             except Exception:
                 output.seek(0);print(output.read());raise
             finally:

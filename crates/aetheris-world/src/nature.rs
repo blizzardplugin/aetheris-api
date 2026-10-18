@@ -398,3 +398,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "nature/borders_tests.rs"]
+mod borders_tests;

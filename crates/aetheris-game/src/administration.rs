@@ -434,7 +434,7 @@ impl Game {
                 .ok_or("sender indisponível".into()),
         }
     }
-    fn has_permission(&self, sender: Option<ConnectionId>, spec: &CommandSpec) -> bool {
+    pub(super) fn has_permission(&self, sender: Option<ConnectionId>, spec: &CommandSpec) -> bool {
         let Some(id) = sender else {
             return spec.authorize(PermissionSubject::Console);
         };
@@ -959,6 +959,8 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                     cancelled: false,
                 };
                 let report = self.events.damage.dispatch(&mut event);
+                event.cancelled =
+                    self.plugin_damage(&event, event.cancelled || !report.failures.is_empty());
                 event.cancelled |= !report.failures.is_empty();
                 self.report(report);
                 event.cancelled |= self.legacy_invulnerable(event.entity);
@@ -1266,15 +1268,19 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
             "audit" => return Ok(self.admin.audit.iter().rev().take(10).cloned().collect()),
             _ if matches!(spec.origin, Origin::Wasm) => {
                 self.prepare_legacy_plugins();
+                let snapshot = sender
+                    .and_then(|id| PlayerHandle::new(id.0))
+                    .and_then(|h| self.plugin_snapshot(h));
                 let plugins = self.plugins.as_mut().ok_or("runtime indisponível")?;
                 for output in plugins.drain_output() {
                     tracing::info!(plugin=%output.plugin,message=%output.message,"plugin_output");
                 }
                 if !plugins
-                    .command_with_context(
+                    .command_with_snapshot(
                         &spec.name,
                         sender.and_then(|id| PlayerHandle::new(id.0)),
                         &args,
+                        snapshot.as_ref(),
                     )
                     .map_err(|e| e.to_string())?
                 {
@@ -1305,11 +1311,42 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                 return Ok(messages);
             }
             _ if matches!(spec.origin, Origin::Lua) => {
-                let id = sender.ok_or("comando Lua requer jogador")?;
-                if !self.lua_command(id, &spec.name) {
-                    return Err("plugin Lua indisponível".into());
+                self.prepare_legacy_plugins();
+                let handle = sender.and_then(|id| PlayerHandle::new(id.0));
+                let snapshot = handle.and_then(|h| self.plugin_snapshot(h));
+                let response = self
+                    .lua
+                    .as_ref()
+                    .ok_or("runtime Lua indisponível")?
+                    .command_with_snapshot(
+                        &spec.name,
+                        handle.map_or(0, |p| p.get()),
+                        &args,
+                        snapshot.as_ref(),
+                    )
+                    .map_err(|e| e.to_string())?
+                    .ok_or("plugin Lua indisponível")?;
+                self.commit_legacy_plugins();
+                let mut messages = response.messages;
+                if let Some(sender) = sender {
+                    for line in response.server_commands {
+                        let inv = Invocation::parse(&line)?;
+                        if self
+                            .admin
+                            .registry
+                            .resolve(&inv.name)
+                            .is_none_or(|s| matches!(s.origin, Origin::Wasm | Origin::Lua))
+                        {
+                            messages.push("Delegação permite somente comandos nativos".into());
+                            continue;
+                        }
+                        messages.extend(
+                            self.execute_command(Some(sender), inv)
+                                .unwrap_or_else(|e| vec![e]),
+                        );
+                    }
                 }
-                Ok("Comando Lua enfileirado".into())
+                return Ok(messages);
             }
             _ => Err("executor indisponível".into()),
         };

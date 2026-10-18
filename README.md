@@ -15,7 +15,7 @@ Inventário/armadura/hotbar agora têm snapshots persistentes, e o [livro de cra
 | Mundo | Geradores próprios por seed, cavernas/minérios, árvores/ravinas, lagos/ruínas; agricultura, clima/neve, água/lava/fogo, redstone/pistões e veículos |
 | Criaturas | Domesticação, companhia, tosa/criação, montaria/equipamento, navegação/ataques, bloco carregado de enderman, aldeias/portas e explosões de creeper/ghast |
 | Itens especiais | Encantamentos/poderes e bigorna, pesca, livros por chat/API, mapas RGBA, molduras e propriedades tipadas |
-| Plugins | Eventos nativos e decisões WASM canceláveis documentadas, capacidades/fuel/memória, SDK Rust e Lua opcional isolado em Linux |
+| Plugins | Eventos nativos e decisões WASM canceláveis documentadas, capacidades/fuel/memória, SDK Rust e Lua opcional isolado em Linux/Windows x86_64 |
 | Dados/operação | Upgrade de saves Aetheris, migração offline limitada Anvil/LevelDB, comandos administrativos, ativação de licença HTTPS via CLI e arquivos de implantação |
 
 “Implementado” vale para os contratos e cotas documentados; **survival, IA e todas as mecânicas vanilla ainda não têm equivalência integral**. As pendências atuais incluem conversões históricas recusadas, regras pontuais de gameplay, ampliação da API, homologação original e carga comercial. Consulte a [matriz de recursos](docs/gameplay/ITEMS.md), o [roteiro](docs/ROADMAP.md) e o [estado/evidências](docs/IMPLEMENTATION_STATUS.md).
@@ -109,3 +109,11 @@ cargo run --release -p aetheris-cli -- world migrate --format anvil --source ./b
 ```
 
 Hospedagem e distribuição: [Multicraft/AMP](docs/hosting/PANELS.md), [pacotes e imagens de release](docs/hosting/RELEASES.md). A entrega local gera artefatos verificáveis sem publicar; a publicação futura é manual e independente.
+
+## Validação de bordas e expansão — entrega local
+
+A continuação local sobre `8c8ed6a` acrescenta regressões de coordenadas/negativos/população, cache/persistência e probe para mundos grandes. [Contrato e reprodução](docs/world/EXPANSION_VALIDATION.md). Resultados e limitações são registrados por carga; não há alegação de terreno vanilla idêntico por seed. Nenhuma publicação Git desta etapa foi autorizada.
+
+### Extensão local da plataforma de plugins
+
+Entity/Inventory/CommandSender possuem snapshots limitados; WASM e Lua têm tarefas por instância e acesso aos eventos de gameplay do núcleo. Lua recebe Player/World e decisões canceláveis por IPC síncrono com prazo, mantendo isolamento por processo (seccomp Linux ou AppContainer Windows). [Contrato, capacidades e limites](docs/plugin-api/PLATFORM_EXTENSION.md), [guia Lua](docs/plugin-api/LUA.md) e exemplos `plugins/sdk-example` / `plugins/lua-hello-world`. Lua e WASM acessam arquivos históricos por namespace e NBT somente leitura; ver o contrato e os limites no guia Lua. Compilação cruzada Windows não substitui homologação nativa. Reload público entre runtimes e homologação comercial continuam etapas separadas.

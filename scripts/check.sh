@@ -62,6 +62,8 @@ python3 scripts/mechanics_smoke.py
 python3 scripts/water_smoke.py
 python3 scripts/fluid_physics_smoke.py
 python3 scripts/landscape_smoke.py
+cargo build --locked --release -p aetheris-storage --example world_growth_probe
+python3 scripts/world_growth_smoke.py
 python3 scripts/plugin_gameplay_smoke.py
 python3 scripts/historical_world_smoke.py
 python3 scripts/migration_smoke.py

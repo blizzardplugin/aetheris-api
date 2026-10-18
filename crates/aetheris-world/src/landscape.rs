@@ -287,3 +287,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "landscape/borders_tests.rs"]
+mod borders_tests;

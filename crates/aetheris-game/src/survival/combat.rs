@@ -81,6 +81,26 @@ pub(crate) fn wear(item: &mut ItemStack, amount: u16) {
     }
 }
 impl Game {
+    pub(crate) fn melee_power(&self, id: ConnectionId, kind: Option<u8>) -> f32 {
+        let p = &self.players[&id];
+        let held = p.held_item();
+        let base = (f32::from(weapon(held.id).0) + f32::from(self.effect_level(id, 5)) * 3.0
+            - f32::from(self.effect_level(id, 18)) * 4.0)
+            .max(0.0);
+        let medium =
+            self.world
+                .medium_contact([p.position.x, p.position.y, p.position.z], 0.6, 1.8);
+        let critical = !p.last_ground
+            && p.fall_peak > p.position.y + 0.05
+            && p.flags & game::ENTITY_FLAG_SPRINTING == 0
+            && p.riding.is_none()
+            && !medium.water
+            && !medium.lava
+            && !medium.climbable
+            && !medium.web
+            && !p.effects.iter().any(|e| e.id == 15);
+        base * if critical { 1.5 } else { 1.0 } + crate::enchantments::attack_bonus(held, kind)
+    }
     pub(crate) fn melee_visible(&mut self, from: Position, to: Position) -> bool {
         let start = [from.x, from.y + EYE_HEIGHT, from.z];
         let end = [to.x, to.y + 0.9, to.z];
@@ -103,19 +123,11 @@ impl Game {
             if !(0..128).contains(&cell[1]) {
                 return false;
             }
-            let Ok(block) = self.world.block(cell[0], cell[1] as u8, cell[2]) else {
-                return false;
-            };
-            let local = [
-                point[0] - cell[0] as f32,
-                point[1] - cell[1] as f32,
-                point[2] - cell[2] as f32,
-            ];
-            if aetheris_world::blocks::collides(
-                block,
-                local.map(|p| p - 0.001),
-                local.map(|p| p + 0.001),
-            ) {
+            if self
+                .world
+                .collides_at(cell, point.map(|v| v - 0.001), point.map(|v| v + 0.001))
+                != Some(false)
+            {
                 return false;
             }
         }
@@ -176,20 +188,8 @@ impl Game {
         let a = &self.players[&attacker];
         let t = &self.players[&target];
         let original_weapon = crate::enchantments::active(a.held_item());
-        let (raw, weapon_wear) = weapon(original_weapon.id);
-        let raw = raw
-            .saturating_add(crate::enchantments::attack_bonus(a.held_item(), None))
-            .saturating_add(self.effect_level(attacker, 5) * 3)
-            .saturating_sub(self.effect_level(attacker, 18) * 4)
-            .max(1);
-        let raw = if !a.last_ground
-            && a.fall_peak > a.position.y + 0.05
-            && a.flags & game::ENTITY_FLAG_SPRINTING == 0
-        {
-            (u16::from(raw) * 3).div_ceil(2) as u8
-        } else {
-            raw
-        };
+        let (_, weapon_wear) = weapon(original_weapon.id);
+        let raw = self.melee_power(attacker, None);
         let mut inventory = a.inventory;
         let original_armor = t.armor;
         let mut armor = original_armor;
@@ -198,7 +198,7 @@ impl Game {
         }
         let damage = raw;
         for piece in &mut armor {
-            wear(piece, u16::from((raw / 4).max(1)));
+            wear(piece, (raw / 4.0).floor().max(1.0) as u16);
         }
         let weapon_changes = transactions::differences(&a.inventory, &inventory);
         let armor_changes = t
@@ -214,7 +214,7 @@ impl Game {
                 after: transactions::item(after),
             })
             .collect::<Vec<_>>();
-        let Some(damage) = self.prepare_damage(
+        let Some(damage) = self.prepare_damage_precise(
             target,
             damage,
             DamageCause::PlayerAttack {

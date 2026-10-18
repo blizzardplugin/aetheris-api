@@ -61,3 +61,7 @@ Decisões Lua usam fila finita, prazo de 10 ms no supervisor e espera de até 20
 ## Evidência
 
 Testes em `guest_tasks.rs`, `extensions.rs`, `tests/plugin_platform.rs` e `apps/aetheris-lua-worker/tests/platform.rs` exercitam processos/Wasmtime reais, vazamento de contexto, handles/mundos incorretos, quotas, cancelamento, comandos, tarefas, falha e reload. `scripts/sdk_lua_smoke.py` usa o plugin Rust compilado e Lua por UDP real. Executar `source scripts/dev-env.sh && bash scripts/check.sh`. Resultado desta revisão: suíte integral exit 0, 739 testes Rust, 18 parsers SDK e 42 testes Python, fmt/Clippy/release/guests e cenário UDP aprovados. [Relatório](../validation/plugin-platform.json) e [log integral](../validation/plugin-platform-check.txt). Esses números pertencem somente às fontes registradas. Cliente original e desempenho comercial exigem ensaios separados.
+
+## Saúde decimal
+
+Snapshots Entity preservam a saúde decimal do engine. O evento legado de dano conserva amount u8: campo inalterado mantém o dano fracionário calculado; alteração explícita substitui por inteiro, veto cancela. [Precisão e persistência](../gameplay/SPECIES_BLOCKS_COMBAT_PRECISION.md).

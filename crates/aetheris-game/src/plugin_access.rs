@@ -42,7 +42,7 @@ impl Game {
                 kind: e.kind,
                 position: e.position,
                 velocity: e.motion,
-                health: f32::from(e.health),
+                health: e.precise_health(),
             })
             .collect();
         WorldSnapshot {
@@ -82,7 +82,7 @@ impl Game {
                 kind: e.kind,
                 position: e.position,
                 velocity: e.motion,
-                health: f32::from(e.health),
+                health: e.precise_health(),
             })
             .collect();
         let mut inventory = Vec::with_capacity(40);

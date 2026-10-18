@@ -1,10 +1,12 @@
 # Criaturas nativas da MCPE 0.15.10
 
-## Situação atual — bfc267d
+## Situação atual — b525c0a
 
 Domesticação/criação/tosa, montaria/equipamento, navegação/ataques e a continuação de enderman/aldeias/portas/explosões estão implementadas nos respectivos contratos. [Ecologia atual](ECOLOGY.md), [equipamento de equinos](EQUINE_EQUIPMENT.md), [matriz de mecânicas](ITEMS.md) e [formatos atuais](../storage/FORMATS.md) prevalecem sobre as ausências da primeira entrega abaixo.
 
-AESM0010 protege os estados de ecologia e suas combinações; Anvil=21/ItemFrame=22 permanecem, EndermanPickup/EndermanPlace/MobDoor usam 23/24/25. UI/metadados/gestos e equivalência integral de IA no iPhone continuam sem homologação. Cura de zumbi-aldeão não faz parte do contrato atual; comércio/bosses posteriores ficam fora do alvo nativo escolhido.
+AESM0010 protege os estados de ecologia e suas combinações; Anvil=21/ItemFrame=22 permanecem, EndermanPickup/EndermanPlace/MobDoor usam 23/24/25. UI/metadados/gestos e equivalência integral de IA no iPhone continuam sem homologação. Cura de zumbi-aldeão está implementada no [contrato de interações](LEGACY_INTERACTIONS.md). Saúde/absorção decimais, predação/fuga, comportamento à distância, repouso de morcegos, drops e física foram ampliados no [contrato de precisão](SPECIES_BLOCKS_COMBAT_PRECISION.md). AESM0015 protege os campos novos; comércio/bosses posteriores continuam fora do alvo nativo escolhido.
+
+O [estado atual consolidado](../STATUS_ATUAL.md) e o [relatório de validação](../validation/gameplay-completion.json) identificam o que foi executado nesta revisão.
 
 ## Registro histórico da primeira entrega
 

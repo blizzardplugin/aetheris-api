@@ -214,6 +214,7 @@ impl Game {
         if let Some(extra) = self.dynamics.players.get(&expected_key) {
             player.effects = extra.effects.clone();
             player.absorption = extra.absorption;
+            player.absorption_debt = extra.absorption_debt;
             player.fire_ticks = extra.fire_ticks;
             player.experience = extra.experience;
             if extra.enchanting_seed != 0 {
@@ -251,7 +252,13 @@ impl Game {
             "generic.health",
             0.0,
             f32::from(effects::max_health(&player.effects)),
-            f32::from(player.vitals.health),
+            player.vitals.precise_health(),
+        ));
+        packets.push(game::dynamic_attribute(
+            "generic.absorption",
+            0.0,
+            20.0,
+            aetheris_items::health::value(player.absorption, player.absorption_debt),
         ));
         packets.extend(
             player

@@ -32,8 +32,8 @@ Estante devolve três livros, argila quatro bolas, melão três fatias, glowston
 - Alcance de até três blocos dos olhos ao AABB do alvo. Visão amostrada a cada 0,05 bloco em chunks residentes (até 128 amostras); obstáculos ou falta de chunk impedem dano. Não é um sistema completo de anti-cheat/lag compensation.
 - Intervalo monotônico mínimo de 500 ms por agressor; o invulnerability window de dano de dez ticks também vale para a vítima. Burst de pacotes não aumenta a cadência.
 - Tabelas básicas históricas: espada madeira/ouro 5, pedra 6, ferro 7, diamante 8; outras ferramentas têm tabelas próprias. Dano padrão de item não ofensivo é 1. Sem críticos/encantamentos/projéteis/knockback.
-- Cada ponto de armadura reduz 4% do dano, até 20 pontos, com resultado arredondado para cima por causa da saúde inteira atual. Equipamento é desgastado/quebrado após consulta aos plugins. Não há defesa retroativa depois de uma peça quebrar nesse golpe.
-- EntityDamageEvent nativo identifica o agressor em DamageCause::PlayerAttack. Os lotes Combat=7 da arma e da armadura são todos autorizados antes de mudar inventário/saúde. Veto/trap/erro/cota impede o golpe inteiro; interfaces são corrigidas. Não há evento WASM dedicado de Damage/Death.
+- Cada ponto de armadura reduz 4% do dano, até 20 pontos, preservando frações com resolução de 1/10000 de ponto ([contrato](SPECIES_BLOCKS_COMBAT_PRECISION.md)). Equipamento é desgastado/quebrado após consulta aos plugins. Não há defesa retroativa depois de uma peça quebrar nesse golpe.
+- EntityDamageEvent nativo identifica o agressor em DamageCause::PlayerAttack. Os lotes Combat=7 da arma e da armadura são todos autorizados antes de mudar inventário/saúde. Veto/trap/erro/cota impede o golpe inteiro; interfaces são corrigidas. A ponte atual disponibiliza Damage=15 e Death=16 em WASM/Lua; amount legado permanece inteiro conforme [o contrato de precisão](SPECIES_BLOCKS_COMBAT_PRECISION.md).
 - Saúde/equipamentos de ambos entram no mesmo fluxo de checkpoint/journal. Confirmação visual ainda pode anteceder fsync, conforme o contrato anterior. Morte mantém inventário e exige respawn autoritativo.
 
 ## Aceitação no iPhone

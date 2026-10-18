@@ -27,8 +27,8 @@ fn vector(v: [f32; 3]) -> Result<[u8; 12], HostError> {
 }
 impl Player {
     /// Define saúde; reduções passam pelos eventos de dano e absorção normais.
-    pub fn set_health(self, world: World, health: u8) -> Result<(), HostError> {
-        submit(1, world, self.0, &[health])
+    pub fn set_health(self, world: World, health: f32) -> Result<(), HostError> {
+        submit(1, world, self.0, &health.to_le_bytes())
     }
     /// Define fome de 0 a 20, limitando também a saturação.
     pub fn set_food(self, world: World, food: u8) -> Result<(), HostError> {
@@ -69,8 +69,8 @@ impl Player {
 }
 impl Entity {
     /// Saúde positiva limitada pelo máximo real da espécie; reduções podem ser vetadas.
-    pub fn set_health(self, world: World, health: u8) -> Result<(), HostError> {
-        submit(8, world, self.0, &[health])
+    pub fn set_health(self, world: World, health: f32) -> Result<(), HostError> {
+        submit(8, world, self.0, &health.to_le_bytes())
     }
     /// Movimento finito limitado por eixo.
     pub fn set_motion(self, world: World, motion: [f32; 3]) -> Result<(), HostError> {

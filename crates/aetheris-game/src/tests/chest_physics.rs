@@ -69,6 +69,7 @@ fn placement_uses_chest_shape_and_still_prevents_entombing_another_player() {
     game.place_block(
         id,
         game::BlockUse {
+            hit: [0.5; 3],
             x: 1,
             y: 3,
             z: 1,
@@ -88,6 +89,7 @@ fn placement_uses_chest_shape_and_still_prevents_entombing_another_player() {
     game.place_block(
         id,
         game::BlockUse {
+            hit: [0.5; 3],
             x: 2,
             y: 3,
             z: 1,

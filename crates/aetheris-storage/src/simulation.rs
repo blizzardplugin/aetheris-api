@@ -29,6 +29,9 @@ pub struct PlayerExtras {
     pub enchanting_seed: u64,
     /// Saúde temporária de absorção.
     pub absorption: u8,
+    /// Fração subtraída da absorção inteira.
+    #[serde(default, skip_serializing_if = "zero_u16")]
+    pub absorption_debt: u16,
     /// Fogo restante em ticks.
     #[serde(default)]
     pub fire_ticks: u16,
@@ -196,6 +199,9 @@ pub struct StoredEntity {
     pub motion: [f32; 3],
     /// Vida atual para mobs.
     pub health: u8,
+    /// Fração subtraída da saúde inteira; ausente nos saves anteriores.
+    #[serde(default, skip_serializing_if = "zero_u16")]
+    pub health_debt: u16,
     /// Explicit XP carried by historical orbs; absent keeps the old health-based value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub experience: Option<u32>,
@@ -239,6 +245,19 @@ fn armor_empty(armor: &[StoredItem; 4]) -> bool {
     armor.iter().all(|i| *i == StoredItem::default())
 }
 impl StoredEntity {
+    /// Saúde fracionária autoritativa; o inteiro é apenas a parte codificada antiga.
+    pub fn precise_health(&self) -> f32 {
+        aetheris_items::health::value(self.health, self.health_debt)
+    }
+    /// Define saúde limitada e finita.
+    pub fn set_health(&mut self, value: f32) -> bool {
+        let Some(n) = aetheris_items::health::quantize(value) else {
+            return false;
+        };
+        (self.health, self.health_debt) = aetheris_items::health::split(n);
+        true
+    }
+
     /// Validação estrutural antes de aceitar disco ou journal.
     pub fn valid(&self) -> bool {
         self.portal_cooldown <= 300
@@ -286,6 +305,7 @@ impl StoredEntity {
             && (-16.0..=144.0).contains(&self.position[1])
             && self.motion.iter().all(|p| p.is_finite() && p.abs() <= 4.0)
             && self.health <= 200
+            && aetheris_items::health::valid(self.health, self.health_debt)
             && self.age <= 100_000_000
             && self.item.valid()
             && (self.kind != 0 || self.item.id != 0)
@@ -591,6 +611,7 @@ impl SimulationSnapshot {
                     && keys.insert(p.key)
                     && p.experience <= 1_000_000
                     && p.absorption <= 20
+                    && aetheris_items::health::valid(p.absorption, p.absorption_debt)
                     && p.fire_ticks <= 7200
                     && p.effects.len() <= 23
                     && p.effects.iter().all(|e| {
@@ -816,7 +837,14 @@ impl SimulationSnapshot {
             return Err(StorageError::Simulation);
         }
         // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
-        let mut bytes = if self.requires_v14() {
+        let mut bytes = if self
+            .entities
+            .iter()
+            .any(|e| e.health_debt != 0 || e.mob.as_ref().is_some_and(|m| m.resting))
+            || self.players.iter().any(|p| p.absorption_debt != 0)
+        {
+            b"AESM0015".to_vec()
+        } else if self.requires_v14() {
             b"AESM0014".to_vec()
         } else if self.requires_v13() {
             b"AESM0013".to_vec()
@@ -864,7 +892,8 @@ impl SimulationSnapshot {
                 && &bytes[..8] != b"AESM0011"
                 && &bytes[..8] != b"AESM0012"
                 && &bytes[..8] != b"AESM0013"
-                && &bytes[..8] != b"AESM0014")
+                && &bytes[..8] != b"AESM0014"
+                && &bytes[..8] != b"AESM0015")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -894,6 +923,12 @@ impl SimulationSnapshot {
         // são encantamentos/documentos. Somente 10 representa ambos sem ambiguidade.
         let mixed_v10 = state.requires_v10() && (state.requires_v8() || state.requires_v9());
         if !state.valid()
+            || ((state
+                .entities
+                .iter()
+                .any(|e| e.health_debt != 0 || e.mob.as_ref().is_some_and(|m| m.resting))
+                || state.players.iter().any(|p| p.absorption_debt != 0))
+                && version < 15)
             || (state.requires_v14() && version < 14)
             || version < minimum
             || (state.requires_v13() && version < 13)
@@ -1048,6 +1083,7 @@ mod tests {
             effects: Vec::new(),
             experience: 0,
             absorption: 0,
+            absorption_debt: 0,
             fire_ticks: 0,
             station: None,
         };
@@ -1058,6 +1094,7 @@ mod tests {
     #[test]
     fn dynamic_state_bounds_crc_uniqueness_and_effect_limits() {
         let entity = StoredEntity {
+            health_debt: 0,
             id: 1 << 63,
             kind: 0,
             position: [0.5, 4.0, 0.5],
@@ -1228,6 +1265,7 @@ mod tests {
             }],
             experience: 0,
             absorption: 0,
+            absorption_debt: 0,
             fire_ticks: 0,
             station: None,
         });

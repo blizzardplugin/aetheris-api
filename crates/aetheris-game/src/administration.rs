@@ -970,7 +970,7 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                 if event.cancelled {
                     return Err("Dano cancelado por plugin".into());
                 }
-                self.commit_damage(id, event.amount);
+                self.commit_damage(id, f32::from(event.amount));
                 Ok("Dano administrativo aplicado".into())
             }
             "weather" => self.weather_command(&args),

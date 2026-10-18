@@ -302,6 +302,8 @@ pub struct Movement {
 /// Conteúdo limitado de UseItem 0x1f, sem NBT arbitrário.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlockUse {
+    /// Posição local do clique (fx/fy/fz do protocolo 84), validada em 0..1.
+    pub hit: [f32; 3],
     /// Bloco selecionado.
     pub x: i32,
     /// Altura BE32 no request histórico.
@@ -537,7 +539,12 @@ pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
             let y = i32(&mut r)?;
             let z = i32(&mut r)?;
             let face = r.u8()?;
-            for _ in 0..6 {
+            let hit = [float(&mut r)?, float(&mut r)?, float(&mut r)?];
+            if face <= 5 && hit.iter().any(|n| !(-0.001..=1.001).contains(n)) {
+                return Err(DecodeError::Invalid.into());
+            }
+            let hit = hit.map(|n| n.clamp(0.0, 1.0));
+            for _ in 0..3 {
                 float(&mut r)?;
             }
             let slot = i32(&mut r)?;
@@ -546,6 +553,7 @@ pub fn decode(bytes: &[u8]) -> Result<ClientPacket, ProtocolError> {
                 return Err(DecodeError::Invalid.into());
             }
             ClientPacket::UseItem(BlockUse {
+                hit,
                 x,
                 y,
                 z,
@@ -1429,5 +1437,33 @@ mod dimension_tests {
         assert!(change_dimension(2, p).is_err());
         assert!(start_game_dimension(123, p, 0, 2).is_err());
         assert!(change_dimension(1, Position { x: f32::NAN, ..p }).is_err());
+    }
+}
+#[cfg(test)]
+mod hit_position_tests {
+    use super::*;
+    fn packet(hit: [f32; 3]) -> Vec<u8> {
+        let mut p = vec![0x1f];
+        for value in [1i32, 4, 2] {
+            p.extend(value.to_be_bytes());
+        }
+        p.push(4);
+        for value in hit.into_iter().chain([100.0, 64.0, -100.0]) {
+            p.extend(value.to_be_bytes());
+        }
+        p.extend(0i32.to_be_bytes());
+        p.extend(0i16.to_be_bytes());
+        p
+    }
+    #[test]
+    fn local_click_is_preserved_without_accepting_client_position_as_authority() {
+        let ClientPacket::UseItem(use_item) = decode(&packet([0.25, 0.75, 0.5])).unwrap() else {
+            panic!()
+        };
+        assert_eq!(use_item.hit, [0.25, 0.75, 0.5]);
+        assert_eq!((use_item.x, use_item.y, use_item.z), (1, 4, 2));
+        for value in [f32::NAN, f32::INFINITY, -0.2, 1.5] {
+            assert!(decode(&packet([0.5, value, 0.5])).is_err());
+        }
     }
 }

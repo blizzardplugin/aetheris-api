@@ -77,7 +77,9 @@ impl Mutation {
         };
         let d = &self.data;
         match self.code {
-            1 => caps.players_write && player_target && d.len() == 1 && d[0] <= 40,
+            1 => {
+                caps.players_write && player_target && self.health_value().is_some_and(|v| v <= 40.)
+            }
             2 => caps.players_write && player_target && d.len() == 1 && d[0] <= 20,
             3 => caps.players_write && player_target && d.len() == 1 && d[0] <= 1,
             4 => caps.players_write && player_target && vector(30_000_000.),
@@ -92,7 +94,11 @@ impl Mutation {
                         .contains(&u32::from_le_bytes(d[2..6].try_into().expect("duração")))
             }
             7 => caps.players_write && player_target && d.is_empty(),
-            8 => caps.entities_write && entity_target && d.len() == 1 && (1..=200).contains(&d[0]),
+            8 => {
+                caps.entities_write
+                    && entity_target
+                    && self.health_value().is_some_and(|v| v > 0. && v <= 200.)
+            }
             9 => caps.entities_write && entity_target && vector(4.),
             10 => caps.entities_write && entity_target && vector(30_000_000.),
             11 => caps.entities_write && entity_target && d.is_empty(),
@@ -188,6 +194,16 @@ impl Mutation {
                     .expect("posição validada"),
             )
         })
+    }
+    /// Saúde canônica em 1/10000 de ponto; aceita também o corpo inteiro anterior.
+    pub fn health_value(&self) -> Option<f32> {
+        let value = match self.data.as_slice() {
+            [n] => f32::from(*n),
+            bytes if bytes.len() == 4 => f32::from_le_bytes(bytes.try_into().ok()?),
+            _ => return None,
+        };
+        let units = aetheris_items::health::quantize(value)?;
+        Some(units as f32 / aetheris_items::health::SCALE as f32)
     }
     /// Quatro linhas UTF-8 limitadas; posição xyz seguida de len:u16 + bytes por linha.
     pub fn sign_lines(&self) -> Option<[String; 4]> {
@@ -345,6 +361,26 @@ mod tests {
                 .authorized(&caps, Some(&s), None)
             );
         }
+        for n in [f32::NAN, f32::INFINITY, -1., 40.1] {
+            assert!(
+                !Mutation {
+                    code: 1,
+                    world: 2,
+                    target: 7,
+                    data: n.to_le_bytes().to_vec()
+                }
+                .authorized(&caps, Some(&s), None)
+            );
+        }
+        assert!(
+            Mutation {
+                code: 1,
+                world: 2,
+                target: 7,
+                data: 14.25f32.to_le_bytes().to_vec()
+            }
+            .authorized(&caps, Some(&s), None)
+        );
         let mut data: Vec<_> = [0i32, 3, 0]
             .into_iter()
             .flat_map(i32::to_le_bytes)

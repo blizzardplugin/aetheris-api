@@ -124,7 +124,7 @@ impl ChunkStore {
         let mut bytes = state.encode()?;
         if !matches!(
             &bytes[..8],
-            b"AESM0011" | b"AESM0012" | b"AESM0013" | b"AESM0014"
+            b"AESM0011" | b"AESM0012" | b"AESM0013" | b"AESM0014" | b"AESM0015"
         ) {
             bytes[..8].copy_from_slice(b"AESM0010");
         }
@@ -300,3 +300,5 @@ mod tests {
 
 mod documents;
 pub use documents::{BookDocument, Documents, MAX_BOOKS, MAX_MAPS, MapDocument, NbtDocument};
+#[cfg(test)]
+mod health_tests;

@@ -156,9 +156,9 @@ impl Game {
                 if ((e.kind == 14 && meat)
                     || (e.kind == 22 && fish)
                     || ((23..=25).contains(&e.kind) && horse_food))
-                    && e.health < maximum_health(&e)
+                    && e.precise_health() < f32::from(maximum_health(&e))
                 {
-                    e.health = e.health.saturating_add(4).min(maximum_health(&e));
+                    e.set_health((e.precise_health() + 4.0).min(f32::from(maximum_health(&e))));
                     consume = p.survival;
                     operation = AnimalInteraction::Heal;
                 } else if e.kind == 14 && held.id == 351 && held.data <= 15 {
@@ -207,7 +207,7 @@ impl Game {
                     state.anger = None;
                     state.anger_ticks = 0;
                     if e.kind == 14 {
-                        e.health = 20;
+                        e.set_health(20.0);
                     }
                 }
                 consume = p.survival && held.id != 0;
@@ -304,6 +304,7 @@ pub(super) fn metadata(e: &StoredEntity) -> Option<Vec<u8>> {
     let default = MobState::default();
     let state = e.mob.as_ref().unwrap_or(&default);
     match e.kind {
+        19 => game::creature_byte(e.id, 16, u8::from(state.resting)).ok(),
         38 => Some(game::enderman_carried(
             e.id,
             state.carried.unwrap_or([0, 0]),

@@ -424,6 +424,7 @@ impl Game {
         p.experience = 0;
         p.enchanting_seed = fresh.enchanting_seed;
         p.absorption = 0;
+        p.absorption_debt = 0;
         p.fire_ticks = 0;
         p.portal_ticks = 0;
         p.portal_cooldown = 300;

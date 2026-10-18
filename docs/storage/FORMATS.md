@@ -1,14 +1,14 @@
 # Formatos de persistência e atualização
 
-Contrato integrado com `c4a0432`; a autoridade é o codec de `crates/aetheris-storage`. Campos tipados, comprimentos, CRCs, limites e referências são validados antes de aplicar estado. Arquivo corrompido não vira mundo/inventário vazio. CRC detecta corrupção, não autentica um escritor local.
+Contrato consolidado do código de `b525c0a`; a autoridade é o codec de `crates/aetheris-storage`. Campos tipados, comprimentos, CRCs, limites e referências são validados antes de aplicar estado. Arquivo corrompido não vira mundo/inventário vazio. CRC detecta corrupção, não autentica um escritor local.
 
 | Envelope | Formatos aceitos | Escrita atual |
 | --- | --- | --- |
 | Chunk | AECH0001 | AECH0001, terreno em colunas históricas 16×16×128 |
-| Inventário | AEIN0001..0008 | Formato necessário aos campos: vitais, encantamentos, nome, RepairCost e propriedades tipadas; 0006 quando há propriedades; 0007 para NBT inline; 0008 para referência externa |
+| Inventário | AEIN0001..0009 | Formato necessário aos campos: vitais, encantamentos, nome, RepairCost e propriedades tipadas; 0006 quando há propriedades; 0007 para NBT inline; 0008 para referência externa; 0009 para saúde decimal |
 | Contêineres | AECT0001..0007 | 0007 para referência externa; 0006 para NBT inline; 0005 quando há propriedades; formatos anteriores conforme os campos presentes |
-| Journal | AETX0001..0008 | 0008 quando inventários referenciam NBT externo; 0007 para NBT inline; formato necessário ao lote; snapshot de simulação e contêineres conservam seus próprios envelopes |
-| Simulação | AESM0001..0014, com validação semântica | 0014 para origem dimensional de mapas/cooldown de entidades; 0013 reúne cura, anzol, mapas congelados e variantes/montarias históricas; formatos anteriores conforme os campos necessários |
+| Journal | AETX0001..0009 | 0009 quando há saúde decimal; 0008 quando inventários referenciam NBT externo; 0007 para NBT inline; formato necessário ao lote; snapshot de simulação e contêineres conservam seus próprios envelopes |
+| Simulação | AESM0001..0015, com validação semântica | 0015 para saúde/absorção decimais e morcego em repouso; 0014 para origem dimensional de mapas/cooldown de entidades; 0013 reúne cura, anzol, mapas congelados e variantes/montarias históricas; formatos anteriores conforme os campos necessários |
 
 
 ## Colisão histórica de versões AESM
@@ -23,7 +23,7 @@ Duas frentes usaram os números 8 e 9 antes da conciliação. O leitor atual pre
 
 Estado que exige extensões das duas frentes sob 8/9 é recusado, mesmo com CRC válido. Arquivos antigos sem essa combinação continuam legíveis. Formatos 1..7 também são lidos conforme os requisitos semânticos do payload; o leitor não aceita qualquer estado só porque o cabeçalho é reconhecido.
 
-`aetheris-cli world migrate --format aetheris` valida e recupera exclusivamente a cópia, reescrevendo seu snapshot como AESM0010, AESM0011, AESM0012, AESM0013 ou AESM0014 quando necessário. O escritor normal pode escolher um formato anterior quando o estado não exige as extensões novas. O upgrade preserva páginas, pixels, propriedades, inventários, custódias e prazos; isso não implica conversão de todo NBT estrangeiro.
+`aetheris-cli world migrate --format aetheris` valida e recupera exclusivamente a cópia, reescrevendo seu snapshot como AESM0010, AESM0011, AESM0012, AESM0013, AESM0014 ou AESM0015 quando necessário. O escritor normal pode escolher um formato anterior quando o estado não exige as extensões novas. O upgrade preserva páginas, pixels, propriedades, inventários, custódias e prazos; isso não implica conversão de todo NBT estrangeiro.
 
 ## Durabilidade e rollback
 
@@ -48,3 +48,5 @@ AESM0014 acrescenta `MapDocument.dimension` (opcional, somente 0/1) e `StoredEnt
 `dimension.aerd` contém `AERD0001` + dimensão u8; é uma associação imutável de save. `traveler_<identidade>.aetr` encaminha a custódia de jogador para mundo/posição/modo válidos. Ambos entram no manifesto de backup versão 4 (leitor mantém 1..3).
 
 **AETR0001** é o redo de dois mundos: `pending.aetr` na origem e `incoming.aetr` no destino, limitados a 96 MiB, com CRC, caminhos canônicos, hashes de estado e os dois lotes completos. Um coordenador exclusivo aplica a intenção idempotentemente antes de login/workers. Estado atual deve coincidir com o anterior ou posterior registrado; diferenças não são sobrescritas. Migração offline recusa intenções pendentes. Restaurar duplas exige todos os mundos do mesmo checkpoint parado; backup individual não cria atomicidade entre diretórios. [Configuração, recuperação e limites](../gameplay/DIMENSIONS_AND_PORTALS.md).
+
+AESM0015/AEIN0009/AETX0009 preservam saldos decimais de saúde, absorção e repouso de morcegos. Valores canônicos, mínimos semânticos e journal são testados; [layout e atualização](../gameplay/SPECIES_BLOCKS_COMBAT_PRECISION.md).

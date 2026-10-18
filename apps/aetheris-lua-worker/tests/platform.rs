@@ -289,6 +289,8 @@ fn controlled_writes_are_scoped_queued_and_discarded_on_callback_failure() {
       aetheris.player_set_food('2','7',8)
       aetheris.entity_set_motion('2','9223372036854775817',0.2,0,0)
       aetheris.world_set_time('2',6000)
+      aetheris.player_set_health('2','7',14.25)
+      aetheris.entity_set_health('2','9223372036854775817',2.125)
       assert(not pcall(function()aetheris.player_set_food('2','8',8)end))
       assert(not pcall(function()aetheris.world_set_time('3',6000)end))
       assert(not pcall(function()aetheris.entity_set_motion('2','9223372036854775817',0/0,0,0)end))
@@ -304,7 +306,7 @@ fn controlled_writes_are_scoped_queued_and_discarded_on_callback_failure() {
         .unwrap();
     assert!(response.ok);
     let writes = m.drain_mutations();
-    assert_eq!(writes.len(), 3);
+    assert_eq!(writes.len(), 5);
     assert_eq!(writes[1].target, (1 << 63) + 9);
     assert!(m.drain_mutations().is_empty());
     let (_d, m) = plugin(

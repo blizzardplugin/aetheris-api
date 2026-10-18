@@ -1,6 +1,6 @@
 # Escritas controladas e recarga pública WASM/Lua
 
-Extensão aditiva da ABI v1 sobre `80b7823`. Mantém protocolo 84 e imports anteriores. Não executa PHP nem implementa sua hierarquia de classes. Os mesmos vinte pedidos existem no SDK Rust e no worker Lua isolado.
+Extensão aditiva da ABI v1 sobre `80b7823`, integrada a `b525c0a`/`b9f3c0f` sem remover saúde fracionária, IA, física ou a documentação consolidada. Mantém protocolo 84 e imports anteriores. Não executa PHP nem implementa sua hierarquia de classes. Os mesmos vinte pedidos existem no SDK Rust e no worker Lua isolado.
 
 ## Capacidades e operações
 
@@ -25,7 +25,7 @@ Um callback que falha, sofre trap, retorna contrato inválido ou perde o prazo n
 
 Cada pedido conserva o mundo capturado; descarregar o mundo, desconectar/morrer ou mudar de dimensão não redireciona pedidos para outro mundo. Handles de jogadores não são reutilizados. Sem jogador no callback, não se fabrica um sender: ticks e tarefas recebem apenas uma janela limitada do mundo principal e suas entidades. Podem escrever tempo/clima e entidades dessa janela, mas não inventário/saúde de um jogador de um comando anterior.
 
-Dano e teleporte de jogador consultam os eventos nativos e WASM/Lua existentes. Reduções de saúde passam por dano/absorção; listeners podem reduzir ou vetar o dano, portanto `set_health` não promete ignorar proteções. Máximo de saúde é revalidado pelos efeitos/espécie. Modo de jogo aceita 0/1; efeitos 1..23, amplificador 0..4, duração 1..72000 ticks; impulso até quatro por eixo. Teleporte exige destino residente livre e libera montarias, recipientes e caminhos. Remoção não fabrica loot; criação aceita apenas espécies suportadas e a cota global de entidades. Tempo: 0..23999; clima 0..3 e até 1728000 ticks, conservando a proibição de chuva no Nether.
+Dano e teleporte de jogador consultam os eventos nativos e WASM/Lua existentes. Reduções de saúde passam por dano/absorção; listeners podem reduzir ou vetar o dano, portanto `set_health` não promete ignorar proteções. Saúde aceita `f32`, é quantizada em 1/10000 de ponto e conserva os restos persistidos de `b525c0a`. Na redução, a fração original passa ao commit se o listener legado não mudar `amount:u8`; um valor alterado pelo listener passa a ser a quantidade inteira explícita. Máximo de saúde é revalidado pelos efeitos/espécie. Modo de jogo aceita 0/1; efeitos 1..23, amplificador 0..4, duração 1..72000 ticks; impulso até quatro por eixo. Teleporte exige destino residente livre e libera montarias, recipientes e caminhos. Remoção não fabrica loot; criação aceita apenas espécies suportadas e a cota global de entidades. Tempo: 0..23999; clima 0..3 e até 1728000 ticks, conservando a proibição de chuva no Nether.
 
 Lotes de inventário comparam todos os estados anteriores antes do primeiro commit, rejeitam slots repetidos, itens inválidos e equipamento incompatível, consultam os mesmos vetos administrativos e aplicam todos os slots juntos. Cada lote admite até dezesseis diferenças de mochila/armadura. Propriedades históricas novas ou referências de livros/mapas/NBT não podem ser fabricadas: documentos devem existir e propriedades não triviais devem coincidir com as do slot anterior. Não é uma API de criação de documentos. Recipientes abertos conservam transferências e operações especializadas existentes; a escrita bruta de suas custódias não é concedida.
 
@@ -39,7 +39,8 @@ Cabeçalho LE `code:u8, world:u64, target:u64`. Corpo:
 
 | Code | Corpo |
 | --- | --- |
-| 1/2/3/8 | saúde/fome/modo/saúde de entidade: `u8` |
+| 1/8 | saúde de jogador/entidade: `f32` LE; corpo `u8` anterior também aceito |
+| 2/3 | fome/modo: `u8` |
 | 4/5/9/10 | posição/movimento: `3*f32` finitos |
 | 6/19 | efeito: `id:u8,amplifier:u8,ticks:u32` |
 | 7/11/20 | vazio |

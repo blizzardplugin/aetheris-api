@@ -7,6 +7,18 @@ Implementadas vinte operações compartilhadas WASM/Lua: Player (saúde, fome, m
 A entrega cobre as equivalências listadas no contrato; não declara implementação universal das classes PHP, escrita bruta em custódias de contêineres ou aplicação arbitrária de NBT. Preparação de reload pode alongar o tick. Evidência da revisão: [relatório](validation/sdk-writes-reload.json) e [suíte integral](validation/sdk-writes-reload-check.txt). Publicação Git autorizada pelo operador; binários e imagens não são publicados nesta etapa.
 
 
+
+
+**Leitura atual:** [STATUS_ATUAL.md](STATUS_ATUAL.md) consolida o código de `b525c0a`, seus testes e pendências. Este arquivo é cronológico: valores, proibições de publicação e listas de ausências nas seções antigas pertencem àquelas entregas. A revisão documental de 18/10/2026 corrige os guias sem produzir novas evidências de runtime.
+
+## IA, blocos, combate e precisão — sobre 80b7823
+
+**IMPLEMENTADO:** saúde/absorção em unidades de 1/10000, reduções sem arredondamentos inteiros intermediários, atributos/snapshots decimais e recuperação AEIN9/AETX9/AESM15. Relações predador/presa, fuga/distância de arqueiros/ghasts/bruxas, repouso de morcegos, perfis de drops, hit position histórica, slabs/escadas/pilares e conexões, arrasto/atrito/queda/escadas/vinhas/teias. [Contrato detalhado](gameplay/SPECIES_BLOCKS_COMBAT_PRECISION.md).
+
+**VALIDAÇÃO VERIFIED:** comandos de `scripts/check.sh` cobertos por execução inicial e retomada após corrigir a fixture de domesticação (lobo selvagem agora caça ovelha); repetição do cenário e comandos restantes com exit 0: **826 testes Rust + 19 parsers SDK**, fmt, Clippy estrito/all-targets, release/guests WASM e cenários UDP/CLI aprovados. Combate UDP confirmou saúde 19,9375 → 18,6875 e preservou o resultado após reinício. [Relatório e hashes](validation/gameplay-completion.json), [execução inicial](validation/gameplay-completion-initial-check.txt), [domesticação corrigida](validation/gameplay-completion-mobs.txt), [comandos restantes](validation/gameplay-completion-remainder.txt). Cliente original, visual, Windows nativo e desempenho sob carga desta revisão não verificados. **PARTIAL:** equivalência universal com todo combate/física/IA vanilla, sequência RNG e XP exato por contexto não certificada.
+
+**CONTINUIDADE:** conferir os resultados e retestar esta revisão no iPhone; não misturar evidências históricas de versões anteriores com homologação desta revisão. Publicação Git autorizada pelo pedido atual.
+
 ## Geração Nether e fortalezas — entrega local sobre e93a2fd
 
 **ESTADO DO OBJETIVO: PARTIAL.** Terreno Nether e fortalezas funcionais foram acrescentados em `nether-v1`. A reprodução exata dos mundos **MCPE 0.15.10 vanilla pela mesma seed não está implementada**, no Nether nem no Overworld. PocketMine API 2 usa Simplex próprio e não inclui fortalezas; a referência MIT do Glowstone também não estabelece essa equivalência. Não apresentar esta entrega como conclusão integral do pedido.
@@ -58,7 +70,7 @@ Validação original da entrega local: nove testes de instalação/contratos; am
 
 **REVISÃO REMOTA / PUBLICAÇÃO:** `git fetch origin main` confirmou `f354169839dd3f2fe224d147af3b530e4bc8d678` como base remota. As entregas locais de bordas e plataforma foram integradas junto desta continuação e verificadas pela suíte integral. A solicitação atual autoriza publicação; notas “sem publicação” abaixo descrevem o estado histórico das entregas anteriores. Sem force push.
 
-**LIMITAÇÕES HISTÓRICAS DESTA REVISÃO:** reload foi ampliado no contrato SDK/API acima; iPhone nesta revisão, carga comercial e sandbox Windows em execução continuam portas de aceitação independentes. Dados confirmados pelo callback seguem o journal normal; não significam fsync imediato.
+**LIMITAÇÕES:** hot reload público entre runtimes, iPhone nesta revisão, carga comercial e sandbox Windows em execução continuam portas de aceitação independentes. Dados confirmados pelo callback seguem o journal normal; não significam fsync imediato.
 
 ## Plataforma de plugins — entrega local sobre f354169
 

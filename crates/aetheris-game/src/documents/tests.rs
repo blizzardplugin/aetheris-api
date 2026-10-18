@@ -277,6 +277,7 @@ fn frames_transfer_complete_item_rotate_drop_and_require_possession_for_map_requ
         .unwrap();
     g.add_container(pos, aetheris_storage::ContainerKind::ItemFrame);
     let use_item = game::BlockUse {
+        hit: [0.5; 3],
         x: 2,
         y: 4,
         z: 2,
@@ -341,6 +342,7 @@ fn frame_veto_and_lost_support_preserve_or_drop_exactly_the_displayed_item() {
     g.world.set_block(2, 4, 2, b).unwrap();
     g.add_container(pos, aetheris_storage::ContainerKind::ItemFrame);
     let use_item = game::BlockUse {
+        hit: [0.5; 3],
         x: 2,
         y: 4,
         z: 2,

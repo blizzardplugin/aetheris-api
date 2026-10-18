@@ -22,10 +22,10 @@ impl Game {
                     .entities
                     .get_mut(&entity)
                     .expect("mob residente");
-                e.health = e
-                    .health
-                    .saturating_add(amount)
-                    .min(creatures::maximum_health(e));
+                e.set_health(
+                    (e.precise_health() + f32::from(amount))
+                        .min(f32::from(creatures::maximum_health(e))),
+                );
             } else {
                 self.effect_hurt_mob(entity, id, amount);
             }
@@ -76,7 +76,7 @@ impl Game {
         if !event.cancelled
             && let Some(e) = self.dynamics.entities.get_mut(&entity)
         {
-            e.health = e.health.saturating_sub(event.amount);
+            e.set_health((e.precise_health() - f32::from(event.amount)).max(0.0));
             self.dynamics.dirty = true;
         }
     }
@@ -87,7 +87,9 @@ impl Game {
         let effects = e.effects.clone();
         for effect in effects {
             if effect.id == 10 && e.age.is_multiple_of((50u32 >> effect.amplifier).max(1)) {
-                e.health = e.health.saturating_add(1).min(creatures::maximum_health(e));
+                e.set_health(
+                    (e.precise_health() + 1.0).min(f32::from(creatures::maximum_health(e))),
+                );
             }
             if matches!(effect.id, 19 | 20)
                 && e.age.is_multiple_of(
@@ -108,7 +110,13 @@ impl Game {
                 self.report(report);
                 event.cancelled |= self.legacy_invulnerable(event.entity);
                 if !event.cancelled {
-                    e.health = e.health.saturating_sub(event.amount);
+                    e.set_health(
+                        (e.precise_health() - f32::from(event.amount)).max(if effect.id == 19 {
+                            1.0
+                        } else {
+                            0.0
+                        }),
+                    );
                 }
             }
         }
@@ -140,16 +148,18 @@ impl Game {
         if e.fire_ticks > 0 {
             e.fire_ticks -= 1;
             if self.tick.is_multiple_of(if medium.lava { 10 } else { 20 }) && !immune {
+                let precise = crate::enchantments::mob_protection(
+                    e,
+                    if medium.lava { 4.0 } else { 1.0 },
+                    Some(1),
+                );
                 let mut event = EntityDamageEvent {
                     entity: e.id,
-                    amount: crate::enchantments::mob_protection(
-                        e,
-                        if medium.lava { 4 } else { 1 },
-                        Some(1),
-                    ),
+                    amount: precise.ceil() as u8,
                     cause: DamageCause::Fire,
                     cancelled: false,
                 };
+                let original_amount = event.amount;
                 let report = self.events.damage.dispatch(&mut event);
                 event.cancelled =
                     self.plugin_damage(&event, event.cancelled || !report.failures.is_empty());
@@ -157,7 +167,12 @@ impl Game {
                 self.report(report);
                 event.cancelled |= self.legacy_invulnerable(event.entity);
                 if !event.cancelled {
-                    e.health = e.health.saturating_sub(event.amount);
+                    let amount = if event.amount == original_amount {
+                        precise
+                    } else {
+                        f32::from(event.amount)
+                    };
+                    e.set_health((e.precise_health() - amount).max(0.0));
                 }
             }
         }

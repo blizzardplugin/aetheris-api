@@ -297,6 +297,7 @@ fn nether_weather_and_water_bucket_do_not_create_rain_or_delete_replaceable_bloc
     g.water_bucket(
         id,
         game::BlockUse {
+            hit: [0.5; 3],
             x: 2,
             y: 4,
             z: 0,

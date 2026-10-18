@@ -11,15 +11,11 @@ impl Game {
             let point: [f32; 3] =
                 std::array::from_fn(|i| start[i] + delta[i] * n as f32 / steps as f32);
             let cell = point.map(|v| v.floor() as i32);
-            let Some(block) = self.world.resident_block(cell) else {
-                return false;
-            };
-            let local: [f32; 3] = std::array::from_fn(|i| point[i] - cell[i] as f32);
-            if aetheris_world::blocks::collides(
-                block,
-                local.map(|v| v - 0.001),
-                local.map(|v| v + 0.001),
-            ) {
+            if self
+                .world
+                .collides_at(cell, point.map(|v| v - 0.001), point.map(|v| v + 0.001))
+                != Some(false)
+            {
                 return false;
             }
         }
@@ -245,21 +241,23 @@ impl Game {
         if e.hurt_ticks > 0 || e.health == 0 {
             return false;
         }
+        let precise = if matches!(
+            cause,
+            DamageCause::PlayerAttack { .. }
+                | DamageCause::MobAttack { .. }
+                | DamageCause::Projectile { .. }
+        ) {
+            crate::enchantments::mob_damage_precise(e, f32::from(raw), None)
+        } else {
+            f32::from(raw)
+        };
         let mut event = EntityDamageEvent {
             entity: e.id,
-            amount: if matches!(
-                cause,
-                DamageCause::PlayerAttack { .. }
-                    | DamageCause::MobAttack { .. }
-                    | DamageCause::Projectile { .. }
-            ) {
-                Self::mob_armor_damage(e, raw)
-            } else {
-                raw
-            },
+            amount: precise.ceil() as u8,
             cause,
             cancelled: false,
         };
+        let original_amount = event.amount;
         let report = self.events.damage.dispatch(&mut event);
         event.cancelled =
             self.plugin_damage(&event, event.cancelled || !report.failures.is_empty());
@@ -269,7 +267,12 @@ impl Game {
         if event.cancelled || event.amount == 0 {
             return false;
         }
-        e.health = e.health.saturating_sub(event.amount.min(100));
+        let amount = if event.amount == original_amount {
+            precise
+        } else {
+            f32::from(event.amount.min(100))
+        };
+        e.set_health((e.precise_health() - amount).max(0.0));
         e.hurt_ticks = 10;
         self.entity_packet(e.id, game::entity_event(e.id, 2));
         true
@@ -408,7 +411,7 @@ impl Game {
         };
         if state.fuse_ticks == 30 {
             if self.mob_explosion(e, 3.0) {
-                e.health = 0;
+                e.set_health(0.0);
             } else {
                 // Veto/cota/borda ausente não consomem o mob nem geram explosão parcial.
                 e.mob.as_mut().unwrap().fuse_ticks = 29;

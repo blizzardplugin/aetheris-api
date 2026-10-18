@@ -1,0 +1,12 @@
+{
+  "result": "PASS",
+  "protocol_84_interactions": "PASS",
+  "wool_color_and_physical_drop": "PASS",
+  "shears_durability": "PASS",
+  "wolves_and_cats_tamed": "PASS",
+  "mooshroom_conversion": "PASS",
+  "joint_inventory_and_species_restart": "PASS",
+  "wasm_consumption_veto": "PASS",
+  "iphone_visuals": "NOT VERIFIED",
+  "benchmark": "NOT MEASURED"
+}

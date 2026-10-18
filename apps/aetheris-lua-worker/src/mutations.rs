@@ -27,12 +27,26 @@ pub(super) fn install(
     context: Rc<RefCell<Context>>,
     caps: Capabilities,
 ) -> mlua::Result<()> {
-    for (name, code) in [
-        ("player_set_health", 1),
-        ("player_set_food", 2),
-        ("player_set_gamemode", 3),
-        ("entity_set_health", 8),
-    ] {
+    for (name, code) in [("player_set_health", 1), ("entity_set_health", 8)] {
+        let c = context.clone();
+        let cp = caps.clone();
+        api.set(
+            name,
+            lua.create_function(move |_, (world, target, health): (String, String, f32)| {
+                admit(
+                    &c,
+                    &cp,
+                    Mutation {
+                        code,
+                        world: id(&world)?,
+                        target: id(&target)?,
+                        data: health.to_le_bytes().to_vec(),
+                    },
+                )
+            })?,
+        )?;
+    }
+    for (name, code) in [("player_set_food", 2), ("player_set_gamemode", 3)] {
         let c = context.clone();
         let caps = caps.clone();
         api.set(

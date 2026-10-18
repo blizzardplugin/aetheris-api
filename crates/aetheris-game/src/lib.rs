@@ -194,6 +194,7 @@ struct Player {
     seen_entities: BTreeSet<u64>,
     effects: Vec<aetheris_storage::StoredEffect>,
     absorption: u8,
+    absorption_debt: u16,
     riding: Option<u64>,
     vehicle_seat: u8,
     vehicle_input: [f32; 2],
@@ -280,6 +281,7 @@ impl Player {
             seen_entities: BTreeSet::new(),
             effects: Vec::new(),
             absorption: 0,
+            absorption_debt: 0,
             riding: None,
             vehicle_seat: 0,
             vehicle_input: [0.0; 2],
@@ -2228,7 +2230,11 @@ impl Game {
         } else {
             1.0
         };
-        let (h, v) = if a.lava || b.lava {
+        let (h, v) = if a.web || b.web {
+            (1.5, 1.5)
+        } else if a.climbable || b.climbable {
+            (3.0, 3.2)
+        } else if a.lava || b.lava {
             (2.0, 2.4)
         } else if a.water || b.water {
             (5.6 * boost, 4.0)
@@ -2780,10 +2786,37 @@ impl Game {
                 _ => 0,
             };
         }
+        if placed.id == 170 || (placed.id == 155 && placed.data == 2) {
+            placed.data = match use_item.face {
+                2 | 3 => {
+                    if placed.id == 170 {
+                        8
+                    } else {
+                        4
+                    }
+                }
+                4 | 5 => {
+                    if placed.id == 170 {
+                        4
+                    } else {
+                        3
+                    }
+                }
+                _ => {
+                    if placed.id == 170 {
+                        0
+                    } else {
+                        2
+                    }
+                }
+            };
+        }
         if matches!(placed.id, 18 | 161) {
             placed.data |= 4;
         }
-        if matches!(placed.id, 44 | 158 | 182) && use_item.face == 0 {
+        if matches!(placed.id, 44 | 158 | 182)
+            && (use_item.face == 0 || (use_item.face >= 2 && use_item.hit[1] > 0.5))
+        {
             placed.data |= 8;
         }
         if matches!(
@@ -2791,7 +2824,12 @@ impl Game {
             53 | 67 | 108 | 109 | 114 | 128 | 134..=136 | 156 | 163 | 164 | 180
         ) {
             let direction = ((placement_yaw.rem_euclid(360.0) / 90.0 + 0.5).floor() as usize) % 4;
-            placed.data = [2, 1, 3, 0][direction] | if use_item.face == 0 { 4 } else { 0 };
+            placed.data = [2, 1, 3, 0][direction]
+                | if use_item.face == 0 || (use_item.face >= 2 && use_item.hit[1] > 0.5) {
+                    4
+                } else {
+                    0
+                };
         }
         let Some(oriented) = self.redstone_placement(
             placed,
@@ -2805,11 +2843,29 @@ impl Game {
         if placed.id == 19 && placed.data == 1 && self.world.is_nether() {
             placed.data = 0;
         }
+        let merged_slab = self
+            .world
+            .resident_block([use_item.x, use_item.y, use_item.z])
+            .is_some_and(|b| {
+                matches!(placed.id, 44 | 158 | 182)
+                    && b.id == placed.id
+                    && b.data & 7 == placed.data & 7
+                    && ((use_item.face == 1 && b.data & 8 == 0)
+                        || (use_item.face == 0 && b.data & 8 != 0))
+            });
+        if merged_slab {
+            placed.id = match placed.id {
+                44 => 43,
+                158 => 157,
+                _ => 181,
+            };
+            placed.data &= 7;
+        }
         let replacing_plant = self
             .world
             .block(use_item.x, use_item.y as u8, use_item.z)
             .is_ok_and(|b| b.id != 0 && aetheris_world::blocks::replaceable(b.id));
-        let (dx, dy, dz) = if replacing_plant {
+        let (dx, dy, dz) = if replacing_plant || merged_slab {
             (0, 0, 0)
         } else {
             match use_item.face {
@@ -2848,10 +2904,11 @@ impl Game {
             self.restore_block(id, x, y as u8, z);
             return;
         }
-        if !self
-            .world
-            .block(x, y as u8, z)
-            .is_ok_and(|b| aetheris_world::blocks::replaceable(b.id))
+        if !merged_slab
+            && !self
+                .world
+                .block(x, y as u8, z)
+                .is_ok_and(|b| aetheris_world::blocks::replaceable(b.id))
         {
             self.restore_block(id, x, y as u8, z);
             return;

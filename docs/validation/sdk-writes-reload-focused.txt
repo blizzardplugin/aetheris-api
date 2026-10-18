@@ -10,4 +10,3 @@ test tests::plugin_mutations::removed_player_does_not_receive_pending_writes ...
 test tests::plugin_mutations::player_entity_and_world_writes_use_existing_simulation_paths ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 400 filtered out; finished in 0.22s
-

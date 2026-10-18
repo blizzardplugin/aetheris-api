@@ -275,6 +275,26 @@ fn player_entity_and_world_writes_use_existing_simulation_paths() {
     call(&mut g).unwrap();
     assert_eq!(g.flush_plugin_mutations().len(), 1);
     assert_eq!(g.players[&ConnectionId(1)].vitals.health, 15);
+    g.events
+        .damage
+        .remove_owner(aetheris_plugin_api::PluginId(90));
+    g.plugins = Some(manager(
+        &g,
+        &[
+            operation(&g, 1, 14.25f32.to_le_bytes().to_vec()),
+            Mutation {
+                code: 8,
+                world,
+                target: entity,
+                data: 2.125f32.to_le_bytes().to_vec(),
+            },
+        ],
+        false,
+    ));
+    call(&mut g).unwrap();
+    assert!(g.flush_plugin_mutations().is_empty());
+    assert_eq!(g.players[&ConnectionId(1)].vitals.precise_health(), 14.25);
+    assert_eq!(g.dynamics.entities[&entity].precise_health(), 2.125);
     // Bloco CAS na janela: recusa de estado antigo e depois alteração real com luz/física.
     let pos = [1, 3, 1];
     let old = g.world.resident_block(pos).unwrap();

@@ -1,6 +1,6 @@
 # Catálogo e mecânicas — MCPE 0.15.10
 
-Estado consolidado, incluindo as interações de cura, anzol, placas e caldeirão sobre `fcce89e`. Esta matriz substitui as listas de pendências das primeiras entregas. **O conjunto de todas as mecânicas vanilla permanece PARTIAL**; um recurso implementado abaixo corresponde ao contrato vinculado, sem certificar todas as regras do executável original.
+Estado consolidado, incluindo as interações de cura, anzol, placas e caldeirão sobre `fcce89e`. IA/drops, orientação/conexão e saúde/absorção decimais foram ampliados sobre `80b7823` no [contrato de precisão](SPECIES_BLOCKS_COMBAT_PRECISION.md). Esta matriz substitui as listas de pendências das primeiras entregas. **O conjunto de todas as mecânicas vanilla permanece PARTIAL**; um recurso implementado abaixo corresponde ao contrato vinculado, sem certificar todas as regras do executável original.
 
 ## Origem e contagem
 

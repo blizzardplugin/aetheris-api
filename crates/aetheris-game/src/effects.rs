@@ -52,7 +52,16 @@ impl Game {
             "generic.health",
             0.0,
             f32::from(max_health(&p.effects)),
-            f32::from(p.vitals.health),
+            p.vitals.precise_health(),
+        )
+    }
+    pub(crate) fn absorption_packet(&self, id: ConnectionId) -> Vec<u8> {
+        let p = &self.players[&id];
+        game::dynamic_attribute(
+            "generic.absorption",
+            0.0,
+            20.0,
+            aetheris_items::health::value(p.absorption, p.absorption_debt),
         )
     }
     pub(super) fn effect_level(&self, id: ConnectionId, effect: u8) -> u8 {
@@ -122,6 +131,7 @@ impl Game {
         }
         if effect == 22 {
             p.absorption = (4 * (amplifier + 1)).min(20);
+            p.absorption_debt = 0;
         }
         self.send_checked(
             id,
@@ -154,6 +164,7 @@ impl Game {
         };
         let effects = std::mem::take(&mut p.effects);
         p.absorption = 0;
+        p.absorption_debt = 0;
         for effect in effects {
             self.send_checked(id, game::mob_effect(0, 3, effect.id, 0, 0));
             self.broadcast_others(id, game::mob_effect(id.0, 3, effect.id, 0, 0));
@@ -163,9 +174,14 @@ impl Game {
     }
     pub(crate) fn sync_effect_properties(&mut self, id: ConnectionId) {
         if let Some(p) = self.players.get_mut(&id) {
-            p.vitals.health = p.vitals.health.min(max_health(&p.effects));
+            p.vitals.set_health(
+                p.vitals
+                    .precise_health()
+                    .min(f32::from(max_health(&p.effects))),
+            );
         }
         self.send_checked(id, self.health_packet(id));
+        self.send_checked(id, self.absorption_packet(id));
         let speed = (0.1
             * (1.0 + 0.2 * f32::from(self.effect_level(id, 1)))
             * (1.0 - 0.15 * f32::from(self.effect_level(id, 2))))
@@ -192,11 +208,9 @@ impl Game {
         if p.vitals.health == 0 {
             return;
         }
-        p.vitals.health = p
-            .vitals
-            .health
-            .saturating_add(amount)
-            .min(max_health(&p.effects));
+        p.vitals.set_health(
+            (p.vitals.precise_health() + f32::from(amount)).min(f32::from(max_health(&p.effects))),
+        );
         self.send_checked(id, self.health_packet(id));
         self.checkpoint_inventory(id);
     }
@@ -279,6 +293,7 @@ impl Game {
                     p.effects.retain(|f| f.id != e.id);
                     if e.id == 22 {
                         p.absorption = 0;
+                        p.absorption_debt = 0;
                     }
                     self.send_checked(id, game::mob_effect(0, 3, e.id, 0, 0));
                     self.broadcast_others(id, game::mob_effect(id.0, 3, e.id, 0, 0));

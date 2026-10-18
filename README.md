@@ -6,27 +6,31 @@ Motor independente em Rust para Minecraft Pocket Edition **0.15.10**, protocolo 
 
 ## Estado atual
 
-Inventário/armadura/hotbar agora têm snapshots persistentes, e o [livro de crafting/fundição](docs/gameplay/CRAFTING_AND_SMELTING.md) anuncia 469 receitas de crafting e 27 de fornalha, com XP na coleta survival e validação/commit atômico. Transações implementadas podem ser canceladas por eventos nativos/WASM, com snapshots limitados e decoder no SDK Rust. [Contrato e limites](docs/gameplay/INVENTORY.md). Baldes e água básica possuem simulação limitada por tick; o novo [landscape-v1](docs/world/LANDSCAPE.md) acrescenta lagos e ruínas sem alterar mundos existentes. A interface de crafting no iPhone e a paridade integral de survival continuam pendentes conforme a matriz de cada recurso.
+Consolidado do código publicado em **`b525c0a`**: [recursos, evidências e pendências reais](docs/STATUS_ATUAL.md). O [histórico de implementação](docs/IMPLEMENTATION_STATUS.md) preserva os resultados das revisões anteriores.
+
+[IA, drops, conexões de blocos e combate fracionário](docs/gameplay/SPECIES_BLOCKS_COMBAT_PRECISION.md): saúde/absorção preservadas em rede e saves, com resolução de 1/10000 de ponto e leitura dos formatos antigos.
+
+Inventário/armadura/hotbar agora têm snapshots persistentes, e o [livro de crafting/fundição](docs/gameplay/CRAFTING_AND_SMELTING.md) anuncia 469 receitas de crafting e 27 de fornalha, com XP na coleta survival e validação/commit atômico. Transações implementadas podem ser canceladas por eventos nativos/WASM, com snapshots limitados e decoder no SDK Rust. [Contrato e limites](docs/gameplay/INVENTORY.md). Água/lava/fogo, correntes e iluminação têm simulação limitada por tick; o gerador [landscape-v1](docs/world/LANDSCAPE.md) acrescenta lagos e ruínas sem alterar mundos existentes. A interface de crafting no iPhone e a paridade integral de survival continuam pendentes conforme a matriz de cada recurso.
 
 | Frente | Recursos implementados |
 | --- | --- |
 | Núcleo/rede | Tick de 20 TPS alvo, configuração/localização, login ES384, cache limitado, streaming de chunks, movimento autoritativo, chat/comandos, métricas e desligamento ordenado |
 | Inventário/survival | Catálogo de **577 variantes**, mochila/armadura/hotbar persistentes, **469 receitas de crafting + 27 de fornalha**, mineração/drops, saúde/fome, efeitos/poções/combate e contêineres/máquinas com journal |
-| Mundo | Geradores próprios por seed, cavernas/minérios, árvores/ravinas, lagos/ruínas; agricultura, clima/neve, água/lava/fogo, redstone/pistões e veículos |
-| Criaturas | Domesticação, companhia, tosa/criação, montaria/equipamento, navegação/ataques, bloco carregado de enderman, aldeias/portas e explosões de creeper/ghast |
+| Mundo | Geradores próprios Overworld/Nether, fortalezas, cavernas/minérios, árvores/ravinas, lagos/ruínas e portais; agricultura, clima/neve, líquidos/fogo, redstone/pistões e veículos |
+| Criaturas | Domesticação/tosa/criação, montaria/equipamento, predação/fuga, arqueiros/ghasts/bruxas, repouso de morcegos, enderman/blocos, aldeias/portas/explosões e cura de zumbi-aldeão |
 | Itens especiais | Encantamentos/poderes e bigorna, pesca, livros por chat/API, mapas RGBA, molduras e propriedades tipadas |
-| Plugins | Eventos nativos e decisões WASM canceláveis documentadas, capacidades/fuel/memória, SDK Rust e Lua opcional isolado em Linux/Windows x86_64; vinte escritas controladas e recarga pública do grafo |
+| Plugins | Eventos nativos e decisões WASM canceláveis documentadas, capacidades/fuel/memória, SDK Rust e Lua opcional isolado em Linux/Windows x86_64 |
 | Dados/operação | Upgrade de saves Aetheris, migração offline limitada Anvil/LevelDB, comandos administrativos, ativação de licença HTTPS via CLI e arquivos de implantação |
 
-“Implementado” vale para os contratos e cotas documentados; **survival, IA e todas as mecânicas vanilla ainda não têm equivalência integral**. As pendências atuais incluem conversões históricas recusadas, regras pontuais de gameplay, equivalências da API fora do contrato implementado, homologação original e carga comercial. Consulte a [matriz de recursos](docs/gameplay/ITEMS.md), o [roteiro](docs/ROADMAP.md) e o [estado/evidências](docs/IMPLEMENTATION_STATUS.md).
+“Implementado” vale para os contratos e cotas documentados; **survival, IA e todas as mecânicas vanilla ainda não têm equivalência integral**. As pendências atuais incluem conversões históricas recusadas, regras pontuais de gameplay, reload público entre runtimes, operação comercial de licenças, homologação original e carga comercial. Consulte a [matriz de recursos](docs/gameplay/ITEMS.md), o [roteiro](docs/ROADMAP.md) e o [estado/evidências](docs/IMPLEMENTATION_STATUS.md).
 
-Os formatos publicados AESM0008/0009 e as variantes locais antigas são legíveis; **AESM0011** conserva os dados históricos adicionais; AESM0010 protege ecologia/placas/prazos e combinações com documentos/propriedades. Os IDs WASM publicados Anvil=21/ItemFrame=22 permanecem; EndermanPickup/EndermanPlace/MobDoor usam 23/24/25; Cauldron/SignEdit acrescentam 26/27. AESM0013 protege a cura e a família de aldeões infectados. [Cura, anzol, placas e caldeirão](docs/gameplay/LEGACY_INTERACTIONS.md). Guests locais com os números antigos de ecologia precisam recompilação. Faça backup integral parado antes de atualizar; downgrade exige restauração compatível.
+Formatos legíveis: **AEIN0001..0009, AECT0001..0007, AETX0001..0009 e AESM0001..0015**. O escritor escolhe o formato exigido pelos campos. Saúde/absorção decimais e repouso de morcegos têm proteção de versão; portais usam custódia AETR0001. Faça backup integral parado antes de atualizar; downgrade exige restauração compatível. [Formatos e atualização](docs/storage/FORMATS.md).
 
 Guias: [inventário](docs/gameplay/INVENTORY.md), [estações](docs/gameplay/STATION_INTERFACES.md), [encantamentos/bigorna/pesca](docs/gameplay/ENCHANTMENTS_AND_ANVIL.md), [livros/mapas](docs/gameplay/BOOKS_MAPS_AND_ITEM_PROPERTIES.md), [ecologia](docs/gameplay/ECOLOGY.md), [montaria](docs/gameplay/MOBILITY_AND_COMBAT.md), [equipamento](docs/gameplay/EQUINE_EQUIPMENT.md), [redstone](docs/gameplay/REDSTONE.md) e [fluidos/veículos](docs/gameplay/MECHANICS_CONTINUATION.md).
 
-A [ABI WASM](docs/plugin-api/ABI_V1.md) usa handles opacos e snapshots limitados; callbacks não recebem referências à memória do motor ou acesso arbitrário ao mundo. [Escritas controladas e reload público WASM/Lua](docs/plugin-api/CONTROLLED_WRITES_AND_RELOAD.md), [SDK Rust](sdk/rust/README.md), [Lua e limites](docs/plugin-api/LUA.md) e [compatibilidade PocketMine](docs/POCKETMINE_COMPATIBILITY.md). Comércio moderno e bosses posteriores à 0.15.10 ficam fora do alvo nativo escolhido.
+A [ABI WASM](docs/plugin-api/ABI_V1.md) usa handles opacos e snapshots limitados; callbacks não recebem referências à memória do motor ou acesso arbitrário ao mundo. [SDK Rust](sdk/rust/README.md), [Lua e limites](docs/plugin-api/LUA.md) e [compatibilidade PocketMine](docs/POCKETMINE_COMPATIBILITY.md). Comércio moderno e bosses posteriores à 0.15.10 ficam fora do alvo nativo escolhido.
 
-Líquidos, iluminação e física: a [continuação local](docs/gameplay/FLUIDS_LIGHTING_PHYSICS.md) integra natação/correntes, fontes de água, luz lateral e colisões com vizinhos. A validação visual dos novos comportamentos no iPhone continua pendente.
+Líquidos, iluminação e física: o [contrato de fluidos/luz/física](docs/gameplay/FLUIDS_LIGHTING_PHYSICS.md) integra natação/correntes, fontes de água, luz lateral e colisões com vizinhos. A validação visual dos novos comportamentos no iPhone continua pendente.
 
 [Migração histórica](docs/world/MIGRATION.md): perfis PHP por nome com identidade explícita, Slapper API 2 (skins, equipamento e comandos), spawners, atributos de entidades, livros/mapas e NBT adicional. Dados de plugins permanecem acessíveis no estado ativo; código PHP exige portabilidade própria. Preview, arquivo integral e destino novo preservam a origem.
 
@@ -56,7 +60,7 @@ python3 -m pip install -r scripts/requirements-test.txt
 bash scripts/check.sh
 ```
 
-A implementação `bfc267d` passou em 637 testes Rust, 14 parsers SDK, 39 testes Python, fmt/Clippy/release/WASM e 32 saídas de cenários integrados. [Relatório daquela execução](docs/validation/migration-publication-review.json). A validação da integração atual está em [historical-integral.json](docs/validation/historical-integral.json).
+A evidência mais recente do código de `b525c0a` registra **826 testes Rust, 19 parsers SDK e 51 testes Python**, fmt/Clippy/release/WASM e cenários UDP/CLI. A suíte foi retomada após corrigir uma premissa do teste de domesticação; os códigos de saída e logs estão no [relatório](docs/validation/gameplay-completion.json). Isso não equivale a uma execução única sem falhas nem homologa o cliente original. Resultados anteriores permanecem históricos.
 
 O cliente sintético usa cryptography somente nos testes; o motor não depende de Python. Verifica assinatura inválida, spawn de 25 chunks, chat/comando WASM, autoridade de movimento, blocos, disconnect e recuperação após novo processo. Testes do cliente original são um marco separado.
 
@@ -108,12 +112,14 @@ A CLI converte snapshots parados de Anvil/LevelDB e atualiza saves Aetheris em u
 cargo run --release -p aetheris-cli -- world migrate --format anvil --source ./backup-mundo --destination ./migrado --check --json
 ```
 
-Hospedagem e distribuição: [Multicraft/AMP](docs/hosting/PANELS.md), [pacotes e imagens de release](docs/hosting/RELEASES.md). A entrega local gera artefatos verificáveis sem publicar; a publicação futura é manual e independente.
+Hospedagem e distribuição: [Multicraft/AMP](docs/hosting/PANELS.md), [pacotes e imagens de release](docs/hosting/RELEASES.md). O empacotamento gera artefatos verificáveis; publicar pacotes/imagens e homologar hosts são operações separadas da publicação do código.
 
-## Validação de bordas e expansão — entrega local
+## Validação de bordas e expansão
 
-A continuação local sobre `8c8ed6a` acrescenta regressões de coordenadas/negativos/população, cache/persistência e probe para mundos grandes. [Contrato e reprodução](docs/world/EXPANSION_VALIDATION.md). Resultados e limitações são registrados por carga; não há alegação de terreno vanilla idêntico por seed. Nenhuma publicação Git desta etapa foi autorizada.
+A entrega iniciada sobre `8c8ed6a` e integrada ao código publicado acrescenta regressões de coordenadas/negativos/população, cache/persistência e probe para mundos grandes. [Contrato e reprodução](docs/world/EXPANSION_VALIDATION.md). Resultados e limitações são registrados por carga; não há alegação de terreno vanilla idêntico por seed. A autorização de publicação posterior está registrada no histórico; este guia descreve o código integrado.
 
-### Extensão local da plataforma de plugins
+### Plataforma de plugins publicada
 
 Entity/Inventory/CommandSender possuem snapshots limitados; WASM e Lua têm tarefas por instância e acesso aos eventos de gameplay do núcleo. Lua recebe Player/World e decisões canceláveis por IPC síncrono com prazo, mantendo isolamento por processo (seccomp Linux ou AppContainer Windows). [Contrato, capacidades e limites](docs/plugin-api/PLATFORM_EXTENSION.md), [guia Lua](docs/plugin-api/LUA.md) e exemplos `plugins/sdk-example` / `plugins/lua-hello-world`. Lua e WASM acessam arquivos históricos por namespace e NBT somente leitura; ver o contrato e os limites no guia Lua. Compilação cruzada Windows não substitui homologação nativa. Reload público entre runtimes e homologação comercial continuam etapas separadas.
+
+A plataforma agora inclui [vinte escritas controladas e recarga pública WASM/Lua](docs/plugin-api/CONTROLLED_WRITES_AND_RELOAD.md), com capacidades negadas por padrão, CAS, validação no proprietário e preparação do grafo antes da troca.

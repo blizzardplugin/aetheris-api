@@ -1,4 +1,5 @@
 //! Propriedades físicas históricas; a simulação de circuitos pertence ao proprietário do jogo.
+mod stairs;
 use crate::Block;
 
 /// Atenuação vertical do céu; folhas deixam passar luz e blocos opacos a encerram.
@@ -104,18 +105,24 @@ pub fn connected_shapes(
     neighbors: [Option<Block>; 4],
     intersects: impl Fn([f32; 3], [f32; 3]) -> bool,
 ) -> bool {
+    if stairs::is_stair(block.id) {
+        return stairs::shapes(block, neighbors, intersects);
+    }
     if matches!(block.id, 85 | 113 | 139 | 101 | 102) {
-        let connects = neighbors.map(|b| {
+        let connects = std::array::from_fn::<_, 4, _>(|index| {
+            let b = neighbors[index];
             b.is_some_and(|b| match block.id {
                 85 | 113 => {
                     b.id == block.id
-                        || matches!(b.id, 107 | 183..=187)
+                        || (matches!(b.id, 107 | 183..=187) && (index < 2) == (b.data & 1 == 0))
                         || crate::redstone::conductor(b)
                 }
                 139 => {
-                    b.id == 139 || matches!(b.id, 107 | 183..=187) || crate::redstone::conductor(b)
+                    b.id == 139
+                        || (matches!(b.id, 107 | 183..=187) && (index < 2) == (b.data & 1 == 0))
+                        || crate::redstone::conductor(b)
                 }
-                _ => matches!(b.id, 20 | 101 | 102) || crate::redstone::conductor(b),
+                _ => (b.id == block.id || b.id == 20) || crate::redstone::conductor(b),
             })
         });
         let thin = matches!(block.id, 101 | 102);

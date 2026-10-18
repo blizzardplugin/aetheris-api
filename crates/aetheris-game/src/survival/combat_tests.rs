@@ -188,7 +188,7 @@ fn armor_reduces_damage_before_break_and_all_combat_changes_survive_joint_shutdo
         },
     ];
     hit(&mut game, a, t);
-    assert_eq!(game.players[&t].vitals.health, 18);
+    assert!((game.players[&t].vitals.precise_health() - 18.4).abs() < 0.0001);
     assert_eq!(game.players[&t].armor, [ItemStack::default(); 4]);
     assert_eq!(game.players[&a].inventory[0], ItemStack::default());
     game.shutdown().unwrap();
@@ -197,6 +197,6 @@ fn armor_reduces_damage_before_break_and_all_combat_changes_survive_joint_shutdo
     let mut key = [0; 17];
     key[1..].copy_from_slice(uuid::Uuid::from_u128(931).as_bytes());
     let saved = store.load_inventory(key).unwrap().unwrap();
-    assert_eq!(saved.vitals.unwrap().health, 18);
+    assert!((saved.vitals.unwrap().precise_health() - 18.4).abs() < 0.0001);
     assert!(saved.armor.iter().all(|item| item.id == 0));
 }

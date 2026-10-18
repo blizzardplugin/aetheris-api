@@ -71,14 +71,17 @@ impl Game {
         }
         match m.code {
             1 => {
-                let before = self.players[&id].vitals.health;
-                if d[0] > effects::max_health(&self.players[&id].effects) {
+                let desired = m.health_value().ok_or("saúde inválida")?;
+                let before = self.players[&id].vitals.precise_health();
+                if desired > f32::from(effects::max_health(&self.players[&id].effects)) {
                     return Err("saúde excede máximo".into());
                 }
-                if d[0] < before {
+                if desired < before {
+                    let damage = before - desired;
+                    let original = damage.ceil() as u8;
                     let mut event = EntityDamageEvent {
                         entity: id.0,
-                        amount: before - d[0],
+                        amount: original,
                         cause: DamageCause::Command,
                         cancelled: false,
                     };
@@ -89,9 +92,20 @@ impl Game {
                     if event.cancelled || self.legacy_invulnerable(id.0) {
                         return Err("dano vetado".into());
                     }
-                    self.commit_damage(id, event.amount);
+                    self.commit_damage(
+                        id,
+                        if event.amount == original {
+                            damage
+                        } else {
+                            f32::from(event.amount)
+                        },
+                    );
                 } else {
-                    self.players.get_mut(&id).unwrap().vitals.health = d[0];
+                    self.players
+                        .get_mut(&id)
+                        .unwrap()
+                        .vitals
+                        .set_health(desired);
                     self.send_checked(id, self.health_packet(id));
                     self.checkpoint_inventory(id);
                 }
@@ -165,13 +179,16 @@ impl Game {
                     .ok_or("entidade removida")?;
                 match m.code {
                     8 => {
-                        if d[0] > entities::creatures::maximum_health(&e) {
+                        let desired = m.health_value().ok_or("saúde inválida")?;
+                        if desired > f32::from(entities::creatures::maximum_health(&e)) {
                             return Err("saúde incompatível com espécie".into());
                         }
-                        if d[0] < e.health {
+                        if desired < e.precise_health() {
+                            let damage = e.precise_health() - desired;
+                            let original = damage.ceil() as u8;
                             let mut event = EntityDamageEvent {
                                 entity: e.id,
-                                amount: e.health - d[0],
+                                amount: original,
                                 cause: DamageCause::Command,
                                 cancelled: false,
                             };
@@ -184,13 +201,18 @@ impl Game {
                             if event.cancelled || self.legacy_invulnerable(e.id) {
                                 return Err("dano vetado".into());
                             }
-                            e.health = e.health.saturating_sub(event.amount);
+                            let damage = if event.amount == original {
+                                damage
+                            } else {
+                                f32::from(event.amount)
+                            };
+                            e.set_health((e.precise_health() - damage).max(0.));
                             if e.health == 0 {
                                 self.kill_mob(e);
                                 return Ok(());
                             }
                         } else {
-                            e.health = d[0];
+                            e.set_health(desired);
                         }
                     }
                     9 => {

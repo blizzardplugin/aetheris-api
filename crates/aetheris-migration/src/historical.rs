@@ -274,12 +274,20 @@ pub(crate) fn inventory(
         }
     }
     let selected = checked(value(tag, "SelectedInventorySlot", 0)?, "selected slot")?;
-    let vitals = Vitals {
-        health: checked(value(tag, "Health", 20)?, "Health")?,
+    let mut vitals = Vitals {
+        health_debt: 0,
+        health: 20,
         food: checked(value(tag, "foodLevel", 20)?, "foodLevel")?,
         saturation: fractional_vital(tag, "foodSaturationLevel", 5.)?,
         exhaustion: fractional_vital(tag, "foodExhaustionLevel", 0.)?,
     };
+    let health = field(tag, "Health")?
+        .map(number)
+        .transpose()?
+        .unwrap_or(20.0);
+    if !(0.0..=40.0).contains(&health) || !vitals.set_health(health as f32) {
+        return Err(data("historical health outside range"));
+    }
     let out = InventorySnapshot {
         slots,
         armor,
@@ -692,6 +700,7 @@ pub(crate) fn apply_profile(
         experience,
         enchanting_seed: seed,
         absorption: 0,
+        absorption_debt: 0,
         fire_ticks: checked(value(tag, "Fire", 0)?.max(0), "Fire")?,
         station: None,
     });

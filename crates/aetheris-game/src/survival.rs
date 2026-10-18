@@ -253,6 +253,14 @@ pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         154 => (410, 0),
         145 => (145, u16::from(block.data & 12)),
         23 | 125 | 116 | 54 | 58 => (u16::from(block.id), 0),
+        43 => (44, u16::from(block.data & 7)),
+        157 => (158, u16::from(block.data & 7)),
+        181 => (182, u16::from(block.data & 7)),
+        44 | 158 | 182 => (u16::from(block.id), u16::from(block.data & 7)),
+        53 | 67 | 108 | 109 | 114 | 128 | 134..=136 | 156 | 163 | 164 | 170 | 180 => {
+            (u16::from(block.id), 0)
+        }
+        155 if block.data >= 2 => (155, 2),
         _ => (u16::from(block.id), u16::from(block.data)),
     };
     let item = ItemStack {
@@ -262,6 +270,7 @@ pub(super) fn drop_for(block: Block, held: ItemStack) -> Option<ItemStack> {
         enchantments: [0; 25],
         id,
         count: match block.id {
+            43 | 157 | 181 => 2,
             21 | 73 | 74 | 82 => 4,
             47 | 103 => 3,
             89 => 2,
@@ -478,7 +487,10 @@ impl Game {
         if grounded || water {
             p.jump_base = from.y;
         }
+        let medium = self.world.medium_contact([to.x, to.y, to.z], 0.6, 1.8);
         water
+            || medium.climbable
+            || medium.web
             || to.y
                 <= p.jump_base
                     + 1.35
@@ -499,8 +511,13 @@ impl Game {
         let water = contact.water || contact.lava;
         let p = self.players.get_mut(&id).expect("jogador existe");
         let fall_distance = (p.fall_peak - to.y).max(0.0);
-        let fall = (fall_distance - 3.0).floor().max(0.0) as u8;
-        if ground || water {
+        let jump = p
+            .effects
+            .iter()
+            .find(|e| e.id == 8)
+            .map_or(0, |e| e.amplifier + 1);
+        let mut fall = (fall_distance - 3.0 - f32::from(jump)).ceil().max(0.0);
+        if ground || water || contact.climbable || contact.web {
             p.fall_peak = to.y;
         } else {
             p.fall_peak = p.fall_peak.max(to.y);
@@ -527,8 +544,22 @@ impl Game {
                 fall_distance,
             );
         }
-        if landed && !water && fall > 0 {
-            self.hurt(id, fall, DamageCause::Fall);
+        if landed && !water && !contact.climbable && !contact.web && fall > 0.0 {
+            let block = self.world.resident_block([
+                to.x.floor() as i32,
+                (to.y - 0.01).floor() as i32,
+                to.z.floor() as i32,
+            ]);
+            let sneaking = self.players[&id].flags & game::ENTITY_FLAG_SNEAKING != 0;
+            if block.is_some_and(|b| b.id == 165) && !sneaking {
+                fall = 0.0;
+            }
+            if block.is_some_and(|b| b.id == 170) {
+                fall *= 0.2;
+            }
+            if let Some(damage) = self.prepare_damage_precise(id, fall, DamageCause::Fall) {
+                self.commit_damage(id, damage);
+            }
         }
     }
     pub(crate) fn exhaust_player(&mut self, id: ConnectionId, amount: u16) {
@@ -550,7 +581,19 @@ impl Game {
         id: ConnectionId,
         amount: u8,
         cause: DamageCause,
-    ) -> Option<u8> {
+    ) -> Option<f32> {
+        self.prepare_damage_precise(id, f32::from(amount), cause)
+    }
+    pub(crate) fn prepare_damage_precise(
+        &mut self,
+        id: ConnectionId,
+        amount: f32,
+        cause: DamageCause,
+    ) -> Option<f32> {
+        if !amount.is_finite() || amount < 0.0 {
+            return None;
+        }
+        let amount = amount.min(200.0);
         let p = &self.players[&id];
         if !p.survival || p.vitals.health == 0 || self.tick.saturating_sub(p.last_hurt) < 10 {
             return None;
@@ -561,8 +604,8 @@ impl Game {
         let amount = if npc {
             match self.world_difficulty() {
                 0 => return None,
-                1 => (amount / 2 + 1).min(amount),
-                3 => amount.saturating_add(amount / 2),
+                1 => (amount / 2.0 + 1.0).min(amount),
+                3 => amount * 1.5,
                 _ => amount,
             }
         } else {
@@ -577,8 +620,7 @@ impl Game {
                 | DamageCause::Projectile { .. }
         );
         let amount = if physical {
-            (u16::from(amount) * u16::from(25 - crate::survival::combat::armor_points(&p.armor)))
-                .div_ceil(25) as u8
+            amount * f32::from(25 - crate::survival::combat::armor_points(&p.armor)) / 25.0
         } else {
             amount
         };
@@ -607,14 +649,15 @@ impl Game {
         ) {
             amount
         } else {
-            (u16::from(amount) * (25 - protection)).div_ceil(25) as u8
+            amount * f32::from(25 - protection) / 25.0
         };
         let mut event = EntityDamageEvent {
             entity: id.0,
-            amount,
+            amount: amount.ceil() as u8,
             cause,
             cancelled: false,
         };
+        let original_amount = event.amount;
         let report = self.events.damage.dispatch(&mut event);
         event.cancelled =
             self.plugin_damage(&event, event.cancelled || !report.failures.is_empty());
@@ -625,12 +668,31 @@ impl Game {
             return None;
         }
         let resistance = self.effect_level(id, 11);
-        let amount =
-            (u16::from(event.amount.min(200)) * u16::from(5 - resistance.min(5))).div_ceil(5) as u8;
-        if amount == 0 {
+        let amount = if event.amount == original_amount {
+            amount
+        } else {
+            f32::from(event.amount.min(200))
+        };
+        let amount = amount * f32::from(5 - resistance.min(5)) / 5.0;
+        if amount <= 0.0 {
             return None;
         }
-        Some(amount)
+        let minimum = match cause {
+            DamageCause::Effect { effect: 19 } => 1.0,
+            DamageCause::Starvation => match self.world_difficulty() {
+                0 => return None,
+                1 => 10.0,
+                2 => 1.0,
+                _ => 0.0,
+            },
+            _ => 0.0,
+        };
+        let amount = if minimum > 0.0 {
+            amount.min((self.players[&id].vitals.precise_health() - minimum).max(0.0))
+        } else {
+            amount
+        };
+        (amount > 0.0).then_some(amount)
     }
     pub(crate) fn hurt(&mut self, id: ConnectionId, amount: u8, cause: DamageCause) {
         let Some(damage) = self.prepare_damage(id, amount, cause) else {
@@ -683,18 +745,28 @@ impl Game {
         self.broadcast_others(id, game::armor_equipment(id.0, &armor));
         true
     }
-    pub(crate) fn commit_damage(&mut self, id: ConnectionId, damage: u8) {
+    pub(crate) fn commit_damage(&mut self, id: ConnectionId, damage: f32) {
+        if !damage.is_finite() || damage < 0.0 {
+            return;
+        }
+        let Some(damage) = aetheris_items::health::quantize(damage.min(200.0)) else {
+            return;
+        };
         let p = self.players.get_mut(&id).expect("jogador existe");
         p.last_hurt = self.tick;
-        let absorbed = damage.min(p.absorption);
-        p.absorption -= absorbed;
-        p.vitals.health = p.vitals.health.saturating_sub(damage - absorbed);
+        let absorption = aetheris_items::health::units(p.absorption, p.absorption_debt);
+        let absorbed = damage.min(absorption);
+        (p.absorption, p.absorption_debt) = aetheris_items::health::split(absorption - absorbed);
+        let health = aetheris_items::health::units(p.vitals.health, p.vitals.health_debt);
+        (p.vitals.health, p.vitals.health_debt) =
+            aetheris_items::health::split(health.saturating_sub(damage - absorbed));
         let health = p.vitals.health;
         let died = health == 0;
         if !self.send_many(
             id,
             vec![
                 self.health_packet(id),
+                self.absorption_packet(id),
                 game::entity_event(0, if died { 3 } else { 2 }),
             ],
         ) {
@@ -879,9 +951,9 @@ impl Game {
             }
             let drowning = p.air == 0 && self.tick.is_multiple_of(20);
             let starvation =
-                p.vitals.food == 0 && p.vitals.health > 1 && self.tick.is_multiple_of(80);
+                p.vitals.food == 0 && p.vitals.health > 0 && self.tick.is_multiple_of(80);
             let regenerate = p.vitals.food >= 18
-                && p.vitals.health < effects::max_health(&p.effects)
+                && p.vitals.precise_health() < f32::from(effects::max_health(&p.effects))
                 && self.tick.is_multiple_of(80);
             let air = p.air;
             if air != previous_air && (air == 300 || self.tick.is_multiple_of(20)) {
@@ -893,7 +965,10 @@ impl Game {
                 self.hurt(id, 1, DamageCause::Starvation);
             } else if regenerate {
                 let p = self.players.get_mut(&id).expect("jogador existe");
-                p.vitals.health += 1;
+                p.vitals.set_health(
+                    (p.vitals.precise_health() + 1.0)
+                        .min(f32::from(effects::max_health(&p.effects))),
+                );
                 self.exhaust_player(id, 600);
                 if !self.send(id, self.health_packet(id)) {
                     self.pending_kicks.insert(id);
@@ -1113,6 +1188,7 @@ mod tests {
         game.water_bucket(
             id,
             game::BlockUse {
+                hit: [0.5; 3],
                 x: 2,
                 y: 3,
                 z: 2,

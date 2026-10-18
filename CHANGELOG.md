@@ -1,8 +1,21 @@
 # Alterações
 
-- SDK/API: vinte escritas WASM/Lua sob capacidades explícitas; lotes CAS, eventos e validação no proprietário. Exemplos Rust/Lua e regressões reais.
-- Recarga pública `reload plugins`/Game API do grafo WASM/Lua, candidatas isoladas, aliases/dependências/dados validados, limpeza reversa e tarefas rebaseadas; troca de runtime sem desconectar jogadores.
+- SDK/API: vinte escritas WASM/Lua sob capacidades explícitas, lotes CAS, eventos e validação no proprietário.
+- Recarga pública `reload plugins`/Game API, grafo e candidatos isolados, validação de aliases/dados, cleanup inverso e tarefas rebaseadas.
 
+
+## Documentação consolidada — código b525c0a
+
+- Estado atual e roteiro separados da cronologia de entregas; README, guias de mobs/montaria e inventário atualizados.
+- Corrigidas ausências antigas de cura, geração Nether/fortalezas, versões de persistência e referências de validação.
+- Evidências automatizadas, relato do operador, homologações pendentes e lacunas funcionais discriminados; sem mudanças no motor ou novas medições de desempenho.
+
+## IA, geometria e combate fracionário
+
+- Saúde e absorção decimais em combate, atributos, snapshots e recuperação; formatos antigos legíveis, AEIN0009/AETX0009/AESM0015 quando necessários.
+- Predação/fuga por espécie, distância de arqueiros/ghasts/bruxas, repouso de morcegos e drops limitados por espécie/abate/Saque.
+- Hit position histórica, slabs superiores/duplas, eixos de pilares, cantos de escadas e conexões de cercas/painéis compartilhadas com colisão.
+- Gravidade/arrasto/atrito por meio, subida em escadas/vinhas, teias, slime/feno e críticos condicionais. [Contrato e limites](docs/gameplay/SPECIES_BLOCKS_COMBAT_PRECISION.md).
 
 ## Dimensões históricas e portais — integração com c4a0432
 

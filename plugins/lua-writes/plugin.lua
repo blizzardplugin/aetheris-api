@@ -8,6 +8,7 @@ function on_command(name)
   local before = aetheris.inventory_read(player, 0, 1).bytes
   local after = string.char(10,1,4,0,0) .. string.rep('\0', #before-5) -- quatro lingotes de ouro (266)
   aetheris.inventory_set_slots(world, player, {{area=0,slot=1,before=before,after=after}})
+  aetheris.player_set_health(world, player, 18.6875)
   aetheris.player_set_food(world, player, 9)
   aetheris.player_add_effect(world, player, 1, 200, 0)
   aetheris.world_set_time(world, 12000)

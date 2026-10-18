@@ -1,0 +1,83 @@
+{
+  "result": "PASS",
+  "integrated_main": "b9f3c0f5f4574d8ad2e90430d098e96228ce33b6",
+  "native_source_commit": "887f9ccdeaaf15614efea6401a5a3d9a4fbeaaf7",
+  "scope": "Escritas controladas e recarga pública integradas à saúde fracionária, IA, física e documentação da última main. Exemplos de precisão validados adicionalmente após a compilação inicial dos guests.",
+  "full_suite": {
+    "command": "source scripts/dev-env.sh && bash scripts/check.sh",
+    "exit_code": 0,
+    "rust_tests": 836,
+    "sdk_parsers": 19,
+    "python_tests": 51,
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "native_release": "PASS",
+    "wasm_guests": "PASS",
+    "log": "sdk-writes-reload-integration-check.txt"
+  },
+  "additional_checks": {
+    "owner_and_contract": "sdk-writes-reload-integration-targeted.txt",
+    "updated_sdk_guest_clippy_and_build": "sdk-writes-reload-integration-guest.txt",
+    "actual_udp": {
+      "result": "PASS",
+      "rust_sdk_writes": "PASS",
+      "isolated_lua_writes": "PASS",
+      "permission_denial": "PASS",
+      "candidate_failure_preserves_old_runtimes": "PASS",
+      "wasm_to_lua_to_wasm": "PASS",
+      "cross_runtime_dependencies": "PASS",
+      "old_commands_removed": "PASS",
+      "player_inventory_preserved": "PASS",
+      "fractional_sdk_lua_network_and_save": "PASS"
+    }
+  },
+  "source_sha256": {
+    "apps/aetheris-lua-worker/src/context.rs": "0c04f7b96c3ed87a2534590ae84665bd876226e8116b5ca31b9cb62a52c0e784",
+    "apps/aetheris-lua-worker/src/main.rs": "db3f2ab9a4e6cc023a9e274257c31460cdede568e628d8d611ada23fda26796a",
+    "apps/aetheris-lua-worker/src/mutations.rs": "e171ab0d0decb9b6cc699b6587f76c594b21a5575e5043d05fe82ecb3de120cd",
+    "apps/aetheris-lua-worker/src/runner.rs": "4d8b45c185695e9ff77fc2d1ac29a6fa8ce9e13a58ebe54697f835ed6aadff9f",
+    "apps/aetheris-lua-worker/tests/platform.rs": "cd5cc1c15a9edc8dfbcfcb364c51cb355b7c353e48f752339cf48fc40a0d0621",
+    "crates/aetheris-game/src/administration.rs": "c36c7aa9762c3d6d14e458efd1edb7885d443866d28f005323c84bd302c9f83d",
+    "crates/aetheris-game/src/entities.rs": "9f877a5e2f33423501b822a8986afe4006354c27cd01550ec42b2052b095e9dc",
+    "crates/aetheris-game/src/entities/creatures.rs": "d611d21453ffa1dcb27837afb9760ba8cd5d46b3a64e2686e8cdd44167afe1ac",
+    "crates/aetheris-game/src/lib.rs": "1c1205e6549189b2b74563fc1ac98c3d8c11a240cfa7af4129ebdb9444efeac8",
+    "crates/aetheris-game/src/plugin_access.rs": "0fd1d983204b71959a5d2c64b461562a1f2ad606751895168dd332cef87aad6a",
+    "crates/aetheris-game/src/plugin_mutations.rs": "1e5592c278078f7a828d614e8c5463a6db67fad90ccf3c9195683c85e2a2297b",
+    "crates/aetheris-game/src/runtimes.rs": "084e8c6113b14a5597d73e5b58aa2f1a6bbbaf9a8c758973524788c5a3212cbf",
+    "crates/aetheris-game/src/signs.rs": "47b2dac2265ca4c4fdb2efb7498e856d424a13249a78c5a8b521aff49e37c008",
+    "crates/aetheris-game/src/tests.rs": "18a61ea1b0ce66d6d367636cce78d7b53164aa935571765a0de8a462d0a1de82",
+    "crates/aetheris-game/src/tests/plugin_mutations.rs": "943e6c2c0828f1760832c4a3f0527e0ca19bc237f2fc6803bc366e2bb54b02cf",
+    "crates/aetheris-plugin-api/src/block_updates.rs": "921cd8f9e7149663a52db4a7324f05f9c21f88555b3832846be9262ff6a81e8c",
+    "crates/aetheris-plugin-api/src/inventory.rs": "8ca3b3193a082b13b23604dc20839579f1b0b66f815f0740b684f8fcd4c4302b",
+    "crates/aetheris-plugin-api/src/lib.rs": "f0cef3ad7a4ba5f42ec4dd2b54102306cba7936b59439e73d1cc9ace78138e5b",
+    "crates/aetheris-plugin-api/src/mutations.rs": "d8e55176e018221efbfbf83e046ab13fc14427fe0b70ec119f0d5f6048c55a14",
+    "crates/aetheris-plugin-lua/src/lib.rs": "ad5233eb624acf1daa849d73f93bdece56b80ae707609ab81612afddfa4ca00c",
+    "crates/aetheris-plugin-wasm/src/extensions.rs": "0ca54326898bfac57af46c2d3582fede3b0b6ba10e321670b4ff3bffe55d8734",
+    "crates/aetheris-plugin-wasm/src/lib.rs": "7c43a639a8f2167c75641da1fc642274eca7499a064743585b42bebb51a31f56",
+    "plugins/lua-writes/plugin.lua": "33694ee934f103da57d60616f1e73a0472d19678af597683b5b1f23781c9bc4e",
+    "plugins/lua-writes/plugin.toml": "67102c5918effce3010ad696f4d02cc59da954f566f7b95196f05d48c0f3b871",
+    "plugins/sdk-writes/Cargo.lock": "94e10f7cb206ecd937007b54cd8fdca562df8c3fae78c848a297f308fdd4d760",
+    "plugins/sdk-writes/Cargo.toml": "eacf2ae6ca533ce73cbc8298e982b7d0de9d5e272c59488ad011149062be3174",
+    "plugins/sdk-writes/plugin.toml": "b0332efe584d233afa7e2e74c245b5493f917181ea43902800e289c631f57c69",
+    "plugins/sdk-writes/src/lib.rs": "2b64d6a9af4be84ab9a2cab27cd19f9c04a792fb65ea44ced8601c9186209de1",
+    "scripts/check.sh": "3e8ab9b456322ef3b3804dfa54bda4125e2ddde607a6bec97089164d8a113b38",
+    "scripts/sdk_parser_tests.rs": "9b192336437c856b9069b8b3017c10da26a266de56b816e00fb1e3bc88075801",
+    "scripts/sdk_writes_reload_smoke.py": "62dae22d1485c1b3ba51baf2636fe6d3156c6ed7638c212748d32e84ee1ad10c",
+    "scripts/update_compatibility.py": "ddc156da37346b24c439e6dc868e3b077788978b5c1d1fb7cd31b21c20368e94",
+    "sdk/rust/README.md": "ac892da4d88294e0b3b707d3f059ab20d10a50a0cf8f51ab42c2d9e323884276",
+    "sdk/rust/src/agriculture.rs": "fc20e4f4c914d4e29eeb8d0dab636f91daae028b4a82fa3a459cb3552f9dec17",
+    "sdk/rust/src/lib.rs": "04477ff116bfbd88ffefc5665cb19849524c37c26e7b23f394d1f2d095caa131",
+    "sdk/rust/src/mutations.rs": "9c53e556053223ad4ae6d5399194e71f4d4b7c844fca615e738b63a654330b26"
+  },
+  "native_binary_sha256": {
+    "aetheris-server": "482bc8c4953365346fed6a77f6d47da751116695a5d97c92f06b0daa0727883c",
+    "aetheris-lua-worker": "2776bb44668a3005e8027353c4aeaf19265fea66784c0dce879526c0d7cda190",
+    "aetheris-cli": "c5f09e8c14eacc47b6e42fc01b323363111f4d5a3980ae1163849b1f7a36475a"
+  },
+  "publication_scope": "Git somente; nenhum binário, imagem, tag ou release remota publicada.",
+  "not_verified": [
+    "Cliente original nesta revisão",
+    "Windows nativo",
+    "Capacidade comercial ou paridade universal das classes PHP"
+  ]
+}

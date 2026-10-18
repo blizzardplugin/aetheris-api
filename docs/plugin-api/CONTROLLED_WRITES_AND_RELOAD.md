@@ -66,4 +66,6 @@ Tarefas novas são rebaseadas ao tick corrente sem execução antecipada; IDs s�
 
 ## Validação reproduzível
 
-`source scripts/dev-env.sh && bash scripts/check.sh` compila o exemplo Rust, executa testes do contrato, Wasmtime, proprietário e worker Lua real, e `scripts/sdk_writes_reload_smoke.py`. O smoke verifica permissões, escrituras nos slots via UDP, falha do candidato, dependência entre runtimes, remoção de comandos antigos e mudança WASM→Lua→WASM com o jogador conectado. Evidências desta revisão: [relatório](../validation/sdk-writes-reload.json), [suíte](../validation/sdk-writes-reload-check.txt). Windows nativo e cliente original continuam ensaios separados dos testes Linux/sintéticos.
+`source scripts/dev-env.sh && bash scripts/check.sh` compila o exemplo Rust, executa testes do contrato, Wasmtime, proprietário e worker Lua real, e `scripts/sdk_writes_reload_smoke.py`. O smoke verifica permissões, escrituras nos slots via UDP, falha do candidato, dependência entre runtimes, remoção de comandos antigos e mudança WASM→Lua→WASM com o jogador conectado. Evidências desta revisão: [relatório](../validation/sdk-writes-reload-integration.json), [suíte](../validation/sdk-writes-reload-integration-check.txt). Windows nativo e cliente original continuam ensaios separados dos testes Linux/sintéticos.
+
+Validação integrada sobre `b9f3c0f`: 836 testes Rust, 19 parsers SDK, 51 testes Python e suíte completa com exit 0. O cenário SDK/Lua conferiu saúde 19,9375/18,6875 na rede e o valor final no save, além da recarga WASM→Lua→WASM e rollback do candidato.

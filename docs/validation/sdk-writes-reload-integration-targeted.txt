@@ -1,0 +1,55 @@
+   Compiling aetheris-items v0.1.0 (/workspace/aetheris-api/crates/aetheris-items)
+   Compiling aetheris-world v0.1.0 (/workspace/aetheris-api/crates/aetheris-world)
+   Compiling aetheris-plugin-api v0.1.0 (/workspace/aetheris-api/crates/aetheris-plugin-api)
+   Compiling aetheris-protocol v0.1.0 (/workspace/aetheris-api/crates/aetheris-protocol)
+   Compiling aetheris-events v0.1.0 (/workspace/aetheris-api/crates/aetheris-events)
+   Compiling aetheris-plugin-lua v0.1.0 (/workspace/aetheris-api/crates/aetheris-plugin-lua)
+   Compiling aetheris-plugin-wasm v0.1.0 (/workspace/aetheris-api/crates/aetheris-plugin-wasm)
+   Compiling aetheris-leveldb v0.1.0 (/workspace/aetheris-api/crates/aetheris-leveldb)
+   Compiling aetheris-anvil v0.1.0 (/workspace/aetheris-api/crates/aetheris-anvil)
+   Compiling aetheris-storage v0.1.0 (/workspace/aetheris-api/crates/aetheris-storage)
+   Compiling aetheris-auth v0.1.0 (/workspace/aetheris-api/crates/aetheris-auth)
+   Compiling aetheris-network v0.1.0 (/workspace/aetheris-api/crates/aetheris-network)
+   Compiling aetheris-game v0.1.0 (/workspace/aetheris-api/crates/aetheris-game)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.35s
+     Running unittests src/lib.rs (target/debug/deps/aetheris_game-979bf8d139f38c70)
+
+running 6 tests
+test tests::plugin_mutations::inventory_compare_and_set_is_indivisible_and_veto_precedes_all_slots ... ok
+test tests::plugin_mutations::reload_failure_keeps_previous_commands_instance_and_configuration ... ok
+test tests::plugin_mutations::confirmed_wasm_writes_apply_only_after_return_and_traps_discard_them ... ok
+test tests::plugin_mutations::removed_player_does_not_receive_pending_writes ... ok
+test tests::plugin_mutations::player_entity_and_world_writes_use_existing_simulation_paths ... ok
+test tests::worlds_load_transfer_isolate_mutations_and_refuse_occupied_unload ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 413 filtered out; finished in 1.65s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_plugin_api-cb865520e05e4343)
+
+running 3 tests
+test mutations::tests::writes_require_exact_capability_current_world_and_target ... ok
+test mutations::tests::binary_shapes_non_finite_vectors_and_out_of_window_blocks_fail_closed ... ok
+test mutations::tests::inventory_batches_reject_duplicates_foreign_slots_and_stale_preconditions ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+   Compiling aetheris-items v0.1.0 (/workspace/aetheris-api/crates/aetheris-items)
+   Compiling aetheris-plugin-api v0.1.0 (/workspace/aetheris-api/crates/aetheris-plugin-api)
+   Compiling aetheris-plugin-lua v0.1.0 (/workspace/aetheris-api/crates/aetheris-plugin-lua)
+   Compiling aetheris-lua-worker v0.1.0 (/workspace/aetheris-api/apps/aetheris-lua-worker)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.32s
+     Running tests/platform.rs (target/debug/deps/platform-f51448403f075f1c)
+
+running 10 tests
+test infinite_event_cancels_and_disables_child_without_killing_host ... ok
+test invalid_decision_is_contained_instead_of_lua_truthiness ... ok
+test ipc_byte_codec_is_canonical_bounded_and_roundtrips ... ok
+test cancellation_is_synchronous_monotonic_and_includes_world_only_entities ... ok
+test background_writes_have_world_but_never_inherit_command_player_and_rebase_tasks ... ok
+test controlled_writes_are_scoped_queued_and_discarded_on_callback_failure ... ok
+test player_world_entity_inventory_sender_and_native_delegation_are_bounded ... ok
+test missing_capability_denies_read_even_when_snapshot_contains_data ... ok
+test maximum_documented_payload_and_full_container_snapshot_fit_the_ipc_contract ... ok
+test tasks_execute_once_cancel_and_cannot_read_expired_command_context ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s

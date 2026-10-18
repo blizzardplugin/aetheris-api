@@ -1,15 +1,17 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
-## SDK/API — escritas controladas e reload público sobre 80b7823
+## SDK/API — escritas controladas e reload público integrados a b9f3c0f
 
 Implementadas vinte operações compartilhadas WASM/Lua: Player (saúde, fome, modo, teleporte, impulso, efeitos, mensagem), Entity (saúde, impulso, teleporte, remoção, efeitos), criação de criaturas, Inventory (lotes CAS indivisíveis), World (bloco CAS, tempo/clima) e edição de placas existentes. Quatro capacidades novas negadas por padrão, janelas/quotas, descarte no erro, validação de documentos e commit fora das decisões reentrantes. Recarga pública `reload plugins`, `Game::reload_plugins` e `reload_configured_plugins`: prepara grafo completo, valida comandos/aliases e dados, conserva instâncias em falha, permite mudar runtime da mesma identidade, limpa na ordem inversa das dependências e rebaseia tarefas. Jogadores/inventários preservados. [Contrato, equivalências e limites](plugin-api/CONTROLLED_WRITES_AND_RELOAD.md).
 
-A entrega cobre as equivalências listadas no contrato; não declara implementação universal das classes PHP, escrita bruta em custódias de contêineres ou aplicação arbitrária de NBT. Preparação de reload pode alongar o tick. Evidência da revisão: [relatório](validation/sdk-writes-reload.json) e [suíte integral](validation/sdk-writes-reload-check.txt). Publicação Git autorizada pelo operador; binários e imagens não são publicados nesta etapa.
+A entrega cobre as equivalências listadas no contrato; não declara implementação universal das classes PHP, escrita bruta em custódias de contêineres ou aplicação arbitrária de NBT. Preparação de reload pode alongar o tick. Evidência da revisão: [relatório](validation/sdk-writes-reload-integration.json) e [suíte integral](validation/sdk-writes-reload-integration-check.txt). Publicação Git autorizada pelo operador; binários e imagens não são publicados nesta etapa.
 
 
 
 
 **Leitura atual:** [STATUS_ATUAL.md](STATUS_ATUAL.md) consolida o código de `b525c0a`, seus testes e pendências. Este arquivo é cronológico: valores, proibições de publicação e listas de ausências nas seções antigas pertencem àquelas entregas. A revisão documental de 18/10/2026 corrige os guias sem produzir novas evidências de runtime.
+
+Validação final: suíte completa exit 0, 836 testes Rust, 19 SDK e 51 Python; release/Clippy/guests e cenários UDP aprovados. Saúde fracionária preservada em jogador, entidades, rede e save.
 
 ## IA, blocos, combate e precisão — sobre 80b7823
 

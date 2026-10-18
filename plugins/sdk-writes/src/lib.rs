@@ -47,6 +47,8 @@ pub extern "C" fn on_command(_: i32) {
             }],
         )
         .is_err()
+        || player.set_gamemode(world, 0).is_err()
+        || player.set_health(world, 19.9375).is_err()
         || player.set_food(world, 8).is_err()
         || player.add_effect(world, 1, 200, 0).is_err()
         || world.set_time(6000).is_err()

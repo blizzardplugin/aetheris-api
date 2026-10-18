@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from mcpe_smoke import ROOT, Client, login, public, wait_ready, chat, messages, stop
 from smoke import free_port
 from inventory_crafting_smoke import inventory
+from survival_progress_smoke import attribute, read_vitals
 
 
 def run(binary):
@@ -61,9 +62,9 @@ def run(binary):
                 command('sdkescrever','Sem permissão')
                 console('op ClienteBR','Alteração aplicada')
                 command('sdkescrever','Escritas SDK admitidas')
-                client.until(lambda:slots()[0]==(265,3,0))
+                client.until(lambda:slots()[0]==(265,3,0) and attribute(client,'generic.health')==19.9375)
                 command('luaescrever','Escritas Lua admitidas')
-                client.until(lambda:slots()[1]==(266,4,0))
+                client.until(lambda:slots()[1]==(266,4,0) and attribute(client,'generic.health')==18.6875)
                 # Falha de candidato mantém ambos os runtimes e seus comandos ativos.
                 module.write_bytes(b'invalid wasm')
                 console('reload plugins','WASM:')
@@ -86,7 +87,9 @@ def run(binary):
                 command('sdkescrever','Escritas SDK admitidas')
                 command('migrado','Comando desconhecido')
                 client.close();stop(process)
-                return {'result':'PASS','rust_sdk_writes':'PASS','isolated_lua_writes':'PASS','permission_denial':'PASS','candidate_failure_preserves_old_runtimes':'PASS','wasm_to_lua_to_wasm':'PASS','cross_runtime_dependencies':'PASS','old_commands_removed':'PASS','player_inventory_preserved':'PASS'}
+                saved=list((path/'world'/'players').glob('*.aein'));assert len(saved)==1
+                assert read_vitals(saved[0])==19.9375
+                return {'result':'PASS','rust_sdk_writes':'PASS','isolated_lua_writes':'PASS','permission_denial':'PASS','candidate_failure_preserves_old_runtimes':'PASS','wasm_to_lua_to_wasm':'PASS','cross_runtime_dependencies':'PASS','old_commands_removed':'PASS','player_inventory_preserved':'PASS','fractional_sdk_lua_network_and_save':'PASS'}
             except Exception:
                 print((path/'server.log').read_text());raise
             finally:

@@ -1,0 +1,4 @@
+    Checking aetheris-sdk-writes v0.1.0 (/workspace/aetheris-api/plugins/sdk-writes)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s
+   Compiling aetheris-sdk-writes v0.1.0 (/workspace/aetheris-api/plugins/sdk-writes)
+    Finished `release` profile [optimized] target(s) in 0.08s

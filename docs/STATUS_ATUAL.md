@@ -1,6 +1,6 @@
 # Estado atual — Aetheris Enterprise
 
-Consolidado em 18/10/2026 a partir do código publicado em **`b525c0a`**. Esta página resume o estado vigente; [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) preserva a cronologia e as evidências de cada entrega. Listas de ausências em registros históricos descrevem aquelas revisões.
+Consolidado em 18/10/2026 integrando a base **`b9f3c0f`** com as escritas controladas e a recarga pública SDK/API. Esta página resume o estado vigente; [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) preserva a cronologia e as evidências de cada entrega. Listas de ausências em registros históricos descrevem aquelas revisões.
 
 **Implementado** indica código funcional no contrato e nas cotas citados. **VERIFIED** exige a evidência indicada; testes sintéticos não homologam o iPhone. **PARTIAL** indica cobertura incompleta do objetivo amplo. **NOT VERIFIED** e **NOT MEASURED** indicam, respectivamente, ausência de validação ou de medição para a revisão em questão.
 
@@ -29,6 +29,8 @@ Leitura atual: **AEIN0001..0009**, **AECT0001..0007**, **AETX0001..0009** e **AE
 Faça backup integral com o servidor parado antes de atualizar. Downgrade exige restauração integral de backup compatível; editar cabeçalhos ou apagar somente snapshots pode perder estado. Fontes históricas em uso são somente leitura, com alterações no overlay; conversão offline para destino novo é uma operação distinta.
 
 ## Evidência mais recente
+
+[SDK/API integrado](validation/sdk-writes-reload-integration.json): suíte completa exit 0, **836 testes Rust, 19 parsers SDK e 51 testes Python**, fmt, Clippy, release e guests. UDP real confirmou permissões, saúde fracionária na rede/save, rollback e troca WASM→Lua→WASM com inventário preservado. [Log integral](validation/sdk-writes-reload-integration-check.txt).
 
 [Relatório de gameplay](validation/gameplay-completion.json), referente ao código de `b525c0a`: **826 testes Rust, 19 parsers SDK e 51 testes Python**, fmt, Clippy estrito, build release/guests WASM e cenários UDP/CLI. Saúde 19,9375 → 18,6875 foi conferida na rede e após reinício.
 

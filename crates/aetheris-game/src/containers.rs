@@ -220,6 +220,19 @@ impl Game {
             packet.extend(&tile.nbt[3..]);
             return Some(packet);
         }
+        if let Some(spawner) = self
+            .dynamics
+            .legacy
+            .spawners
+            .iter()
+            .find(|s| s.position == position)
+            && self
+                .world
+                .resident_block(position)
+                .is_some_and(|b| b.id == 52)
+        {
+            return Some(game::block_entity_spawner(position, spawner.kind));
+        }
         let c = self.container_at(position)?;
         if c.kind == ContainerKind::ItemFrame {
             return Some(game::item_frame(
@@ -276,6 +289,22 @@ impl Game {
                         && self.container_at(t.position).is_none()
                 })
                 .filter_map(|t| self.tile_packet(t.position)),
+        );
+        packets.extend(
+            self.dynamics
+                .legacy
+                .spawners
+                .iter()
+                .filter(|s| {
+                    ChunkPos::from_block(s.position[0], s.position[2]) == pos
+                        && !self
+                            .dynamics
+                            .legacy
+                            .tiles
+                            .iter()
+                            .any(|t| t.position == s.position)
+                })
+                .filter_map(|s| self.tile_packet(s.position)),
         );
         for packet in packets {
             if !self.send(id, packet) {

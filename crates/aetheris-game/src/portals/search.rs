@@ -74,9 +74,7 @@ fn load_square(
             let chunk = match store.load(p).map_err(|e| e.to_string())? {
                 Some(c) => c,
                 None if generate && !matches!(source, Source::Imported) => {
-                    let c = source.load(p)?;
-                    store.save(&c).map_err(|e| e.to_string())?;
-                    c
+                    source.materialize(store, p)?
                 }
                 None => continue,
             };

@@ -92,6 +92,7 @@ pub(crate) enum WorldResult {
         packet: Arc<[u8]>,
         has_fluids: bool,
         containers: Vec<BlockContainer>,
+        spawners: Vec<[i32; 3]>,
     },
     Prepared {
         pos: ChunkPos,
@@ -272,19 +273,13 @@ impl Workers {
                     ),
                     WorldRequest::Load(pos) => {
                         let result = (|| {
-                            let mut chunk = match store.load(pos).map_err(|e| e.to_string())? {
-                                Some(c) => c,
-                                None => {
-                                    let c = source.load(pos)?;
-                                    store.save(&c).map_err(|e| e.to_string())?;
-                                    c
-                                }
-                            };
+                            let mut chunk = source.materialize(&store, pos)?;
                             if nether {
                                 chunk.clear_sky();
                             }
                             let containers =
                                 store.load_containers(pos).map_err(|e| e.to_string())?;
+                            let spawners = source.spawners(&chunk);
                             let packet = packet(&chunk)?;
                             let has_fluids = chunk.columns()[..aetheris_world::BLOCKS]
                                 .iter()
@@ -294,6 +289,7 @@ impl Workers {
                                 packet,
                                 has_fluids,
                                 containers,
+                                spawners,
                             })
                         })();
                         (pos, result)

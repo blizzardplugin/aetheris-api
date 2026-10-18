@@ -93,6 +93,16 @@ pub fn block_entity_named(position: [i32; 3], kind: &str, pair: Option<[i32; 2]>
     out.push(0);
     out
 }
+/// Historical MobSpawner visual, with the legacy integer EntityId (no modern SpawnData).
+pub fn block_entity_spawner(position: [i32; 3], entity_type: u8) -> Vec<u8> {
+    let mut out = block_entity_named(position, "MobSpawner", None);
+    out.pop();
+    out.extend([3, 8, 0]);
+    out.extend(b"EntityId");
+    out.extend(i32::from(entity_type).to_le_bytes());
+    out.push(0);
+    out
+}
 /// Animação de tampa do baú; os casos 1/2 e 1/0 são históricos.
 pub fn chest_lid(position: [i32; 3], open: bool) -> Vec<u8> {
     let mut out = vec![0x1a];
@@ -137,6 +147,19 @@ pub fn respawn(position: Position) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mob_spawner_uses_legacy_integer_entity_id_and_big_endian_packet_position() {
+        let packet = block_entity_spawner([-17, 67, 31], 43);
+        assert_eq!(packet[0], 0x32);
+        assert_eq!(&packet[1..5], &(-17i32).to_be_bytes());
+        assert!(packet.windows(10).any(|p| p == b"MobSpawner"));
+        assert!(
+            packet
+                .windows(15)
+                .any(|p| p == b"\x03\x08\x00EntityId\x2b\x00\x00\x00")
+        );
+        assert_eq!(packet.last(), Some(&0));
+    }
     #[test]
     fn container_layout_uses_fixed_endian_fields_and_no_modern_headers() {
         let p = container_open(2, 0, 27, [-1, 4, 2]).unwrap();

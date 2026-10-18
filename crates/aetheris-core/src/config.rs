@@ -247,6 +247,8 @@ pub enum WorldGenerator {
     Landscape,
     /// Landscape com biomas frios versionados; geradores anteriores permanecem inalterados.
     Climate,
+    /// Nether clássico versionado; não certifica igualdade de seed com MCPE vanilla.
+    Nether,
 }
 /// Formato de origem; não há detecção pelo nome do diretório.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -469,6 +471,8 @@ impl Config {
             return Err(EngineError::Invalid("authentication"));
         }
         if !(1..=256).contains(&self.world.cache_mb)
+            || (self.world.generator == WorldGenerator::Nether
+                && self.world.dimension != Dimension::Nether)
             || (self.world.source.is_some()
                 && (self.world.generator != WorldGenerator::Flat || self.world.spawn_on_surface))
             || !(1..=4).contains(&self.world.view_distance)
@@ -494,6 +498,17 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn nether_example_is_valid_and_cannot_be_selected_as_overworld() {
+        let mut c: Config = toml::from_str(include_str!("../../../config/nether.toml")).unwrap();
+        c.validate().unwrap();
+        assert_eq!(c.world.generator, WorldGenerator::Nether);
+        assert_eq!(c.world.dimension, Dimension::Nether);
+        c.world.dimension = Dimension::Overworld;
+        assert!(c.validate().is_err());
+        c.world.generator = WorldGenerator::Flat;
+        c.validate().unwrap();
+    }
     #[test]
     fn weather_defaults_and_invalid_limits_are_checked() {
         let mut c: Config = toml::from_str(include_str!("../../../config/server.toml")).unwrap();

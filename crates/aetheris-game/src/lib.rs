@@ -447,7 +447,9 @@ impl Game {
         };
         if config.world.spawn_on_surface {
             let (x, z) = ChunkPos::local(spawn[0].floor() as i32, spawn[2].floor() as i32);
-            spawn[1] = f32::from(chunk.highest_block(x, z)?) + 1.0;
+            spawn[1] = source
+                .spawn_height(&chunk, x, z)
+                .map_err(GameError::Service)?;
             if spawn[1] > 125.0 {
                 return Err(GameError::Service(
                     "superfície sem espaço para spawn".into(),
@@ -1299,6 +1301,7 @@ impl Game {
                     packet,
                     has_fluids,
                     containers,
+                    spawners,
                 } => {
                     if containers
                         .iter()
@@ -1311,6 +1314,23 @@ impl Game {
                     }
                     let pos = chunk.position();
                     self.loading.remove(&pos);
+                    if let Err(error) = self.register_generated_spawners(&spawners) {
+                        self.record_failed_chunk(pos);
+                        tracing::error!(x=pos.x,z=pos.z,%error,"generated spawner quota");
+                        if pos == self.spawn_chunk() {
+                            return Err(error);
+                        }
+                        for id in self
+                            .players
+                            .iter()
+                            .filter(|(_, p)| p.pending.contains(&pos) || p.sent.contains(&pos))
+                            .map(|(id, _)| *id)
+                            .collect::<Vec<_>>()
+                        {
+                            self.kick(id, "world_busy");
+                        }
+                        continue;
+                    }
                     if !self.world.contains(pos) {
                         let pinned: Vec<_> = self
                             .players

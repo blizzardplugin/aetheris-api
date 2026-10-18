@@ -1,5 +1,21 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Geração Nether e fortalezas — entrega local sobre e93a2fd
+
+**ESTADO DO OBJETIVO: PARTIAL.** Terreno Nether e fortalezas funcionais foram acrescentados em `nether-v1`. A reprodução exata dos mundos **MCPE 0.15.10 vanilla pela mesma seed não está implementada**, no Nether nem no Overworld. PocketMine API 2 usa Simplex próprio e não inclui fortalezas; a referência MIT do Glowstone também não estabelece essa equivalência. Não apresentar esta entrega como conclusão integral do pedido.
+
+**IMPLEMENTADO:** campo volumétrico de oitavas/Perlin, teto/piso irregulares de bedrock, cavidades/lava, Hell biome 8, céu apagado e população de quartzo/glowstone/soul sand/gravel/fogo/cogumelos; fortalezas com 14 famílias de peças, conexões/rotações/escadas, pilares, jardim de fungo, poço de lava, baús reais e spawners de blaze. Geração no worker existente, sem modificar geradores anteriores. Terreno e loot inicial usam o mesmo redo journal; reinício não repõe loot. Spawners usam o estado normal da simulação, com delay preservado e NBT legado EntityId=43 no streaming.
+
+**CONFIGURAÇÃO/API:** exemplo `config/nether.toml`, `generator = "nether"`, identidade persistente `nether-v1`, dimensão Nether obrigatória e spawn dentro de cavidade. Nenhuma troca automática de mundos existentes. Gerador, planos e descritores podem ser usados pelas mesmas bibliotecas públicas da engine. CLI `world generate` exporta columns e compara referências externas, discriminando blocos/metadata/biomas/luz e coordenadas divergentes. Proveniência externa não certificada é explicitada; exportação recusa sobrescrita. Avisos MIT incluídos no empacotador/Docker.
+
+**LIMITES:** formas/posições/sequência de população e loot Aetheris; até 128 peças por fortaleza, profundidade 20, alcance 128 e cota existente de 1024 spawners por mundo. Não implementa algoritmo original de carvers/população nem regras específicas de spawn em toda a fortaleza. Não há novas referências de mundos originais, homologação no iPhone, Docker/Windows desta revisão ou benchmark de densidade.
+
+**VALIDAÇÃO VERIFIED:** suíte integral `scripts/check.sh`, exit 0, com 802 testes Rust, 19 parsers SDK e 51 testes Python; fmt, Clippy estrito/all-targets, release, guests WASM e cenários UDP/CLI aprovados. Após a proteção final de tombstones e ajuste do teste probabilístico de spawner, foram repetidos todos os 802 testes Rust, Clippy/release e cenários Nether, portais e transição PHP no binário final. Mais 55 testes PHP/PHAR aprovados. Cliente sintético retirou loot de baú gerado e conferiu inventário/baú após reinício; spawners gerados criaram blazes reais. [Relatório](validation/nether-generation.json), [suíte integral](validation/nether-generation-check.txt), [revisão final](validation/nether-generation-final.txt) e [UDP](validation/nether-generation-udp.json).
+
+**DISTRIBUIÇÃO:** release nativa e geração dos avisos MIT aprovadas. O empacotador recusou corretamente o binário cloud por exigir glibc posterior a 2.36; novo pacote portável requer build Bookworm no fluxo oficial e não foi homologado nesta revisão.
+
+**ISOLAMENTO:** cópia de trabalho sobre `e93a2fd45b48dd4b48c4556c5fbf7a5611d18677`; checkout original e entregas anteriores preservados. Publicação Git autorizada pelo operador nesta etapa; `origin/main` conferido em e93a2fd, sem commits concorrentes a conciliar. Sem publicação de imagem ou alteração do servidor do operador. [Contrato e pendências exatas](world/NETHER_GENERATION.md).
+
 ## Portais e regras dimensionais — integração sobre c4a0432
 
 Integra a entrega local de migração com a plataforma mais recente de plugins/Lua, sem remover cura, anzol, placas, caldeirões ou extensões anteriores do snapshot. Overworld/Nether históricos, portais nos dois eixos, viagem 8:1 com busca segura e custódia durável de jogadores/entidades, respawn, pacotes 0x36 e regras dimensionais de luz/clima, água/lava, camas, mobs e mapas. Mesma API de eventos nativos/WASM/Lua (kind 21, causa Portal=28), configuração opcional e formatos antigos legíveis. [Contrato completo, configuração e limites](gameplay/DIMENSIONS_AND_PORTALS.md).

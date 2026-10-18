@@ -1,0 +1,24 @@
+{
+  "result": "PASS",
+  "generator": "nether-v1",
+  "seed": 12345,
+  "protocol": 84,
+  "nether_dimension": 1,
+  "chunks_per_phase": 25,
+  "chest": [
+    169,
+    70,
+    -70
+  ],
+  "taken_loot": [
+    265,
+    1,
+    0
+  ],
+  "joint_inventory_chest_restart": "PASS",
+  "offline_equal_and_different_reference": "PASS",
+  "no_output_overwrite": "PASS",
+  "columns_sha256": "b143eea7ecfbf778892917605d41cba468356f35dd3250470ff552d8336d9aff",
+  "original_mcpe_seed_equivalence": "NOT IMPLEMENTED",
+  "original_ios": "NOT VERIFIED"
+}

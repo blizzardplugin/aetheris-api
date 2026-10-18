@@ -1,4 +1,5 @@
 //! Operações administrativas de licença assinada e inspeção somente leitura de mundos.
+mod world_generate;
 mod world_inspect;
 mod world_migrate;
 use aetheris_licensing::{
@@ -314,6 +315,9 @@ fn run() -> Result<u8, CliError> {
     let mut input = std::env::args_os().skip(1).peekable();
     if input.peek().is_some_and(|first| first == "world") {
         let args: Vec<_> = input.collect();
+        if args.get(1).is_some_and(|v| v == "generate") {
+            return world_generate::run(args);
+        }
         if args.get(1).is_some_and(|v| v == "migrate") {
             return world_migrate::run(args);
         }

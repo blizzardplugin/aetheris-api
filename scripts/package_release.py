@@ -66,6 +66,17 @@ def notices(destination, target):
             shutil.copyfile(candidate, path)
             copied.append(relative)
         inventory.append({k: package.get(k) for k in ('name', 'version', 'license', 'repository')} | {'notices': copied})
+    # Reference formulation adapted in the native Nether generator (MIT).
+    glowstone_notices = []
+    for name in ('LICENSE', 'NOTICE.md'):
+        relative = 'licenses/glowstone-nether/' + name
+        path = destination / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / 'third_party/glowstone' / name, path)
+        glowstone_notices.append(relative)
+    inventory.append({'name': 'glowstone-nether-reference', 'version': 'e9aeaa46330326f0d3917dce8f9bc4cdd1e434bd',
+                      'license': 'MIT', 'repository': 'https://github.com/GlowstoneMC/Glowstone',
+                      'notices': glowstone_notices})
     (destination / 'THIRD_PARTY.json').write_text(json.dumps(inventory, indent=2)+'\n', encoding='utf-8')
     sysroot = Path(subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip())
     rust_notices = sysroot/'share/doc/rust'
@@ -128,6 +139,11 @@ def package(binary_dir, target, version, output, require_clean=False):
             destination = tree/'docs/hosting'/name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT/'docs/hosting'/name, destination)
+        destination = tree / 'docs/world/NETHER_GENERATION.md'
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text((ROOT/'docs/world/NETHER_GENERATION.md').read_text(encoding='utf-8').replace(
+            '(../gameplay/DIMENSIONS_AND_PORTALS.md)',
+            '(https://github.com/blizzardplugin/aetheris-api/blob/main/docs/gameplay/DIMENSIONS_AND_PORTALS.md)'), encoding='utf-8')
         for name in ('hosting-release.json', 'panel-ui-readiness.json'):
             destination = tree/'docs/validation'/name
             destination.parent.mkdir(parents=True, exist_ok=True)

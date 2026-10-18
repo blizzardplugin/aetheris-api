@@ -34,6 +34,12 @@ spawn = [0.5, 4.0, 0.5]
 
 As demais seções podem ser copiadas do TOML principal. Portas dos mundos secundários são ignoradas. O destino deve constar do catálogo permitido e ser de dimensão oposta; a engine o carrega sob demanda. Não é necessário habilitar WorldTP ou WorldManager. Sem `portal_target`, o mundo mantém seu funcionamento e seus portais não iniciam viagens. A primeira abertura vincula a dimensão ao save em `dimension.aerd`; mudar a configuração de um save já vinculado é recusado.
 
+Para terreno e fortalezas em um **novo** mundo Nether, existe agora
+`generator = "nether"` com `spawn_on_surface = true`, conforme
+[NETHER_GENERATION](../world/NETHER_GENERATION.md) e `config/nether.toml`.
+Esse gerador não reproduz o MCPE vanilla pela mesma seed. O exemplo plano
+acima e os mundos existentes continuam válidos, sem troca implícita do algoritmo.
+
 A migração offline reconhece o Nether como -1 no Anvil e 1 no LevelDB e gera os dois lados da configuração. O relatório expõe `network_dimension` explicitamente; o End Anvil de ID 1 continua como mundo independente com regras Overworld, sem inventar suporte ao End no protocolo 84. A ativação exige incorporar também o fragmento de configuração principal emitido pela migração; consulte [MIGRATION.md](../world/MIGRATION.md).
 
 ## Portais e viagem

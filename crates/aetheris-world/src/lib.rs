@@ -12,6 +12,7 @@ pub mod lighting;
 pub mod medium;
 pub mod moving;
 pub mod nature;
+pub mod nether;
 mod noise3;
 pub mod portals;
 pub mod rails;

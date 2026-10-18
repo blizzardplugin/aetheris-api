@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-10-18T07:16:44.758034+00:00",
+  "base_commit": "e93a2fd45b48dd4b48c4556c5fbf7a5611d18677",
+  "objective_status": "PARTIAL",
+  "generator": "nether-v1",
+  "exact_original_mcpe_seed_reproduction": "NOT IMPLEMENTED",
+  "protocol": 84,
+  "references": [
+    {
+      "name": "glowstone",
+      "commit": "e9aeaa46330326f0d3917dce8f9bc4cdd1e434bd",
+      "url": "https://raw.githubusercontent.com/GlowstoneMC/Glowstone/e9aeaa46330326f0d3917dce8f9bc4cdd1e434bd/src/main/java/net/glowstone/generator/NetherGenerator.java",
+      "sha256": "b8ce0e5329b4bdecf1e6f0905b391bfa0737b6c16dde91eca0ad7018032e735a",
+      "local_reference_matches": true
+    },
+    {
+      "name": "pocketmine",
+      "commit": "65274c89ccbe3708e364b063b8c178c6a2ae452d",
+      "url": "https://github.com/yToqst/PMMP-API-2.0.0-MCPE-0.15.10-/blob/65274c89ccbe3708e364b063b8c178c6a2ae452d/PMMP_0.15_binary_%26_phar.zip",
+      "archive_sha256": "6a88b623aa545c4aadae385272540f5b1e3852753a3e09efe2fc770127172162",
+      "phar_sha256": "11a292a93eaa0b7d2ac5b4e40ed7b5b3ee65b5b77435d8088c00403710ca798e",
+      "entry": "src/pocketmine/level/generator/hell/Nether.php",
+      "sha256": "e809f180bd68aad4ee8169e132e9216b0056ee89971b3ca3a69413b2bf772086",
+      "local_reference_matches": true
+    }
+  ],
+  "validation": {
+    "full_suite": {
+      "command": "bash scripts/check.sh",
+      "exit_code": 0,
+      "rust_tests": 802,
+      "sdk_parser_tests": 19,
+      "python_unittest_tests": 51,
+      "native_binary_sha256": "67f26751c1a2f95607b2cab93d9eb05e330941662d8e24da1b5d2f8912c35f5b"
+    },
+    "final_revision": {
+      "changes_after_full_suite": "Conservative empty-tombstone existence guard; spawner fixture exercises repeated random activation instead of assuming first-attempt success; explicit UTF-8 for packaged guide.",
+      "commands": [
+        "cargo clippy --locked --workspace --all-targets -- -D warnings",
+        "cargo test --locked --workspace",
+        "cargo build --locked --release",
+        "python3 scripts/nether_smoke.py",
+        "python3 scripts/portals_smoke.py",
+        "python3 tools/php-migrate/smoke_transition.py"
+      ],
+      "exit_code": 0,
+      "rust_tests": 802,
+      "native_server_sha256": "5a3cebf3ffa334bba83121d0bd07b88c0e5cd706dd1db8ccd3ba185c81fb0b55",
+      "native_cli_sha256": "f95340662abafa5c5a0513462d7fb4d7d09751a2dced58b424812bf62d852665",
+      "nether": {
+        "result": "PASS",
+        "generator": "nether-v1",
+        "seed": 12345,
+        "protocol": 84,
+        "nether_dimension": 1,
+        "chunks_per_phase": 25,
+        "chest": [
+          169,
+          70,
+          -70
+        ],
+        "taken_loot": [
+          265,
+          1,
+          0
+        ],
+        "joint_inventory_chest_restart": "PASS",
+        "offline_equal_and_different_reference": "PASS",
+        "no_output_overwrite": "PASS",
+        "columns_sha256": "b143eea7ecfbf778892917605d41cba468356f35dd3250470ff552d8336d9aff",
+        "original_mcpe_seed_equivalence": "NOT IMPLEMENTED",
+        "original_ios": "NOT VERIFIED"
+      },
+      "portals_result": "PASS",
+      "php_transition": "PASS"
+    },
+    "php_phar_unit_tests": 55,
+    "optional_clients": "Original MCPE/iPhone NOT VERIFIED"
+  },
+  "distribution": {
+    "native_release": "PASS",
+    "mit_notices": {
+      "result": "PASS",
+      "files": [
+        {
+          "path": "licenses/glowstone-nether/LICENSE",
+          "sha256": "ba53b29d19c0ed40d5b5df8f9cf2c2dcdebb9572d95d306ccafd5eaa87a0e3a1"
+        },
+        {
+          "path": "licenses/glowstone-nether/NOTICE.md",
+          "sha256": "74aee2fb4ebea55a647028a5f22b6eff7082674bd2d34cf54561716527e75ed6"
+        }
+      ]
+    },
+    "portable_package": "REFUSED: native cloud binaries require glibc newer than 2.36; official Bookworm build required",
+    "docker_and_windows_this_revision": "NOT VERIFIED"
+  },
+  "preservation": [
+    {
+      "root": "/workspace/aetheris-api",
+      "files": 277,
+      "differences": [],
+      "result": "PASS"
+    },
+    {
+      "root": "/workspace/scratch/aetheris-enchanting-whiijigh/repo",
+      "files": 426,
+      "differences": [],
+      "result": "PASS"
+    },
+    {
+      "root": "/workspace/scratch/aetheris-books-5iqljhqu/delivery/source",
+      "files": 442,
+      "differences": [],
+      "result": "PASS"
+    },
+    {
+      "root": "/workspace/scratch/aetheris-world-conversion-uip_bknw/delivery/source",
+      "files": 524,
+      "differences": [],
+      "result": "PASS"
+    }
+  ],
+  "git": {
+    "publication_authorized": true,
+    "force_push": false,
+    "remote_base_checked": "e93a2fd45b48dd4b48c4556c5fbf7a5611d18677"
+  },
+  "limitations": [
+    "Aetheris terrain/population/fortress shapes, not the proprietary MCPE algorithm.",
+    "Overworld vanilla seed reproduction not implemented.",
+    "128 pieces, depth 20, fortress radius 128; existing 1024 spawner world quota.",
+    "Original carvers/population/fortress-area spawn rules not implemented."
+  ],
+  "source_files": 520,
+  "source_manifest_sha256": "e9a7e79aec885e547eb2d47777d00f20c9f8c322c01d6b13f900148759410728"
+}

@@ -47,6 +47,46 @@ fn oriented(id: u64, p: Position, rotation: [f32; 2]) -> Vec<u8> {
     packet
 }
 impl Game {
+    pub(super) fn register_generated_spawners(
+        &mut self,
+        positions: &[[i32; 3]],
+    ) -> Result<(), GameError> {
+        let missing: BTreeSet<_> = positions
+            .iter()
+            .copied()
+            .filter(|p| {
+                !self
+                    .dynamics
+                    .legacy
+                    .spawners
+                    .iter()
+                    .any(|s| s.position == *p)
+            })
+            .collect();
+        if self.dynamics.legacy.spawners.len() + missing.len() > 1024 {
+            return Err(GameError::Service(
+                "limite persistente de 1024 spawners por mundo atingido; dados preservados".into(),
+            ));
+        }
+        for position in missing {
+            self.dynamics
+                .legacy
+                .spawners
+                .push(aetheris_storage::LegacySpawner {
+                    position,
+                    kind: 43,
+                    delay: 20,
+                    min_delay: 200,
+                    max_delay: 800,
+                    count: 4,
+                    nearby: 6,
+                    player_range: 16,
+                    spawn_range: 4,
+                });
+            self.dynamics.dirty = true;
+        }
+        Ok(())
+    }
     /// Exact historical plugin data for an explicitly converted host plugin.
     /// Reading this data does not execute PHP or grant commands/permissions.
     pub fn legacy_plugin_data(&self, path: &str) -> Option<&[u8]> {
@@ -595,6 +635,25 @@ mod tests {
     use crate::tests::{joined, setup};
     use aetheris_plugin_api::commands::Invocation;
     use aetheris_storage::{ChunkStore, LegacyEntityState, LegacyPluginFile, LegacySpawner};
+    #[test]
+    fn generated_blaze_spawner_registration_preserves_clock_and_respects_quota_atomically() {
+        let (_dir, mut g, _side) = setup();
+        let at = [0, 65, 0];
+        g.register_generated_spawners(&[at, at]).unwrap();
+        assert_eq!(g.dynamics.legacy.spawners.len(), 1);
+        g.dynamics.legacy.spawners[0].delay = 317;
+        g.register_generated_spawners(&[at]).unwrap();
+        assert_eq!(g.dynamics.legacy.spawners[0].delay, 317);
+        for x in 1..1024 {
+            let mut s = g.dynamics.legacy.spawners[0].clone();
+            s.position = [x, 65, 0];
+            g.dynamics.legacy.spawners.push(s);
+        }
+        assert!(g.dynamics.snapshot().valid());
+        assert!(g.register_generated_spawners(&[[1025, 65, 0], at]).is_err());
+        assert_eq!(g.dynamics.legacy.spawners.len(), 1024);
+        assert_eq!(g.dynamics.legacy.spawners[0].delay, 317);
+    }
     fn npc() -> LegacyNpc {
         LegacyNpc {
             id: (1 << 63) + 100,

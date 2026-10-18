@@ -342,6 +342,18 @@ pub(super) fn decode(pos: ChunkPos, bytes: &[u8]) -> Result<Vec<BlockContainer>,
     Ok(result)
 }
 impl ChunkStore {
+    /// Distinguishes a persisted empty tombstone from a never-generated chunk.
+    /// Used only off the tick, before materializing terrain and initial loot.
+    pub fn has_container_record(&self, pos: ChunkPos) -> Result<bool, StorageError> {
+        match std::fs::symlink_metadata(
+            self.root
+                .join(format!("containers_{}_{}.aect", pos.x, pos.z)),
+        ) {
+            Ok(_) => Ok(true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(e.into()),
+        }
+    }
     /// Carrega recipientes; ausência significa lista vazia, corrupção é erro explícito.
     pub fn load_containers(&self, pos: ChunkPos) -> Result<Vec<BlockContainer>, StorageError> {
         let file = match File::open(

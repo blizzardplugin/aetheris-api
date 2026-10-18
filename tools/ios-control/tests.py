@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import plistlib
 import shutil
 import ssl
 import subprocess
@@ -18,6 +19,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 import workspace_fs as fs
+import ios_profile
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('ios_control_agent', HERE / 'agent.py')
@@ -242,6 +244,42 @@ class HTTPTests(ChildFixture):
         actual = subprocess.check_output([sys.executable, str(HERE/'agent.py'), '--fingerprint', str(self.cert)], text=True).strip()
         expected = hashlib.sha256(ssl.PEM_cert_to_DER_cert(self.cert.read_text())).hexdigest()
         self.assertEqual(actual, expected)
+
+    def test_ios_profile_contains_only_the_existing_public_certificate(self):
+        data, digest = ios_profile.make_profile(self.cert)
+        profile = plistlib.loads(data)
+        self.assertEqual(profile['PayloadType'], 'Configuration')
+        self.assertFalse(profile['PayloadRemovalDisallowed'])
+        self.assertEqual(len(profile['PayloadContent']), 1)
+        payload = profile['PayloadContent'][0]
+        self.assertEqual(payload['PayloadType'], 'com.apple.security.root')
+        der = ssl.PEM_cert_to_DER_cert(self.cert.read_text())
+        self.assertEqual(payload['PayloadContent'], der)
+        self.assertEqual(digest, hashlib.sha256(der).hexdigest())
+        self.assertNotIn(b'PRIVATE KEY', data)
+        self.assertEqual(ios_profile.make_profile(self.cert), (data, digest))
+        output = self.base/'control.mobileconfig'
+        result = subprocess.run([sys.executable, str(HERE/'ios_profile.py'), '--certificate', str(self.cert),
+                                 '--output', str(output)], capture_output=True, check=True)
+        self.assertEqual(output.read_bytes(), data)
+        self.assertIn(digest.encode(), result.stdout)
+
+    def test_ios_profile_rejects_corrupt_certificate_and_private_key(self):
+        broken = self.base/'broken.crt'
+        for content in (b'not a certificate', b'-----BEGIN CERTIFICATE-----\nbroken\n-----END CERTIFICATE-----'):
+            broken.write_bytes(content)
+            with self.assertRaises(ValueError):
+                ios_profile.make_profile(broken)
+        with self.assertRaisesRegex(ValueError, 'chave privada'):
+            ios_profile.make_profile(self.key)
+
+    def test_ios_profile_cli_does_not_overwrite_existing_files(self):
+        output = self.base/'control.mobileconfig'
+        output.write_bytes(b'operator file')
+        result = subprocess.run([sys.executable, str(HERE/'ios_profile.py'), '--certificate', str(self.cert),
+                                 '--output', str(output)], capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(output.read_bytes(), b'operator file')
 
 
 class FolderTests(unittest.TestCase):

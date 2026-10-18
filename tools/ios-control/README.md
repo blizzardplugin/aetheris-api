@@ -113,7 +113,21 @@ Saída esperada: **`panel/build/AetherisPanel.dylib`**, Mach-O dylib arm64, **se
 1. Guarde uma cópia da IPA de teste. Confira a arquitetura **arm64** do executável.
 2. Transfira `AetherisPanel.dylib` para o ESign. Na operação de assinatura da IPA, use o recurso de adicionar/injetar biblioteca da sua versão do ESign. Selecione a dylib, faça a injeção e assine a biblioteca/aplicativo com a identidade/perfil que você utiliza para instalar no seu aparelho. Apenas copiar a dylib para a pasta do app não a carrega.
 3. Para acesso ao PC na rede local, acrescente ao `Info.plist` da IPA a chave string **`NSLocalNetworkUsageDescription`**, por exemplo: `Controlar o servidor Aetheris de teste no meu computador`. Autorize o acesso quando o iOS perguntar.
-4. Se estiver usando o certificado autoassinado de teste, instale **somente o certificado público `control.crt`** no iPhone e habilite sua confiança nas configurações de certificados do iOS. Não transfira `control.key`. Use IP/hostname presente no SAN do certificado. Mantenha as proteções ATS do aplicativo; o painel também exige a impressão digital exata e recusa redirects.
+4. Se estiver usando o certificado autoassinado de teste, crie o perfil de instalação a partir do **certificado público original da VPS**:
+
+   ```bash
+   python3 tools/ios-control/ios_profile.py \
+     --certificate tools/ios-control/local/control.crt \
+     --output tools/ios-control/local/control.mobileconfig
+   ```
+
+   O helper valida o X.509 com OpenSSL, verifica CA/expiração e incorpora os mesmos bytes DER num perfil Apple contendo **somente o certificado público**. O SHA-256 exibido deve coincidir com o `--fingerprint` do agente. Não altera certificado, chave, token ou servidor. Se o destino já existir, preserva-o: escolha outro nome para gerar uma nova cópia.
+
+   Transfira **`control.mobileconfig`** ao iPhone por um canal confiável como seu iCloud Drive. Abra-o, confira o nome **Aetheris Control — teste** e que o conteúdo é apenas um certificado; instale em **Ajustes → Geral → VPN e Gerenciamento de Dispositivo**. Depois habilite a confiança em **Geral → Sobre → Ajustes de Confiança de Certificado**. O perfil é removível e não configura VPN, DNS nem gestão remota. Esta instalação ainda precisa ser confirmada no aparelho.
+
+   Se for necessário copiar manualmente pelo Web Console, exiba `cat tools/ios-control/local/control.mobileconfig`, copie o XML completo desde `<?xml` até `</plist>` para o Bloco de Notas e salve como **control.mobileconfig**, tipo **Todos os arquivos**, codificação **UTF-8**. Não copie prompts do terminal nem substitua o conteúdo por um exemplo. Só renomear `.crt` para `.mobileconfig` não converte o formato. “Perfil inválido” também pode indicar conteúdo incompleto, extensão errada ou corrupção da cópia; o helper deve usar o certificado original na VPS, não essa cópia.
+
+   Não transfira `control.key` ou `control.token` como arquivos de perfil. Use IP/hostname presente no SAN do certificado. Mantenha as proteções ATS do aplicativo; o painel também exige a impressão digital exata e recusa redirects.
 5. Abra o jogo. Toque no botão **AE**; ele pode ser arrastado. Em **Configurar conexão**, preencha `https://IP_DO_PC:9443`, o conteúdo do seu `control.token` e o SHA-256 exibido por `--fingerprint` (64 caracteres hexadecimais). O SHA-256 não é o hash do arquivo PEM.
 6. Toque **Iniciar** e depois **Consultar estado** até aparecer **Pronto para login**. No próprio Minecraft, adicione/entre no servidor `IP_DO_PC`, porta UDP `19132` ou a porta que você configurou. O painel não automatiza a conexão do cliente ao mundo.
 
@@ -182,3 +196,5 @@ python3 tools/ios-control/smoke.py --binary target/release/aetheris-server
 Em 18/10/2026: **21 testes passaram**, cobrindo TLS/Bearer, rotas, recusa de origem de navegador, ciclo de vida, fila de console, cursor, bloqueio de escrita online, comparação SHA-256, caminhos, links e ZIPs. O smoke HTTPS passou com o servidor nativo desta revisão e um **cliente sintético MCPE protocolo 84**: upload/download/edição, importação ZIP, recusa de escrita online, entrada no mundo, chat nos dois sentidos, retorno de `status`, mensagem cancelada ausente do log, start/stop/restart e encerramento do filho. `cargo fmt`, Clippy estrito dos dois crates alterados, build release, dois testes Rust existentes de veto de chat e `scripts/mcpe_smoke.py` também passaram.
 
 O pacote traz `VALIDATION.json` com hashes das fontes e do binário usado. Nenhum teste Linux comprova compilação Objective-C, assinatura/injeção no ESign, apresentação do painel, acesso ao app Arquivos ou conexão TLS no iOS 26. Esses passos continuam dependendo de build Apple e teste no aparelho.
+
+Após acrescentar o gerador de perfis, a suíte Python passou com **24 testes**. Os três novos verificam o conteúdo DER e SHA-256 preservados no perfil/CLI, recusa de certificado corrompido/chave privada e proteção de arquivos existentes. Isso valida a geração do `.mobileconfig`, não sua instalação ou confiança no iOS.

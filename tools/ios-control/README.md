@@ -93,6 +93,8 @@ O download fica disponível por **7 dias**. O workflow não roda automaticamente
 
 Esse job compila e verifica a arquitetura do arquivo. Não instala a IPA nem testa a interface no iPhone.
 
+Se uma execução antiga falhou com símbolos `_CGPointZero`/`_CGRectGetMaxX`/`_CGRectGetMinY` ausentes, o Makefile foi corrigido para vincular explicitamente **CoreGraphics**. Inicie uma **nova execução com Run workflow na main atualizada**. O botão **Re-run jobs** de uma execução antiga usa o mesmo commit antigo e não recebe essa correção.
+
 ### Em um Mac local
 
 Em um Mac com Xcode e iPhoneOS SDK selecionados:

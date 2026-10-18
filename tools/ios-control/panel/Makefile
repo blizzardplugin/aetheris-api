@@ -15,7 +15,7 @@ $(OUTPUT): $(SOURCES) AEHTTP.h AEManagers.h Makefile
 		-isysroot "$$(xcrun --sdk $(SDK) --show-sdk-path)" \
 		-miphoneos-version-min=$(IOS_MIN) -fobjc-arc -fblocks -dynamiclib \
 		-Wall -Wextra -Wno-deprecated-declarations -O2 \
-		-framework Foundation -framework UIKit -framework Security \
+		-framework Foundation -framework UIKit -framework Security -framework CoreGraphics \
 		-Wl,-install_name,@rpath/AetherisPanel.dylib -o $(OUTPUT) $(SOURCES)
 	@echo 'Unsigned arm64 source build. Inject and sign with the same identity as the IPA.'
 

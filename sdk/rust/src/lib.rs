@@ -104,6 +104,22 @@ impl CommandContext {
 #[derive(Clone, Copy, Debug)]
 #[repr(i32)]
 pub enum EventKind {
+    /// Entrada confirmada (notificação).
+    Join = 13,
+    /// Saída confirmada (notificação).
+    Quit = 14,
+    /// Dano candidato cancelável.
+    Damage = 15,
+    /// Morte confirmada (notificação).
+    Death = 16,
+    /// Interação com entidade.
+    EntityInteract = 17,
+    /// Reprodução antes de criar EID.
+    EntityBreed = 18,
+    /// Coleta física por mob.
+    EntityPickup = 19,
+    /// Edição de texto de placa.
+    SignChange = 20,
     /// Chat.
     Chat = 1,
     /// Quebra de bloco.
@@ -242,3 +258,9 @@ pub use item_properties::{
 
 #[cfg(feature = "nbt-hash")]
 pub use item_properties::nbt_key;
+
+mod platform;
+pub use platform::{CommandSender, Entity, EntityState, Inventory, TaskScheduler};
+
+mod native_events;
+pub use native_events::NativeEvent;

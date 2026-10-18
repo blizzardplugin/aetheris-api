@@ -1,0 +1,1987 @@
+info: component rust-std for target wasm32-unknown-unknown is up to date
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s
+    Finished `release` profile [optimized] target(s) in 0.06s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s
+    Finished `release` profile [optimized] target(s) in 0.17s
+
+running 16 tests
+test administrative_action_does_not_reuse_survival_transfer_id ... ok
+test animal_action_is_distinct_and_unknown_values_still_fail_closed ... ok
+test agricultural_records_reject_unknown_truncated_duplicated_and_invalid_metadata ... ok
+test climate_block_causes_are_additive_and_unknown_values_remain_rejected ... ok
+test explosion_snapshot_rejects_truncation_nonfinite_center_and_unbounded_strength ... ok
+test extended_inventory_keeps_action_and_tag_identity ... ok
+test item_properties::opaque_nbt::tests::nested_duplicates_truncation_and_typed_shadow_are_rejected ... ok
+test item_properties::tests::compact_properties_preserve_utf8_and_reject_noncanonical_filters_or_overflow ... ok
+test prior_work_metadata_roundtrips_and_malformed_extensions_fail_closed ... ok
+test named_inventory_and_world_records_preserve_names_and_reject_noncanonical_padding ... ok
+test opaque_inventory_and_world_extensions_conserve_bytes_and_reject_downgrades ... ok
+test redstone_causes_preserve_existing_records_and_enforce_the_host_batch_limit ... ok
+test vehicle_payloads_validate_entity_domain_slots_and_exact_lengths ... ok
+test weather_parser_validates_world_states_cause_and_duration ... ok
+test world_inventory::tests::world_transaction_rejects_bad_size_or_duplicate_slots ... ok
+test item_property_records_preserve_full_identity_for_players_world_and_maximum_batches ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s
+   Compiling aetheris-game v0.1.0 (/workspace/aetheris-api/crates/aetheris-game)
+   Compiling aetheris-server v0.1.0 (/workspace/aetheris-api/apps/aetheris-server)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.91s
+     Running unittests src/lib.rs (target/debug/deps/aetheris_anvil-e86b1b095d1ce92e)
+
+running 1 test
+test tests::region_size_boundaries_are_checked_without_allocating_files ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/reader.rs (target/debug/deps/reader-d77498edc3ad0c48)
+
+running 11 tests
+test empty_region_and_wrong_region_coordinates_are_distinct ... ok
+test invalid_header_sector_ranges_and_overlaps_are_rejected ... ok
+test absent_optional_fields_and_empty_sections_are_accepted ... ok
+test invalid_record_lengths_and_compression_are_rejected ... ok
+test malformed_nbt_lengths_types_and_truncations_are_rejected ... ok
+test gzip_and_zlib_preserve_negative_coordinates_voxels_lights_and_metadata ... ok
+test nbt_requires_legacy_coordinates_heightmap_colors_and_sections ... ok
+test invalid_section_coordinates_shapes_and_extended_ids_are_rejected ... ok
+test unsupported_entities_ticks_extra_data_and_palettes_are_rejected ... ok
+test missing_region_is_not_created_and_deterministic_mutations_stay_bounded ... ok
+test nbt_and_decompression_budgets_reject_oversized_inputs ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_auth-94eca3bc2d70c416)
+
+running 10 tests
+test tests::algorithm_confusion_malformed_keys_and_identity_are_rejected ... ok
+test tests::client_prefix_cannot_inject_identity_or_unrelated_certificate ... ok
+test tests::legacy_expiry_exception_never_applies_to_skin_time_or_binding ... ok
+test tests::expired_local_certificate_is_only_accepted_in_explicit_legacy_mode ... ok
+test tests::pinned_chain_and_skin_signature ... ok
+test tests::legacy_mode_rejects_tampering_future_invalid_intervals_and_multiple_certificates ... ok
+test tests::self_signed_is_explicit_and_never_trusted ... ok
+test tests::reused_local_login_checks_current_time_on_every_connection ... ok
+test tests::signature_tampering_expiry_and_skin_key_fail_closed ... ok
+test tests::unordered_chain_and_redundant_client_prefix_keep_pinned_authority ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running unittests src/main.rs (target/debug/deps/aetheris_cli-502e5c70943e110f)
+
+running 6 tests
+test tests::arguments_reject_ambiguous_and_missing_values ... ok
+test world_inspect::tests::light_summary_decodes_both_nibbles ... ok
+test tests::oversized_configuration_is_rejected_before_parsing ... ok
+test world_inspect::tests::negative_coordinates_and_parser_bounds ... ok
+test world_migrate::tests::explicit_formats_no_overwrite_flags_or_duplicate_arguments ... ok
+test tests::catalogs_have_identical_keys ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/license_cli.rs (target/debug/deps/license_cli-f162d5869ae7f3eb)
+
+running 3 tests
+test invalid_inputs_do_not_print_signed_response_or_replace_cache ... ok
+test real_cli_http_activation_and_outage_keep_signed_cache ... ok
+test real_cli_import_status_revocation_and_restart ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/world_inspect.rs (target/debug/deps/world_inspect-8193b3aa3f22c5fa)
+
+running 3 tests
+test malformed_and_unsupported_regions_are_not_accepted ... ok
+test empty_historical_region_is_reported_missing_without_modification ... ok
+test populated_legacy_sections_are_inspected_without_source_changes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_core-b54d08b4fdbab098)
+
+running 14 tests
+test config::tests::checked_in_config_is_valid_and_rejects_unsafe_limits ... ok
+test config::tests::biomes_is_opt_in_and_cannot_replace_a_historical_source ... ok
+test config::tests::gameplay_and_generator_options_are_bounded_and_explicit ... ok
+test config::agriculture_tests::agriculture_is_backward_compatible_and_speed_is_bounded ... ok
+test config::tests::nature_preset_is_explicit_and_preserves_the_flat_default ... ok
+test config::tests::runtime_overrides_are_checked_and_transactional ... ok
+test config::tests::legacy_local_requires_an_explicit_mode_and_never_changes_the_default ... ok
+test config::tests::underground_preset_requires_an_explicit_generator_and_separate_source ... ok
+test management::tests::yaml_defaults_and_unknown_fields ... ok
+test tick::tests::absolute_deadlines_do_not_accumulate_execution_time ... ok
+test tick::tests::stalls_discard_excess_backlog ... ok
+test config::tests::unknown_keys_are_errors ... ok
+test locale::tests::catalogs_have_the_same_keys ... ok
+test config::tests::weather_defaults_and_invalid_limits_are_checked ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_events-1601f7f15f9fce95)
+
+running 1 test
+test tests::ordering_cancellation_failure_and_cleanup ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_game-680b63c4a6ceda78)
+
+running 370 tests
+test administration::permissions_tests::plugin_policies_apply_to_aliases_grants_trust_and_console_before_callback ... ok
+test agriculture::tests::canceled_native_wasm_and_inventory_operations_have_no_partial_commit ... ok
+test agriculture::tests::cactus_auto_harvest_grows_then_breaks_against_a_high_neighbor_and_yields_an_item ... ok
+test agriculture::tests::cane_cactus_and_cocoa_validate_support_height_and_fertilizer ... ok
+test agriculture::tests::crops_require_light_and_soil_but_wart_grows_in_darkness ... ok
+test agriculture::tests::configured_random_ticks_grow_and_hydrate_without_direct_growth_calls ... ok
+test agriculture::tests::adult_mob_falls_trample_soil_and_switch_disables_only_mob_trampling ... ok
+test agriculture::tests::exposed_crops_survive_night_and_growth_speed_zero_does_not_stop_support_updates ... ok
+test agriculture::tests::hoe_seeds_all_food_crops_and_bonemeal_conserve_inventory ... ok
+test agriculture::tests::immature_mature_fortune_and_poison_drops_are_catalog_valid ... ok
+test agriculture::tests::mature_stems_regrow_fruit_without_duplicate_neighbors ... ok
+test agriculture::tests::rain_hydrates_exposed_soil_but_glass_roof_keeps_it_dry ... ok
+test agriculture::tests::soil_reversion_raises_feet_to_full_block_instead_of_trapping_the_player ... ok
+test agriculture::tests::mushroom_light_mycelium_spread_density_and_giant_batch_are_real ... ok
+test agriculture::tests::washing_drops_and_entity_capacity_or_veto_are_conservative ... ok
+test catalog::tests::historical_catalog_variants_are_unique_bounded_and_serializable ... ok
+test catalog::tests::non_block_ids_invalid_variants_and_oversized_stacks_cannot_become_blocks ... ok
+test agriculture::tests::trample_is_cancelable_and_soil_stages_and_drops_survive_restart ... ok
+test agriculture::tests::water_hydration_distance_height_drying_and_cover_are_real ... ok
+test containers::enchanting::tests::empty_low_power_options_do_not_hide_other_offers_or_allow_level_underflow ... ok
+test containers::enchanting::tests::deposits_do_not_auto_enchant_and_selection_charges_only_the_selected_offer_once ... ok
+test containers::enchanting::tests::bookshelf_changes_invalidate_old_offers_and_visible_shelves_are_capped_at_fifteen ... ok
+test containers::enchanting::tests::forged_enchantment_insufficient_lapis_and_owner_veto_do_not_charge_xp_or_items ... ok
+test agriculture::tests::wet_soil_and_rows_have_the_correct_growth_advantage_and_unknown_borders_defer ... ok
+test containers::enchanting::tests::knight_offset_shelves_use_the_diagonal_gap_and_not_an_unrelated_cardinal_gap ... ok
+test containers::enchanting::tests::offers_survive_reopen_and_restart_and_only_success_advances_the_seed ... ok
+test containers::enchanting::tests::successful_selection_changes_seed_but_a_veto_does_not ... ok
+test containers::equines_tests::armor_changes_real_damage_and_never_shares_player_armor_slots ... ok
+test containers::equines_tests::cargo_and_named_chest_drop_in_full_once ... ok
+test containers::equines_tests::cart_and_equine_windows_discard_cross_window_proposals_without_item_loss ... ok
+test containers::equines_tests::entity_window_and_balanced_transfer_equip_and_remove_without_duplication ... ok
+test containers::equines_tests::equipment_and_inventory_restart_together_without_open_window ... ok
+test containers::equines_tests::donkey_chest_has_fifteen_real_cargo_slots_and_mule_accepts_same_layout ... ok
+test containers::equines_tests::equipment_mirrors_cannot_grant_horse_armor_or_replace_slot_transactions ... ok
+test containers::equines_tests::exhausted_drop_capacity_retains_equipment_until_an_atomic_death_is_possible ... ok
+test containers::equines_tests::feeding_while_mounted_keeps_existing_healing_and_does_not_open_equipment ... ok
+test containers::equines_tests::forged_slots_foreign_owner_unseen_and_babies_never_open_or_equip ... ok
+test containers::equines_tests::closing_disconnecting_and_out_of_range_cancel_unbalanced_proposals ... ok
+test containers::equines_tests::horse_window_does_not_accept_enchanting_proposals_or_crash_on_enchanted_saddles ... ok
+test containers::equines_tests::leaving_vehicle_closes_equipment_and_discards_an_unbalanced_pending_proposal ... ok
+test containers::equines_tests::native_equipment_and_transfer_veto_preserve_both_inventories ... ok
+test containers::equines_tests::saddle_cannot_be_removed_during_ride_and_death_releases_all_equipment_once ... ok
+test containers::furnace::tests::all_recipes_smelt_announced_variants_and_have_consistent_experience ... ok
+test containers::furnace::tests::blocked_output_never_consumes_new_fuel_and_lava_leaves_bucket ... ok
+test containers::furnace::tests::fuel_exhaustion_decays_progress_and_blocking_resets_without_consuming_input ... ok
+test containers::furnace::tests::fuels_are_bounded_valid_and_automation_obeys_furnace_faces ... ok
+test containers::furnace::tests::smelting_consumes_one_fuel_and_item_only_at_completion ... ok
+test containers::equines_tests::saddle_metadata_armor_swaps_and_direct_equipment_preserve_custody ... ok
+test containers::equines_tests::upstream_boat_and_animal_seats_are_exclusive_and_exit_packet_routes_to_both ... ok
+test containers::furnace::tests::unloaded_chunks_pause_and_catchup_is_bounded_with_persistent_progress ... ok
+test containers::furnace::tests::world_listener_veto_pauses_complete_smelt_and_each_tick_is_applied_once ... ok
+test containers::machine_tests::brewing_requires_400_ticks_and_consumes_ingredient_once_for_three_bottles ... ok
+test containers::machine_tests::conservative_transfer_cannot_erase_or_forge_enchantments ... ok
+test containers::equines_tests::upstream_tnt_damage_respects_equine_armor_without_using_humanoid_slots ... ok
+test containers::machine_tests::dispenser_activates_only_on_rising_edge_and_veto_keeps_inventory ... ok
+test containers::stations::rule_tests::books_use_half_rarity_cost_and_equal_levels_upgrade_with_caps ... ok
+test containers::stations::rule_tests::incompatible_damage_and_silk_fortune_books_do_not_destroy_inputs ... ok
+test containers::stations::rule_tests::lower_book_level_still_charges_the_result_level_and_accumulates_work ... ok
+test containers::stations::rule_tests::material_repair_consumes_only_used_units_and_accumulates_prior_work ... ok
+test containers::stations::rule_tests::paying_levels_preserves_fraction_and_cannot_spill_into_an_extra_level ... ok
+test containers::stations::rule_tests::rename_only_caps_at_39_preserves_history_and_combination_adds_both_histories ... ok
+test containers::stations::tests::anvil_combines_books_but_rejects_inapplicable_and_conflicting_enchantments ... ok
+test containers::stations::tests::xp_boundaries_repair_cost_and_enchantment_output_are_derived ... ok
+test containers::machine_tests::enchant_and_anvil_charge_xp_only_after_all_listeners_allow_the_operation ... ok
+test containers::machine_tests::hopper_transfers_real_items_with_cooldown_and_native_veto_is_atomic ... ok
+test containers::machine_tests::hopper_furnace_routing_and_bucket_extraction_do_not_grant_player_xp ... ok
+test containers::temporary::tests::anvil_preview_is_virtual_and_window_255_confirmation_charges_exactly_once ... ok
+test containers::temporary::tests::anvil_wear_preserves_orientation_breaks_and_removes_the_container ... ok
+test containers::temporary::tests::forged_output_wrong_window_plugin_veto_insufficient_xp_and_full_inventory_are_atomic ... ok
+test containers::temporary::tests::forty_level_limit_is_survival_only_and_forged_work_is_refused ... ok
+test containers::temporary::tests::legacy_result_is_preserved_and_private_inputs_are_not_accessible_to_hoppers ... ok
+test containers::temporary::tests::recovered_custody_is_cleared_in_the_same_checkpoint_even_while_streaming ... ok
+test crafting::book::tests::normalized_reference_coverage_and_stable_existing_identifiers ... ok
+test crafting::tests::book_map_recipes_append_without_reassigning_published_recipe_uuids ... ok
+test crafting::tests::cake_returns_three_buckets_and_requires_capacity_for_every_result ... ok
+test containers::temporary::tests::full_backpack_keeps_escrow_across_disconnect_restart_and_recovery_without_duplication ... ok
+test crafting::tests::insufficient_materials_full_inventory_forged_output_and_grid_rollback ... ok
+test crafting::tests::mixed_woods_two_by_two_and_exact_before_wildcard_shapeless ... ok
+test containers::temporary::tests::rename_is_server_priced_preserves_identity_in_drops_and_survives_restart ... ok
+test crafting::tests::repair_is_computed_from_actual_damage_and_strips_tags_without_forgery ... ok
+test crafting::tests::translated_mirrored_shapes_match_but_extra_materials_do_not ... ok
+test crafting::tests::every_recipe_uses_valid_items_and_consumes_exact_ingredients ... ok
+test containers::temporary::tests::simultaneous_viewers_have_private_slots_and_close_returns_only_the_owners_items ... ok
+test crafting::tests::shapeless_large_recipes_require_a_real_nearby_bench_and_listener_approval ... ok
+test documents::tests::book_creation_edits_and_map_creation_roll_back_on_inventory_veto ... ok
+test documents::tests::books_split_conservatively_edit_by_uuid_seal_and_limit_copy_generations ... ok
+test documents::tests::creative_proposals_cannot_forge_document_references_or_unbreakable_properties ... ok
+test documents::tests::frame_veto_and_lost_support_preserve_or_drop_exactly_the_displayed_item ... ok
+test documents::tests::full_inventory_does_not_lose_books_or_maps_when_separating_a_stack ... ok
+test documents::tests::frames_transfer_complete_item_rotate_drop_and_require_possession_for_map_requests ... ok
+test documents::tests::lore_dye_and_unbreakable_are_authoritative_and_do_not_change_plain_items ... ok
+test documents::tests::maps_render_only_visible_resident_surface_and_preserve_copies_when_zooming ... ok
+test documents::tests::independent_worlds_do_not_reuse_client_texture_ids_and_reject_foreign_document_items ... ok
+test documents::tests::map_requests_during_streaming_and_multiple_ids_are_queued_without_starvation ... ok
+test effects::tests::consumed_poisonous_food_potions_and_milk_execute_effects_and_return_containers ... ok
+test effects::tests::effects_and_experience_restart_with_player_inventory_and_death_clears_timers ... ok
+test effects::tests::effects_apply_expire_override_and_poison_cannot_kill ... ok
+test enchantments::tests::books_preserve_stored_enchantments_without_activating_combat_or_harvest_powers ... ok
+test effects::tests::instant_health_absorption_resistance_and_health_boost_affect_real_health ... ok
+test effects::tests::lava_touches_upper_body_burns_for_fifteen_seconds_and_fire_resistance_prevents_damage ... ok
+test enchantments::tests::specific_damage_only_applies_to_the_right_mob_families ... ok
+test enchantments::tests::fire_protection_and_depth_strider_change_real_player_state_and_budget ... ok
+test effects::tests::splash_effects_invert_instant_damage_and_healing_on_undead ... ok
+test enchantments::tests::unbreaking_is_probabilistic_per_durability_point_and_armor_is_less_protected ... ok
+test enchantments::tests::seeded_table_distribution_obeys_caps_slots_conflicts_and_rarity ... ok
+test enchantments::tests::thorns_reflects_without_recursion_and_native_veto_prevents_damage_and_wear ... ok
+test entities::animals::tests::babies_grow_on_loaded_ticks_feed_faster_and_do_not_drop_loot_or_xp ... ok
+test entities::animals::tests::breeding_veto_cannot_mutate_parents_and_has_bounded_retry_backoff ... ok
+test entities::animals::tests::chickens_lay_one_physical_egg_and_reset_persistent_timer ... ok
+test entities::animals::tests::milking_and_stew_handle_full_inventory_without_losing_bowls_or_buckets ... ok
+test entities::animals::tests::unloaded_animal_timers_are_frozen_and_food_attracts_only_the_right_species ... ok
+test entities::animals::tests::wrong_food_unseen_out_of_reach_and_native_or_inventory_veto_preserve_both_states ... ok
+test entities::creatures::tests::cancelled_cave_spider_attack_cannot_poison_player ... ok
+test entities::animals::tests::wall_and_entity_capacity_prevent_birth_without_spending_parent_cooldowns ... ok
+test entities::creatures::tests::companions_wait_for_owner_and_do_not_walk_or_jump_when_sitting ... ok
+test entities::creatures::tests::daylight_spiders_stay_neutral_and_witches_throw_real_potions ... ok
+test entities::creatures::tests::dye_and_shears_produce_one_colored_drop_and_repeat_tosa_does_not_duplicate ... ok
+test entities::creatures::tests::creeper_has_real_fuse_cats_reset_it_and_explosion_has_no_gunpowder_loot ... ok
+test entities::creatures::tests::explosion_world_veto_preserves_blocks_and_does_not_bypass_damage_veto ... ok
+test entities::animals::tests::breeding_is_species_specific_atomic_single_birth_and_persistent ... ok
+test entities::creatures::tests::grazing_veto_preserves_grass_and_sheared_state_then_regrows_once ... ok
+test entities::creatures::tests::full_entity_quota_refuses_shearing_before_durability_or_fleece_changes ... ok
+test entities::creatures::tests::loaded_ticks_advance_fuse_and_anger_but_unloaded_ticks_do_not ... ok
+test entities::creatures::tests::mules_can_be_healed_but_are_sterile_and_never_consume_breeding_food_at_full_health ... ok
+test entities::creatures::tests::mushroom_shearing_converts_to_cow_once_and_babies_cannot_be_sheared ... ok
+test entities::creatures::tests::owner_commands_healing_and_collar_cannot_be_taken_over_by_reused_connection ... ok
+test entities::creatures::tests::sheep_and_companion_state_roundtrip_does_not_mutate_on_vetoed_retry_or_overflow ... ok
+test entities::creatures::tests::native_and_inventory_veto_preserve_bones_wool_tool_and_tame_attempts ... ok
+test entities::creatures::tests::slime_splits_are_bounded_and_small_slime_drops_do_not_split_again ... ok
+test entities::creatures::tests::snowball_damage_is_only_applied_to_blazes ... ok
+test entities::creatures::tests::squid_suffocates_on_land_while_nether_species_are_fire_immune ... ok
+test entities::creatures::tests::unseen_far_and_solid_wall_targets_cannot_be_tamed ... ok
+test entities::creatures::tests::neutral_species_do_not_attack_until_actual_aggression ... ok
+test entities::creatures::tests::wolves_defend_only_recent_owner_threats_and_sitting_prevents_defense ... ok
+test entities::creatures::tests::tamed_parents_produce_owned_baby_and_sheep_inherit_a_parent_color ... ok
+test entities::ecology_tests::creeper_blast_uses_resistance_chain_tnt_containers_and_atomic_veto ... ok
+test entities::ecology_tests::ecology_budget_rotates_after_exhaustion_and_does_not_starve_later_entities ... ok
+test entities::creatures::tests::taming_wolves_cats_and_horses_persists_owner_not_connection_id ... ok
+test entities::ecology_tests::enderman_rejects_tiles_walls_nonresident_cells_and_plugin_veto_without_losing_block ... ok
+test entities::ecology_tests::enderman_transfer_is_conservative_vetoable_and_persistent ... ok
+test entities::ecology_tests::explosion_quota_missing_chunks_and_plugin_veto_never_consume_creeper ... ok
+test entities::ecology_tests::held_block_drops_once_on_enderman_death ... ok
+test entities::ecology_tests::ghast_blast_has_native_strength_and_finite_vetoable_ignition ... ok
+test entities::ecology_tests::houses_require_shelter_villagers_seek_home_at_night_and_abandon_destroyed_doors ... ok
+test entities::ecology_tests::full_simulation_crosses_last_door_cell_and_birth_does_not_stall_inside_door_geometry ... ok
+test entities::ecology_tests::mob_blast_uses_blast_protection_instead_of_projectile_protection ... ok
+test entities::ecology_tests::mob_door_closes_without_occupants_but_never_overrides_redstone_or_manual_changes ... ok
+test entities::ecology_tests::navigation_opens_only_authorized_doors_and_does_not_walk_through_walls ... ok
+test entities::ecology_tests::mob_explosion_measures_cover_before_removing_blocks_and_damages_only_exposed_players ... ok
+test entities::ecology_tests::reputation_tracks_uuid_and_golems_defend_without_granting_permissions ... ok
+test entities::ecology_tests::village_birth_veto_keeps_food_and_produces_no_child ... ok
+test entities::ecology_tests::villager_food_courtship_capacity_and_baby_growth_survive_checkpoint ... ok
+test entities::ecology_tests::village_spawns_one_defender_for_ten_residents_and_does_not_spawn_unbounded_golems ... ok
+test entities::ecology_tests::villager_opens_door_and_closure_is_delayed_persistent_and_safe_for_occupants ... ok
+test entities::ecology_tests::villagers_collect_only_real_food_and_pickup_veto_preserves_the_stack ... ok
+test entities::ecology_tests::villagers_harvest_replant_and_craft_bread_from_real_wheat_without_infinite_food ... ok
+test entities::ecology_tests::wasm_additive_causes_veto_transfer_doors_and_full_mob_explosion_before_mutation ... ok
+test entities::fishing::tests::catching_is_atomic_under_plugin_veto_and_awards_actual_items_xp_and_wear ... ok
+test entities::ecology_tests::zombie_breaks_both_halves_only_on_hard_and_preserves_vetoed_progress ... ok
+test entities::mobility_tests::ballistic_aim_matches_discrete_projectile_drag_and_gravity ... ok
+test entities::mobility_tests::enderman_gaze_and_projectile_evasion_require_a_real_visible_player_and_safe_ground ... ok
+test entities::ecology_tests::zombie_targets_villagers_infects_only_after_accepted_fatal_damage_and_respects_walls ... ok
+test entities::mobility_tests::aquatic_paths_and_flying_steering_never_require_loading_a_neighbor ... ok
+test entities::fishing::tests::lure_wait_and_luck_loot_are_real_bounded_and_statistically_distinct ... ok
+test entities::mobility_tests::fireball_damage_fire_immunity_veto_and_reflection_are_authoritative ... ok
+test entities::mobility_tests::ground_navigation_goes_around_a_wall_without_entering_unloaded_chunks ... ok
+test entities::mobility_tests::jump_has_ground_gate_and_holding_jump_cannot_fly ... ok
+test entities::mobility_tests::ghast_charge_and_blaze_burst_obey_cooldowns_and_line_of_sight ... ok
+test entities::mobility_tests::mob_attack_phase_and_unfinished_drink_survive_joint_persistence ... ok
+test entities::mobility_tests::mounted_collision_and_move_event_veto_prevent_both_passenger_and_vehicle_motion ... ok
+test entities::mobility_tests::mounted_movement_is_server_owned_speed_limited_and_expires_without_input ... ok
+test entities::mobility_tests::navigation_avoids_lava_missing_chunks_and_exhaustion_is_bounded ... ok
+test entities::mobility_tests::new_obstacles_invalidate_cached_path_before_motion ... ok
+test entities::mobility_tests::navigation_has_a_shared_tick_budget_not_a_budget_per_mob ... ok
+test entities::mobility_tests::ownership_and_single_seat_reject_another_rider_and_wrong_vehicle_inputs ... ok
+test entities::mobility_tests::pig_requires_carrot_on_a_stick_and_saddle_drops_once_on_death ... ok
+test entities::mobility_tests::projectile_quota_is_shared_by_players_and_mob_attackers ... ok
+test entities::mobility_tests::reflected_fireball_respects_pvp_policy_and_can_hurt_a_ghast ... ok
+test entities::mobility_tests::leave_death_disconnect_entity_removal_and_teleport_release_the_seat ... ok
+test entities::mobility_tests::saddle_journal_persists_but_rider_and_input_do_not_survive_restart ... ok
+test entities::mobility_tests::saddling_and_mounting_veto_preserve_inventory_and_occupancy ... ok
+test entities::mobility_tests::tame_attempt_while_mounted_can_be_vetoed_without_changing_temper_or_owner ... ok
+test entities::mobility_tests::witch_drinks_before_attack_and_chooses_damage_after_poison ... ok
+test entities::tests::all_supported_mobs_spawn_and_dead_mob_emits_actual_loot_and_xp ... ok
+test entities::tests::bow_consumes_one_arrow_once_and_short_charge_or_veto_cannot_create_projectiles ... ok
+test entities::tests::charged_bow_uses_pitch_not_body_yaw ... ok
+test entities::tests::damage_listener_protects_mobs_and_prevents_weapon_wear ... ok
+test entities::tests::death_with_full_output_queue_is_contained_and_cannot_duplicate_inventory ... ok
+test entities::tests::drop_packet_cannot_forge_count_identity_or_enchantments_and_veto_is_atomic ... ok
+test entities::tests::item_and_both_player_inventories_restart_together ... ok
+test entities::tests::death_drops_full_inventory_atomically_and_keep_inventory_policy_is_explicit ... ok
+test entities::tests::item_gravity_merging_tag_identity_and_unloaded_freeze_preserve_counts ... ok
+test entities::tests::physical_drop_pickup_veto_full_inventory_and_single_collection ... ok
+test entities::tests::persisted_projectile_owner_does_not_authorize_a_different_identity_reusing_connection_id ... ok
+test historical_ticks::tests::deadlines_survive_dynamic_snapshots_and_cannot_be_downgraded ... ok
+test input::tests::burst_credit_is_shared_and_refills_from_wall_time_not_packet_count ... ok
+test entities::tests::world_clock_pauses_offline_and_configuration_and_survives_snapshot ... ok
+test historical_ticks::runtime_tests::imported_deadline_pauses_unloaded_runs_once_and_cancels_changed_blocks ... ok
+test legacy::tests::imported_invulnerability_blocks_damage_and_typed_state_survives_snapshot ... ok
+test historical_ticks::runtime_tests::sign_text_is_sent_on_chunk_stream_survives_restart_and_break_removes_it ... ok
+test legacy::tests::slapper_skin_spawn_reach_player_permissions_cooldown_and_joint_restart ... ok
+test legacy::tests::spawner_pauses_without_players_and_spawns_with_limits_once_per_tick ... ok
+test redstone::tests::a_busy_piston_notification_is_deferred_without_expanding_the_neighborhood ... ok
+test redstone::tests::actual_cross_chunk_chest_movement_and_pending_repeater_are_committed_together ... ok
+test redstone::tests::airborne_explosion_can_be_cancelled_before_damage_motion_or_block_changes ... ok
+test redstone::tests::all_filled_chest_slots_move_with_tags_and_inventory_veto_aborts_everything ... ok
+test redstone::tests::comparator_reads_container_fullness_modes_and_updates_when_id_remains_on ... ok
+test redstone::tests::dispenser_and_mob_projectiles_share_capacity_before_inventory_commit ... ok
+test redstone::tests::dispenser_has_real_tnt_egg_exp_fire_and_armor_outputs ... ok
+test redstone::tests::dispenser_constructs_snow_and_iron_golems_atomically_instead_of_ejecting_pumpkin ... ok
+test redstone::tests::dispenser_to_chest_does_not_insert_but_dropper_does_and_constant_power_is_one_delayed_shot ... ok
+test redstone::tests::doors_gates_trapdoors_and_lamps_follow_edges_without_resetting_manual_open ... ok
+test redstone::tests::dust_attenuates_fifteen_steps_and_ring_does_not_latch_after_source_removal ... ok
+test redstone::tests::dust_climbs_steps_ceiling_blocks_uphill_and_glass_does_not_conduct ... ok
+test redstone::tests::existing_lever_blockplace_protection_is_preserved_and_fences_do_not_become_fake_switches ... ok
+test redstone::tests::experience_bottle_turns_into_collectible_xp_and_fire_charge_damage_is_not_an_item ... ok
+test redstone::tests::fire_charge_block_impact_keeps_upstream_ignition_after_mob_projectile_merge ... ok
+test redstone::tests::blast_over_128_cells_preflights_late_veto_and_uses_one_complete_legacy_record_packet ... ok
+test redstone::tests::normal_notifications_never_spend_timer_or_burnout_and_duplicate_scheduled_callbacks_are_idempotent ... ok
+test redstone::tests::local_wire_solver_matches_multiple_analog_sources_and_does_not_reuse_an_old_level ... ok
+test redstone::tests::note_block_all_twenty_five_pitches_remain_persistable_and_power_is_single_edge ... ok
+test redstone::tests::moving_block_wire_projection_has_three_phases_and_replays_after_restart_in_six_directions ... ok
+test redstone::tests::piston_breaks_frame_with_its_full_item_properties_in_one_authorized_transaction ... ok
+test redstone::tests::piston_half_step_survives_snapshot_and_resumes_collision_without_replaying_first_step ... ok
+test redstone::tests::piston_harvests_mature_crops_and_breaks_both_door_halves_without_duplicate_drops ... ok
+test redstone::tests::piston_missing_border_chunk_defers_without_loading_or_mutation ... ok
+test redstone::tests::piston_slime_branches_immovable_veto_and_cross_chunk_tile_inventory_are_atomic ... ok
+test redstone::tests::piston_moves_player_and_refuses_to_crush_against_wall ... ok
+test redstone::tests::powered_rail_crosses_a_real_ramp_and_stops_after_eight_links ... ok
+test redstone::tests::pressure_plates_weighted_levels_and_daylight_inversion_follow_real_occupants_time_and_roof ... ok
+test redstone::tests::redstone_water_wash_has_real_drop_and_veto_preserves_circuit ... ok
+test redstone::tests::shearing_armed_tripwire_prevents_the_break_alarm_and_does_not_duplicate_string ... ok
+test redstone::tests::special_buckets_flint_and_bonemeal_conserve_items_and_native_veto ... ok
+test redstone::tests::timers_analog_state_and_moved_container_survive_joint_restart ... ok
+test redstone::tests::repeaters_honor_all_four_delays_direction_and_side_lock ... ok
+test redstone::tests::tnt_fuse_explosion_veto_and_container_item_custody_are_real ... ok
+test redstone::tests::piston_push_limit_and_sticky_retraction_work_in_six_directions ... ok
+test redstone::tests::torch_burnout_uses_rolling_history_and_recovers_without_reloading ... ok
+test redstone::tests::torch_inverts_support_power_after_two_ticks_and_button_releases ... ok
+test redstone::tests::tripwire_connects_only_opposite_hooks_and_powers_from_occupancy ... ok
+test redstone::tests::transported_tiles_do_not_overwrite_moving_block_nbt_and_return_after_arrival ... ok
+test redstone::tests::unsupported_bucket_target_and_entity_capacity_never_consume_special_items ... ok
+test redstone::tests::vehicle_dispense_uses_historical_distinct_ids_and_requires_water_or_rail ... ok
+test redstone::tests::wasm_global_blast_veto_has_world_and_center_even_without_a_player_or_terrain ... ok
+test redstone::tests::wasm_veto_blocks_entire_piston_and_special_dispenser_before_consumption ... ok
+test redstone::tests::wooden_button_catches_arrow_holds_it_and_preserves_recoverable_ammunition ... ok
+test source::path_tests::symlink_parent_dir_cannot_hide_source_overlay_overlap ... ok
+test source::tests::changing_generator_never_reuses_or_rewrites_an_existing_flat_world ... ok
+test source::tests::generator_identities_never_mix_existing_worlds_or_change_metadata ... ok
+test source::tests::missing_anvil_is_error_never_flat ... ok
+test source::tests::source_overlay_overlap_rejected_before_writes ... ok
+test redstone::tests::wire_unknown_border_waits_then_recovers_and_irrelevant_far_border_does_not_block ... ok
+test survival::combat_tests::armor_reduces_damage_before_break_and_all_combat_changes_survive_joint_shutdown ... ok
+test survival::combat_tests::melee_uses_server_weapon_and_rate_limit_and_does_not_accept_creative_or_dead_targets ... ok
+test survival::combat_tests::native_damage_and_second_inventory_veto_leave_both_inventories_and_health_unchanged ... ok
+test survival::combat_tests::pvp_opt_in_range_visibility_wall_and_self_validation_precede_damage_and_wear ... ok
+test survival::enchanting_power_tests::aqua_affinity_respiration_and_silk_touch_are_effective ... ok
+test survival::food_tests::changing_equipment_away_and_back_cannot_keep_food_or_mining_progress ... ok
+test survival::food_tests::consume_cancellation_time_selection_and_effectful_foods_do_not_grant_nutrition ... ok
+test survival::food_tests::all_soups_return_one_bowl_even_with_no_other_free_inventory_space ... ok
+test survival::food_tests::fish_variants_and_new_plain_food_have_distinct_validated_nutrition ... ok
+test survival::food_tests::corrected_drops_and_tool_wear_are_staged_without_damaging_held_armor ... ok
+test survival::tests::common_harvest_times_do_not_apply_a_pickaxe_penalty_to_hand_collectible_blocks ... ok
+test survival::tests::cancelled_damage_and_survival_bucket_preserve_their_authoritative_boundaries ... ok
+test survival::tests::eating_requires_elapsed_time_consumes_once_and_starvation_keeps_one_health ... ok
+test survival::tests::fall_damage_death_respawn_and_persisted_vitals_do_not_reset_on_reconnect ... ok
+test redstone::tests::wire_budget_cursor_does_not_starve_small_network_or_publish_a_cancelled_batch ... ok
+test survival::tests::server_breath_budget_causes_damage_only_after_air_runs_out ... ok
+test survival::tests::survival_jump_allows_one_arc_but_rejects_sustained_ascent ... ok
+test tests::cancellable_chat_and_command_events_do_not_enqueue_effects ... ok
+test tests::cancellable_block_event_prevents_mutation_and_persistence ... ok
+test tests::access_and_ip_policy_survive_restart_and_backup_reaches_real_worker ... ok
+test tests::cancelled_bucket_inventory_keeps_both_source_and_empty_bucket ... ok
+test tests::captured_empty_slots_held_air_and_armor_do_not_disconnect ... ok
+test tests::captured_hotbar_window_mirrors_are_idempotent_and_keep_session_open ... ok
+test tests::catalog_items_variants_and_armor_work_without_truncating_non_block_ids ... ok
+test tests::chest_physics::movement_onto_single_and_double_chests_accepts_fractional_feet_but_denies_penetration ... ok
+test tests::chest_physics::placement_uses_chest_shape_and_still_prevents_entombing_another_player ... ok
+test tests::containers::delayed_close_cannot_close_new_window_and_pairing_reopens_the_correct_layout ... ok
+test tests::containers::chest_split_merge_swaps_multiplayer_stale_and_timeout_never_create_items ... ok
+test tests::containers::double_chest_maps_second_half_and_breaking_one_half_closes_both_viewers ... ok
+test tests::containers::furnace_output_rejects_insertion_and_full_inventory_keeps_contents_as_world_items ... ok
+test tests::containers::furnace_partial_collection_grants_xp_once_after_approval_and_persists_with_items ... ok
+test tests::containers::inventory_listener_cancels_entire_transfer_and_close_discards_pending_proposals ... ok
+test tests::containers::missing_or_orphaned_block_entities_are_rejected_instead_of_becoming_empty_chests ... ok
+test tests::containers::survival_armor_transfer_preserves_items_and_cannot_duplicate_damage_values ... ok
+test tests::containers::survival_mining_consumption_durability_and_denied_creative_proposals ... ok
+test tests::correction_ack_does_not_loop_or_grant_client_teleports ... ok
+test tests::equipment_remaps_only_server_owned_slots_and_swaps_duplicate_links ... ok
+test tests::fluid_physics::currents_move_authoritatively_and_respect_native_move_veto ... ok
+test tests::fluid_physics::liquid_travel_costs_drag_and_preserves_creative_budget ... ok
+test tests::fluid_physics::relight_refresh_survives_view_center_changes_without_revoking_sent_chunks ... ok
+test tests::fluid_physics::light_refresh_never_extends_login_stream_but_is_delivered_after_spawn ... ok
+test tests::fluid_physics::swimming_allows_ascent_only_in_real_fluid_and_resets_fall_distance ... ok
+test tests::fluid_physics::tall_fence_support_and_collision_do_not_end_at_the_owning_voxel ... ok
+test tests::fluid_physics::unknown_torch_support_defers_without_destroying_imported_block ... ok
+test tests::fluid_physics::unsupported_torch_removes_light_source_and_drops_only_once ... ok
+test tests::hotbar_window_cannot_inject_items_change_links_or_index_out_of_bounds ... ok
+test tests::grouped_walking_and_creative_flight_do_not_trigger_corrections ... ok
+test tests::invalid_batch_consumes_budget_and_cleans_up_only_its_sender ... ok
+test tests::inventory_listener_cancels_slots_and_whole_crafting_and_contains_failure ... ok
+test tests::invalid_inventory_window_and_slot_are_rejected ... ok
+test tests::inventory_proposals_reject_unknown_variants_stacks_and_wrong_armor_slots ... ok
+test tests::jumping_onto_a_block_accepts_a_free_axis_resolved_path ... ok
+test tests::legacy_actions_validate_sender_and_never_grant_position ... ok
+test tests::inventory_reconnect_waits_for_confirmed_snapshot ... ok
+test tests::movement_budget_and_middle_layer_collision_fail_closed ... ok
+test tests::movement_credit_is_finite_and_collision_is_checked_along_the_path ... ok
+test tests::native_commands_change_authoritative_state_without_granting_selfsigned_privileges ... ok
+test tests::native_move_listener_spends_the_final_authoritative_distance ... ok
+test tests::old_inventory_ack_cannot_discard_a_newer_checkpoint ... ok
+test tests::placement_next_to_player_is_accepted_and_overlap_is_restored ... ok
+test tests::optional_modules_disable_without_removing_core_and_conflicts_are_rejected ... ok
+test tests::pre_spawn_slot_proposal_and_foreign_armor_cannot_mutate_state ... ok
+test tests::reconciliation::clear_cancelled_in_second_batch_never_partially_commits ... ok
+test tests::reconciliation::commands_cannot_modify_inventory_before_loading ... ok
+test tests::reconciliation::difficulty_and_time_commands_control_the_survival_simulator ... ok
+test tests::reconciliation::loading_timeout_applies_to_both_worlds_and_preserves_boundary_and_spawned_players ... ok
+test tests::reconciliation::save_all_simulation_only_waits_for_its_commit_ack_and_captures_current_time ... ok
+test tests::reconciliation::save_off_pauses_standalone_autosave_but_save_all_forces_the_complete_batch ... ok
+test tests::reconciliation::secondary_world_output_overload_disconnects_its_player_and_preserves_primary_context ... ok
+test tests::reconciliation::world_metrics_include_secondary_state_and_remove_it_after_unload ... ok
+test tests::reconciliation::water_steps_in_extra_world_without_leaking_into_primary ... ok
+test tests::restart_allows_passable_water_at_spawn_but_rejects_solid_blocks ... ok
+test tests::stale_connection_packets_cannot_resurrect_a_player ... ok
+test tests::stale_inventory_load_does_not_resurrect_disconnected_session ... ok
+test tests::start_break_does_not_spend_mutation_quota_and_updates_stay_in_view ... ok
+test tests::wasm_bridge_reuses_permissions_and_dependency_graph_without_console_escalation ... ok
+test tests::wasm_gameplay_cancellation_preserves_blocks_and_stops_chat ... ok
+test tests::world_growth::cache_budget_covers_each_view_radius_and_a_separate_spawn ... ok
+test tests::water_bucket_respects_cancellable_block_events_and_creative_inventory ... ok
+test tests::world_growth::generation_rejects_unaddressable_positions_before_any_source_is_read ... ok
+test tests::world_growth::undersized_cache_is_rejected_before_creating_the_world ... ok
+test tests::world_growth::failed_regions_are_bounded_during_exploration_and_resident_dirty_state_is_preserved ... ok
+test tests::reconciliation::cross_world_profiles_are_journaled_in_their_own_world_without_state_leak ... ok
+test vehicles::tests::boat_currents_move_unridden_boat_and_landing_damage_is_cancellable_and_persistent ... ok
+test vehicles::tests::boat_two_seats_promotion_links_and_removal_release_all_riders ... ok
+test vehicles::tests::boat_joystick_is_authoritative_bounded_and_stale_input_expires ... ok
+test vehicles::tests::cart_rail_speed_braking_slope_activator_and_mob_passenger_are_real ... ok
+test vehicles::tests::cart_window_refuses_unreturnable_private_station_custody ... ok
+test vehicles::tests::chest_cart_transfer_veto_and_destroy_preserve_real_items_and_tags ... ok
+test vehicles::tests::destroying_a_vehicle_in_survival_is_possible_and_passenger_removal_clears_links ... ok
+test vehicles::tests::dropper_and_block_hopper_transfer_with_cart_and_world_veto_before_either_side_changes ... ok
+test vehicles::tests::head_on_carts_exchange_momentum_instead_of_only_adding_repulsion ... ok
+test vehicles::tests::hopper_cart_pickup_veto_and_persistence_keep_item_custody ... ok
+test vehicles::tests::ridden_pig_cannot_be_captured_as_a_boat_passenger ... ok
+test vehicles::tests::rail_curves_preserve_incoming_speed_and_ramps_do_not_ignore_ceiling_or_side_obstacles ... ok
+test vehicles::tests::vehicle_visibility_range_and_native_interaction_veto_are_enforced ... ok
+test vehicles::tests::tnt_cart_horizontal_impact_uses_the_same_cancellable_explosion_as_primed_tnt ... ok
+test vehicles::tests::wasm_vehicle_inventory_and_boarding_veto_use_public_additive_events ... ok
+test weather::snow::tests::cancellations_and_wasm_cause_ten_prevent_natural_snow_and_item_consumption ... ok
+test weather::snow::tests::dry_biomes_and_snow_never_hydrate_farmland_or_extinguish_players ... ok
+test tests::worlds_load_transfer_isolate_mutations_and_refuse_occupied_unload ... ok
+test weather::snow::tests::freeze_checks_source_edges_light_roof_missing_neighbors_and_occupants ... ok
+test weather::snow::tests::manual_layers_conserve_items_reject_bad_support_and_do_not_entomb_players ... ok
+test weather::snow::tests::snowfall_requires_cold_rain_sky_support_and_has_bounded_layers ... ok
+test weather::snow::tests::snow_ice_biomes_and_metadata_survive_the_existing_joint_journal ... ok
+test weather::snow::tests::supported_snow_melts_only_when_warm_or_exposed_to_live_heat ... ok
+test weather::snow::tests::survival_shovels_snowballs_and_silk_ice_preserve_real_world_and_inventory ... ok
+test weather::snow::tests::water_washes_snow_only_after_existing_native_and_wasm_block_decision ... ok
+test weather::snow::tests::weather_surface_budget_is_finite_and_disabled_random_updates_keep_support_checks ... ok
+test weather::tests::commands_validate_permission_aliases_duration_and_world_before_mutation ... ok
+test weather::tests::lightning_is_finite_audiovisual_and_never_a_persistent_entity_or_world_mutation ... ok
+test weather::tests::native_veto_and_failure_preserve_physics_and_rate_limit_expired_retries ... ok
+test weather::tests::natural_cycle_respects_occupancy_pause_boundaries_and_single_step_per_tick ... ok
+test weather::tests::rain_hydrates_exposed_farmland_and_extinguishes_only_without_roof ... ok
+test weather::tests::wasm_weather_veto_reads_real_world_snapshot_without_fabricated_player ... ok
+test weather::tests::weather_restarts_from_joint_journal_with_exact_remaining_time ... ok
+test weather::tests::worlds_have_independent_weather_and_clear_sync_sends_both_stops ... ok
+test redstone::tests::connected_grid_above_4096_wires_converges_and_tracks_new_sources_without_segmentation ... ok
+
+test result: ok. 370 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 59.58s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_items-e3307a6e451d4921)
+
+running 2 tests
+test opaque_nbt::tests::nested_duplicates_truncation_and_typed_shadow_are_rejected ... ok
+test tests::compact_properties_preserve_utf8_and_reject_noncanonical_filters_or_overflow ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_leveldb-390f3cd5f50d31fe)
+
+running 5 tests
+test tests::parser_mutations_do_not_panic ... ok
+test tests::corrupt_log_current_and_chunk_version_fail_closed ... ok
+test tests::independent_writer_wal_and_chunk_roundtrip_source_unchanged ... ok
+test tests::sst_snappy_versions_tombstones_and_obsolete_files ... ok
+test tests::zlib_sst_corruption_and_footer_limits ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_licensing-6f0c45c93474c795)
+
+running 3 tests
+test activation::tests::endpoint_policies_reject_public_http_and_credentials ... ok
+test activation::tests::non_success_and_oversized_responses_not_cached ... ok
+test activation::tests::activation_revocation_signature_and_outage_preserve_cache ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/signed_license.rs (target/debug/deps/signed_license-84ac4ef6ce1d01e1)
+
+running 12 tests
+test instance_store_is_exclusive_and_does_not_replace_another_uuid ... ok
+test corrupt_cache_is_preserved_and_identity_is_not_regenerated ... ok
+test generated_instance_is_random_v4_and_persistent ... ok
+test malformed_unknown_duplicate_fields_and_oversized_input_fail_closed ... ok
+test rejected_response_never_changes_cached_state_or_clock ... ok
+test signature_covers_literal_payload_and_domain_not_reserialized_claims ... ok
+test invalid_temporal_and_policy_bounds_are_rejected ... ok
+test unix_private_permissions_and_symlink_rejection ... ok
+test uncertain_persistence_requires_reopening_instead_of_serving_old_state ... ok
+test validity_and_grace_obey_absolute_expiration_and_local_limit ... ok
+test tampered_signature_wrong_instance_and_issuer_are_rejected ... ok
+test generation_revocation_and_clock_survive_restart ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running unittests src/main.rs (target/debug/deps/aetheris_lua_worker-25b8e7739180e45d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/isolation.rs (target/debug/deps/isolation-c734a768eeae11b4)
+
+running 4 tests
+test syscall_probe_denies_files_network_and_exec ... ok
+test commands_lifecycle_and_unsafe_libraries_removed ... ok
+test infinite_loop_and_memory_exhaustion_contained ... ok
+test supervisor_timeout_does_not_block_caller_and_reaps_child ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_migration-4aa1dea62da43f2f)
+
+running 23 tests
+test tests::enderman_and_tamed_horse_keep_exclusive_custody ... ok
+test tests::check_runs_full_conversion_without_publishing ... ok
+test tests::anvil_entities_containers_ticks_metadata_and_archive_roundtrip ... ok
+test tests::active_player_records_and_extra_dimensions_cannot_disappear_into_an_archive ... ok
+test tests::item_tags_equipment_identity_and_catalog_are_validated ... ok
+test tests::historical_players_without_identity_or_with_conflicting_mirrors_never_publish ... ok
+test tests::native_in_use_corruption_and_incomplete_markers_fail_closed ... ok
+test tests::native_headers_one_to_eight_upgrade_without_changing_state ... ok
+test tests::nbt_endianness_concatenated_roots_duplicates_and_nonfinite_values ... ok
+test tests::leveldb_entities_containers_ticks_metadata_and_archive_roundtrip ... ok
+test tests::overlap_existing_empty_destination_and_quotas_rejected ... ok
+test tests::php_fractional_vitals_and_seed_cannot_silently_wrap_or_clamp ... ok
+test tests::pending_redo_journal_recovers_only_the_copy_and_counts_recovered_chunks ... ok
+test tests::signs_and_note_tiles_activate_and_nbt_rejects_mismatched_blocks ... ok
+test tests::php_profile_true_slots_armor_xp_plugin_data_and_opaque_nbt_are_active_not_just_archived ... ok
+test tests::source_symlinks_and_destination_symlink_parents_cannot_escape ... ok
+test tests::spawner_and_entity_state_are_validated_and_stored_in_v11 ... ok
+test tests::spent_php_levels_do_not_restore_lifetime_xp_and_case_aliases_are_ambiguous ... ok
+test tests::unsigned_php_book_without_author_stays_editable_by_its_explicit_profile_identity ... ok
+test tests::historical_books_and_zero_map_id_convert_to_resolved_native_documents ... ok
+test tests::native_upgrade_preserves_old_state_items_chunks_metadata_and_unknown_files ... ok
+test tests::unsupported_tiles_unknown_fields_and_tick_limits_never_publish ... ok
+test tests::slapper_api_two_npcs_preserve_skin_names_rotation_commands_and_inventory ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_network-8bd2a99be8b1f8aa)
+
+running 1 test
+test tests::real_udp_discovery_and_shutdown ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_observability-8311e51af2cfbf24)
+
+running 2 tests
+test tests::metric_types_and_observations ... ok
+test tests::bearer_auth_fails_closed ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_plugin_api-ce38bcbdcc4503b6)
+
+running 14 tests
+test command_manifest::tests::bounded_metadata_rejects_ambiguous_policy_and_controls ... ok
+test command_manifest::tests::aliases_and_permission_namespaces_cannot_impersonate_other_owners ... ok
+test block_updates::integration_contract_tests::published_redstone_causes_keep_their_wire_ids_when_mob_causes_are_added ... ok
+test command_manifest::tests::alias_and_permission_collisions_preserve_the_previous_registry ... ok
+test command_manifest::tests::declarations_must_match_real_registration ... ok
+test command_manifest::tests::declared_defaults_are_restricted_and_legacy_commands_stay_compatible ... ok
+test commands::tests::atomic_aliases_and_parser ... ok
+test commands::tests::dependency_graph_rejects_missing_disabled_and_cycles ... ok
+test inventory::tests::container_slots_and_new_actions_keep_the_existing_bounded_encoding ... ok
+test inventory::tests::wire_fixture_and_duplicate_slots_limits_canonical_air_are_strict ... ok
+test permissions::tests::denied_policy_requires_explicit_trusted_grant_even_for_an_operator ... ok
+test permissions::tests::roles_trust_exact_nodes_and_console_restrictions ... ok
+test tests::handles_and_snapshots_reject_ambiguous_data ... ok
+test weather::tests::weather_event_has_explicit_world_no_actor_and_validated_duration ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_plugin_lua-cf02d70fea5ca82a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_plugin_wasm-e6ee03f48002f313)
+
+running 18 tests
+test tests::aggregate_fuel_exhaustion_rejects_new_calls_without_disabling_a_healthy_plugin ... ok
+test tests::callback_fuel_is_shared_by_event_command_and_tick ... ok
+test tests::capability_and_memory_limits_fail_closed ... ok
+test snapshot_tests::player_world_handles_capacity_context_and_capabilities ... ok
+test tests::cleanup_trap_is_reported_without_losing_healthy_replacement ... ok
+test tests::failed_reload_retains_old_instance ... ok
+test tests::global_event_budget_renews_only_on_a_new_monotonic_tick ... ok
+test tests::event_capability_pointer_registration_and_context_are_bounded ... ok
+test tests::fuel_trap_disables_plugin_without_killing_host ... ok
+test tests::inventory_payload_is_read_only_bounded_and_cancellable_in_wasm ... ok
+test tests::growth_and_invalid_host_pointer_are_contained ... ok
+test tests::event_trap_fuel_and_invalid_decision_cancel_and_unsubscribe ... ok
+test tests::movement_and_command_snapshots_use_the_declared_wire_layout ... ok
+test tests::real_gameplay_plugin_reads_payload_and_cancels_only_its_policy ... ok
+test tests::start_function_is_metered_and_traps_are_contained ... ok
+test tests::priority_order_and_cancellation_are_deterministic_and_monotonic ... ok
+test tests::real_plugin_registers_event_command_and_lifecycle ... ok
+test tests::runtime_registration_is_closed_and_output_is_bounded ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/command_permissions.rs (target/debug/deps/command_permissions-9938c4a16bde768e)
+
+running 3 tests
+test unknown_fields_and_policy_typos_fail_closed ... ok
+test a_declaration_without_a_registered_callback_is_rejected ... ok
+test toml_policies_and_aliases_are_exported_to_the_host_registry ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_protocol-9a243c74b60d9d37)
+
+running 50 tests
+test game::containers::equine_tests::entity_window_uses_fixed_legacy_eid_and_content_has_no_hotbar_links ... ok
+test game::air_metadata_tests::air_is_a_little_endian_short_at_legacy_index_one ... ok
+test game::containers::migrated_sign_tests::sign_text_is_little_endian_nbt_with_big_endian_packet_coordinates ... ok
+test game::containers::respawn_tests::attributes_use_legacy_names_and_three_floats_without_modern_namespace ... ok
+test game::containers::respawn_tests::independent_respawn_golden_contains_feet_and_exact_client_event_layout ... ok
+test game::containers::redstone_codec_tests::piston_arm_and_note_use_protocol84_headers_and_little_endian_nbt_values ... ok
+test game::containers::vehicle_window_tests::cart_window_identifies_the_real_entity_and_historical_layout ... ok
+test game::containers::tests::container_layout_uses_fixed_endian_fields_and_no_modern_headers ... ok
+test game::containers::respawn_tests::survival_flags_preserve_historical_auto_jump_but_disable_flight_and_noclip ... ok
+test game::crafting::tests::historical_fixed_width_fixture_and_truncated_oversized_events ... ok
+test game::crafting::tests::multiple_results_are_bounded_and_truncation_never_decodes ... ok
+test game::enchantments::opaque_tests::opaque_binary_values_and_nested_display_survive_typed_changes ... ok
+test game::crafting::tests::furnace_entries_use_historical_id_metadata_packing_and_no_uuid ... ok
+test game::enchantments::property_tests::map_uuid_is_a_decimal_string_and_book_revisions_are_preserved ... ok
+test game::enchantments::tests::names_are_utf8_bounded_and_preserve_enchantments_but_client_cost_is_not_authority ... ok
+test game::enchantments::tests::nbt_is_bounded_exact_and_rejects_opaque_tags ... ok
+test game::enchantments::work_tests::prior_work_is_typed_bounded_and_never_discarded ... ok
+test game::entities::ecology_tests::explosion_strength_and_carried_metadata_use_fixed_legacy_widths ... ok
+test game::entities::explosion_records_tests::explosion_records_preserve_negative_coordinates_and_fixed_signed_byte_offsets ... ok
+test game::entities::tests::baby_metadata_uses_legacy_byte_index_fourteen_and_fixed_be64 ... ok
+test game::entities::mobility_tests::legacy_link_golden_and_vehicle_move_decode_are_fixed_width ... ok
+test game::entities::tests::creature_metadata_keeps_protocol84_byte_types_and_explosion_uses_fixed_width ... ok
+test game::entities::tests::enchantment_list_has_bounded_three_offers_entry_size_and_does_not_clean_recipes ... ok
+test game::entities::tests::legacy_entities_and_effects_have_exact_fixed_width_layouts ... ok
+test game::enchantments::property_tests::lore_color_and_restrictions_share_one_display_compound_and_roundtrip_exactly ... ok
+test game::entities::tests::stopped_world_clock_is_not_animated_by_the_client ... ok
+test game::entities::tests::weather_golden_packets_match_historical_fixed_width_level_events ... ok
+test game::entities::vehicle_codecs::historical_vehicle_link_and_wood_metadata_match_fixed_width_protocol84 ... ok
+test game::interaction_tests::historical_interact_uses_fixed_be64_and_consumes_all_bytes ... ok
+test game::maps::tests::fixed_map_wire_matches_protocol_84_and_rectangles_are_bounded ... ok
+test game::tests::action_input_and_animation_require_exact_historical_lengths ... ok
+test game::tests::adventure_settings_permissions_match_historical_fixed_integer_fields ... ok
+test game::tests::bounded_chat_and_full_consumption ... ok
+test game::tests::captured_inventory_packet_lengths_and_strict_boundaries ... ok
+test game::tests::destroy_block_event_uses_historical_big_endian_layout_and_material ... ok
+test game::tests::entity_flags_metadata_golden_uses_byte_index_zero_and_terminator ... ok
+test game::tests::historical_chunk_header_and_nbt_slot_rejected ... ok
+test game::tests::hotbar_window_122_uses_existing_13_byte_container_slot_layout ... ok
+test game::tests::independent_animate_golden_and_unknown_action_is_explicit ... ok
+test game::tests::independent_movement_golden_and_nonfinite_rejection ... ok
+test game::tests::legacy_inventory_has_45_slots_and_offset_hotbar_mapping ... ok
+test game::crafting::tests::book_encodes_lengths_clean_flag_and_bounded_entries ... ok
+test game::tests::independent_player_input_golden_has_one_flag_byte ... ok
+test game::tests::independent_player_action_golden_and_unknown_codes_preserved ... ok
+test game::tests::start_game_uses_be_fixed_integers_and_floats ... ok
+test game::tests::player_input_rejects_nonfinite_and_defensive_numeric_limit ... ok
+test tests::unsupported_login_version_rejected_before_decompression ... ok
+test tests::batch_roundtrip_and_truncation ... ok
+test tests::independent_zlib_fixture_uses_be32_lengths ... ok
+test tests::decompression_bomb_and_trailing_bytes_rejected ... ok
+
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/parser_robustness.rs (target/debug/deps/parser_robustness-f9099dfd90603618)
+
+running 1 test
+test bounded_randomized_parser_corpus ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_raknet-b1e7b8baaa529bcc)
+
+running 18 tests
+test frame::tests::ack_ranges_not_expanded_and_invalid_ranges_rejected ... ok
+test frame::tests::historical_reliable_ordered_golden ... ok
+test frame::tests::fragmented_invalid_count_rejected ... ok
+test offline::tests::rate_and_resource_limits ... ok
+test offline::tests::malformed_truncated_and_out_of_order_packets ... ok
+test offline::tests::golden_discovery_and_negotiation ... ok
+test session::tests::handshake_and_duplicate_reack ... ok
+test session::tests::fragmented_order_conflict_and_retry_exhaustion_fail_closed ... ok
+test session::tests::fragmentation_reassembly_and_ack_cleanup ... ok
+test session::tests::incomplete_handshake_has_an_absolute_deadline ... ok
+test session::tests::nack_recovers_a_missing_ordered_packet_before_the_full_retry_timeout ... ok
+test session::tests::repeated_nacks_have_spacing_and_a_finite_fast_retry_budget ... ok
+test session::tests::out_of_order_delivery_and_nack ... ok
+test session::tests::sequenced_delivery_and_wraparound ... ok
+test session::tests::retransmission_timeout_and_limits ... ok
+test session::tests::split_expiration_releases_resource_accounting ... ok
+test session::tests::large_fragmented_message_flows_through_a_bounded_window ... ok
+test offline::tests::ios_raknet8_request_is_accepted_without_relaxing_unknown_versions ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_scheduler-582f872836696e2f)
+
+running 1 test
+test tests::bounded_repeat_and_owner_cleanup ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/aetheris_server-8d41c82e871c73cf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_storage-685c3f2cfb4f2f32)
+
+running 48 tests
+test backup::tests::snapshot_rejects_symlinked_player_directory ... ok
+test backup::tests::snapshot_includes_inventory_and_detects_player_corruption ... ok
+test containers::tests::container_crc_bounds_coordinates_and_duplicate_positions_are_validated ... ok
+test ecology::tests::species_and_quotas_reject_forged_custody_reputation_and_doors ... ok
+test equine::tests::slots_chest_species_and_equipment_counts_fail_closed ... ok
+test history::tests::long_timers_and_signs_use_v10_read_private_v9_and_refuse_crc_valid_downgrades ... ok
+test inventory::tests::corruption_truncation_oversize_and_invalid_links_fail_closed ... ok
+test inventory::tests::roundtrip_replace_restart_and_authority_separation ... ok
+test backup::tests::consistent_backup_contains_containers_and_simulation_and_detects_corruption ... ok
+test backup::tests::snapshot_survives_source_mutation_and_detects_corruption ... ok
+test backup::dense_container_tests::integrity_and_backup_accept_the_full_named_container_codec_capacity ... ok
+test journal::dynamic_recovery_tests::ecology_v8_recovers_carried_blocks_doors_and_family_with_one_journal ... ok
+test journal::dynamic_recovery_tests::enchanted_inventory_journal_without_dynamic_snapshot_cannot_erase_entities ... ok
+test journal::dynamic_recovery_tests::equine_equipment_and_backpack_recover_atomically_after_partial_apply ... ok
+test journal::dynamic_recovery_tests::invalid_dynamic_payload_with_valid_outer_crc_preserves_existing_files ... ok
+test journal::dynamic_recovery_tests::item_pickup_replay_restores_item_removal_and_inventory_as_one_state ... ok
+test journal::dynamic_recovery_tests::mixed_equipment_cart_and_circuit_recover_together_after_partial_apply ... ok
+test journal::dynamic_recovery_tests::new_inventory_layout_persists_enchantments_and_health_boost_and_rejects_truncation ... ok
+test journal::document_recovery_tests::schema_downgrades_and_missing_document_references_fail_closed ... ok
+test journal::dynamic_recovery_tests::reads_both_historical_snapshot_branches_and_refuses_mixed_downgrades ... ok
+test journal::document_recovery_tests::interrupted_journal_recovers_book_pages_map_pixels_and_all_item_properties_together ... ok
+test journal::redstone_recovery_tests::prior_work_recovers_across_inventory_armor_containers_drops_vehicle_and_equipment ... ok
+test journal::redstone_recovery_tests::redo_recovery_joins_piston_terrain_container_and_timer_after_partial_disk_apply ... ok
+test journal::opaque_recovery_tests::opaque_inventory_container_entity_and_legacy_recover_as_one_v11_batch ... ok
+test journal::redstone_recovery_tests::simulation_version_check_is_semantic_even_with_escaped_json_keys ... ok
+test journal::tests::corrupt_or_incomplete_journal_blocks_startup_without_overwriting_files ... ok
+test journal::tests::actual_write_failure_leaves_a_replayable_journal_and_blocks_new_commits ... ok
+test journal::tests::interrupted_station_transfer_recovers_inventory_and_private_custody_together ... ok
+test journal::tests::redo_after_partial_apply_is_integral_and_idempotent ... ok
+test journal::tests::malformed_containers_and_duplicate_batch_keys_fail_before_any_write ... ok
+test mob::riding_tests::riding_and_attack_states_are_strictly_species_bounded ... ok
+test mob::tests::species_validation_rejects_foreign_states_impossible_flags_and_timers ... ok
+test simulation::parity_persistence_tests::normal_order_fire_jitter_and_random_stream_share_the_validated_journal ... ok
+test simulation::redstone_tests::circuit_duplicates_invalid_power_timers_and_unknown_families_are_refused ... ok
+test simulation::redstone_tests::redstone_snapshot_requires_v4_and_rejects_downgrade_even_with_valid_crc ... ok
+test simulation::tests::animal_state_rejects_incompatible_species_and_impossible_timers ... ok
+test journal::tests::weather_recovers_with_inventory_from_interrupted_joint_commit ... ok
+test simulation::tests::private_station_layout_is_bounded_and_old_snapshots_omit_empty_custody ... ok
+test simulation::tests::weather_snapshot_requires_v3_and_preserves_historical_snapshots ... ok
+test simulation::v5_tests::v5_rejects_duplicate_timers_impossible_motion_and_unknown_passengers ... ok
+test simulation::v5_tests::v5_relative_fluid_and_motion_state_roundtrip_rejects_crc_valid_downgrades ... ok
+test tests::directory_lock_has_one_owner_and_releases_on_drop ... ok
+test simulation::tests::dynamic_state_bounds_crc_uniqueness_and_effect_limits ... ok
+test journal::tests::named_inventory_and_container_recover_together_and_keep_old_formats_readable ... ok
+test tests::incomplete_temp_does_not_replace_committed_data ... ok
+test tests::persistence_roundtrip_and_repeated_atomic_replace ... ok
+test tests::truncated_and_checksum_corrupt_files_are_never_regenerated ... ok
+test journal::document_recovery_tests::combined_documents_ecology_and_historical_timers_recover_without_schema_collision ... ok
+
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running unittests src/lib.rs (target/debug/deps/aetheris_world-23c2b8f82ee27716)
+
+running 72 tests
+test agriculture::tests::invalid_late_record_never_partially_applies_a_batch ... ok
+test agriculture::budget_tests::circular_budget_eventually_covers_a_dense_chunk_without_duplicate_work ... ok
+test biomes::tests::all_biomes_have_correct_layers_and_valid_historical_columns ... ok
+test agriculture::tests::index_is_bounded_fair_and_follows_load_mutation_and_eviction ... ok
+test biomes::tests::generation_is_order_independent_and_seed_sensitive ... ok
+test blocks::piston_shape_tests::piston_head_has_plate_and_rod_with_free_corners_in_each_orientation ... ok
+test blocks::tests::blocks_requiring_connections_do_not_use_a_fake_full_cube_placement ... ok
+test blocks::tests::plants_slabs_stairs_and_leaves_have_distinct_physics ... ok
+test blocks::tests_chest::chest_top_and_horizontal_insets_follow_historical_reference_for_all_facings ... ok
+test biomes::tests::borders_negative_coordinates_and_extremes_use_the_same_global_field ... ok
+test climate::tests::historical_climates_distinguish_dry_cold_wet_mutations_and_altitude ... ok
+test climate::tests::snow_has_safe_support_and_layer_collision_never_becomes_a_fake_full_cube ... ok
+test agriculture::tests::torch_light_does_not_pass_through_a_sealed_wall ... ok
+test climate::tests::biome_color_high_byte_roundtrips_and_rain_respects_cover_and_missing_data ... ok
+test climate::tests::solar_light_never_melts_cold_snow_but_live_emitters_do ... ok
+test climate::tests::winter_index_surface_cursor_and_lru_are_bounded_and_independent_of_farmland ... ok
+test climate::tests::climate_generator_adds_cold_columns_deterministically_without_altering_landscape_geometry ... ok
+test explosion::boundary_tests::full_wall_does_not_leak_exposure_through_coplanar_bottom_samples ... ok
+test fire::tests::netherrack_is_eternal_rain_extinguishes_and_real_wood_can_burn_without_drops ... ok
+test explosion::tests::exposure_uses_intact_wall_and_partial_collision_shapes ... ok
+test generation_tests::negative_block_chunk_roundtrips_cover_boundaries_and_integer_limits ... ok
+test generation_tests::unaddressable_chunk_is_rejected_before_eviction_or_lighting_work ... ok
+test landscape::borders_tests::complete_lake_and_ruin_footprints_survive_negative_chunk_and_corner_boundaries ... ok
+test landscape::tests::lakes_are_lined_and_ruins_have_floors_entrances_without_changing_origin ... ok
+test landscape::tests::seeds_order_boundaries_and_extremes_are_deterministic ... ok
+test explosion::tests::bulk_plan_validates_every_late_record_before_any_mutation ... ok
+test lighting::tests::alternate_source_survives_removal_and_fluids_attenuate ... ok
+test lighting::tests::late_neighbor_load_stitches_negative_seam_and_removal_persists ... ok
+test lighting::tests::eviction_rechecks_seam_and_queue_overflow_is_recovered ... ok
+test lighting::tests::metadata_only_changes_preserve_lateral_nibbles_without_relighting ... ok
+test lighting::tests::loaded_phantom_light_is_recomputed_with_bounded_work ... ok
+test lighting::tests::torch_spreads_into_chunk_bytes_and_removal_clears_cycles ... ok
+test medium::swimming_tests::body_current_is_finite_and_uses_body_overlap_beyond_the_foot_cell ... ok
+test medium::swimming_tests::eyes_above_shallow_surface_breathe_while_body_still_touches_water ... ok
+test medium::tests::fluid_surface_and_body_contact_do_not_use_only_the_foot_cell ... ok
+test moving::connected_tests::fence_arms_follow_neighbor_mutations_and_do_not_fill_diagonal_corners ... ok
+test moving::connected_tests::hollow_cauldron_bed_cake_and_panes_have_real_free_space ... ok
+test moving::connected_tests::translated_tall_shape_occupies_upper_cell_without_early_destination_collision ... ok
+test moving::tests::half_step_collisions_use_real_shapes_and_do_not_occupy_the_final_cell_early ... ok
+test lighting::tests::opaque_enclosure_blocks_emission_and_sky_but_opening_admits_lateral_sky ... ok
+test nature::borders_tests::crowns_cross_four_chunks_without_truncating_the_global_tree ... ok
+test nature::tests::origin_is_clear_and_extreme_chunks_are_valid ... ok
+test nature::borders_tests::open_ravine_uses_the_same_global_carving_range_on_both_sides_of_seams ... ok
+test nature::tests::ravines_open_the_sky_or_preserve_the_roof_and_never_remove_bedrock ... ok
+test noise3::tests::lattice_samples_negative_interpolation_and_domains_are_stable ... ok
+test rails::tests::rail_connections_choose_curve_slope_and_preserve_power_bit ... ok
+test nature::tests::trees_cross_chunk_borders_and_generation_does_not_depend_on_order ... ok
+test redstone::mob_index_tests::mob_scan_does_not_consume_redstone_or_wire_cursors ... ok
+test redstone::tests::redstone_index_is_fair_updates_after_batch_and_does_not_generate_missing_chunks ... ok
+test redstone::wire_cursor_tests::wire_cursor_is_independent_fair_and_tracks_mutation_without_an_extra_bitmap ... ok
+test terrain::tests::negative_chunks_use_global_heights_and_valid_columns ... ok
+test terrain::tests::seed_changes_terrain_and_generation_is_repeatable ... ok
+test tests::historical_layout_nibbles_and_negative_coordinates ... ok
+test tests::view_distance_is_bounded_and_center_first ... ok
+test tests::dirty_eviction_and_stale_save_ack_are_safe ... ok
+test underground::tests::cave_field_is_global_at_all_four_chunk_borders ... ok
+test underground::tests::order_seed_and_extreme_coordinates_do_not_change_world_identity ... ok
+test underground::tests::veins_clip_at_chunk_and_altitude_boundaries_and_never_fill_air ... ok
+test updates::tests::order_is_historical_fifo_and_survives_restore_and_unloaded_borders ... ok
+test underground::tests::caves_and_all_ores_preserve_surface_bedrock_heightmap_and_darkness ... ok
+test water::lava_tests::timers_resume_relative_to_world_steps_and_loaded_index_recovers_far_sources ... ok
+test water::lava_tests::lava_waits_thirty_ticks_spreads_two_levels_and_retracts_without_creating_sources ... ok
+test explosion::tests::ray_blast_has_no_128_cell_truncation_and_resistance_stops_it ... ok
+test water::parity_tests::currents_follow_decay_falling_walls_and_never_pull_through_solid_blocks ... ok
+test water::parity_tests::fire_at_unloaded_border_keeps_its_expired_deadline_without_rerolling ... ok
+test water::parity_tests::fire_deadlines_cover_thirty_to_forty_without_neighbor_clock_acceleration ... ok
+test water::parity_tests::restored_fire_random_stream_and_relative_deadlines_match_uninterrupted_world ... ok
+test generation_tests::every_generator_preserves_columns_after_expanding_in_reverse_order ... ok
+test water::lava_tests::water_lava_mixing_distinguishes_obsidian_cobblestone_and_downward_stone ... ok
+test water::lava_tests::water_regenerates_between_two_sources_but_lava_does_not ... ok
+test water::tests::source_spreads_with_finite_levels_and_retracts_when_removed ... ok
+test water::tests::falling_water_respects_floor_lava_and_unloaded_chunks ... ok
+
+test result: ok. 72 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.48s
+
+   Doc-tests aetheris_anvil
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_auth
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_events
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_game
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_items
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_leveldb
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_licensing
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_migration
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_network
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_observability
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_plugin_api
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_plugin_lua
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_plugin_wasm
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_protocol
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_raknet
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_scheduler
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_storage
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aetheris_world
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling aetheris-game v0.1.0 (/workspace/aetheris-api/crates/aetheris-game)
+   Compiling aetheris-server v0.1.0 (/workspace/aetheris-api/apps/aetheris-server)
+    Finished `release` profile [optimized] target(s) in 2m 08s
+{
+  "result": "PASS",
+  "http_auth": "PASS",
+  "offline_raknet": "PASS",
+  "synthetic_connected_handshake": "PASS",
+  "application_fail_closed": "PASS",
+  "wasm_command": "PASS",
+  "graceful_shutdown": "PASS",
+  "real_client_compatibility": "NOT VERIFIED"
+}
+{"status": "PASS", "protocol": 84, "books": "write/read/sign/copy/restart", "maps": "native RGBA/UUID/copy/zoom/frame", "properties": "lore/color/unbreakable/chest", "wasm": "SDK inventory/world records", "publication": false}
+{
+  "result": "PASS",
+  "signed_login": "PASS",
+  "invalid_signature_rejected": "PASS",
+  "world_spawn_25_chunks": "PASS",
+  "legacy_inventory_sync": "PASS",
+  "catalog_item_correction": "PASS",
+  "chat_and_wasm_command": "PASS",
+  "movement_authority": "PASS",
+  "block_break_place": "PASS",
+  "block_break_effect": "PASS",
+  "persistence_after_restart": "PASS",
+  "real_mcpe_0_15_10_client": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "native_commands": "PASS",
+  "permissions": "PASS",
+  "wasm_delegation": "PASS",
+  "consistent_backup": "PASS",
+  "disabled_modules": "PASS",
+  "world_transfer": "PASS",
+  "death_respawn": "PASS",
+  "dependency_and_conflict_rejection": "PASS",
+  "pterodactyl_launcher_and_preservation": "PASS",
+  "original_client": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "wasm_and_lua_policy": "PASS",
+  "aliases_and_exact_grants": "PASS",
+  "console_only": "PASS",
+  "legacy_manifest_compatibility": "PASS",
+  "conflict_and_missing_callback_rejection": "PASS",
+  "original_client": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "checks": [
+    {
+      "mode": "trusted",
+      "result": "PASS",
+      "expired_certificate": "REJECTED",
+      "same_credentials_reconnect_and_restart": "N/A"
+    },
+    {
+      "mode": "self_signed",
+      "result": "PASS",
+      "expired_certificate": "REJECTED",
+      "same_credentials_reconnect_and_restart": "N/A"
+    },
+    {
+      "mode": "legacy_local",
+      "result": "PASS",
+      "expired_certificate": "ACCEPTED_AS_SELF_DECLARED",
+      "same_credentials_reconnect_and_restart": "PASS"
+    }
+  ],
+  "original_iphone_reconnect": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "walking_burst_corrections": 0,
+  "flying_burst_corrections": 0,
+  "loss_recovery_seconds": 0.10603074000027846,
+  "nacks_sent": 1,
+  "place_seconds": {
+    "samples": [
+      0.0378802920004091,
+      0.049628043998382054,
+      0.048505388000194216
+    ],
+    "p50": 0.048505388000194216,
+    "p95": 0.049628043998382054
+  },
+  "break_effect_seconds": {
+    "samples": [
+      0.0509175100014545,
+      0.05137742000079015,
+      0.04926606200024253
+    ],
+    "p50": 0.0509175100014545,
+    "p95": 0.05137742000079015
+  },
+  "illegal_teleport_corrected": true,
+  "tick_p95_bucket_seconds": 0.005,
+  "tick_overruns_lifetime": 0.0,
+  "tick_skipped_lifetime": 0.0,
+  "rss_bytes": 24215552.0,
+  "conditions": {
+    "clients": 1,
+    "transport": "RakNet 8 / loopback UDP relay",
+    "dropped_server_datagrams": 1,
+    "packet_rate_limit_per_ip": 500,
+    "world": "flat",
+    "view_distance": 2,
+    "sample_count": 3,
+    "platform": "Linux-6.18.55-x86_64-with-glibc2.41",
+    "cpu_count": 5
+  },
+  "binary_sha256": "090b60cc339bd64251d7521d5f8d4aae953aa50eb70d5dec94925e77bf7e266f",
+  "config_template_sha256": "a49f996dd1f324caa3a1f620c4bbe65663ad84b10a907776f892a706d8c2ab8a",
+  "original_iphone_after_change": "NOT VERIFIED",
+  "density": "NOT MEASURED"
+}
+[
+  {
+    "result": "PASS",
+    "generator": "terrain",
+    "terrain_25_chunks": "PASS",
+    "initial_25_chunk_columns_sha256": "e19423ac20deb17bcb0228d079e76dfedea01bff3389b3c7ef2aaa0b8f8d10fc",
+    "biome_ids_observed": [
+      1
+    ],
+    "surface_spawn": "PASS",
+    "block_overlay_restart": "PASS",
+    "untouched_seed_regeneration": "PASS",
+    "underground_content": null,
+    "underground_mining_restart": null,
+    "original_iphone_terrain": "NOT VERIFIED"
+  },
+  {
+    "result": "PASS",
+    "generator": "biomes",
+    "terrain_25_chunks": "PASS",
+    "initial_25_chunk_columns_sha256": "7452ac8ee66ac9e30e0051e8ee6b457db44cd1c9bc41b87d432e4c86831569dc",
+    "biome_ids_observed": [
+      3
+    ],
+    "surface_spawn": "PASS",
+    "block_overlay_restart": "PASS",
+    "untouched_seed_regeneration": "PASS",
+    "underground_content": null,
+    "underground_mining_restart": null,
+    "original_iphone_terrain": "NOT VERIFIED"
+  },
+  {
+    "result": "PASS",
+    "generator": "underground",
+    "terrain_25_chunks": "PASS",
+    "initial_25_chunk_columns_sha256": "15b456c590c1ea2ab5c9ac5e0f1f85072e1a138649700f126eefcd83e78e7b15",
+    "biome_ids_observed": [
+      3
+    ],
+    "surface_spawn": "PASS",
+    "block_overlay_restart": "PASS",
+    "untouched_seed_regeneration": "PASS",
+    "underground_content": {
+      "cave_blocks": 25082,
+      "ore_counts": {
+        "56": 151,
+        "21": 332,
+        "14": 564,
+        "73": 448,
+        "15": 3454,
+        "16": 4666
+      }
+    },
+    "underground_mining_restart": {
+      "ore_block_id": 16,
+      "position": [
+        4,
+        70,
+        1
+      ],
+      "shaft_xz": [
+        3,
+        1
+      ],
+      "shaft_min_y": 70,
+      "shaft_max_y": 81,
+      "break_effect": "PASS",
+      "movement_without_correction": "PASS"
+    },
+    "original_iphone_terrain": "NOT VERIFIED"
+  }
+]
+{
+  "result": "PASS",
+  "fixtures": [
+    {
+      "kind": "spawn",
+      "result": "PASS",
+      "world_xz": [
+        0,
+        0
+      ],
+      "chunks": 25,
+      "height": 81,
+      "center_chunk_sha256": "918d60c429a429a9f2c1fb97c0f7b0668c82f0d98ba950bb74d4f4e910d2a6fa",
+      "all_25_columns_sha256": "5ee675e536218d67ba6b723c9eb02eb337130b54b8877c378262991f37a9c14e"
+    },
+    {
+      "kind": "tree",
+      "result": "PASS",
+      "world_xz": [
+        -1019,
+        -1013
+      ],
+      "chunks": 25,
+      "height": 72,
+      "center_chunk_sha256": "639cea14d3ddf9eb6ff283362cef7f6002033195c06a3c67b51f21b8426d5a02",
+      "all_25_columns_sha256": "6b29522886464985a94c517e8cbf12ad8a4d94fb296ad8ec39e6f8f846616145"
+    },
+    {
+      "kind": "closed_ravine",
+      "result": "PASS",
+      "world_xz": [
+        -1024,
+        898
+      ],
+      "chunks": 25,
+      "height": 63,
+      "center_chunk_sha256": "d971ca03862f475fd08b0f4f5165b19866fafe76c3fa3f89b7b0482d87a1552a",
+      "all_25_columns_sha256": "09a7ff81fc91a4a037a75bc815918aa8ba0007eb931921a017393fdd226d1f77"
+    },
+    {
+      "kind": "open_ravine",
+      "result": "PASS",
+      "world_xz": [
+        -849,
+        -309
+      ],
+      "chunks": 25,
+      "height": 53,
+      "center_chunk_sha256": "cbefb8327d608f71d3c95bafc9c14f18afffd3fe0823f42761a454d51fee83dd",
+      "all_25_columns_sha256": "7b68bbd37678de2c6067510a867f733b355a4c049a761e12debafa6b2690ee76"
+    }
+  ],
+  "real_ios": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "announced_and_accepted_variants": 577,
+  "catalog_sha256": "3c791663e245cb36220d488d37998471df3b5c6dcdda3e52057320d93f5b246e",
+  "wool_metadata_place": "PASS",
+  "plant_replacement_same_cell": "PASS",
+  "non_block_not_truncated_or_placed": "PASS",
+  "pending_mechanic_explicit": "PASS",
+  "armor_equip_mirror_remove": "PASS",
+  "all_item_mechanics": "PARTIAL",
+  "real_ios": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "recipes_announced": 469,
+  "forged_output_rollback": "PASS",
+  "materials_consumed_and_result_inserted": "PASS",
+  "replay_without_materials_rejected": "PASS",
+  "table_requirement": "PASS",
+  "reconnect_uuid_and_authority_scoping": "PASS",
+  "restart_slots_armor_hotbar_selected": "PASS",
+  "corrupt_inventory_preserved_login_denied": "PASS",
+  "catalog_invalid_with_valid_crc_preserved": "PASS",
+  "original_ios_crafting": "NOT VERIFIED",
+  "survival": "NOT EXERCISED BY THIS TEST"
+}
+{
+  "result": "PASS",
+  "crafting_recipes": 469,
+  "furnace_recipes": 27,
+  "book_sha256": "ecfa9b667609f5e99d55f119a6233f616256b37a83e80a13bdd9451402925baf",
+  "mixed_wood_and_cake_remainders": "PASS",
+  "damage_derived_repair": "PASS",
+  "forged_output_and_material_replay": "PASS",
+  "real_survival_smelting": "PASS",
+  "partial_extraction_xp_and_replay": "PASS",
+  "wasm_veto_items_and_xp": "PASS",
+  "cooking_progress_and_items_xp_restart": "PASS",
+  "original_ios": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "compiled_sdk_transaction_decoder": "PASS",
+  "creative_item_policy_and_allowed_variant": "PASS",
+  "armor_policy_and_allowed_boots": "PASS",
+  "whole_craft_cancelled_without_consumption": "PASS",
+  "bucket_cancel_preserves_source_and_item": "PASS",
+  "persist_only_confirmed_inventory": "PASS",
+  "wasm_trap_no_commit_and_server_alive": "PASS",
+  "failed_plugin_removed_future_actions_continue": "PASS",
+  "original_ios": "NOT VERIFIED",
+  "survival_containers": "NOT EXERCISED BY THIS TEST"
+}
+{
+  "result": "PASS",
+  "double_chest_54_slots_and_pair_metadata": "PASS",
+  "split_deposit_and_forged_creation_denied": "PASS",
+  "furnace_fuel_smelt_and_progress": "PASS",
+  "restart_container_and_player_consistency": "PASS",
+  "survival_mode_without_creative_catalog": "PASS",
+  "survival_place_consumes_one": "PASS",
+  "survival_mining_tool_break_and_drop": "PASS",
+  "v1_to_v2_vitals_migration": "PASS",
+  "new_survival_player_empty_inventory": "PASS",
+  "original_ios_ui": "NOT VERIFIED",
+  "full_survival_and_all_containers": "PARTIAL",
+  "landscape_survival": {
+    "result": "PASS",
+    "landscape_surface_spawn": "PASS",
+    "first_resource_from_empty_inventory": "PASS",
+    "original_ios": "NOT VERIFIED"
+  }
+}
+{
+  "result": "PASS",
+  "fractional_chest_top_without_server_correction": "PASS",
+  "historical_interact_fixed_be64": "PASS",
+  "wasm_second_participant_veto_preserves_health_and_both_inventories": "PASS",
+  "melee_damage_weapon_and_armor_wear": "PASS",
+  "attack_burst_rate_limited": "PASS",
+  "soup_consumed_and_bowl_returned": "PASS",
+  "joint_restart_health_armor_weapon_food": "PASS",
+  "original_iphone_ui": "NOT VERIFIED",
+  "full_survival": "PARTIAL"
+}
+{
+  "result": "PASS",
+  "wasm_system_actor_zero_and_owned_station_veto_xp_conservation": "PASS",
+  "legacy_enchantment_offers_choice_and_veto": "PASS",
+  "two_clients_private_station_isolation": "PASS",
+  "private_stations_anvil_preview_rename_window_255_and_restart": "PASS",
+  "physical_drop_pickup_and_joint_restart": "PASS",
+  "spawn_egg_mob_combat_loot_xp": "PASS",
+  "charged_bow_authoritative_hit_and_ammo_consumption": "PASS",
+  "poison_potion_and_milk_residue": "PASS",
+  "brewing_400_ticks_and_progress": "PASS",
+  "hopper_chest_item_conservation": "PASS",
+  "dispenser_and_dropper_lever_activation": "PASS",
+  "original_iphone_ui": "NOT VERIFIED",
+  "vanilla_gameplay_parity": "NOT CERTIFIED"
+}
+{
+  "result": "PASS",
+  "feeding_consumes_two_wheat": "PASS",
+  "single_baby_and_legacy_metadata": "PASS",
+  "milking_converts_real_bucket": "PASS",
+  "joint_parent_child_and_inventory_restart": "PASS",
+  "wasm_action_12_veto_no_consumption": "PASS",
+  "original_iphone_ui": "NOT VERIFIED",
+  "full_vanilla_survival": "PARTIAL"
+}
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.005s
+
+OK
+{
+  "result": "PASS",
+  "protocol_84_interactions": "PASS",
+  "wool_color_and_physical_drop": "PASS",
+  "shears_durability": "PASS",
+  "wolves_and_cats_tamed": "PASS",
+  "mooshroom_conversion": "PASS",
+  "joint_inventory_and_species_restart": "PASS",
+  "wasm_consumption_veto": "PASS",
+  "iphone_visuals": "NOT VERIFIED",
+  "benchmark": "NOT MEASURED"
+}
+{
+  "result": "PASS",
+  "protocol_84_riding": [
+    "saddle_survival_consumption",
+    "legacy_entity_link",
+    "player_input_control",
+    "teleport_forgery_rejected",
+    "input_expiration",
+    "rider_jump_bounded",
+    "leave_vehicle",
+    "disconnect_releases_seat",
+    "saddle_persists_restart",
+    "wasm_veto_reverts_vehicle_and_passenger"
+  ],
+  "rate_limited_packets": 0,
+  "original_client": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "equine_equipment": [
+    "entity_bound_window",
+    "saddle_and_armor_conserved_transfer",
+    "legacy_metadata_fields",
+    "donkey_15_cargo_slots",
+    "shared_inventory_entity_restart",
+    "wasm_transfer_veto",
+    "zero_rate_limits"
+  ],
+  "fixture_owner": "prepared_offline_only_in_temporary_world",
+  "original_iphone_gui_and_metadata": "NOT VERIFIED",
+  "metadata_indices_and_window_type": "HISTORICAL_INFERENCE_NOT_ORIGINAL_CAPTURE"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "enderman_metadata": "PASS",
+  "single_block_custody": "PASS",
+  "ghast_strength_one": "PASS",
+  "village_birth": "PASS",
+  "family_restart": "PASS",
+  "original_iphone_visuals": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "base": "d278216",
+  "test_random_tick_speed": 4096,
+  "production_default": 3,
+  "survival_hoe_wear_and_seed_consumption": "PASS",
+  "natural_hydration_and_four_crop_maturation": "PASS",
+  "native_physical_harvest_and_pickup": "PASS",
+  "automatic_cactus_harvest_with_high_obstacle": "PASS",
+  "wasm_plant_growth_and_fertilizer_veto": "PASS",
+  "restart_soil_crop_tool_inventory_and_harvest": "PASS",
+  "pending_journal_after_shutdown": false,
+  "original_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "legacy_weather_packets": "PASS",
+  "permissions": "PASS",
+  "rain_hydrates_real_farmland": "PASS",
+  "four_states": "PASS",
+  "finite_lightning_entity_and_sound": "PASS",
+  "journal_restart_and_join_sync": "PASS",
+  "wasm_weather_veto": "PASS",
+  "natural_storm_clear_cycle": "PASS",
+  "original_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "biome_ids_and_rgb_in_full_chunks": "PASS",
+  "cold_snow_dry_desert_wet_farmland": "PASS",
+  "roof_and_wasm_veto": "PASS",
+  "source_water_freezing": "PASS",
+  "manual_layers_and_survival_consumption": "PASS",
+  "shovel_physical_snowball_and_pickup": "PASS",
+  "live_glowstone_melting": "PASS",
+  "joint_restart_biomes_snow_ice_inventory": "PASS",
+  "default_surface_speed_and_100_pps_session": "PASS",
+  "clean_climate_v1_install_and_spawn": "PASS",
+  "original_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "dust_strength_and_power_off": "PASS",
+  "repeater_and_container_comparator": "PASS",
+  "sticky_piston_negative_chunk_and_arm_tile": "PASS",
+  "moving_block_250_nbt_halfsteps_and_final_order": "PASS",
+  "dispenser_bucket_exchange_and_persistent_edge": "PASS",
+  "system_actor_wasm_veto": "PASS",
+  "joint_restart_and_container_contents": "PASS",
+  "survival_dust_consumption": "PASS",
+  "production_network_limit": 100,
+  "retail_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "protocol": 84,
+  "lava_flow": "PASS",
+  "cart_real_eid_window_and_transfer": "PASS",
+  "boat_variant_link_input_leave": "PASS",
+  "vehicle_and_inventory_joint_restart": "PASS",
+  "retail_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "bucket_source_and_horizontal_level": "PASS",
+  "falling_level_8": "PASS",
+  "source_collection_and_retraction": "PASS",
+  "collected_bucket_authoritative": "PASS",
+  "restart_source_persistence": "PASS",
+  "water_updates_observed": 27.0,
+  "pending_within_quota": true,
+  "lava_swimming_and_infinite_sources": "EXERCISED BY DEDICATED PHYSICS TESTS",
+  "survival_breath": "NOT EXERCISED BY THIS TEST",
+  "original_ios": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "torch_light_in_real_columns": "PASS",
+  "removed_torch_has_no_ghost_light": "PASS",
+  "two_water_sources_regenerate_middle": "PASS",
+  "regenerated_source_and_light_after_restart": "PASS",
+  "survival_swim_ascent_and_teleport_rejection": "PASS",
+  "submerged_oxygen_metadata": "PASS",
+  "original_iphone": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "fixtures": [
+    {
+      "kind": "spawn",
+      "result": "PASS",
+      "center": [
+        0,
+        0
+      ],
+      "level": 81,
+      "chunks": 25,
+      "columns_sha256": "5ee675e536218d67ba6b723c9eb02eb337130b54b8877c378262991f37a9c14e",
+      "restart_terrain_identical": "PASS"
+    },
+    {
+      "kind": "lake",
+      "result": "PASS",
+      "center": [
+        -1429,
+        -809
+      ],
+      "level": 62,
+      "chunks": 25,
+      "columns_sha256": "09086ba72afed7bebf4afaaf5b08d63433c69aac900c9f296ff1dae5b605ad90",
+      "restart_terrain_identical": "PASS"
+    },
+    {
+      "kind": "ruin",
+      "result": "PASS",
+      "center": [
+        -1499,
+        -964
+      ],
+      "level": 60,
+      "chunks": 25,
+      "columns_sha256": "a7140245b2a6de911f7ddfe5718f902d73682b623fd730040ddabeef3a6a0954",
+      "restart_terrain_identical": "PASS"
+    }
+  ],
+  "vanilla_structures_loot_and_entities": "NOT IMPLEMENTED",
+  "original_ios": "NOT VERIFIED"
+}
+    Finished `release` profile [optimized] target(s) in 0.13s
+{
+  "result": "PASS",
+  "offline_profiles": [
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663350,
+      "elapsed_seconds": 0.02458642,
+      "generation_p50_ms": 0.08135300000000001,
+      "generation_p95_ms": 0.117056,
+      "generation_p99_ms": 0.134773,
+      "generator": "flat-v1",
+      "manifest_crc32": 3668597487,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3170304,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.070686,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663353,
+      "elapsed_seconds": 0.034460571,
+      "generation_p50_ms": 0.147102,
+      "generation_p95_ms": 0.229006,
+      "generation_p99_ms": 0.314875,
+      "generator": "terrain-v1",
+      "manifest_crc32": 2323880605,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3268608,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.287193,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663352,
+      "elapsed_seconds": 0.032952692,
+      "generation_p50_ms": 0.171528,
+      "generation_p95_ms": 0.256858,
+      "generation_p99_ms": 0.295526,
+      "generator": "biomes-v1",
+      "manifest_crc32": 1056129889,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3264512,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.162425,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663357,
+      "elapsed_seconds": 0.05686781,
+      "generation_p50_ms": 0.747878,
+      "generation_p95_ms": 0.944244,
+      "generation_p99_ms": 0.9720660000000001,
+      "generator": "underground-v1",
+      "manifest_crc32": 786585201,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3264512,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.22527,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663352,
+      "elapsed_seconds": 0.059933934,
+      "generation_p50_ms": 0.895361,
+      "generation_p95_ms": 1.108482,
+      "generation_p99_ms": 1.1666599999999998,
+      "generator": "nature-v1",
+      "manifest_crc32": 493284039,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3256320,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.12784299999999998,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663355,
+      "elapsed_seconds": 0.066308548,
+      "generation_p50_ms": 0.94807,
+      "generation_p95_ms": 1.274804,
+      "generation_p99_ms": 1.429607,
+      "generator": "landscape-v1",
+      "manifest_crc32": 493284039,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3268608,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.128204,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663353,
+      "elapsed_seconds": 0.065207806,
+      "generation_p50_ms": 0.960229,
+      "generation_p95_ms": 1.317077,
+      "generation_p99_ms": 1.390969,
+      "generator": "climate-v1",
+      "manifest_crc32": 1050841576,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3256320,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.26526099999999997,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    }
+  ],
+  "network": {
+    "result": "PASS",
+    "generator": "climate-v1",
+    "phases": [
+      {
+        "center_chunk": [
+          -2,
+          -2
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 25,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          31,
+          -33
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 50,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          62496,
+          -62497
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 75,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          -62497,
+          62496
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 100,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          0,
+          0
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 116,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          -2,
+          -2
+        ],
+        "received_chunks": 81,
+        "resident_chunks": 81,
+        "stored_chunks": 156,
+        "view_distance": 4,
+        "cache_mb": 16
+      }
+    ],
+    "maximum_view_distance": 4,
+    "existing_terrain_preserved": "PASS",
+    "block_mutation_restart": "PASS",
+    "coordinate_quadrants_and_region_boundaries": "PASS",
+    "original_ios": "NOT VERIFIED"
+  },
+  "conditions": {
+    "platform": "Linux-6.18.55-x86_64-with-glibc2.41",
+    "cpu_count": 5,
+    "cgroup": {
+      "cpu.max": "400000 100000",
+      "memory.max": "34359738368"
+    },
+    "concurrent_probes": 1,
+    "warmup_chunks": 0,
+    "filesystem": "diretório temporário do SO; fsync real",
+    "network_latency_or_commercial_density": "NOT MEASURED"
+  },
+  "vanilla_same_seed_chunks": "NOT IMPLEMENTED; geradores próprios, sem identidade com o executável vanilla",
+  "publication": false
+}
+{
+  "result": "PASS",
+  "wasm_cancellation_and_persistence": "PASS",
+  "trap_containment": "PASS",
+  "chat_and_command": "PASS",
+  "legacy_controls": "PASS",
+  "original_client": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "formats": {
+    "anvil": {
+      "source_load_25_chunks": "PASS",
+      "overlay_restart": "PASS",
+      "source_unchanged": "PASS"
+    },
+    "leveldb": {
+      "source_load_25_chunks": "PASS",
+      "overlay_restart": "PASS",
+      "source_unchanged": "PASS"
+    }
+  },
+  "original_client": "NOT VERIFIED",
+  "fixtures": "independentes, geradas em Python"
+}
+{
+  "result": "PASS",
+  "formats": {
+    "anvil": {
+      "source_unchanged": "PASS",
+      "25_chunks_udp": "PASS",
+      "entities_containers_signs_timers_restart": "PASS",
+      "source_and_archive_offline": "PASS"
+    },
+    "leveldb": {
+      "source_unchanged": "PASS",
+      "25_chunks_udp": "PASS",
+      "entities_containers_signs_timers_restart": "PASS",
+      "source_and_archive_offline": "PASS"
+    }
+  },
+  "original_client": "NOT VERIFIED",
+  "fixture_origin": "Python independente, layout PMMP 2.x"
+}
+{
+  "result": "PASS",
+  "formats": {
+    "anvil": {
+      "preview_no_destination": "PASS",
+      "sources_unchanged": "PASS",
+      "php_inventory_opaque_nbt_transfer_protocol_restart": "PASS",
+      "slapper_skin_name_click_command_restart": "PASS",
+      "compiled_wasm_sdk_opaque_transfers": "PASS",
+      "books_maps_plugins_spawner_native_state": "PASS",
+      "sources_and_archive_offline": "PASS"
+    },
+    "leveldb": {
+      "preview_no_destination": "PASS",
+      "sources_unchanged": "PASS",
+      "php_inventory_opaque_nbt_transfer_protocol_restart": "PASS",
+      "slapper_skin_name_click_command_restart": "PASS",
+      "compiled_wasm_sdk_opaque_transfers": "PASS",
+      "books_maps_plugins_spawner_native_state": "PASS",
+      "sources_and_archive_offline": "PASS"
+    }
+  },
+  "fixtures": "Python independentes, PMMP API 2 / Slapper 1.3.0",
+  "original_client": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "compiled_rust_sdk": "PASS",
+  "player_world_getters_in_gameplay": "PASS",
+  "isolated_lua_command": "PASS",
+  "cross_runtime_command_conflict": "PASS",
+  "original_client": "NOT VERIFIED"
+}
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 1.058s
+
+OK
+..............
+----------------------------------------------------------------------
+Ran 14 tests in 0.059s
+
+OK
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.031s
+
+OK
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.133s
+
+OK
+{
+  "capture_complete": true,
+  "real_client_compatibility": "NOT VERIFIED",
+  "client_declared": "synthetic",
+  "parser_errors": 0,
+  "relay_counters": {
+    "client_datagrams": 98,
+    "server_datagrams": 98
+  },
+  "observed": {
+    "discovery_reply": true,
+    "open_reply_1": true,
+    "open_reply_2": true,
+    "server_handshake": true,
+    "client_handshake": true,
+    "login": true,
+    "login_success": true,
+    "start_game": true,
+    "chunks": 25,
+    "spawn_status": true,
+    "movement": true,
+    "chat": true,
+    "disconnect": false
+  },
+  "application_ids_client": {
+    "0x01": 1,
+    "0x07": 1,
+    "0x10": 1
+  },
+  "result": "PASS",
+  "evidence_source": "cliente sintético Python independente passando pelo relay UDP real, mesma porta e endereços loopback distintos",
+  "binary_sha256": "090b60cc339bd64251d7521d5f8d4aae953aa50eb70d5dec94925e77bf7e266f",
+  "original_mcpe_0_15_10": "NOT VERIFIED"
+}
+{
+  "result": "PASS",
+  "legacy_hook_77_and_owner_metadata": "PASS",
+  "cast_retrieve_and_real_lure_bite": "PASS",
+  "actual_udp_catch_rod_wear_loot_xp_and_restart": "PASS",
+  "fixture": "stopped temporary world only",
+  "iphone_visuals": "NOT VERIFIED"
+}

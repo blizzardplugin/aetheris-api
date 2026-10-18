@@ -95,6 +95,7 @@ impl Source {
         Ok((reader, identity))
     }
     pub fn load(&self, pos: ChunkPos) -> Result<Chunk, String> {
+        pos.block_origin().map_err(|e| e.to_string())?;
         match self {
             Self::Imported => {
                 Err("chunk fora dos limites do mundo migrado; nenhum terreno foi gerado".into())
@@ -142,6 +143,7 @@ mod tests {
             (WorldGenerator::Biomes, "biomes-v1"),
             (WorldGenerator::Underground, "underground-v1"),
             (WorldGenerator::Nature, "nature-v1"),
+            (WorldGenerator::Landscape, "landscape-v1"),
             (WorldGenerator::Climate, "climate-v1"),
         ] {
             let temp = tempfile::tempdir().unwrap();
@@ -156,6 +158,7 @@ mod tests {
                 WorldGenerator::Biomes,
                 WorldGenerator::Underground,
                 WorldGenerator::Nature,
+                WorldGenerator::Landscape,
                 WorldGenerator::Climate,
             ] {
                 let config = WorldConfig {

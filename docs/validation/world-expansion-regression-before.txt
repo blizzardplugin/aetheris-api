@@ -1,0 +1,21 @@
+   Compiling aetheris-world v0.1.0 (/workspace/aetheris-api/crates/aetheris-world)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.56s
+     Running unittests src/lib.rs (target/debug/deps/aetheris_world-b089084f62aa9eb3)
+
+running 1 test
+
+thread 'generation_tests::unaddressable_chunk_is_rejected_before_eviction_or_lighting_work' (24600) panicked at crates/aetheris-world/src/generation_tests.rs:68:5:
+assertion `left == right` failed
+  left: Ok(())
+ right: Err(Invalid)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test generation_tests::unaddressable_chunk_is_rejected_before_eviction_or_lighting_work ... FAILED
+
+failures:
+
+failures:
+    generation_tests::unaddressable_chunk_is_rejected_before_eviction_or_lighting_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p aetheris-world --lib`

@@ -6,6 +6,12 @@ api_version = 1
 runtime = "lua"
 [permissions]
 commands = true
+events = true
+players_read = true
+world_read = true
+entities_read = true
+inventory_read = true
+tasks = true
 [limits]
 memory_mb = 8
 execution_fuel = 100000

@@ -1,0 +1,24 @@
+   Compiling aetheris-plugin-api v0.1.0 (/workspace/aetheris-api/crates/aetheris-plugin-api)
+   Compiling aetheris-plugin-lua v0.1.0 (/workspace/aetheris-api/crates/aetheris-plugin-lua)
+   Compiling aetheris-lua-worker v0.1.0 (/workspace/aetheris-api/apps/aetheris-lua-worker)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.80s
+     Running tests/platform.rs (target/debug/deps/platform-1e97a3a4f2fa4899)
+
+running 1 test
+test maximum_documented_payload_and_full_container_snapshot_fit_the_ipc_contract ... FAILED
+
+failures:
+
+---- maximum_documented_payload_and_full_container_snapshot_fit_the_ipc_contract stdout ----
+
+thread 'maximum_documented_payload_and_full_container_snapshot_fit_the_ipc_contract' (117105) panicked at apps/aetheris-lua-worker/tests/platform.rs:214:46:
+called `Result::unwrap()` on an `Err` value: LuaError("callback ou quota")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    maximum_documented_payload_and_full_container_snapshot_fit_the_ipc_contract
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aetheris-lua-worker --test platform`

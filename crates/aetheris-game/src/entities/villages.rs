@@ -180,6 +180,8 @@ impl Game {
                 cancelled: false,
             };
             let report = self.events.entity_item_pickup.dispatch(&mut event);
+            event.cancelled =
+                self.plugin_pickup(&event, event.cancelled || !report.failures.is_empty());
             event.cancelled |= !report.failures.is_empty();
             self.report(report);
             if event.cancelled {
@@ -323,6 +325,7 @@ impl Game {
             cancelled: false,
         };
         let report = self.events.entity_breed.dispatch(&mut event);
+        event.cancelled = self.plugin_breed(&event, event.cancelled || !report.failures.is_empty());
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
         if event.cancelled {

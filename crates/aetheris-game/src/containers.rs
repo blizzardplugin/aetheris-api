@@ -449,7 +449,7 @@ impl Game {
         }
         self.return_station_items(id);
     }
-    fn session_items(&self, id: ConnectionId) -> Option<(u8, Vec<ItemStack>)> {
+    pub(super) fn session_items(&self, id: ConnectionId) -> Option<(u8, Vec<ItemStack>)> {
         let open = self.players.get(&id)?.container.as_ref()?;
         if let Some(entity) = open.entity {
             let items = equines::equipment(self.dynamics.entities.get(&entity)?)

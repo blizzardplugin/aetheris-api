@@ -67,6 +67,8 @@ impl Game {
             cancelled: false,
         };
         let report = self.events.entity_interact.dispatch(&mut event);
+        event.cancelled =
+            self.plugin_interact(&event, event.cancelled || !report.failures.is_empty());
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
         !event.cancelled

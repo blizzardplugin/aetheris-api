@@ -63,6 +63,12 @@ pub struct ItemSnapshot {
     pub data: u16,
 }
 impl ItemSnapshot {
+    /// Snapshot completo: id/count/data, encantamentos, nome, custo e propriedades.
+    pub fn snapshot_bytes(self) -> Vec<u8> {
+        let mut out = Vec::new();
+        self.write(&mut out, [true; 6]);
+        out
+    }
     pub(super) fn valid(self) -> bool {
         if self.id == 0 {
             self == Self::default()

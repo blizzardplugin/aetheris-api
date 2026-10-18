@@ -1,0 +1,12 @@
+[package]
+name = "aetheris-lua-isolation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+[target.'cfg(windows)'.dependencies]
+tempfile.workspace = true
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Memory"] }
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"

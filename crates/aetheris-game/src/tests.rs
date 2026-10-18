@@ -1540,3 +1540,8 @@ mod chest_physics;
 mod fluid_physics;
 #[path = "tests/reconciliation.rs"]
 mod reconciliation;
+
+#[path = "tests/world_growth.rs"]
+mod world_growth;
+
+mod plugin_platform;

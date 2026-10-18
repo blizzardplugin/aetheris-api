@@ -84,17 +84,34 @@ impl Game {
         Ok(())
     }
     pub(super) fn prepare_legacy_plugins(&mut self) {
+        if let Some(lua) = &self.lua {
+            lua.set_data(aetheris_plugin_lua::data::DataContext {
+                world: self.active_world_handle().0.get(),
+                legacy: self.dynamics.plugin_data.clone(),
+                nbt: self.dynamics.historical_nbt.clone(),
+            });
+        }
         if let Some(plugins) = &mut self.plugins {
             plugins.set_legacy_data(self.dynamics.plugin_data.clone());
             plugins.set_historical_nbt(self.dynamics.historical_nbt.clone());
         }
     }
     pub(super) fn commit_legacy_plugins(&mut self) {
-        let writes = self
+        let mut writes = self
             .plugins
             .as_mut()
             .map(|p| p.drain_legacy_data())
             .unwrap_or_default();
+        if let Some(lua) = &self.lua {
+            writes.extend(
+                lua.drain_data(self.active_world_handle().0.get())
+                    .into_iter()
+                    .map(|w| aetheris_plugin_wasm::LegacyDataWrite {
+                        path: w.path,
+                        bytes: w.bytes,
+                    }),
+            );
+        }
         if !writes.is_empty() {
             let mut candidate = self.dynamics.legacy.clone();
             for write in writes {
@@ -535,6 +552,8 @@ impl Game {
                     cancelled: false,
                 };
                 let report = self.events.damage.dispatch(&mut event);
+                event.cancelled =
+                    self.plugin_damage(&event, event.cancelled || !report.failures.is_empty());
                 event.cancelled |= !report.failures.is_empty();
                 self.report(report);
                 if !event.cancelled {

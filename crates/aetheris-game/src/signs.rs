@@ -77,6 +77,7 @@ impl Game {
             cancelled: false,
         };
         let report = self.events.sign_change.dispatch(&mut event);
+        event.cancelled = self.plugin_sign(&event, event.cancelled || !report.failures.is_empty());
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
         let mut updated = sign;

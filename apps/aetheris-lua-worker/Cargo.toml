@@ -4,11 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 [dependencies]
+aetheris-lua-isolation = { path = "../../crates/aetheris-lua-isolation" }
 aetheris-plugin-lua = { path = "../../crates/aetheris-plugin-lua" }
 aetheris-plugin-api = { path = "../../crates/aetheris-plugin-api" }
 serde_json.workspace = true
-[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
+[target.'cfg(all(any(target_os = "linux", target_os = "windows"), target_arch = "x86_64"))'.dependencies]
 mlua = { version = "0.12", features = ["luajit", "vendored", "serialize"] }
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
 seccompiler = "0.5"
 rlimit = "0.11"
 libc = "0.2"

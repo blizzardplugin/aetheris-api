@@ -447,3 +447,47 @@ fn external_item_documents_roundtrip_player_and_world_events_without_truncation(
     world[0] = 254;
     assert!(WorldTransaction::parse(&world).is_err());
 }
+
+#[path = "../sdk/rust/src/native_events.rs"]
+mod native_events;
+#[test]
+fn native_damage_and_sign_events_keep_world_and_reject_truncation_and_suffixes() {
+    let mut damage = 2u64.to_le_bytes().to_vec();
+    damage.extend(7u64.to_le_bytes());
+    damage.extend(3.0f32.to_le_bytes());
+    damage.push(12);
+    damage.extend(9u64.to_le_bytes());
+    let (world, event) = native_events::NativeEvent::parse(15, &damage).unwrap();
+    assert_eq!(world, 2);
+    assert!(matches!(
+        event,
+        native_events::NativeEvent::Damage {
+            entity: 7,
+            amount: 3.0,
+            cause: 12,
+            source: 9
+        }
+    ));
+    for end in 0..damage.len() {
+        assert!(native_events::NativeEvent::parse(15, &damage[..end]).is_err());
+    }
+    damage.push(0);
+    assert!(native_events::NativeEvent::parse(15, &damage).is_err());
+    let mut sign = 2u64.to_le_bytes().to_vec();
+    for n in [1i32, 4, 2] {
+        sign.extend(n.to_le_bytes());
+    }
+    for line in ["Brasil", "", "", "Engenharia"] {
+        sign.extend((line.len() as u16).to_le_bytes());
+        sign.extend(line.as_bytes());
+    }
+    assert!(matches!(
+        native_events::NativeEvent::parse(20, &sign).unwrap().1,
+        native_events::NativeEvent::Sign {
+            position: [1, 4, 2],
+            lines: ["Brasil", "", "", "Engenharia"]
+        }
+    ));
+    sign.push(0);
+    assert!(native_events::NativeEvent::parse(20, &sign).is_err());
+}

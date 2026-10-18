@@ -1,5 +1,18 @@
 # Alterações
 
+## Plataforma integrada e dados históricos Lua — publicação autorizada
+
+- Entity/Inventory/CommandSender por snapshots, tarefas WASM/Lua e ponte dos eventos nativos implementados, sem alterar protocolo 84.
+- Lua acessa arquivos históricos por namespace e NBT somente leitura via host; confirmação por callback, quotas, mundo capturado e journal/restart.
+- Launcher Windows x86_64 com AppContainer/Job Object e worker fail-closed; compilação cruzada verificada, execução nativa no runner Windows ainda pendente.
+- Integra as entregas locais de bordas/expansão e plataforma sobre f354169; a autorização atual permite sua publicação. Evidências antigas de não publicação conservam seu sentido histórico.
+
+## Bordas e expansão — alterações locais sobre 8c8ed6a
+
+- Rejeita chunks não endereçáveis antes de expulsar dados válidos, limita a retenção de regiões com erro e verifica cache/visão antes de abrir o mundo, preservando bloqueios residentes.
+- Regressões de população em bordas/esquinas/negativos, identidades, ordem/seed, cache e reabertura; probe de mundos grandes e cenário UDP integrados.
+- Resultados medidos e referência PocketMine documentados separadamente de igualdade vanilla, cliente original e capacidade comercial. Sem commit/push desta etapa.
+
 ## Migração histórica e integração com bfc267d — publicação autorizada
 
 - Perfis PHP por nome e identidade explícita: hotbar/armadura, vitais, XP, efeitos e semente.
@@ -118,3 +131,9 @@ Correções de gameplay: crédito monotônico horizontal/vertical para input agr
 - Funis, dropper/dispenser, alquimia, bigorna e encantamento com custos/conservação reais e 141 receitas.
 - Journal conjunto ampliado, leitura de formatos anteriores e eventos WASM de automação sem jogador fictício.
 - SDK e exemplo externo de survival; limites de IA, interfaces vanilla e aceitação no iPhone em docs/gameplay/SURVIVAL_SYSTEMS.md.
+
+## Plataforma de plugins — alteração local
+
+- Entity/Inventory/CommandSender por snapshots e tarefas limitadas WASM/Lua.
+- Eventos antes somente Rust disponíveis aos guests; decisões Lua com prazo antes do commit.
+- SDK, exemplos e testes de isolamento/integração atualizados; sem publicação.

@@ -1,10 +1,12 @@
 //! Exercita o processo real e o supervisor, incluindo falhas de VM e restrição de syscalls.
-#![cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#![cfg(all(
+    any(target_os = "linux", target_os = "windows"),
+    target_arch = "x86_64"
+))]
 use aetheris_plugin_lua::{LuaManager, Request, Response};
 use std::{
     io::{BufRead, BufReader, Write},
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
+    path::Path,
     time::{Duration, Instant},
 };
 fn worker() -> &'static Path {
@@ -22,11 +24,7 @@ fn source(body: &str) -> String {
     )
 }
 fn exchange(source: String) -> (Response, Response) {
-    let mut process = Command::new(worker())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
+    let mut process = aetheris_lua_isolation::spawn(worker()).unwrap();
     let mut input = process.stdin.take().unwrap();
     let mut output = BufReader::new(process.stdout.take().unwrap());
     let mut send = |r: Request| {
@@ -50,8 +48,9 @@ fn exchange(source: String) -> (Response, Response) {
     (initialized, response)
 }
 #[test]
+#[cfg(target_os = "linux")]
 fn syscall_probe_denies_files_network_and_exec() {
-    let output = Command::new(worker())
+    let output = std::process::Command::new(worker())
         .arg("--sandbox-probe")
         .output()
         .unwrap();
@@ -84,10 +83,25 @@ fn infinite_loop_and_memory_exhaustion_contained() {
 #[test]
 fn supervisor_timeout_does_not_block_caller_and_reaps_child() {
     let temp = tempfile::tempdir().unwrap();
-    let manifest = PathBuf::from(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../plugins/lua-hello-world/plugin.toml"
-    ));
+    let manifest = temp.path().join("manifest.json.toml");
+    // O ataque exercita somente commands: não depende das capacidades do exemplo público.
+    let metadata = metadata();
+    let manifest_text = format!(
+        r#"name="AtaqueIsolado"
+version="1"
+author="Brasil"
+description="Timeout real"
+api_version=1
+runtime="lua"
+[permissions]
+commands=true
+[limits]
+memory_mb={}
+execution_fuel={}
+"#,
+        metadata.limits.memory_mb, metadata.limits.execution_fuel
+    );
+    std::fs::write(&manifest, manifest_text).unwrap();
     let module = temp.path().join("attack.lua");
     let text = source("while true do pcall(function() while true do end end) end")
         .replace("'teste'", "'luabrasil'");

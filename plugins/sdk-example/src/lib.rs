@@ -1,8 +1,8 @@
 //! Plugin Rust completo usando o SDK guest, sem WASI.
 #![no_std]
 use aetheris_sdk::{
-    CommandMap, Event, EventKind, EventManager, InventoryAction, InventoryTransaction, Logger,
-    Player,
+    CommandMap, CommandSender, Entity, Event, EventKind, EventManager, Inventory, InventoryAction,
+    InventoryTransaction, Logger, Player, TaskScheduler,
 };
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
@@ -18,6 +18,7 @@ pub extern "C" fn on_enable() {
     if CommandMap::register("brasil").is_err()
         || EventManager::subscribe(EventKind::Chat, 0).is_err()
         || EventManager::subscribe(EventKind::InventoryTransaction, 0).is_err()
+        || TaskScheduler::schedule(20, 0).is_err()
     {
         core::arch::wasm32::unreachable();
     }
@@ -31,7 +32,25 @@ pub extern "C" fn on_error() {}
 #[unsafe(no_mangle)]
 pub extern "C" fn on_tick(_: i64) {}
 #[unsafe(no_mangle)]
+pub extern "C" fn on_task(_: i32) {
+    let _ = Logger::info("Tarefa WASM executada dentro das cotas.");
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn on_command(_: i32) {
+    let sender = CommandSender::id();
+    if sender != 0 {
+        if Inventory(Player(sender)).slot(0, 0).is_err() {
+            core::arch::wasm32::unreachable();
+        }
+        if let Some(entity) = Entity::at(0) {
+            let Some(world) = aetheris_sdk::World::current() else {
+                core::arch::wasm32::unreachable();
+            };
+            if entity.read(world).is_err() {
+                core::arch::wasm32::unreachable();
+            }
+        }
+    }
     let _ = Logger::info("Engenharia brasileira. Desempenho sem fronteiras.");
 }
 #[unsafe(no_mangle)]

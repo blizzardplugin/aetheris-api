@@ -1,0 +1,285 @@
+{
+  "result": "PASS",
+  "offline_profiles": [
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663350,
+      "elapsed_seconds": 0.02458642,
+      "generation_p50_ms": 0.08135300000000001,
+      "generation_p95_ms": 0.117056,
+      "generation_p99_ms": 0.134773,
+      "generator": "flat-v1",
+      "manifest_crc32": 3668597487,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3170304,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.070686,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663353,
+      "elapsed_seconds": 0.034460571,
+      "generation_p50_ms": 0.147102,
+      "generation_p95_ms": 0.229006,
+      "generation_p99_ms": 0.314875,
+      "generator": "terrain-v1",
+      "manifest_crc32": 2323880605,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3268608,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.287193,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663352,
+      "elapsed_seconds": 0.032952692,
+      "generation_p50_ms": 0.171528,
+      "generation_p95_ms": 0.256858,
+      "generation_p99_ms": 0.295526,
+      "generator": "biomes-v1",
+      "manifest_crc32": 1056129889,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3264512,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.162425,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663357,
+      "elapsed_seconds": 0.05686781,
+      "generation_p50_ms": 0.747878,
+      "generation_p95_ms": 0.944244,
+      "generation_p99_ms": 0.9720660000000001,
+      "generator": "underground-v1",
+      "manifest_crc32": 786585201,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3264512,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.22527,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663352,
+      "elapsed_seconds": 0.059933934,
+      "generation_p50_ms": 0.895361,
+      "generation_p95_ms": 1.108482,
+      "generation_p99_ms": 1.1666599999999998,
+      "generator": "nature-v1",
+      "manifest_crc32": 493284039,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3256320,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.12784299999999998,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663355,
+      "elapsed_seconds": 0.066308548,
+      "generation_p50_ms": 0.94807,
+      "generation_p95_ms": 1.274804,
+      "generation_p99_ms": 1.429607,
+      "generator": "landscape-v1",
+      "manifest_crc32": 493284039,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3268608,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.128204,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    },
+    {
+      "cache_entries": 8,
+      "chunks": 32,
+      "coordinate_extent_blocks": [
+        -1000000,
+        999999
+      ],
+      "corruption_preserved": "PASS",
+      "disk_bytes": 2663353,
+      "elapsed_seconds": 0.065207806,
+      "generation_p50_ms": 0.960229,
+      "generation_p95_ms": 1.317077,
+      "generation_p99_ms": 1.390969,
+      "generator": "climate-v1",
+      "manifest_crc32": 1050841576,
+      "maximum_resident_chunks": 8,
+      "measurement": "offline, processo isolado; sem rede/TPS/compatibilidade vanilla",
+      "mutation_stride": 97,
+      "payload_bytes_generated": 2662528,
+      "process_peak_rss_bytes": 3256320,
+      "restart_existing_chunks": "PASS",
+      "result": "PASS",
+      "reverse_order_eviction": "PASS",
+      "save_p95_ms": 0.26526099999999997,
+      "seed": 12345,
+      "seed_generator_immutable": "PASS"
+    }
+  ],
+  "network": {
+    "result": "PASS",
+    "generator": "climate-v1",
+    "phases": [
+      {
+        "center_chunk": [
+          -2,
+          -2
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 25,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          31,
+          -33
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 50,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          62496,
+          -62497
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 75,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          -62497,
+          62496
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 100,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          0,
+          0
+        ],
+        "received_chunks": 25,
+        "resident_chunks": 25,
+        "stored_chunks": 116,
+        "view_distance": 2,
+        "cache_mb": 8
+      },
+      {
+        "center_chunk": [
+          -2,
+          -2
+        ],
+        "received_chunks": 81,
+        "resident_chunks": 81,
+        "stored_chunks": 156,
+        "view_distance": 4,
+        "cache_mb": 16
+      }
+    ],
+    "maximum_view_distance": 4,
+    "existing_terrain_preserved": "PASS",
+    "block_mutation_restart": "PASS",
+    "coordinate_quadrants_and_region_boundaries": "PASS",
+    "original_ios": "NOT VERIFIED"
+  },
+  "conditions": {
+    "platform": "Linux-6.18.55-x86_64-with-glibc2.41",
+    "cpu_count": 5,
+    "cgroup": {
+      "cpu.max": "400000 100000",
+      "memory.max": "34359738368"
+    },
+    "concurrent_probes": 1,
+    "warmup_chunks": 0,
+    "filesystem": "diretório temporário do SO; fsync real",
+    "network_latency_or_commercial_density": "NOT MEASURED"
+  },
+  "vanilla_same_seed_chunks": "NOT IMPLEMENTED; geradores próprios, sem identidade com o executável vanilla",
+  "publication": false
+}

@@ -57,11 +57,12 @@ pub fn apply() -> Result<(), Box<dyn std::error::Error>> {
     seccompiler::apply_filter_all_threads(&filter)?;
     Ok(())
 }
-#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+#[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 pub fn limits() -> Result<(), Box<dyn std::error::Error>> {
-    Err("sandbox Lua exige Linux x86_64".into())
+    aetheris_lua_isolation::verify_worker()?;
+    Ok(())
 }
-#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+#[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 pub fn apply() -> Result<(), Box<dyn std::error::Error>> {
-    Err("sandbox Lua exige Linux x86_64".into())
+    limits()
 }

@@ -1,0 +1,14 @@
+   Compiling aetheris-lua-worker v0.1.0 (/workspace/aetheris-api/apps/aetheris-lua-worker)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.55s
+     Running tests/historical.rs (target/debug/deps/historical-f7b831ef4dcf556b)
+
+running 7 tests
+test initialization_failure_cannot_publish_partial_state ... ok
+test capabilities_are_required_including_nbt ... ok
+test binary_reads_nbt_empty_eof_and_successful_transaction ... ok
+test shutdown_uses_selected_world_instead_of_last_command_world ... ok
+test callback_error_discards_writes_and_disables_only_the_plugin ... ok
+test queued_callbacks_retain_world_and_read_their_own_confirmed_writes ... ok
+test maximum_file_is_chunked_without_exceeding_ipc_line ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s

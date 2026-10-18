@@ -1,4 +1,5 @@
 //! Sandbox sem WASI: combustível, memória, chamadas host limitadas e ciclo supervisionado.
+mod extensions;
 use aetheris_plugin_api::{
     Capabilities, EngineSnapshot, GameplayEvent, GameplayEventKind, Manifest, PlayerHandle,
 };
@@ -51,6 +52,7 @@ pub struct EventDispatch {
 /// Teto global de callbacks de gameplay em um tick de simulação.
 pub const MAX_EVENT_CALLBACKS_PER_TICK: usize = 128;
 struct EventContext {
+    world: Option<aetheris_plugin_api::access::WorldSnapshot>,
     snapshot: Option<EngineSnapshot>,
     payload: Vec<u8>,
     cancelled: bool,
@@ -82,6 +84,9 @@ struct HostState {
     tick: bool,
     subscriptions: BTreeMap<GameplayEventKind, i16>,
     event: Option<EventContext>,
+    tasks: aetheris_plugin_api::guest_tasks::GuestTasks,
+    world_context: Option<aetheris_plugin_api::access::WorldSnapshot>,
+    command_snapshot: Option<EngineSnapshot>,
     command_context: Option<(Option<PlayerHandle>, Vec<String>)>,
     server_commands: Vec<(PlayerHandle, aetheris_plugin_api::commands::Invocation)>,
     registration_open: bool,
@@ -396,9 +401,7 @@ impl Plugin {
                     "aetheris",
                     "player_name",
                     |mut c: Caller<'_, HostState>, handle: i64, ptr: i32, capacity: i32| -> i32 {
-                        let Some(snapshot) =
-                            c.data().event.as_ref().and_then(|e| e.snapshot.as_ref())
-                        else {
+                        let Some(snapshot) = extensions::snapshot(c.data()) else {
                             return -1;
                         };
                         if snapshot.player.handle.get() != handle as u64 {
@@ -414,9 +417,7 @@ impl Plugin {
                     "aetheris",
                     "player_position",
                     |mut c: Caller<'_, HostState>, handle: i64, ptr: i32, capacity: i32| -> i32 {
-                        let Some(snapshot) =
-                            c.data().event.as_ref().and_then(|e| e.snapshot.as_ref())
-                        else {
+                        let Some(snapshot) = extensions::snapshot(c.data()) else {
                             return -1;
                         };
                         if snapshot.player.handle.get() != handle as u64 {
@@ -437,10 +438,7 @@ impl Plugin {
                     "aetheris",
                     "player_world",
                     |c: Caller<'_, HostState>, handle: i64| -> i64 {
-                        c.data()
-                            .event
-                            .as_ref()
-                            .and_then(|e| e.snapshot.as_ref())
+                        extensions::snapshot(c.data())
                             .filter(|s| s.player.handle.get() == handle as u64)
                             .map_or(0, |s| s.player.world.0.get() as i64)
                     },
@@ -453,19 +451,25 @@ impl Plugin {
                     "aetheris",
                     "world_block",
                     |c: Caller<'_, HostState>, world: i64, x: i32, y: i32, z: i32| -> i32 {
-                        let Some(snapshot) =
-                            c.data().event.as_ref().and_then(|e| e.snapshot.as_ref())
-                        else {
+                        let blocks = if let Some(s) = extensions::snapshot(c.data())
+                            .filter(|s| s.player.world.0.get() == world as u64)
+                        {
+                            &s.blocks
+                        } else if let Some(w) = c
+                            .data()
+                            .event
+                            .as_ref()
+                            .and_then(|e| e.world.as_ref())
+                            .filter(|w| w.world == world as u64)
+                        {
+                            &w.blocks
+                        } else {
                             return -1;
                         };
-                        if snapshot.player.world.0.get() != world as u64 {
-                            return -1;
-                        }
-                        snapshot
-                            .blocks
+                        blocks
                             .iter()
                             .find(|b| b.position == [x, y, z])
-                            .map_or(-1, |b| b.id as i32 | ((b.data as i32) << 8))
+                            .map_or(-1, |b| i32::from(b.id) | (i32::from(b.data) << 8))
                     },
                 )
                 .map_err(runtime)?;
@@ -635,6 +639,7 @@ impl Plugin {
             .table_elements(4096)
             .trap_on_grow_failure(true)
             .build();
+        extensions::link(&mut linker, &manifest.permissions)?;
         let mut store = Store::new(
             engine,
             HostState {
@@ -654,6 +659,9 @@ impl Plugin {
                 tick: false,
                 subscriptions: BTreeMap::new(),
                 event: None,
+                tasks: Default::default(),
+                world_context: None,
+                command_snapshot: None,
                 command_context: None,
                 server_commands: Vec::new(),
                 registration_open: true,
@@ -686,6 +694,12 @@ impl Plugin {
         };
         plugin.hook("on_load")?;
         plugin.hook("on_enable")?;
+        if plugin.manifest.permissions.tasks {
+            plugin
+                .instance
+                .get_typed_func::<i32, ()>(&mut plugin.store, "on_task")
+                .map_err(runtime)?;
+        }
         if plugin.store.data().tick {
             plugin
                 .instance
@@ -747,6 +761,7 @@ impl Plugin {
         self.store.data_mut().commands.clear();
         self.store.data_mut().tick = false;
         self.store.data_mut().subscriptions.clear();
+        self.store.data_mut().tasks = Default::default();
         self.store.data_mut().event = None;
     }
     /// Snapshot somente de estado operacional, sem ponteiros para memória do host.
@@ -757,6 +772,7 @@ impl Plugin {
     pub fn begin_tick(&mut self, tick: u64) {
         if self.current_tick.is_none_or(|current| tick > current) {
             self.current_tick = Some(tick);
+            self.store.data_mut().tasks.advance(tick);
             self.callback_fuel_remaining = self.manifest.limits.execution_fuel.saturating_mul(4);
         }
     }
@@ -790,10 +806,28 @@ impl Plugin {
     }
     /// Executa callback de tick com teto por chamada e orçamento agregado compartilhado.
     pub fn tick(&mut self, tick: u64) -> Result<(), PluginError> {
-        if !self.enabled || !self.store.data().tick {
+        if !self.enabled {
             return Ok(());
         }
         self.begin_tick(tick);
+        while self.store.data().tasks.has_due() {
+            let allowance = self.prepare_callback()?;
+            let id = self
+                .store
+                .data_mut()
+                .tasks
+                .pop_due()
+                .expect("tarefa devida");
+            let result = self
+                .instance
+                .get_typed_func::<i32, ()>(&mut self.store, "on_task")
+                .map_err(runtime)
+                .and_then(|f| f.call(&mut self.store, id as i32).map_err(runtime));
+            self.finish_callback(allowance, result)?;
+        }
+        if !self.store.data().tick {
+            return Ok(());
+        }
         let allowance = self.prepare_callback()?;
         let result = self
             .instance
@@ -830,6 +864,7 @@ impl Plugin {
     ) -> Result<bool, PluginError> {
         let allowance = self.prepare_callback()?;
         self.store.data_mut().event = Some(EventContext {
+            world: self.store.data().world_context.clone(),
             snapshot: snapshot.cloned(),
             payload: payload.to_vec(),
             cancelled,
@@ -867,6 +902,7 @@ impl Plugin {
         self.store.data_mut().commands.clear();
         self.store.data_mut().tick = false;
         self.store.data_mut().subscriptions.clear();
+        self.store.data_mut().tasks = Default::default();
         self.store.data_mut().event = None;
         let unload = self.hook("on_unload");
         disable.and(unload)
@@ -947,6 +983,17 @@ impl PluginManager {
         }
         writes
     }
+    /// Leituras necessárias aos módulos habilitados; evita construir slots sem consumidor.
+    pub fn snapshot_needs(&self) -> (bool, bool) {
+        (
+            self.plugins
+                .values()
+                .any(|p| p.enabled && p.manifest.permissions.entities_read),
+            self.plugins
+                .values()
+                .any(|p| p.enabled && p.manifest.permissions.inventory_read),
+        )
+    }
     /// Lê módulo/manifesto e carrega; erros são propagados ao operador.
     pub fn load_files(&mut self, manifest: &Path, module: &Path) -> Result<(), PluginError> {
         fn bounded(path: &Path, maximum: usize) -> Result<Vec<u8>, PluginError> {
@@ -978,6 +1025,9 @@ impl PluginManager {
             self.legacy_data.clone(),
             self.historical_nbt.clone(),
         )?;
+        if let Some(tick) = self.current_tick {
+            candidate.store.data_mut().tasks.rebase(tick);
+        }
         let conflict = self
             .plugins
             .iter()
@@ -1061,6 +1111,45 @@ impl PluginManager {
         snapshot: Option<&EngineSnapshot>,
         already_cancelled: bool,
     ) -> EventDispatch {
+        self.dispatch_with_world(event, snapshot, None, already_cancelled)
+    }
+    /// Janela independente do jogador para decisões de mundo/entidade.
+    pub fn dispatch_with_world(
+        &mut self,
+        event: &GameplayEvent<'_>,
+        snapshot: Option<&EngineSnapshot>,
+        world: Option<&aetheris_plugin_api::access::WorldSnapshot>,
+        already_cancelled: bool,
+    ) -> EventDispatch {
+        if world.is_some_and(|w| {
+            !w.valid()
+                || event.world().is_some_and(|id| id.0.get() != w.world)
+                || snapshot.is_some_and(|s| s.player.world.0.get() != w.world)
+        }) {
+            return EventDispatch {
+                cancelled: true,
+                errors: vec![(
+                    "host".into(),
+                    PluginError::Contract("mundo do snapshot inválido".into()),
+                )],
+                ..Default::default()
+            };
+        }
+        for p in self.plugins.values_mut() {
+            p.store.data_mut().world_context = world.cloned();
+        }
+        let result = self.dispatch_inner(event, snapshot, already_cancelled);
+        for p in self.plugins.values_mut() {
+            p.store.data_mut().world_context = None;
+        }
+        result
+    }
+    fn dispatch_inner(
+        &mut self,
+        event: &GameplayEvent<'_>,
+        snapshot: Option<&EngineSnapshot>,
+        already_cancelled: bool,
+    ) -> EventDispatch {
         if snapshot.is_some_and(|s| {
             Some(s.player.handle) != event.player()
                 || s.blocks.len() > 32
@@ -1091,6 +1180,14 @@ impl PluginManager {
                 return report;
             }
         };
+        if snapshot.is_some_and(|s| !s.valid_for(event.player())) {
+            report.cancelled = true;
+            report.errors.push((
+                "host".into(),
+                PluginError::Contract("snapshot inválido".into()),
+            ));
+            return report;
+        }
         let kind = event.kind();
         let mut listeners: Vec<_> = self
             .plugins
@@ -1172,6 +1269,26 @@ impl PluginManager {
             }
         }
         Ok(false)
+    }
+    /// Comando com janela de leitura fornecida pelo executor autoritativo.
+    pub fn command_with_snapshot(
+        &mut self,
+        name: &str,
+        sender: Option<PlayerHandle>,
+        args: &[String],
+        snapshot: Option<&EngineSnapshot>,
+    ) -> Result<bool, PluginError> {
+        if snapshot.is_some_and(|s| !s.valid_for(sender)) {
+            return Err(PluginError::Contract("snapshot de comando inválido".into()));
+        }
+        for p in self.plugins.values_mut() {
+            p.store.data_mut().command_snapshot = snapshot.cloned();
+        }
+        let result = self.command_with_context(name, sender, args);
+        for p in self.plugins.values_mut() {
+            p.store.data_mut().command_snapshot = None;
+        }
+        result
     }
     /// Define argumentos e sender somente durante o callback; solicitações são drenadas depois.
     pub fn command_with_context(
@@ -1397,7 +1514,7 @@ mod tests {
         assert!(manager.install(metadata, wasm.as_bytes()).is_err());
         manager.install(manifest(), wasm.as_bytes()).unwrap();
         assert!(manager.dispatch_gameplay(&chat(), false).errors.is_empty());
-        let invalid = event_module(13, 0, "i32.const 0");
+        let invalid = event_module(21, 0, "i32.const 0");
         assert!(manager.install(manifest(), invalid.as_bytes()).is_err());
         let priority = event_module(1, 1001, "i32.const 0");
         assert!(manager.install(manifest(), priority.as_bytes()).is_err());
@@ -1730,6 +1847,8 @@ mod snapshot_tests {
     fn player_world_handles_capacity_context_and_capabilities() {
         let mut manifest: Manifest =
             toml::from_str(include_str!("../../../plugins/sdk-example/plugin.toml")).unwrap();
+        // Esta fixture testa getters; tarefas têm exports e regressões próprios.
+        manifest.permissions.tasks = false;
         let module = r#"(module
           (import "aetheris" "subscribe_event" (func $sub (param i32 i32) (result i32)))
           (import "aetheris" "player_name" (func $name (param i64 i32 i32) (result i32)))
@@ -1760,6 +1879,7 @@ mod snapshot_tests {
             message: "olá",
         };
         let snapshot = EngineSnapshot {
+            access: Default::default(),
             player: PlayerSnapshot {
                 handle,
                 name: "TesteBR".into(),

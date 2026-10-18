@@ -616,6 +616,8 @@ impl Game {
             cancelled: false,
         };
         let report = self.events.damage.dispatch(&mut event);
+        event.cancelled =
+            self.plugin_damage(&event, event.cancelled || !report.failures.is_empty());
         event.cancelled |= !report.failures.is_empty();
         self.report(report);
         event.cancelled |= self.legacy_invulnerable(event.entity);
@@ -717,6 +719,15 @@ impl Game {
                 .events
                 .death
                 .dispatch(&mut PlayerDeathEvent { player: id.0 });
+            let _ = self.wasm_cancelled(
+                &GameplayEvent::Native {
+                    world: self.active_world_handle(),
+                    event: aetheris_plugin_api::native::NativeEvent::Death {
+                        player: PlayerHandle::new(id.0).expect("conexão"),
+                    },
+                },
+                false,
+            );
             self.report(report);
             self.drop_death_inventory(id);
         }

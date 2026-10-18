@@ -14,7 +14,7 @@ import zlib
 from cryptography.hazmat.primitives.asymmetric import ec
 from migration_smoke import prepare, history, tag, text, integer, compound, digests
 from historical_world_smoke import log_records, length
-from mcpe_smoke import Client, login, public, start, stop, wait_ready, chunks
+from mcpe_smoke import Client, login, public, start, stop, wait_ready, chunks, chat, messages
 from survival_systems_smoke import content, move_item
 from smoke import ROOT, free_port, http
 
@@ -179,11 +179,44 @@ def run(binary, cli):
             sdk = ROOT/'plugins/sdk-example/target/wasm32-unknown-unknown/release/aetheris_sdk_example.wasm'
             assert sdk.is_file(), 'compile o guest SDK antes do cenário'
             config += f'\n[[plugins]]\nmanifest="{ROOT}/plugins/sdk-example/plugin.toml"\nmodule="{sdk}"\n'
+            lua_manifest = path/'lua.toml'
+            lua_source = path/'lua.lua'
+            lua_manifest.write_text('''name="Slapper"
+version="1"
+author="Brasil"
+description="Dados migrados via Lua isolado"
+api_version=1
+runtime="lua"
+[permissions]
+commands=true
+legacy_data=true
+historical_nbt=true
+[limits]
+memory_mb=8
+execution_fuel=100000
+''')
+            nbt = initial['legacy']['nbt_records'][0]
+            config += f'\n[[lua_plugins]]\nmanifest="{lua_manifest}"\nmodule="{lua_source}"\n'
             first = None
             with (path/'server.log').open('w+') as log:
                 for iteration in range(2):
                     process = client = None
                     try:
+                        lua_source.write_text(f'''function on_load()
+ assert(aetheris.legacy_data_read('config.yml',0,32)=='cooldown: 1\\n')
+ assert(aetheris.historical_nbt_size({json.dumps(nbt['key'])})=={len(nbt['bytes'])})
+ assert(#aetheris.historical_nbt_read({json.dumps(nbt['key'])},0,4096)=={min(len(nbt['bytes']),4096)})
+ aetheris.legacy_data_write('lua.bin',string.char({iteration+1},0,255))
+end
+function on_enable() aetheris.register_command('historicolua') end
+function on_command(_)
+ assert(aetheris.legacy_data_read('lua.bin',0,3)==string.char({iteration+1},0,255))
+ aetheris.legacy_data_write('command.bin','confirmado')
+ aetheris.log('Dados históricos Lua confirmados')
+end
+function on_disable() aetheris.legacy_data_write('shutdown.bin','fim') end
+function on_unload() end
+''')
                         process = start(binary, config, path, log)
                         wait_ready(process, admin)
                         # Batch ACKs so 24 KiB item transfers do not flood the default 100 pps limit.
@@ -207,6 +240,10 @@ def run(binary, cli):
                         client.until(lambda: content(client)[4] == inv[0])
                         move_item(client, 0, 4, 0, 0, 1)
                         client.until(lambda: content(client) == first)
+                        import time
+                        time.sleep(.55)
+                        client.application(chat('/historicolua'))
+                        client.until(lambda: 'Dados históricos Lua confirmados' in messages(client))
                         assert b'aetheris_plugin_errors_total 0' in http(admin, "/metrics")[1]
                         assert any(p[0] == 0x38 and bytes([128])*8192 in p for p in client.records)
                         client.until(lambda: any(p[0] == 0x22 and 'Olá ClienteBR'.encode() in p for p in client.records))
@@ -227,12 +264,17 @@ def run(binary, cli):
                     saved = state(dest)
                     assert len(saved['legacy']['npcs']) == len(saved['legacy']['spawners']) == 1
                     assert saved['legacy']['npcs'][0]['skin'] == [128]*8192
-                    assert saved['legacy']['plugins'] == initial['legacy']['plugins']
+                    expected = initial['legacy']['plugins'] + [
+                        {'path':'Slapper/lua.bin','bytes':[iteration+1,0,255]},
+                        {'path':'Slapper/command.bin','bytes':list(b'confirmado')},
+                        {'path':'Slapper/shutdown.bin','bytes':list(b'fim')}]
+                    assert sorted(saved['legacy']['plugins'],key=lambda f:f['path']) == sorted(expected,key=lambda f:f['path'])
                     assert any(e['kind'] == 13 for e in saved['entities'])
             results[name] = {'preview_no_destination': 'PASS', 'sources_unchanged': 'PASS',
                              'php_inventory_opaque_nbt_transfer_protocol_restart': 'PASS',
                              'slapper_skin_name_click_command_restart': 'PASS',
                              'compiled_wasm_sdk_opaque_transfers': 'PASS',
+                             'lua_migrated_files_nbt_commands_shutdown_restart': 'PASS',
                              'large_nbt_24kb_protocol_sdk_transfer_restart': 'PASS',
                              'frames_and_passive_tiles_protocol_restart': 'PASS',
                              'books_maps_plugins_spawner_native_state': 'PASS',

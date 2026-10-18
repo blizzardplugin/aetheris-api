@@ -1,11 +1,15 @@
 //! Contrato ABI v1: handles opacos, capacidades explícitas e limites finitos.
+pub mod access;
 pub mod command_manifest;
 pub mod commands;
+pub mod guest_tasks;
+pub mod native;
 pub mod permissions;
 use serde::{Deserialize, Serialize};
 pub mod block_updates;
 mod inventory;
 pub mod weather;
+pub mod wire_bytes;
 mod world_inventory;
 pub use inventory::{
     InventoryAction, InventoryArea, InventoryChange, ItemSnapshot, MAX_INVENTORY_CHANGES,
@@ -21,13 +25,13 @@ pub struct PluginId(pub u64);
 
 /// Identidade opaca de jogador, atribuída pelo servidor e não reutilizada nesta instância.
 /// Não é endereço de memória e não concede acesso a estado fora do callback corrente.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct PlayerHandle(std::num::NonZeroU64);
 /// Identificador opaco do mundo carregado nesta instância (não é ponteiro).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct WorldHandle(pub std::num::NonZeroU64);
 /// Snapshot do jogador do callback corrente, sem consulta a outro jogador.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlayerSnapshot {
     /// Handle autoritativo associado ao evento.
     pub handle: PlayerHandle,
@@ -39,7 +43,7 @@ pub struct PlayerSnapshot {
     pub world: WorldHandle,
 }
 /// Bloco disponível na janela de leitura explícita do callback.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BlockSnapshot {
     /// Coordenadas globais.
     pub position: [i32; 3],
@@ -49,12 +53,41 @@ pub struct BlockSnapshot {
     pub data: u8,
 }
 /// Contexto somente leitura; validade termina no retorno do callback.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EngineSnapshot {
+    /// Dados limitados da janela autoritativa, válidos só nesta chamada.
+    #[serde(default)]
+    pub access: access::AccessSnapshot,
     /// Apenas o jogador corrente.
     pub player: PlayerSnapshot,
     /// Até 32 blocos selecionados pelo engine; ausência retorna -1.
     pub blocks: Vec<BlockSnapshot>,
+}
+impl EngineSnapshot {
+    /// Fronteira comum dos runtimes: contexto, nomes, mundo e janelas limitados.
+    pub fn valid_for(&self, player: Option<PlayerHandle>) -> bool {
+        Some(self.player.handle) == player
+            && !self.player.name.is_empty()
+            && self.player.name.len() <= 64
+            && !self.player.name.chars().any(char::is_control)
+            && self.player.position.iter().all(|n| n.is_finite())
+            && self.blocks.len() <= 32
+            && self
+                .blocks
+                .iter()
+                .all(|b| (0..128).contains(&b.position[1]) && b.data < 16)
+            && self.access.valid()
+            && self
+                .access
+                .entities
+                .iter()
+                .all(|e| e.world == self.player.world.0.get())
+            && self
+                .access
+                .sender
+                .as_ref()
+                .is_none_or(|s| s.player == self.player.handle.get())
+    }
 }
 impl PlayerHandle {
     /// Constrói um handle a partir do ConnectionId autoritativo; zero não representa jogador.
@@ -71,6 +104,22 @@ impl PlayerHandle {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 #[repr(i32)]
 pub enum GameplayEventKind {
+    /// Notificações e decisões nativas, com payload binário versionado.
+    Join = 13,
+    /// Saída confirmada; não cancelável.
+    Quit = 14,
+    /// Dano antes da confirmação.
+    Damage = 15,
+    /// Morte confirmada; não cancelável.
+    Death = 16,
+    /// Interação com entidade antes da mutação.
+    EntityInteract = 17,
+    /// Reprodução antes de criar a entidade.
+    EntityBreed = 18,
+    /// Coleta física de item por criatura.
+    EntityPickup = 19,
+    /// Texto proposto para placa antes de persistir.
+    SignChange = 20,
     /// Explosão inteira antes de terreno, dano ou impulso.
     Explosion = 12,
     /// Inventário embarcado, com ou sem jogador.
@@ -112,6 +161,14 @@ impl GameplayEventKind {
             10 => Some(Self::VehicleInventory),
             11 => Some(Self::VehicleInteract),
             12 => Some(Self::Explosion),
+            13 => Some(Self::Join),
+            14 => Some(Self::Quit),
+            15 => Some(Self::Damage),
+            16 => Some(Self::Death),
+            17 => Some(Self::EntityInteract),
+            18 => Some(Self::EntityBreed),
+            19 => Some(Self::EntityPickup),
+            20 => Some(Self::SignChange),
             _ => None,
         }
     }
@@ -120,6 +177,13 @@ impl GameplayEventKind {
 /// Snapshot somente leitura de uma decisão autoritativa; nenhum estado mutável é exportado.
 #[derive(Clone, Copy, Debug)]
 pub enum GameplayEvent<'a> {
+    /// Extensão tipada dos eventos nativos; códigos anteriores permanecem estáveis.
+    Native {
+        /// Mundo autoritativo da notificação/decisão.
+        world: WorldHandle,
+        /// Payload tipado.
+        event: native::NativeEvent<'a>,
+    },
     /// Decisão global, inclusive explosões no ar sem alterações de blocos.
     Explosion {
         /// Mundo corrente, sem ambiguidade entre EIDs de mundos diferentes.
@@ -235,6 +299,7 @@ impl GameplayEvent<'_> {
     /// Discriminante estável recebido por on_event.
     pub fn kind(&self) -> GameplayEventKind {
         match self {
+            Self::Native { event, .. } => event.kind(),
             Self::Explosion { .. } => GameplayEventKind::Explosion,
             Self::VehicleInventory { .. } => GameplayEventKind::VehicleInventory,
             Self::VehicleInteract { .. } => GameplayEventKind::VehicleInteract,
@@ -249,9 +314,21 @@ impl GameplayEvent<'_> {
             Self::InventoryTransaction { .. } => GameplayEventKind::InventoryTransaction,
         }
     }
+    /// Mundo explícito quando o evento não depende da conexão de jogador.
+    pub fn world(&self) -> Option<WorldHandle> {
+        match self {
+            Self::Native { world, .. }
+            | Self::Explosion { world, .. }
+            | Self::VehicleInventory { world, .. }
+            | Self::VehicleInteract { world, .. }
+            | Self::WeatherChange { world, .. } => Some(*world),
+            _ => None,
+        }
+    }
     /// Handle da conexão corrente, sem referência ao Player do servidor.
     pub fn player(&self) -> Option<PlayerHandle> {
         match self {
+            Self::Native { event, .. } => event.player(),
             Self::Chat { player, .. }
             | Self::BlockBreak { player, .. }
             | Self::BlockPlace { player, .. }
@@ -268,6 +345,11 @@ impl GameplayEvent<'_> {
     /// Valida na fronteira e serializa somente o snapshot, limitado a 256 bytes.
     pub fn payload(&self) -> Result<Vec<u8>, GameplayEventError> {
         match self {
+            Self::Native { world, event } => {
+                let mut bytes = world.0.get().to_le_bytes().to_vec();
+                bytes.extend(event.payload()?);
+                Ok(bytes)
+            }
             Self::Explosion {
                 world,
                 center,
@@ -383,6 +465,12 @@ impl GameplayEvent<'_> {
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Capabilities {
+    /// Leitura de entidades residentes na janela do callback.
+    pub entities_read: bool,
+    /// Leitura dos slots autoritativos do jogador corrente.
+    pub inventory_read: bool,
+    /// Tarefas limitadas, pertencentes à instância do plugin.
+    pub tasks: bool,
     /// Leitura do jogador corrente durante um evento.
     pub players_read: bool,
     /// Leitura dos blocos no snapshot corrente, sem I/O nem geração sob demanda.
@@ -465,10 +553,7 @@ impl Manifest {
             && self.api_version == API_VERSION
             && matches!(runtime, "wasm" | "lua")
             && self.runtime == runtime
-            && (!self.permissions.server_commands
-                || (runtime == "wasm" && self.permissions.commands))
-            && (!(self.permissions.legacy_data || self.permissions.historical_nbt)
-                || runtime == "wasm")
+            && (!self.permissions.server_commands || self.permissions.commands)
             && !self.permissions.filesystem
             && self.dependencies.len() <= 16
             && self
@@ -500,7 +585,7 @@ mod tests {
             GameplayEventKind::from_id(9),
             Some(GameplayEventKind::WeatherChange)
         );
-        assert!(GameplayEventKind::from_id(13).is_none());
+        assert!(GameplayEventKind::from_id(21).is_none());
         assert!(
             GameplayEvent::Chat {
                 player,

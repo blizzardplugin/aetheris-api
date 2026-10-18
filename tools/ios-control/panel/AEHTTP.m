@@ -16,8 +16,48 @@ static NSError *AEError(NSString *description) {
                            userInfo:@{NSLocalizedDescriptionKey: description}];
 }
 
+NSError *AEPinMismatch(void) {
+    return [NSError errorWithDomain:@"AetherisControl" code:2 userInfo:nil];
+}
+
+NSString *AEConnectionFailure(NSError *error) {
+    if ([error.domain isEqualToString:@"AetherisControl"] && error.code == 2) {
+        return @"SHA-256 não corresponde ao certificado do agente. Confira o terceiro campo; ele não é o token.";
+    }
+    if ([error.domain isEqualToString:@"NSURLErrorDomain"]) {
+        NSString *detail;
+        switch (error.code) {
+            case NSURLErrorCannotFindHost:
+                detail = @"Endereço não encontrado. Confira o IP ou hostname do agente."; break;
+            case NSURLErrorCannotConnectToHost:
+                detail = @"Não conectou ao agente. Confira processo ativo e porta TCP 9443."; break;
+            case NSURLErrorTimedOut:
+                detail = @"Conexão expirou. Confira endereço, firewall TCP 9443 e agente."; break;
+            case NSURLErrorNotConnectedToInternet:
+                detail = @"Rede indisponível para o aplicativo. Confira conexão e permissões do iOS."; break;
+            case NSURLErrorAppTransportSecurityRequiresSecureConnection:
+                detail = @"iOS bloqueou a conexão por ATS. Confira HTTPS e certificado confiável; mantenha ATS ativo."; break;
+            case NSURLErrorServerCertificateUntrusted:
+            case NSURLErrorServerCertificateHasUnknownRoot:
+                detail = @"Certificado não confiável. Confira a confiança do perfil Aetheris no iOS."; break;
+            case NSURLErrorServerCertificateHasBadDate:
+            case NSURLErrorServerCertificateNotYetValid:
+                detail = @"Validade do certificado recusada. Confira relógios e datas do certificado."; break;
+            case NSURLErrorSecureConnectionFailed:
+                detail = @"TLS falhou. Confira certificado, IP/SAN, validade e agente HTTPS."; break;
+            case NSURLErrorCancelled:
+                detail = @"Solicitação cancelada. Consulte o estado antes de repetir a operação."; break;
+            default:
+                detail = @"Conexão não confirmada. Confira IP, certificado, rede e agente."; break;
+        }
+        return [NSString stringWithFormat:@"%@ [%ld]", detail, (long)error.code];
+    }
+    // Do not display NSError.userInfo or URLs: they can contain credentials.
+    return @"Conexão não confirmada. Confira a configuração e os limites no guia.";
+}
+
 NSString *AEFailure(NSData *data, NSHTTPURLResponse *response, NSError *error) {
-    if (error) { return @"Conexão não confirmada. Confira agente, IP, token, certificado e permissão de rede local."; }
+    if (error) { return AEConnectionFailure(error); }
     if (response.statusCode >= 200 && response.statusCode < 300) { return nil; }
     NSDictionary *messages = @{
         @"unauthorized": @"Token recusado. Configure a conexão.",
@@ -137,8 +177,12 @@ void AERequest(NSString *method, NSString *path, NSDictionary<NSString *, NSStri
     CC_SHA256(der.bytes, (CC_LONG)der.length, digest);
     NSMutableString *fingerprint = [NSMutableString stringWithCapacity:64];
     for (NSUInteger index = 0; index < sizeof(digest); index++) { [fingerprint appendFormat:@"%02x", digest[index]]; }
-    completion([fingerprint isEqualToString:self.pin] ? NSURLSessionAuthChallengeUseCredential : NSURLSessionAuthChallengeCancelAuthenticationChallenge,
-               [fingerprint isEqualToString:self.pin] ? [NSURLCredential credentialForTrust:trust] : nil);
+    if ([fingerprint isEqualToString:self.pin]) {
+        completion(NSURLSessionAuthChallengeUseCredential, [NSURLCredential credentialForTrust:trust]);
+    } else {
+        self.failure = AEPinMismatch();
+        completion(NSURLSessionAuthChallengeCancelAuthenticationChallenge, nil);
+    }
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
  willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request

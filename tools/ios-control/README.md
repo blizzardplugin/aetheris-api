@@ -159,6 +159,22 @@ Enviar devolve **enfileirado**, sem afirmar que o comando foi executado. A confi
 
 O fluxo usa o log local append `server.log` e transmite **somente registros de chat e resultado/erro de console**, sem disponibilizar o log bruto inteiro. O arquivo continua no PC/VPS e não tem rotação automática; não edite/rotacione enquanto o painel estiver lendo. Após truncar manualmente, reabra o painel para reiniciar o cursor. Mensagens públicas ficam nesse arquivo quando o recurso está ativo.
 
+### Diagnosticar a conexão do painel
+
+Um servidor aparecendo online no Minecraft confirma uma resposta UDP; não confirma acesso ao agente HTTPS na porta TCP 9443. No Safari do mesmo iPhone, abra `https://IP_DO_AGENTE:9443/v1/status`, sem token na URL. Se aparecer `{"error":"unauthorized"}`, o agente respondeu e é possível conferir em seguida o endereço salvo, o token e a impressão digital do painel. Esse teste não valida o token nem o pin da dylib. Se o Safari não conectar, confira processo/porta/firewall. Se reclamar do certificado, confira IP/SAN, validade e confiança no certificado correto, sem ignorar o erro de TLS.
+
+As novas compilações do painel mostram o código de erro de rede e distinguem explicitamente SHA-256 incorreto de falha TCP/TLS. Não exibem URLs, tokens ou `NSError.userInfo`. A alteração requer gerar e instalar uma nova dylib; o diagnóstico nativo ainda deve ser confirmado no iPhone.
+
+Token e impressão digital podem ter o mesmo tamanho; identifique-os pela origem: `control.token` é a credencial administrativa, enquanto `agent.py --fingerprint control.crt` calcula o SHA-256 público do certificado. Não os troque. Se um token foi compartilhado, pare o agente pelo seu terminal com Ctrl+C (isso também pede parada limpa do filho), aguarde seu encerramento e gere outro:
+
+```bash
+umask 077
+openssl rand -hex 32 > tools/ios-control/local/control.token
+RUST_LOG=info python3 tools/ios-control/agent.py --config tools/ios-control/local/control.json
+```
+
+Atualize apenas o campo Token no painel. O agente lê o token na inicialização: mudar somente o arquivo com um agente antigo ainda aberto não revoga o valor em memória. Certificado e SHA-256 permanecem iguais nessa troca. Não é necessário recompilar o servidor.
+
 ### Rotas do agente
 
 Todas exigem o mesmo Bearer e TLS. Apenas as rotas especificadas recebem corpo.

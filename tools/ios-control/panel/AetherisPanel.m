@@ -2,6 +2,7 @@
 #import <Security/Security.h>
 #import <CommonCrypto/CommonDigest.h>
 #import "AEManagers.h"
+#import "AEHTTP.h"
 
 // No Minecraft symbols, offsets, hooks or game memory modification.
 static NSString *const AEService = @"br.aetheris.test-control";
@@ -15,6 +16,7 @@ static NSString *const AEPin = @"AetherisControlCertificateSHA256";
 @property(nonatomic, strong) NSArray<UIButton *> *actions;
 @property(nonatomic, strong) NSURLSession *session;
 @property(nonatomic, copy) NSString *activePin;
+@property(nonatomic, strong) NSError *connectionFailure;
 @property(nonatomic) BOOL busy;
 @end
 
@@ -252,6 +254,7 @@ static NSString *const AEPin = @"AetherisControlCertificateSHA256";
     configuration.URLCredentialStorage = nil;
     self.busy = YES;
     self.activePin = pin;
+    self.connectionFailure = nil;
     for (UIButton *button in self.actions) { button.enabled = NO; }
     self.status.text = @"Aguardando agente…\nParar/reiniciar aguarda a gravação do mundo.";
     self.session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:nil];
@@ -265,12 +268,13 @@ static NSString *const AEPin = @"AetherisControlCertificateSHA256";
             if ([decoded isKindOfClass:NSDictionary.class]) { payload = decoded; }
         }
         NSInteger code = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+        NSError *failure = self.connectionFailure ?: error;
         dispatch_async(dispatch_get_main_queue(), ^{
             AetherisPanel *panel = weakSelf;
             panel.busy = NO;
             for (UIButton *button in panel.actions) { button.enabled = YES; }
-            if (error) {
-                panel.status.text = @"Sem conexão confirmada. Confira IP, certificado, rede local e agente. Consulte o estado antes de repetir.";
+            if (failure) {
+                panel.status.text = AEConnectionFailure(failure);
             } else if (code == 401) {
                 panel.status.text = @"Token recusado pelo agente. Configure a conexão.";
             } else if (code == 409) {
@@ -314,6 +318,7 @@ static NSString *const AEPin = @"AetherisControlCertificateSHA256";
     if ([fingerprint isEqualToString:self.activePin]) {
         completion(NSURLSessionAuthChallengeUseCredential, [NSURLCredential credentialForTrust:trust]);
     } else {
+        self.connectionFailure = AEPinMismatch();
         completion(NSURLSessionAuthChallengeCancelAuthenticationChallenge, nil);
     }
 }

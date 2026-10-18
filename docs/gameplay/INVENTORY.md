@@ -4,9 +4,9 @@ AETHERIS ENTERPRISE — Engenharia brasileira. Desempenho sem fronteiras.
 
 ## Identidade e armazenamento
 
-O inventário é associado ao UUID e ao domínio de confiança dentro de cada mundo. A transferência entre mundos carrega o perfil do destino, sem confirmar o inventário da origem em outro journal. Trocar o nome não troca o inventário; trocar UUID, domínio ou mundo usa outro registro. Em `legacy_local` e `self_signed`, UUID/nome são autodeclarados: persistência não autentica contas e não impede alguém de apresentar a identidade local de outra pessoa. O domínio trusted é separado do domínio local, mas também requer confiar nas autoridades configuradas. Tokens, chaves de sessão, nomes e skins não são gravados nos snapshots.
+O inventário é associado ao UUID e ao domínio de confiança dentro de cada mundo. WorldTP carrega o perfil do destino. A viagem por portal usa custódia durável para transportar o perfil e seus recursos entre mundos; veja [DIMENSIONS_AND_PORTALS.md](DIMENSIONS_AND_PORTALS.md). Trocar o nome não troca o inventário; trocar UUID, domínio ou mundo usa outro registro. Em `legacy_local` e `self_signed`, UUID/nome são autodeclarados: persistência não autentica contas e não impede alguém de apresentar a identidade local de outra pessoa. O domínio trusted é separado do domínio local, mas também requer confiar nas autoridades configuradas. Tokens, chaves de sessão, nomes e skins não são gravados nos snapshots.
 
-`players/<domínio+uuid hexadecimal>.aein` guarda a chave binária de 17 bytes, 36 slots, quatro peças de armadura, nove ligações de hotbar, seleção e CRC32. AEIN0001 é o formato inicial de 239 bytes; os formatos atuais aceitos vão até AEIN0007, escolhidos conforme vitais, encantamentos, nome, RepairCost e propriedades tipadas. CRC detecta corrupção acidental, não adulteração por quem já pode escrever no diretório. Não editar enquanto o servidor está executando. O formato inicial não tinha tags; os formatos estendidos preservam as propriedades tipadas do contrato atual, também NBT adicional validado de até 512 bytes. [Formatos e rollback](../storage/FORMATS.md).
+`players/<domínio+uuid hexadecimal>.aein` guarda a chave binária de 17 bytes, 36 slots, quatro peças de armadura, nove ligações de hotbar, seleção e CRC32. AEIN0001 é o formato inicial de 239 bytes; os formatos atuais aceitos vão até AEIN0009, escolhidos conforme vitais, encantamentos, nome, RepairCost e propriedades tipadas. CRC detecta corrupção acidental, não adulteração por quem já pode escrever no diretório. Não editar enquanto o servidor está executando. O formato inicial não tinha tags; os formatos estendidos preservam as propriedades tipadas do contrato atual, NBT adicional inline de até 512 bytes e referências documentais para NBT maior, dentro dos limites do contrato de migração. Saúde decimal usa AEIN0009; AEIN0008 protege referências externas. [Formatos e rollback](../storage/FORMATS.md).
 
 A leitura antecede StartGame/inventário inicial. Arquivo ausente recebe o inventário inicial; truncamento, checksum, schema, links repetidos/fora dos limites, catálogo ou armadura incompatível negam aquele login e preservam o arquivo. Não há regeneração silenciosa de inventário corrompido. O operador deve restaurar backup com o servidor parado.
 
@@ -20,7 +20,7 @@ Livro com **469 receitas de crafting e 27 de fornalha**, incluindo as 313 defini
 
 Receitas shaped e shapeless têm UUIDs próprios, são anunciadas no login e aceitam uma operação por evento. O servidor confere UUID, tipo, grade/ingredientes, resultado, quantidade, materiais existentes e capacidade final. Grades shaped compactas, de quatro e nove slots aceitam translação e espelhamento; a forma compacta também é aceita. Ingredientes têm quantidade unitária por célula. A transação opera numa cópia de 36 slots e só confirma após inserir todos os resultados e recipientes devolvidos. Sem material, sem bancada exigida, resultado adulterado ou inventário cheio: nenhum item é consumido ou criado e o cliente recebe correção.
 
-Receitas maiores que 2×2 ou shapeless com mais de quatro ingredientes exigem interagir com uma bancada carregada, a até sete blocos; cada crafting revalida distância e presença do bloco. Fechar a interface revoga esse contexto. Somente a janela principal 0 participa do contrato atual. Não há fallback por resultado para UUID desconhecida.
+Receitas maiores que 2×2 ou shapeless com mais de quatro ingredientes exigem interagir com uma bancada carregada, a até sete blocos; cada crafting revalida distância e presença do bloco. Fechar a interface revoga esse contexto. Receitas comuns usam a janela principal 0; confirmações de bigorna têm um fluxo próprio em [ENCHANTMENTS_AND_ANVIL.md](ENCHANTMENTS_AND_ANVIL.md). Não há fallback por resultado para UUID desconhecida.
 
 O padrão continua **criativo**. Propostas do catálogo podem criar/remover pilhas nesse modo quando não há recipiente aberto; survival e janelas de recipiente usam conservação. Crafting continua consumindo ingredientes definidos e validando resultado. Baús/fornalhas, funis e entidades de item possuem fluxos conservativos; crafting desktop flutuante não é introduzido.
 
@@ -29,10 +29,6 @@ O padrão continua **criativo**. Propostas do catálogo podem criar/remover pilh
 Protocolos de aplicação 84: CraftingData `0x2f`, contagem BE32, entradas com tipo BE32/tamanho BE32, corpo shaped/shapeless, até quatro resultados e UUID binária; tipos 2/3 para fornalha; flag final de limpeza. CraftingEvent `0x30`: janela u8, tipo BE32, UUID16, contagens BE32 e slots com NBT tipado limitado. ContainerClose `0x2b`: janela u8. Nenhum varint moderno.
 
 O padrão continua **criativo**. Propostas do catálogo podem criar/remover pilhas nesse modo quando não há recipiente aberto; survival e janelas de recipiente usam conservação. Crafting continua consumindo ingredientes definidos e validando resultado. Baús/fornalhas, funis, entidades de item e máquinas possuem contratos próprios de transferência/coleta, integrados ao journal. O alvo continua sendo a interface histórica MCPE, não o crafting de versões desktop posteriores.
-
-## Protocolo e aceitação
-
-Protocolos de aplicação 84: CraftingData `0x2f`, contagem BE32, entradas com tipo BE32/tamanho BE32, corpo shaped/shapeless, resultado único e UUID binária; flag final de limpeza. CraftingEvent `0x30`: janela u8, tipo BE32, UUID16, contagens BE32 e slots com NBT LE tipado e limitado quando presente. ContainerClose `0x2b`: janela u8. Nenhum varint moderno.
 
 Fatos de campos consultados no snapshot histórico `65274c89ccbe3708e364b063b8c178c6a2ae452d` dos arquivos de protocolo e BinaryStream/UUID; implementação Rust escrita independentemente e fatos numéricos das receitas normalizados com proveniência. Não foi incorporado o código de transações do fork, que inclusive contém um bypass de validação de crafting. O decoder limita nove entradas e quatro resultados antes de alocar e exige consumo completo.
 
@@ -48,7 +44,9 @@ O plugin opcional `plugins/sdk-example` demonstra políticas sobre diamantes, ca
 
 ## Ampliação de schema
 
-Survival grava `AEIN0002`, com 245 bytes: os mesmos campos de v1, seis bytes de saúde/fome/saturação/exaustão antes do CRC. Leitura v1 permanece suportada e recebe necessidades iniciais padrão na migração; criativo mantém v1; alterar administrativamente para criativo reinicia necessidades, preservando os itens. Danos de ferramentas/armaduras são limitados pela durabilidade nominal, sem confundir damage com variantes do catálogo criativo. Nenhum save corrompido é substituído por um kit novo.
+A escrita atual escolhe AEIN0001..0009 conforme os campos; criativo também pode exigir formatos estendidos para itens/propriedades. Saúde decimal usa AEIN0009 e AETX0009; consulte [o contrato de precisão](SPECIES_BLOCKS_COMBAT_PRECISION.md).
+
+**Origem histórica dos vitais:** survival introduziu `AEIN0002`, com 245 bytes: os mesmos campos de v1, seis bytes de saúde/fome/saturação/exaustão antes do CRC. Leitura v1 permanece suportada e recebe necessidades iniciais padrão na migração; criativo sem campos estendidos pode manter v1; alterar administrativamente para criativo reinicia necessidades, preservando os itens. Danos de ferramentas/armaduras são limitados pela durabilidade nominal, sem confundir damage com variantes do catálogo criativo. Nenhum save corrompido é substituído por um kit novo.
 
 ## Administração e mundos integrados
 

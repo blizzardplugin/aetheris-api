@@ -1,6 +1,6 @@
 # Formatos de persistência e atualização
 
-Contrato integrado com `c4a0432`; a autoridade é o codec de `crates/aetheris-storage`. Campos tipados, comprimentos, CRCs, limites e referências são validados antes de aplicar estado. Arquivo corrompido não vira mundo/inventário vazio. CRC detecta corrupção, não autentica um escritor local.
+Contrato consolidado do código de `b525c0a`; a autoridade é o codec de `crates/aetheris-storage`. Campos tipados, comprimentos, CRCs, limites e referências são validados antes de aplicar estado. Arquivo corrompido não vira mundo/inventário vazio. CRC detecta corrupção, não autentica um escritor local.
 
 | Envelope | Formatos aceitos | Escrita atual |
 | --- | --- | --- |

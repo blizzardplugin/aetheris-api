@@ -1,5 +1,11 @@
 # Alterações
 
+## Documentação consolidada — código b525c0a
+
+- Estado atual e roteiro separados da cronologia de entregas; README, guias de mobs/montaria e inventário atualizados.
+- Corrigidas ausências antigas de cura, geração Nether/fortalezas, versões de persistência e referências de validação.
+- Evidências automatizadas, relato do operador, homologações pendentes e lacunas funcionais discriminados; sem mudanças no motor ou novas medições de desempenho.
+
 ## IA, geometria e combate fracionário
 
 - Saúde e absorção decimais em combate, atributos, snapshots e recuperação; formatos antigos legíveis, AEIN0009/AETX0009/AESM0015 quando necessários.

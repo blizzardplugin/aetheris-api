@@ -1,5 +1,7 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+**Leitura atual:** [STATUS_ATUAL.md](STATUS_ATUAL.md) consolida o código de `b525c0a`, seus testes e pendências. Este arquivo é cronológico: valores, proibições de publicação e listas de ausências nas seções antigas pertencem àquelas entregas. A revisão documental de 18/10/2026 corrige os guias sem produzir novas evidências de runtime.
+
 ## IA, blocos, combate e precisão — sobre 80b7823
 
 **IMPLEMENTADO:** saúde/absorção em unidades de 1/10000, reduções sem arredondamentos inteiros intermediários, atributos/snapshots decimais e recuperação AEIN9/AETX9/AESM15. Relações predador/presa, fuga/distância de arqueiros/ghasts/bruxas, repouso de morcegos, perfis de drops, hit position histórica, slabs/escadas/pilares e conexões, arrasto/atrito/queda/escadas/vinhas/teias. [Contrato detalhado](gameplay/SPECIES_BLOCKS_COMBAT_PRECISION.md).

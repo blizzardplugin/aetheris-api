@@ -30,7 +30,7 @@ jobs:
         working-directory: tools/ios-control/panel/build
         run: |
           file AetherisPanel.dylib
-          xcrun lipo -verify_arch arm64 AetherisPanel.dylib
+          xcrun lipo AetherisPanel.dylib -verify_arch arm64
           xcrun otool -hv AetherisPanel.dylib
           shasum -a 256 AetherisPanel.dylib > SHA256SUMS
           git rev-parse HEAD > BUILD-INFO.txt

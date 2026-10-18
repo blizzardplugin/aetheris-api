@@ -4,7 +4,7 @@ Prévia em código-fonte para um botão flutuante **AE** dentro do cliente, com 
 
 Alvo informado: **iOS 26, ESign, MCPE 0.15.10**. O Makefile seleciona **arm64**. Confira se o executável da sua IPA contém arm64: uma IPA exclusivamente armv7/32 bits não funciona no iOS 26. Injetar a biblioteca não converte a arquitetura do jogo.
 
-**Estado desta entrega:** agente testado em Linux, incluindo um servidor Aetheris nativo real; painel **não compilado, assinado, injetado nem homologado em iPhone/ESign**. Este ambiente não contém Xcode/SDK Apple. Não há uma dylib binária pronta nesta entrega. O workflow manual abaixo permite solicitar um build Apple pelo navegador, usando um runner macOS do GitHub; a injeção/assinatura fica no ESign do operador. A criação do workflow não comprova uma compilação bem-sucedida.
+**Estado desta entrega:** agente testado em Linux, incluindo um servidor Aetheris nativo real. O log do GitHub Actions compartilhado pelo operador confirma que a compilação Apple gerou uma dylib Mach-O 64 bits; a etapa seguinte falhou pela ordem dos argumentos de `lipo`, corrigida nesta revisão. O download do artefato ainda depende de uma nova execução completa bem-sucedida. O painel **não foi assinado, injetado nem homologado em iPhone/ESign**. Este ambiente Linux não contém Xcode/SDK Apple; o workflow abaixo usa um runner macOS do GitHub. A injeção/assinatura fica no ESign do operador.
 
 ```text
 MCPE + AetherisPanel.dylib no iPhone

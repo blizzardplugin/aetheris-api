@@ -86,3 +86,4 @@ python3 scripts/compatibility_relay_smoke.py
 python3 scripts/enchantments_fishing_smoke.py
 python3 scripts/legacy_interactions_smoke.py
 python3 scripts/hosting_release_tests.py
+python3 tools/ios-control/tests.py

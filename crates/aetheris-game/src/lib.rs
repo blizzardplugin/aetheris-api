@@ -387,6 +387,7 @@ pub struct Game {
     pending_kicks: BTreeSet<ConnectionId>,
     decoded_bytes: usize,
     commands: VecDeque<PlayerCommand>,
+    console_chat: bool,
     plugins: Option<PluginManager>,
     lua: Option<aetheris_plugin_lua::LuaManager>,
     metrics: Metrics,
@@ -580,6 +581,7 @@ impl Game {
             pending_kicks: BTreeSet::new(),
             decoded_bytes: 0,
             commands: VecDeque::new(),
+            console_chat: false,
             plugins: None,
             lua,
             metrics,
@@ -596,6 +598,11 @@ impl Game {
         game.sync_weather_rain();
         game.request_load(game.spawn_chunk());
         Ok(game)
+    }
+    /// Registra somente chat público aceito, para um console de teste opt-in.
+    /// Comandos, mensagens privadas e eventos cancelados não entram nesse registro.
+    pub fn set_console_chat(&mut self, enabled: bool) {
+        self.console_chat = enabled;
     }
     fn spawn_chunk(&self) -> ChunkPos {
         ChunkPos::from_block(
@@ -2398,6 +2405,15 @@ impl Game {
             && event.message.len() <= 256
             && !event.message.chars().any(char::is_control)
         {
+            if self.console_chat {
+                tracing::info!(
+                    target: "aetheris_chat",
+                    chat_player = %name,
+                    chat_world = %self.active_realm,
+                    chat_message = %event.message,
+                    "player_chat"
+                );
+            }
             self.broadcast(
                 game::text(&format!("<{name}> {}", event.message)).expect("chat limitado"),
             );

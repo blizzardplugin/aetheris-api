@@ -1,0 +1,17 @@
+{
+  "listen": "0.0.0.0",
+  "port": 9443,
+  "certificate": "control.crt",
+  "private_key": "control.key",
+  "token_file": "control.token",
+  "cwd": "../../..",
+  "command": ["target/release/aetheris-server", "--config", "config/server.toml", "--console-chat"],
+  "log": "server.log",
+  "stop_timeout": 30,
+  "ready_url": "http://127.0.0.1:9090/ready",
+  "folders": {
+    "worlds": "../../../data",
+    "plugins": "../../../plugins",
+    "config": "../../../config"
+  }
+}

@@ -74,6 +74,8 @@ O [procedimento do cliente original](docs/compatibility/ORIGINAL_CLIENT.md) incl
 
 ## Ferramentas do operador
 
+Uma [prévia do painel iOS/ESign](tools/ios-control/README.md) prepara controle HTTPS, pastas de mundos/plugins, envio de arquivos e chat/console de uma instância nativa no PC/VPS. O chat público no log é opt-in (`--console-chat`); a dylib UIKit arm64 ainda exige compilação Apple e teste no aparelho.
+
 `aetheris-cli license init/import/status/activate/refresh` cria identificação de instância e verifica respostas ES384, expiração, revogação e grace offline. As raízes públicas pertencem ao emissor do operador: não há chave fictícia e a CLI oferece activate/refresh HTTPS; política comercial não é aplicada ao servidor. [Contrato e comandos](docs/licensing/SIGNED_LICENSE.md).
 
 A CLI também oferece `world inspect` para leitura Anvil histórica limitada, sem alterar arquivos. O servidor também carrega fontes Anvil/LevelDB históricas com overlay separado: [configuração e limites](docs/storage/HISTORICAL_WORLD.md). [Comandos](docs/cli/COMMANDS.md) e [restrições do formato](docs/storage/ANVIL.md).

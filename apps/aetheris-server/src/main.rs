@@ -41,6 +41,7 @@ struct Options {
     check: bool,
     ticks: Option<u64>,
     console: bool,
+    console_chat: bool,
 }
 fn options() -> Result<Options, ServerError> {
     let mut out = Options {
@@ -48,6 +49,7 @@ fn options() -> Result<Options, ServerError> {
         check: false,
         ticks: None,
         console: true,
+        console_chat: false,
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -60,6 +62,7 @@ fn options() -> Result<Options, ServerError> {
             }
             "--check" => out.check = true,
             "--no-console" => out.console = false,
+            "--console-chat" => out.console_chat = true,
             "--run-ticks" => {
                 out.ticks = Some(
                     args.next()
@@ -252,7 +255,7 @@ fn simulation(metrics: Metrics, inputs: SimulationInputs) -> Result<(), ServerEr
             {
                 Ok(messages) => {
                     for message in messages {
-                        tracing::info!(%message,"command_result");
+                        tracing::info!(command_message=%message,"command_result");
                     }
                 }
                 Err(error) => tracing::warn!(%error,"command_failed"),
@@ -392,6 +395,7 @@ async fn run(
     let metrics = Metrics::new().map_err(|e| ServerError::Operation(e.to_string()))?;
     let (network_side, game_side) = aetheris_network::bridge::bridge();
     let mut game = Game::new(config.clone(), game_side, metrics.clone())?;
+    game.set_console_chat(options.console_chat);
     game.load_configured_plugins()?;
     metrics.plugins_loaded.set(game.active_plugins() as i64);
     tracing::info!(mode=?config.authentication.mode,"{}",locale.get("world_starting"));

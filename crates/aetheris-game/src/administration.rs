@@ -763,6 +763,15 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                     self.broadcast(packet.clone());
                 }
                 self.activate_realm(&prior);
+                if self.console_chat {
+                    tracing::info!(
+                        target: "aetheris_chat",
+                        chat_player = %name,
+                        chat_world = "*",
+                        chat_message = %message,
+                        "server_chat"
+                    );
+                }
                 Ok(message)
             }
             "tell" => {

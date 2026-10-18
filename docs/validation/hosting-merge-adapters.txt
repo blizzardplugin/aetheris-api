@@ -1,0 +1,29 @@
+{
+  "result": "PASS",
+  "platform": "linux",
+  "scenarios": [
+    {
+      "result": "PASS",
+      "adapter": "amp",
+      "template_commands": "PASS",
+      "real_signed_udp_spawn": "PASS",
+      "ready_regex_and_console_stop": "PASS",
+      "inventory_restart_upgrade_rollback": "PASS",
+      "customer_configuration_and_plugins_preserved": "PASS",
+      "native_cli": "PASS",
+      "commercial_panel_ui": "NOT VERIFIED"
+    },
+    {
+      "result": "PASS",
+      "adapter": "multicraft",
+      "template_commands": "PASS",
+      "real_signed_udp_spawn": "PASS",
+      "ready_regex_and_console_stop": "PASS",
+      "inventory_restart_upgrade_rollback": "PASS",
+      "customer_configuration_and_plugins_preserved": "PASS",
+      "native_cli": "PASS",
+      "commercial_panel_ui": "NOT VERIFIED"
+    }
+  ],
+  "server_sha256": "543ada164dcfb14265a9bfc553d0809b8a2903ecbaaa2352446a6450890dad4e"
+}

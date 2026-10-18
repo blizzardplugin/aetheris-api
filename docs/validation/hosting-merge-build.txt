@@ -1,0 +1,121 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 3.46kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/rust:1.99.0-bookworm
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/debian:bookworm-slim
+#3 DONE 0.9s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 102B done
+#4 DONE 0.0s
+
+#5 [stage-1  1/12] FROM docker.io/library/debian:bookworm-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 2.99MB 0.1s done
+#6 DONE 0.1s
+
+#7 [build 1/2] FROM docker.io/library/rust:1.99.0-bookworm
+#7 CACHED
+
+#8 [build 2/2] RUN --mount=type=bind,target=/build-context,readonly     --mount=type=secret,id=build_ca,required=false     --mount=type=cache,target=/usr/local/cargo/registry     --mount=type=cache,target=/src/aetheris/target,sharing=locked     mkdir -p /src/aetheris && cp -a /build-context/. /src/aetheris/ && cd /src/aetheris     && if [ -f /run/secrets/build_ca ]; then       export CARGO_HTTP_CAINFO=/run/secrets/build_ca;     fi     &&     test "$(rustc +1.99.0 --version | cut -d' ' -f2)" = "1.99.0"     && find crates apps -type f -name '*.rs' -exec touch {} +     && cargo +1.99.0 build --locked --release -p aetheris-server -p aetheris-cli -p aetheris-lua-worker     && mkdir -p /out && cp target/release/aetheris-server target/release/aetheris-cli target/release/aetheris-lua-worker /out/     && export RUSTUP_TOOLCHAIN=1.99.0     && python3 -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts"); from package_release import notices; p=Path("/out/notices"); p.mkdir(); notices(p,"x86_64-unknown-linux-gnu")'
+#8 3.302    Compiling aetheris-items v0.1.0 (/src/aetheris/crates/aetheris-items)
+#8 3.306    Compiling aetheris-core v0.1.0 (/src/aetheris/crates/aetheris-core)
+#8 3.307    Compiling aetheris-world v0.1.0 (/src/aetheris/crates/aetheris-world)
+#8 3.500    Compiling aetheris-plugin-api v0.1.0 (/src/aetheris/crates/aetheris-plugin-api)
+#8 5.340    Compiling aetheris-raknet v0.1.0 (/src/aetheris/crates/aetheris-raknet)
+#8 5.954    Compiling aetheris-protocol v0.1.0 (/src/aetheris/crates/aetheris-protocol)
+#8 6.185    Compiling aetheris-leveldb v0.1.0 (/src/aetheris/crates/aetheris-leveldb)
+#8 6.300    Compiling aetheris-storage v0.1.0 (/src/aetheris/crates/aetheris-storage)
+#8 6.718    Compiling aetheris-anvil v0.1.0 (/src/aetheris/crates/aetheris-anvil)
+#8 7.000    Compiling aetheris-lua-isolation v0.1.0 (/src/aetheris/crates/aetheris-lua-isolation)
+#8 7.014    Compiling aetheris-observability v0.1.0 (/src/aetheris/crates/aetheris-observability)
+#8 7.070    Compiling aetheris-plugin-lua v0.1.0 (/src/aetheris/crates/aetheris-plugin-lua)
+#8 8.235    Compiling aetheris-network v0.1.0 (/src/aetheris/crates/aetheris-network)
+#8 8.631    Compiling aetheris-plugin-wasm v0.1.0 (/src/aetheris/crates/aetheris-plugin-wasm)
+#8 12.04    Compiling aetheris-auth v0.1.0 (/src/aetheris/crates/aetheris-auth)
+#8 12.98    Compiling aetheris-events v0.1.0 (/src/aetheris/crates/aetheris-events)
+#8 13.05    Compiling aetheris-game v0.1.0 (/src/aetheris/crates/aetheris-game)
+#8 13.43    Compiling aetheris-licensing v0.1.0 (/src/aetheris/crates/aetheris-licensing)
+#8 15.30    Compiling aetheris-migration v0.1.0 (/src/aetheris/crates/aetheris-migration)
+#8 18.42    Compiling aetheris-scheduler v0.1.0 (/src/aetheris/crates/aetheris-scheduler)
+#8 18.43    Compiling aetheris-lua-worker v0.1.0 (/src/aetheris/apps/aetheris-lua-worker)
+#8 18.79    Compiling aetheris-cli v0.1.0 (/src/aetheris/apps/aetheris-cli)
+#8 41.33    Compiling aetheris-server v0.1.0 (/src/aetheris/apps/aetheris-server)
+#8 100.1     Finished `release` profile [optimized] target(s) in 1m 37s
+#8 DONE 100.6s
+
+#9 [stage-1  2/12] RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl     && rm -rf /var/lib/apt/lists/*     && groupadd --gid 1000 aetheris     && useradd --uid 1000 --gid aetheris --home-dir /srv/aetheris --create-home aetheris
+#9 CACHED
+
+#10 [stage-1  3/12] WORKDIR /srv/aetheris
+#10 CACHED
+
+#11 [stage-1  4/12] COPY --from=build /out/aetheris-server /usr/local/bin/aetheris-server
+#11 DONE 0.4s
+
+#12 [stage-1  5/12] COPY --from=build /out/aetheris-cli /usr/local/bin/aetheris-cli
+#12 DONE 0.2s
+
+#13 [stage-1  6/12] COPY --from=build /out/aetheris-lua-worker /usr/local/bin/aetheris-lua-worker
+#13 DONE 0.2s
+
+#14 [stage-1  7/12] COPY --from=build /out/notices /usr/share/doc/aetheris
+#14 DONE 0.2s
+
+#15 [stage-1  8/12] COPY --chmod=0644 LICENSE /usr/share/doc/aetheris/LICENSE
+#15 DONE 0.3s
+
+#16 [stage-1  9/12] COPY --chown=aetheris:aetheris config ./config
+#16 DONE 0.3s
+
+#17 [stage-1 10/12] COPY --chown=aetheris:aetheris plugins ./plugins
+#17 DONE 0.7s
+
+#18 [stage-1 11/12] COPY --chown=aetheris:aetheris scripts/pterodactyl.sh ./pterodactyl.sh
+#18 DONE 0.9s
+
+#19 [stage-1 12/12] RUN mkdir data /home/container && chown aetheris:aetheris data /home/container     && chmod 755 /usr/local/bin/aetheris-server /usr/local/bin/aetheris-cli /usr/local/bin/aetheris-lua-worker pterodactyl.sh
+#19 DONE 0.9s
+
+#20 exporting to image
+#20 exporting layers
+#20 exporting layers 0.8s done
+#20 writing image sha256:001686f258c4357d990447232dfaebfd72c34aa7fd46a98702ad08074d707501 done
+#20 naming to docker.io/library/aetheris-enterprise:0.1.0-merge.ef5af14 done
+#20 DONE 0.8s
+{
+  "schema_version": 1,
+  "version": "0.1.0-merge.ef5af14",
+  "source_revision": "ef5af14e642724e3bfb3c66dad413f22242d34f3",
+  "source_fingerprint": "38fad0129d24ac4f063b1f2b34f659b29040034876c5b9e863bdbea68903643b",
+  "image": {
+    "tag": "aetheris-enterprise:0.1.0-merge.ef5af14",
+    "id": "sha256:001686f258c4357d990447232dfaebfd72c34aa7fd46a98702ad08074d707501",
+    "os": "linux",
+    "architecture": "amd64"
+  },
+  "artifacts": [
+    {
+      "name": "aetheris-0.1.0-merge.ef5af14-x86_64-unknown-linux-gnu.zip",
+      "size": 13315310,
+      "sha256": "d90c06e64a51d89a148e80e7c0d88375310d6d093c168a9c4aa9b9d7c1db3283"
+    },
+    {
+      "name": "aetheris-0.1.0-merge.ef5af14-x86_64-unknown-linux-gnu.tar.gz",
+      "size": 12256534,
+      "sha256": "bdb0d8f453008a63306097cad6e8e2124445982acec4eccb009f06ab5cf0605e"
+    },
+    {
+      "name": "aetheris-0.1.0-merge.ef5af14-linux-amd64-image.tar",
+      "size": 128867840,
+      "sha256": "015dc01f86b05cffdbfaab55b40f4ee436e373c7d27df0bd66bb179b7c65a899"
+    }
+  ]
+}

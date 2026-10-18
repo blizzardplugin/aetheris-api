@@ -1,5 +1,12 @@
 # Alterações
 
+## Hospedagem e distribuição — integração com e94c4b0
+
+- Adaptadores Multicraft Linux/AMP Generic, instalação imutável por versão e preservação de configuração, plugins e mundos.
+- Pacotes Linux/Windows, imagem offline, checksums/avisos de terceiros e workflow manual de distribuição; documentação e evidências dos painéis incluídas no pacote offline.
+- Interface Multicraft 2.5.0 verificada no binário f354169; instalação/login/importação do template AMP 2.8.0.8 verificados, com criação de instância bloqueada por falta de licença do painel.
+- Conflitos de documentação resolvidos mantendo a atualização remota de plugins/Lua/Windows; suíte integrada, adaptadores e Docker/Pterodactyl revalidados nas fontes integradas. [Evidência](docs/validation/hosting-merge.json).
+
 ## Plataforma integrada e dados históricos Lua — publicação autorizada
 
 - Entity/Inventory/CommandSender por snapshots, tarefas WASM/Lua e ponte dos eventos nativos implementados, sem alterar protocolo 84.

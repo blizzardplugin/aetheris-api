@@ -1,0 +1,19 @@
+{
+  "result": "PASS",
+  "image_id": "sha256:001686f258c4357d990447232dfaebfd72c34aa7fd46a98702ad08074d707501",
+  "labels": {
+    "io.aetheris.source-fingerprint": "38fad0129d24ac4f063b1f2b34f659b29040034876c5b9e863bdbea68903643b",
+    "org.opencontainers.image.licenses": "LicenseRef-Aetheris-Proprietary",
+    "org.opencontainers.image.revision": "ef5af14e642724e3bfb3c66dad413f22242d34f3",
+    "org.opencontainers.image.source": "https://github.com/blizzardplugin/aetheris-api",
+    "org.opencontainers.image.title": "Aetheris Enterprise",
+    "org.opencontainers.image.version": "0.1.0-merge.ef5af14"
+  },
+  "non_root_and_512mb_2cpu": "PASS",
+  "signed_udp_spawn": "PASS",
+  "wasm_and_sandboxed_lua": "PASS",
+  "http_authentication": "PASS",
+  "sigterm_and_inventory_restart": "PASS",
+  "configuration_preserved": "PASS",
+  "image_healthcheck_command": "PASS"
+}

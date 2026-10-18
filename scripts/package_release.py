@@ -123,6 +123,26 @@ def package(binary_dir, target, version, output, require_clean=False):
             shutil.copyfile(ROOT/source, tree/destination)
         shutil.copytree(ROOT/'deploy/amp', tree/'integrations/amp')
         shutil.copyfile(ROOT/'deploy/multicraft/aetheris.conf', tree/'integrations/aetheris.conf')
+        # Keep the panel guide's evidence links available in offline packages.
+        for name in ('PANELS.md', 'RELEASES.md', 'PANEL_HOMOLOGATION.md'):
+            destination = tree/'docs/hosting'/name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT/'docs/hosting'/name, destination)
+        for name in ('hosting-release.json', 'panel-ui-readiness.json'):
+            destination = tree/'docs/validation'/name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT/'docs/validation'/name, destination)
+        panel_evidence = json.loads((ROOT/'docs/validation/panel-ui-readiness.json').read_text())
+        for name in panel_evidence['evidence']:
+            source = (ROOT/name).resolve(strict=True)
+            if not source.is_relative_to((ROOT/'docs/validation/panel-ui').resolve()):
+                raise ValueError('evidência de painel fora do diretório permitido')
+            destination = tree/source.relative_to(ROOT)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
+        panel_guide = tree/'PANELS.md'
+        panel_guide.write_text(panel_guide.read_text().replace(
+            '(PANEL_HOMOLOGATION.md)', '(docs/hosting/PANEL_HOMOLOGATION.md)'), encoding='utf-8')
         notices(tree, target)
         entries = []
         for path in sorted(tree.rglob('*')):

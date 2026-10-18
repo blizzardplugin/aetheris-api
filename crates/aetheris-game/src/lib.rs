@@ -16,6 +16,7 @@ mod inventory;
 mod legacy;
 mod legacy_links;
 mod plugin_access;
+mod plugin_mutations;
 mod portals;
 mod random;
 mod realms;
@@ -663,12 +664,14 @@ impl Game {
         if self.portal_job.is_some() {
             return Vec::new();
         }
+        self.flush_plugin_mutations();
         self.activate_realm("default");
         self.commit_legacy_plugins();
+        let world = self.plugin_background_snapshot();
         let errors = self
             .plugins
             .as_mut()
-            .map(|p| p.tick(tick))
+            .map(|p| p.tick_with_world(tick, &world))
             .unwrap_or_default();
         self.commit_legacy_plugins();
         errors
@@ -694,10 +697,11 @@ impl Game {
         }
     }
     fn lua_results(&mut self, tick: u64) {
+        let world = self.plugin_background_snapshot();
         let Some(lua) = &self.lua else {
             return;
         };
-        if let Err(error) = lua.tick(tick) {
+        if let Err(error) = lua.tick_with_world(tick, world) {
             self.metrics.plugin_errors.inc();
             tracing::warn!(%error,runtime="lua","{}",self.locale.get("plugin_error"));
         }
@@ -747,32 +751,18 @@ impl Game {
                 })
             })
         });
-        let mut blocks = Vec::with_capacity(2);
-        if let Some(player) = &snapshot {
-            let feet = [
-                player.position[0].floor() as i32,
-                player.position[1].floor() as i32,
-                player.position[2].floor() as i32,
-            ];
-            let target = match event {
+        let blocks = snapshot.as_ref().map_or_else(Vec::new, |player| {
+            let extra = match event {
                 GameplayEvent::BlockBreak { position, .. }
-                | GameplayEvent::BlockPlace { position, .. } => *position,
-                _ => [feet[0], feet[1] - 1, feet[2]],
+                | GameplayEvent::BlockPlace { position, .. } => Some(*position),
+                GameplayEvent::Native {
+                    event: aetheris_plugin_api::native::NativeEvent::Sign { position, .. },
+                    ..
+                } => Some(*position),
+                _ => None,
             };
-            for position in [feet, target] {
-                if (0..128).contains(&position[1])
-                    && let Ok(block) = self
-                        .world
-                        .block(position[0], position[1] as u8, position[2])
-                {
-                    blocks.push(BlockSnapshot {
-                        position,
-                        id: block.id,
-                        data: block.data,
-                    });
-                }
-            }
-        }
+            self.plugin_blocks(player.position, extra)
+        });
         self.prepare_legacy_plugins();
         let snapshot = snapshot.map(|player| {
             let access = self.plugin_access(player.handle);

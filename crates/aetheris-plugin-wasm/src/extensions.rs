@@ -12,9 +12,52 @@ fn access(s: &HostState) -> Option<&aetheris_plugin_api::access::AccessSnapshot>
             .as_ref()
             .and_then(|e| e.world.as_ref())
             .map(|w| &w.access)
+            .or_else(|| s.world_context.as_ref().map(|w| &w.access))
     })
 }
 pub(super) fn link(linker: &mut Linker<HostState>, caps: &Capabilities) -> Result<(), PluginError> {
+    if caps.players_write || caps.entities_write || caps.inventory_write || caps.world_write {
+        linker
+            .func_wrap(
+                "aetheris",
+                "mutation_write",
+                |mut c: Caller<'_, HostState>, ptr: i32, len: i32| -> i32 {
+                    use aetheris_plugin_api::mutations::*;
+                    if ptr < 0 || !(17..=MAX_MUTATION_BYTES as i32).contains(&len) {
+                        return -1;
+                    }
+                    let Some(memory) = c.get_export("memory").and_then(|e| e.into_memory()) else {
+                        return -1;
+                    };
+                    let Some(end) = (ptr as usize).checked_add(len as usize) else {
+                        return -1;
+                    };
+                    let Some(bytes) = memory.data(&c).get(ptr as usize..end) else {
+                        return -1;
+                    };
+                    let Some(m) = Mutation::decode(bytes) else {
+                        return -1;
+                    };
+                    let s = c.data();
+                    if s.staged_mutations.len() >= MAX_MUTATIONS
+                        || s.mutations.len() + s.staged_mutations.len() >= 64
+                        || !m.authorized(
+                            &s.permissions,
+                            snapshot(s),
+                            s.event
+                                .as_ref()
+                                .and_then(|e| e.world.as_ref())
+                                .or(s.world_context.as_ref()),
+                        )
+                    {
+                        return -1;
+                    }
+                    c.data_mut().staged_mutations.push(m);
+                    0
+                },
+            )
+            .map_err(runtime)?;
+    }
     if caps.world_read {
         linker
             .func_wrap("aetheris", "world_id", |c: Caller<'_, HostState>| -> i64 {
@@ -26,6 +69,7 @@ pub(super) fn link(linker: &mut Linker<HostState>, caps: &Capabilities) -> Resul
                             .as_ref()
                             .and_then(|e| e.world.as_ref())
                             .map(|w| w.world)
+                            .or_else(|| c.data().world_context.as_ref().map(|w| w.world))
                     })
                     .unwrap_or(0) as i64
             })

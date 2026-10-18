@@ -60,7 +60,7 @@ struct EventContext {
 /// Immutable active-world data shared without filesystem access during callbacks.
 pub type LegacyData = std::sync::Arc<BTreeMap<String, std::sync::Arc<[u8]>>>;
 /// Successful guest writes; the simulation owner commits these in its ordinary journal.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct LegacyDataWrite {
     /// Full namespace/path, already checked against the manifest identity.
     pub path: String,
@@ -68,6 +68,8 @@ pub struct LegacyDataWrite {
     pub bytes: Vec<u8>,
 }
 struct HostState {
+    mutations: Vec<aetheris_plugin_api::mutations::Mutation>,
+    staged_mutations: Vec<aetheris_plugin_api::mutations::Mutation>,
     historical_nbt: LegacyData,
     io_calls: usize,
     io_read_bytes: usize,
@@ -123,6 +125,7 @@ fn charge_data_io(c: &mut Caller<'_, HostState>, read: usize, write: Option<usiz
     true
 }
 fn reset_data_io(state: &mut HostState) {
+    state.staged_mutations.clear();
     state.io_calls = 0;
     state.io_read_bytes = 0;
     state.io_write_calls = 0;
@@ -643,6 +646,8 @@ impl Plugin {
         let mut store = Store::new(
             engine,
             HostState {
+                mutations: Vec::new(),
+                staged_mutations: Vec::new(),
                 historical_nbt,
                 io_calls: 0,
                 io_read_bytes: 0,
@@ -747,14 +752,24 @@ impl Plugin {
         result
     }
     fn commit_data(&mut self) {
+        let mutations = std::mem::take(&mut self.store.data_mut().staged_mutations);
+        self.store.data_mut().mutations.extend(mutations);
         let writes = std::mem::take(&mut self.store.data_mut().staged_data);
         self.store.data_mut().committed_data.extend(writes);
     }
     fn fail(&mut self) {
         self.enabled = false;
+        self.store.data_mut().staged_mutations.clear();
         self.store.data_mut().staged_data.clear();
         let prior = std::mem::take(&mut self.store.data_mut().committed_data);
+        let prior_mutations = std::mem::take(&mut self.store.data_mut().mutations);
+        self.store.data_mut().event = None;
+        self.store.data_mut().world_context = None;
+        self.store.data_mut().command_snapshot = None;
+        self.store.data_mut().command_context = None;
         let _ = self.hook("on_error");
+        self.store.data_mut().staged_mutations.clear();
+        self.store.data_mut().mutations = prior_mutations;
         self.store.data_mut().staged_data.clear();
         self.store.data_mut().committed_data = prior;
         // Destruction of the store releases all memory even if cleanup itself traps.
@@ -983,15 +998,54 @@ impl PluginManager {
         }
         writes
     }
+    /// Cópia limitada das gravações ainda não entregues, para validar candidatos.
+    pub fn pending_legacy_data(&self) -> Vec<LegacyDataWrite> {
+        self.pending_data
+            .iter()
+            .cloned()
+            .chain(
+                self.plugins
+                    .values()
+                    .flat_map(|p| p.store.data().committed_data.iter().cloned()),
+            )
+            .collect()
+    }
+    /// Cleanup de uma instância pelo proprietário, em ordem topológica inversa.
+    pub fn shutdown_plugin(&mut self, name: &str) -> Result<(), PluginError> {
+        let Some(mut p) = self.plugins.remove(name) else {
+            return Ok(());
+        };
+        let result = p.shutdown();
+        publish_data(&mut self.legacy_data, &mut self.pending_data, &mut p);
+        result
+    }
+    /// Drena pedidos confirmados de callbacks, com backlog limitado por instância.
+    pub fn drain_mutations(&mut self) -> Vec<aetheris_plugin_api::mutations::Mutation> {
+        self.plugins
+            .values_mut()
+            .flat_map(|p| std::mem::take(&mut p.store.data_mut().mutations))
+            .collect()
+    }
+    /// Rebaseia tarefas de candidatos sem executá-las durante a preparação.
+    pub fn rebase_tasks(&mut self, tick: u64) {
+        for p in self.plugins.values_mut() {
+            p.store.data_mut().tasks.rebase(tick);
+        }
+        self.begin_tick(tick);
+    }
     /// Leituras necessárias aos módulos habilitados; evita construir slots sem consumidor.
     pub fn snapshot_needs(&self) -> (bool, bool) {
         (
-            self.plugins
-                .values()
-                .any(|p| p.enabled && p.manifest.permissions.entities_read),
-            self.plugins
-                .values()
-                .any(|p| p.enabled && p.manifest.permissions.inventory_read),
+            self.plugins.values().any(|p| {
+                p.enabled
+                    && (p.manifest.permissions.entities_read
+                        || p.manifest.permissions.entities_write)
+            }),
+            self.plugins.values().any(|p| {
+                p.enabled
+                    && (p.manifest.permissions.inventory_read
+                        || p.manifest.permissions.inventory_write)
+            }),
         )
     }
     /// Lê módulo/manifesto e carrega; erros são propagados ao operador.
@@ -1063,6 +1117,27 @@ impl PluginManager {
         } else {
             Ok(())
         }
+    }
+    /// Tick/tarefas com janela autoritativa global do mundo principal.
+    pub fn tick_with_world(
+        &mut self,
+        tick: u64,
+        world: &aetheris_plugin_api::access::WorldSnapshot,
+    ) -> Vec<(String, PluginError)> {
+        if !world.valid() {
+            return vec![(
+                "host".into(),
+                PluginError::Contract("janela inválida".into()),
+            )];
+        }
+        for p in self.plugins.values_mut() {
+            p.store.data_mut().world_context = Some(world.clone());
+        }
+        let result = self.tick(tick);
+        for p in self.plugins.values_mut() {
+            p.store.data_mut().world_context = None;
+        }
+        result
     }
     /// Executa ticks em ordem lexical de nome e informa falhas contidas.
     pub fn tick(&mut self, tick: u64) -> Vec<(String, PluginError)> {

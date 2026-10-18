@@ -6,6 +6,7 @@ use mlua::{Lua, LuaSerdeExt, Table};
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 #[derive(Default)]
 pub(super) struct Context {
+    pub mutations: Vec<aetheris_plugin_api::mutations::Mutation>,
     pub world: Option<aetheris_plugin_api::access::WorldSnapshot>,
     pub snapshot: Option<EngineSnapshot>,
     pub sender: Option<u64>,
@@ -26,6 +27,23 @@ pub(super) fn install(
     registration: Rc<std::cell::Cell<bool>>,
     tasks: Rc<RefCell<GuestTasks>>,
 ) -> mlua::Result<()> {
+    let write_context = context.clone();
+    let write_caps = caps.clone();
+    api.set(
+        "mutation_write",
+        lua.create_function(move |_, bytes: mlua::LuaString| {
+            use aetheris_plugin_api::mutations::*;
+            let m = Mutation::decode(&bytes.as_bytes()).ok_or_else(denied)?;
+            let mut c = write_context.borrow_mut();
+            if c.mutations.len() >= MAX_MUTATIONS
+                || !m.authorized(&write_caps, c.snapshot.as_ref(), c.world.as_ref())
+            {
+                return Err(denied());
+            }
+            c.mutations.push(m);
+            Ok(())
+        })?,
+    )?;
     let c = context.clone();
     let allowed = caps.world_read;
     api.set(

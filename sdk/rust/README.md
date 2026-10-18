@@ -9,7 +9,7 @@ cargo build --locked --manifest-path plugins/sdk-example/Cargo.toml --target was
 
 O exemplo em plugins/sdk-example registra `/brasil` e consulta nome/posição/mundo/bloco abaixo dos pés em eventos de chat. O plugin compila para `plugins/sdk-example/target/wasm32-unknown-unknown/release/aetheris_sdk_example.wasm`. Habilite seu manifesto/módulo via `[[plugins]]`. `python3 scripts/sdk_lua_smoke.py` executa o exemplo no servidor real.
 
-Interfaces implementadas: Logger, CommandMap, EventManager, Event, Player, World e Block. Cada import requer capability correspondente. Contexto expira no retorno de on_event; handle antigo ou diferente do jogador corrente é rejeitado. Não há getters globais, setters de mundo, WASI, inventário completo mutável ou scheduler guest ou equivalência completa com PocketMine.
+Interfaces implementadas: Logger, CommandMap, EventManager, Event, Player, World e Block. Cada import requer capability correspondente. Contexto expira no retorno de on_event; handle antigo ou diferente do jogador corrente é rejeitado. Getters são limitados à janela, tarefas pertencem à instância e escritas usam capacidades/CAS. Não há WASI nem equivalência universal com as classes PHP do PocketMine.
 
 As únicas operações unsafe guest são imports ABI e exportação de símbolos com nome fixo. Wrappers mantêm buffers válidos durante chamadas síncronas; o host revalida ponteiros/faixas/capacidades e copia apenas dados limitados da memória linear. Não há unsafe no proprietário de gameplay nem ponteiros do engine no contrato.
 
@@ -33,3 +33,5 @@ O evento kind 8 também reconhece Graze=19 e MobExplosion=20. A pastagem restaur
 Dados históricos de itens podem usar o marcador ABI 254 e propriedades de 811 bytes (NBT adicional limitado a 512). `InventoryTransaction` e `WorldTransaction` validam a extensão; use buffers de 32768 bytes para `event_read` e recompile guests. Contrato em [ABI_V1.md](../../docs/plugin-api/ABI_V1.md).
 
 Kind 21 `DimensionTravel` usa o dispatcher público, payload validado de 50 bytes e veto antes da custódia. `agriculture` reconhece Portal=28; `explosion` aceita força até 5. Exemplos e limites em [DIMENSIONS_AND_PORTALS.md](../../docs/gameplay/DIMENSIONS_AND_PORTALS.md).
+
+Escritas controladas (`mutations`) para Player/Entity/Inventory/World e recarga pública do grafo no host: [contrato e cotas](../../docs/plugin-api/CONTROLLED_WRITES_AND_RELOAD.md). Exemplo compilável e com permissão de operador: `plugins/sdk-writes`. O retorno do SDK confirma admissão; o proprietário revalida e aplica após o callback.

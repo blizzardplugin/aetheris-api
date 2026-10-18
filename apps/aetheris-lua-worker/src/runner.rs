@@ -75,6 +75,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         registration.clone(),
         tasks.clone(),
     )?;
+    crate::mutations::install(&lua, &api, context.clone(), manifest.permissions.clone())?;
     let messages = logs.clone();
     api.set(
         "log",
@@ -145,17 +146,30 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let shutdown = matches!(request, Request::Shutdown);
         *context.borrow_mut() = crate::context::Context::default();
         let result: mlua::Result<()> = match request {
-            Request::Tick { tick } => (|| -> mlua::Result<()> {
-                tasks.borrow_mut().advance(tick);
-                while tasks.borrow().has_due() {
-                    let id = tasks.borrow_mut().pop_due().expect("tarefa devida");
-                    lua.globals().get::<Function>("on_task")?.call::<()>(id)?;
-                }
-                if let Some(f) = lua.globals().get::<Option<Function>>("on_tick")? {
-                    f.call::<()>(tick)?;
-                }
+            Request::Fence => Ok(()),
+            Request::Rebase { tick } => {
+                tasks.borrow_mut().rebase(tick);
                 Ok(())
-            })(),
+            }
+            Request::Tick { tick } | Request::ContextTick { tick, .. } => {
+                (|| -> mlua::Result<()> {
+                    if let Request::ContextTick { world, .. } = request {
+                        if !world.valid() {
+                            return Err(mlua::Error::RuntimeError("janela inválida".into()));
+                        }
+                        context.borrow_mut().world = Some(world);
+                    }
+                    tasks.borrow_mut().advance(tick);
+                    while tasks.borrow().has_due() {
+                        let id = tasks.borrow_mut().pop_due().expect("tarefa devida");
+                        lua.globals().get::<Function>("on_task")?.call::<()>(id)?;
+                    }
+                    if let Some(f) = lua.globals().get::<Option<Function>>("on_tick")? {
+                        f.call::<()>(tick)?;
+                    }
+                    Ok(())
+                })()
+            }
             Request::Gameplay {
                 kind,
                 world,
@@ -256,6 +270,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         let cancelled = context.borrow().cancelled;
         reply(Response {
+            mutations: if result.is_ok() {
+                std::mem::take(&mut context.borrow_mut().mutations)
+            } else {
+                Vec::new()
+            },
             ok: result.is_ok(),
             commands: Vec::new(),
             messages: std::mem::take(&mut *logs.borrow_mut()),

@@ -46,7 +46,7 @@ Estado em `<caminho-do-mundo-principal>.administration/access.json`:
 
 Alterações de acesso são aplicadas em memória e enfileiradas para persistência; o retorno distingue isso de uma gravação já concluída. `audit.jsonl` registra autor, comando e instante das alterações de acesso, sem argumentos/tokens, com rotação de 1 MiB; `/audit` mostra as últimas 128 entradas da execução, dez por consulta. Ainda não é uma trilha completa de todos os comandos/eventos.
 
-`/reload` valida TOML/YAML/manifestos em worker e recarrega o controle de acesso. Não troca código WASM/Lua, mundos ou configurações da engine em execução; essas alterações exigem reinício ordenado. `/configcheck` valida os arquivos sem recarregar o estado. Os comandos dos plugins externos antigos conservam acesso público; os novos podem declarar aliases, nós e políticas no manifesto, com autorização anterior ao callback. O host sempre revalida permissões ao delegarem comandos nativos. Veja [permissões declarativas](COMMAND_PERMISSIONS.md).
+`/reload` valida TOML/YAML/manifestos em worker e recarrega o controle de acesso. `reload plugins` prepara e troca o grafo WASM/Lua, com rollback da preparação e novo registro de comandos; ver [contrato](CONTROLLED_WRITES_AND_RELOAD.md). Mundos, engine e módulos nativos exigem reinício ordenado. `/configcheck` valida os arquivos sem recarregar o estado. Os comandos dos plugins externos antigos conservam acesso público; os novos podem declarar aliases, nós e políticas no manifesto, com autorização anterior ao callback. O host sempre revalida permissões ao delegarem comandos nativos. Veja [permissões declarativas](COMMAND_PERMISSIONS.md).
 
 ## Núcleo
 
@@ -75,7 +75,7 @@ Alterações de acesso são aplicadas em memória e enfileiradas para persistên
 | `save-all` | solicita persistência integral em workers; conclusão registrada no log |
 | `save-on`, `save-off` | controla autosave de alterações; shutdown ainda salva; geração de novos chunks ainda cria arquivos |
 | `stop` | encerramento ordenado |
-| `reload` | validação e recarga segura de acesso pelo console |
+| `reload [plugins]` | recarga de acesso ou troca segura do grafo WASM/Lua pelo console |
 | `plugins` (`pl`) | instâncias habilitadas com origem e versão |
 | `version` (`ver`, `about`) | versão da API e protocolo 84 |
 | `status` | estado efetivo, jogadores, chunks e mundos |

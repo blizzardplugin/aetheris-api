@@ -62,6 +62,8 @@ pub enum BlockUpdateCause {
     SignEdit = 27,
     /// Ignição, criação ou desativação de portal Nether.
     Portal = 28,
+    /// Escrita CAS solicitada por plugin com capacidade world_write.
+    Plugin = 29,
 }
 /// Estado anterior/posterior imutável; ambos usam IDs/metadata históricos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

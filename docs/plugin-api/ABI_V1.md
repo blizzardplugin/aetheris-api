@@ -64,7 +64,7 @@ O WAT completo é executado diretamente por Wasmtime. Os testes cobrem leitura d
 
 `plugins/hello-world` registra `ola` e assina ticks. `on_command` recebe somente índice, sem argumentos/CommandSender; no servidor, a saída do comando é encaminhada ao jogador que o invocou e ao console. `log` em callback de evento continua saída operacional, não uma função de mensagem arbitrária para Player.
 
-Recarga por `PluginManager::install` inicializa o candidato antes da troca. Falha do candidato mantém o anterior. Se shutdown antigo falhar após aprovação, a nova instância permanece instalada e o erro declara esse resultado. Não há rollback de efeitos de shutdown nem promessa de preservação de estado; o comando público de reload ainda não existe. Lua opcional já possui supervisor isolado (LUA.md). Dependências declarativas têm validação/grafo antes de aceitar tráfego. Recarga pública entre runtimes e setters arbitrários de gameplay permanecem ausentes. Scheduler WASM e extensões de snapshots/eventos estão implementados no [contrato aditivo](PLATFORM_EXTENSION.md).
+Recarga local por `PluginManager::install` e recarga pública do grafo por `Game::reload_plugins`/`reload_configured_plugins` e console `reload plugins` inicializam candidatos antes da troca. Falha de preparação conserva o conjunto anterior. O contrato aditivo de [escritas controladas e recarga](CONTROLLED_WRITES_AND_RELOAD.md) descreve capacidades, cotas, lifecycle, dependências e limpeza entre WASM/Lua. Scheduler e snapshots/eventos conservam o [contrato anterior](PLATFORM_EXTENSION.md).
 
 Overhead de eventos WASM sob carga: **NOT MEASURED**. As cotas tornam o trabalho finito, mas não provam 20 TPS; os testes de correção não substituem profiling/benchmarks.
 

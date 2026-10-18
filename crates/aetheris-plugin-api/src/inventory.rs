@@ -69,7 +69,8 @@ impl ItemSnapshot {
         self.write(&mut out, [true; 6]);
         out
     }
-    pub(super) fn valid(self) -> bool {
+    /// Valida o item canônico sem acesso ao mundo ou documentos.
+    pub fn valid(self) -> bool {
         if self.id == 0 {
             self == Self::default()
         } else {

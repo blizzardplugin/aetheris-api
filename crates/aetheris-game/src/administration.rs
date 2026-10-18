@@ -157,6 +157,7 @@ fn module_commands(key: &str) -> &'static [(&'static str, &'static [&'static str
 }
 fn usage(name: &str) -> &str {
     match name {
+        "reload" => "reload [plugins]",
         "op" => "op <jogador>",
         "deop" => "deop <jogador>",
         "gamemode" => "gamemode <0|1|survival|creative> [jogador]",
@@ -642,17 +643,16 @@ impl Game {
         };
         let max_args = match spec.name.as_str() {
             "op" | "deop" | "pardon" | "pardon-ip" | "banlist" | "help" | "difficulty" | "kill"
-            | "worldinfo" | "worldload" | "worldunload" | "worldspawn" | "plugininfo"
-            | "plugincheck" | "plugindependencies" | "pluginpermissions" | "pluginstatus" => {
-                Some(1)
-            }
+            | "reload" | "worldinfo" | "worldload" | "worldunload" | "worldspawn"
+            | "plugininfo" | "plugincheck" | "plugindependencies" | "pluginpermissions"
+            | "pluginstatus" => Some(1),
             "gamemode" | "time" | "whitelist" | "worldtp" | "permissioncheck" | "backup" => Some(2),
             "give" | "clear" | "spawnpoint" => Some(4),
             "setworldspawn" | "weather" => Some(3),
-            "list" | "seed" | "save-all" | "save-on" | "save-off" | "stop" | "reload"
-            | "plugins" | "version" | "status" | "tps" | "mspt" | "performance"
-            | "pluginimpact" | "tickprofile" | "doctor" | "health" | "configcheck"
-            | "diagnostics" | "oplist" | "securitystatus" | "audit" => Some(0),
+            "list" | "seed" | "save-all" | "save-on" | "save-off" | "stop" | "plugins"
+            | "version" | "status" | "tps" | "mspt" | "performance" | "pluginimpact"
+            | "tickprofile" | "doctor" | "health" | "configcheck" | "diagnostics" | "oplist"
+            | "securitystatus" | "audit" => Some(0),
             _ => None,
         };
         if max_args.is_some_and(|max| args.len() > max) {
@@ -1089,7 +1089,16 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                 self.admin.stop_requested = true;
                 Ok("Encerramento ordenado solicitado".into())
             }
-            "reload" => self.begin_config_check(sender, true),
+            "reload" if args.first().is_some_and(|a| a == "plugins") => {
+                if sender.is_some() || args.len() != 1 {
+                    return Err("reload plugins exige console local".into());
+                }
+                self.reload_configured_plugins()
+                    .map_err(|e| e.to_string())?;
+                Ok("Plugins WASM/Lua e registro de comandos recarregados".into())
+            }
+            "reload" if args.is_empty() => self.begin_config_check(sender, true),
+            "reload" => Err("Uso: reload [plugins]".into()),
             "worlds" => Ok(format!(
                 "Carregados: {:?}; disponíveis: {:?}",
                 self.realm_names(),
@@ -1296,6 +1305,7 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                     .collect();
                 let requests = plugins.drain_server_commands();
                 self.commit_legacy_plugins();
+                messages.extend(self.flush_plugin_mutations());
                 for (actor, inv) in requests {
                     if self
                         .admin
@@ -1331,6 +1341,7 @@ if spec.name=="op"{state.operators.insert(n);}else{state.operators.remove(&n);}}
                     .ok_or("plugin Lua indisponível")?;
                 self.commit_legacy_plugins();
                 let mut messages = response.messages;
+                messages.extend(self.flush_plugin_mutations());
                 if let Some(sender) = sender {
                     for line in response.server_commands {
                         let inv = Invocation::parse(&line)?;

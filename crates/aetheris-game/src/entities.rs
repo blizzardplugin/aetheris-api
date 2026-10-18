@@ -13,7 +13,7 @@ mod villages;
 pub(crate) fn is_baby(e: &StoredEntity) -> bool {
     animals::baby(e)
 }
-mod creatures;
+pub(super) mod creatures;
 mod mob_effects;
 #[cfg(test)]
 mod mobility_tests;
@@ -416,6 +416,9 @@ impl Game {
         e.motion[2] *= if grounded { 0.6 } else { 0.98 };
         grounded
     }
+    pub(crate) fn sync_plugin_entities(&mut self) {
+        self.sync_entities();
+    }
     fn sync_entities(&mut self) {
         let clients: Vec<_> = self
             .players
@@ -563,6 +566,43 @@ impl Game {
                 self.pending_kicks.insert(id);
             }
         }
+    }
+    pub(crate) fn plugin_teleport_entity(
+        &mut self,
+        e: &mut StoredEntity,
+        pos: [f32; 3],
+    ) -> Result<(), String> {
+        let (width, height) = self.redstone_entity_dimensions(e);
+        if pos[0].abs() > 29_999_999.
+            || pos[2].abs() > 29_999_999.
+            || !self.entity_free(pos, width, height)
+        {
+            return Err("destino de entidade inseguro".into());
+        }
+        self.detach_imported_links(e.id);
+        self.detach_vehicle(e.id);
+        self.unseat_entity(e.id);
+        self.dynamics.paths.remove(&e.id);
+        e.vehicle = self
+            .dynamics
+            .entities
+            .get(&e.id)
+            .and_then(|e| e.vehicle.clone());
+        e.position = pos;
+        e.motion = [0.; 3];
+        self.entity_packet(
+            e.id,
+            game::move_entity(
+                e.id,
+                Position {
+                    x: pos[0],
+                    y: pos[1],
+                    z: pos[2],
+                },
+                0.,
+            ),
+        );
+        Ok(())
     }
     pub(crate) fn remove_world_entity(&mut self, id: u64) {
         self.dynamics.fishing_targets.remove(&id);

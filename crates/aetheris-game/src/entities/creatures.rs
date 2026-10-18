@@ -2,7 +2,7 @@
 use super::*;
 use aetheris_storage::{CompanionState, MobState};
 
-pub(super) fn maximum_health(e: &StoredEntity) -> u8 {
+pub(crate) fn maximum_health(e: &StoredEntity) -> u8 {
     if e.kind == 14 && e.mob.as_ref().is_some_and(|s| s.companion.is_some()) {
         20
     } else if matches!(e.kind, 37 | 42) {

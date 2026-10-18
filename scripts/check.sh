@@ -7,13 +7,17 @@ cargo fmt --manifest-path plugins/sdk-example/Cargo.toml -- --check
 cargo clippy --manifest-path sdk/rust/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
 cargo clippy --locked --manifest-path plugins/sdk-example/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
 cargo build --locked --manifest-path plugins/sdk-example/Cargo.toml --target wasm32-unknown-unknown --release
+cargo fmt --manifest-path plugins/sdk-writes/Cargo.toml -- --check
+cargo clippy --locked --manifest-path plugins/sdk-writes/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
+cargo build --locked --manifest-path plugins/sdk-writes/Cargo.toml --target wasm32-unknown-unknown --release
 cargo fmt --manifest-path plugins/survival-observer/Cargo.toml -- --check
 cargo clippy --locked --manifest-path plugins/survival-observer/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
 cargo build --locked --manifest-path plugins/survival-observer/Cargo.toml --target wasm32-unknown-unknown --release
 if [[ -n "${CARGO_TARGET_DIR:-}" ]]; then
-  for guest in sdk-example survival-observer; do
+  for guest in sdk-example sdk-writes survival-observer; do
     case "$guest" in
       sdk-example) module=aetheris_sdk_example ;;
+      sdk-writes) module=aetheris_sdk_writes ;;
       survival-observer) module=aetheris_survival_observer ;;
     esac
     guest_output="plugins/$guest/target/wasm32-unknown-unknown/release"
@@ -72,6 +76,7 @@ python3 scripts/dimension_migration_smoke.py
 python3 scripts/portals_smoke.py
 python3 scripts/nether_smoke.py
 python3 scripts/sdk_lua_smoke.py
+python3 scripts/sdk_writes_reload_smoke.py
 python3 scripts/compatibility_capture_test.py
 python3 scripts/login_diagnostics_test.py
 python3 scripts/packet_diagnostics_test.py

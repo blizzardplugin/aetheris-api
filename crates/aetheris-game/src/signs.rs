@@ -43,6 +43,61 @@ impl Game {
             self.world.defer_block_update(pos);
         }
     }
+    pub(crate) fn plugin_edit_sign(
+        &mut self,
+        id: ConnectionId,
+        pos: [i32; 3],
+        lines: [String; 4],
+    ) -> Result<(), String> {
+        let mut updated = self
+            .dynamics
+            .signs
+            .iter()
+            .find(|s| s.position == pos)
+            .cloned()
+            .ok_or("placa indisponível")?;
+        if !self
+            .world
+            .resident_block(pos)
+            .is_some_and(|b| b.id == updated.block)
+        {
+            return Err("placa alterada".into());
+        }
+        let mut event = SignChangeEvent {
+            player: id.0,
+            position: pos,
+            lines,
+            cancelled: false,
+        };
+        let report = self.events.sign_change.dispatch(&mut event);
+        event.cancelled = self.plugin_sign(&event, event.cancelled || !report.failures.is_empty());
+        self.report(report);
+        updated.lines = event.lines;
+        if event.cancelled || !updated.valid() {
+            return Err("edição de placa vetada/inválida".into());
+        }
+        let block = self.world.resident_block(pos).ok_or("placa removida")?;
+        if !self.authorize_block_changes(
+            Some(id),
+            BlockUpdateCause::SignEdit,
+            &[BlockChange {
+                position: pos,
+                before: [block.id, block.data],
+                after: [block.id, block.data],
+            }],
+        ) {
+            return Err("edição de placa vetada".into());
+        }
+        *self
+            .dynamics
+            .signs
+            .iter_mut()
+            .find(|s| s.position == pos)
+            .ok_or("placa removida")? = updated;
+        self.dynamics.dirty = true;
+        self.publish_container_tile(pos);
+        Ok(())
+    }
     pub(super) fn edit_sign(&mut self, id: ConnectionId, pos: [i32; 3], lines: [String; 4]) {
         let p = &self.players[&id];
         let Some((pending, until)) = p.sign_editor else {

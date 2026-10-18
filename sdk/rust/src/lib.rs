@@ -5,6 +5,7 @@ pub mod agriculture;
 pub mod explosion;
 mod inventory;
 pub mod legacy;
+pub mod mutations;
 pub mod weather;
 mod world_inventory;
 pub use inventory::{

@@ -1,0 +1,20 @@
+name="EscritasSDK"
+version="1.0.0"
+author="Aetheris Brasil"
+description="Exemplo de escritas controladas: comando restrito ao operador."
+api_version=1
+runtime="wasm"
+[commands.sdkescrever]
+aliases=["sdkgravar"]
+default="operator"
+[permissions]
+commands=true
+players_read=true
+world_read=true
+inventory_read=true
+players_write=true
+inventory_write=true
+world_write=true
+[limits]
+memory_mb=4
+execution_fuel=1000000

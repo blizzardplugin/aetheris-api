@@ -54,3 +54,7 @@ Exemplo completo: `plugins/lua-historical`. Validação real host/worker em `tes
 A crate `aetheris-lua-isolation` concentra a FFI documentada; o restante da workspace conserva `unsafe_code=forbid`. O launcher deriva um SID único sem criar perfil gravável, copia o executável para diretório temporário e concede leitura/execução somente dessa cópia ao SID. O filho recebe pipes explicitamente enumerados, ambiente vazio e zero capabilities. Nasce suspenso, é associado ao Job Object (um processo, 512 MiB, kill-on-close) e só então executa. O worker confirma AppContainer e cotas do job antes de executar fonte Lua. Executá-lo diretamente fora do launcher falha.
 
 AppContainer permite acesso aos recursos que o próprio Windows disponibiliza a containers (por exemplo DLLs do sistema); isso difere da allowlist de syscalls Linux. Não representa filesystem absolutamente inexistente. A sonda Windows usa arquivo-canário privado do host, rede loopback e criação de subprocesso; os testes de loop, heap, capacidades, dados e eventos também são executáveis no Windows. O job `windows` da CI executa os testes nativos; compilação cruzada não comprova esses controles em execução.
+
+## Escritas e reload público
+
+As vinte escritas controladas, suas capacidades, nomes/argumentos e o reload entre runtimes estão em [CONTROLLED_WRITES_AND_RELOAD.md](CONTROLLED_WRITES_AND_RELOAD.md). Exemplo executável: `plugins/lua-writes`; escritas só saem do callback se ele completar e o supervisor revalidar os pedidos.

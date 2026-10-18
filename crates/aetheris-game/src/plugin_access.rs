@@ -15,7 +15,7 @@ impl Game {
     }
     pub(super) fn plugin_world_snapshot(
         &self,
-        event: &GameplayEvent<'_>,
+        _event: &GameplayEvent<'_>,
         player: Option<&EngineSnapshot>,
     ) -> WorldSnapshot {
         if let Some(p) = player {
@@ -25,6 +25,9 @@ impl Game {
                 access: p.access.clone(),
             };
         }
+        self.plugin_background_snapshot()
+    }
+    pub(super) fn plugin_background_snapshot(&self) -> WorldSnapshot {
         let world = self.active_world_handle().0.get();
         let needs = self.snapshot_needs();
         let entities = self
@@ -42,7 +45,6 @@ impl Game {
                 health: f32::from(e.health),
             })
             .collect();
-        let _ = event;
         WorldSnapshot {
             world,
             blocks: Vec::new(),
@@ -125,6 +127,38 @@ impl Game {
             }),
         }
     }
+    pub(super) fn plugin_blocks(
+        &self,
+        position: [f32; 3],
+        extra: Option<[i32; 3]>,
+    ) -> Vec<BlockSnapshot> {
+        let feet = position.map(|v| v.floor() as i32);
+        let mut positions = Vec::new();
+        if let Some(extra) = extra {
+            positions.push(extra);
+        }
+        for dy in [-1, 0, 1] {
+            for dx in -1..=1 {
+                for dz in -1..=1 {
+                    let p = [feet[0] + dx, feet[1] + dy, feet[2] + dz];
+                    if !positions.contains(&p) {
+                        positions.push(p);
+                    }
+                }
+            }
+        }
+        positions
+            .into_iter()
+            .filter_map(|p| {
+                self.world.resident_block(p).map(|b| BlockSnapshot {
+                    position: p,
+                    id: b.id,
+                    data: b.data,
+                })
+            })
+            .take(32)
+            .collect()
+    }
     pub(super) fn plugin_snapshot(&mut self, handle: PlayerHandle) -> Option<EngineSnapshot> {
         let p = self.players.get(&ConnectionId(handle.get()))?;
         let identity = p.identity.as_ref()?;
@@ -134,23 +168,7 @@ impl Game {
             position: [p.position.x, p.position.y, p.position.z],
             world: self.active_world_handle(),
         };
-        let feet = [
-            p.position.x.floor() as i32,
-            p.position.y.floor() as i32,
-            p.position.z.floor() as i32,
-        ];
-        let mut blocks = Vec::new();
-        for y in [feet[1], feet[1] - 1] {
-            if (0..128).contains(&y)
-                && let Ok(b) = self.world.block(feet[0], y as u8, feet[2])
-            {
-                blocks.push(BlockSnapshot {
-                    position: [feet[0], y, feet[2]],
-                    id: b.id,
-                    data: b.data,
-                });
-            }
-        }
+        let blocks = self.plugin_blocks(player.position, None);
         Some(EngineSnapshot {
             player,
             blocks,

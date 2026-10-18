@@ -3,6 +3,7 @@ pub mod access;
 pub mod command_manifest;
 pub mod commands;
 pub mod guest_tasks;
+pub mod mutations;
 pub mod native;
 pub mod permissions;
 use serde::{Deserialize, Serialize};
@@ -472,6 +473,14 @@ impl GameplayEvent<'_> {
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Capabilities {
+    /// Escritas limitadas ao jogador do callback, negadas por padrão.
+    pub players_write: bool,
+    /// Escritas em entidades da janela, negadas por padrão.
+    pub entities_write: bool,
+    /// Lotes CAS de mochila/armadura, negados por padrão.
+    pub inventory_write: bool,
+    /// Blocos CAS, tempo e clima do mundo capturado.
+    pub world_write: bool,
     /// Leitura de entidades residentes na janela do callback.
     pub entities_read: bool,
     /// Leitura dos slots autoritativos do jogador corrente.

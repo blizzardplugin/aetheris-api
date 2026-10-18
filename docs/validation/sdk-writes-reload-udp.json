@@ -1,0 +1,11 @@
+{
+  "result": "PASS",
+  "rust_sdk_writes": "PASS",
+  "isolated_lua_writes": "PASS",
+  "permission_denial": "PASS",
+  "candidate_failure_preserves_old_runtimes": "PASS",
+  "wasm_to_lua_to_wasm": "PASS",
+  "cross_runtime_dependencies": "PASS",
+  "old_commands_removed": "PASS",
+  "player_inventory_preserved": "PASS"
+}

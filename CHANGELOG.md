@@ -1,5 +1,9 @@
 # Alterações
 
+- SDK/API: vinte escritas WASM/Lua sob capacidades explícitas; lotes CAS, eventos e validação no proprietário. Exemplos Rust/Lua e regressões reais.
+- Recarga pública `reload plugins`/Game API do grafo WASM/Lua, candidatas isoladas, aliases/dependências/dados validados, limpeza reversa e tarefas rebaseadas; troca de runtime sem desconectar jogadores.
+
+
 ## Dimensões históricas e portais — integração com c4a0432
 
 - Migração multidimensional Anvil/LevelDB, perfis globais, mapas Java em paleta e relações/variantes históricas, conciliados com as alterações de plugins/Lua e hospedagem.

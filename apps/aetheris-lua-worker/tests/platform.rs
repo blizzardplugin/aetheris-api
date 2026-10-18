@@ -281,3 +281,77 @@ fn ipc_byte_codec_is_canonical_bounded_and_roundtrips() {
     };
     assert!(serde_json::to_vec(&oversized).is_err());
 }
+
+#[test]
+fn controlled_writes_are_scoped_queued_and_discarded_on_callback_failure() {
+    let (_d, m) = plugin(
+        r#"function on_command(name)
+      aetheris.player_set_food('2','7',8)
+      aetheris.entity_set_motion('2','9223372036854775817',0.2,0,0)
+      aetheris.world_set_time('2',6000)
+      assert(not pcall(function()aetheris.player_set_food('2','8',8)end))
+      assert(not pcall(function()aetheris.world_set_time('3',6000)end))
+      assert(not pcall(function()aetheris.entity_set_motion('2','9223372036854775817',0/0,0,0)end))
+      assert(not pcall(function()aetheris.world_set_time('02',6000)end))
+    end"#,
+        "",
+        "players_write=true\nentities_write=true\nworld_write=true",
+    );
+    let s = snapshot();
+    let response = m
+        .command_with_snapshot("plataforma", 7, &[], Some(&s))
+        .unwrap()
+        .unwrap();
+    assert!(response.ok);
+    let writes = m.drain_mutations();
+    assert_eq!(writes.len(), 3);
+    assert_eq!(writes[1].target, (1 << 63) + 9);
+    assert!(m.drain_mutations().is_empty());
+    let (_d, m) = plugin(
+        "function on_command() aetheris.player_set_food('2','7',8); error('falha') end",
+        "",
+        "players_write=true",
+    );
+    assert!(
+        m.command_with_snapshot("plataforma", 7, &[], Some(&s))
+            .is_err()
+    );
+    assert!(m.drain_mutations().is_empty());
+    let (_d, m) = plugin(
+        "function on_command() assert(not pcall(function()aetheris.player_set_food('2','7',8)end)) end",
+        "",
+        "",
+    );
+    assert!(
+        m.command_with_snapshot("plataforma", 7, &[], Some(&s))
+            .unwrap()
+            .is_some()
+    );
+    assert!(m.drain_mutations().is_empty());
+}
+#[test]
+fn background_writes_have_world_but_never_inherit_command_player_and_rebase_tasks() {
+    let (_d, m) = plugin(
+        r#"function on_command()end
+      function on_task(id)
+        assert(aetheris.world_id()=='2');aetheris.world_set_time('2',12000)
+        assert(not pcall(function()aetheris.player_set_food('2','7',8)end))
+      end"#,
+        "aetheris.task_schedule(5,0)",
+        "tasks=true\nworld_read=true\nworld_write=true\nplayers_write=true",
+    );
+    m.rebase(100).unwrap();
+    let world = WorldSnapshot {
+        world: 2,
+        blocks: vec![],
+        access: AccessSnapshot::default(),
+    };
+    m.tick_with_world(104, world.clone()).unwrap();
+    m.fence().unwrap();
+    assert!(m.drain_mutations().is_empty());
+    m.tick_with_world(105, world).unwrap();
+    m.fence().unwrap();
+    let writes = m.drain_mutations();
+    assert_eq!(writes.len(), 1);
+    assert_eq!(writes[0].code, 14);
+}

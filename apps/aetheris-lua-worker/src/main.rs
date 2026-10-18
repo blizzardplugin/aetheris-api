@@ -13,6 +13,11 @@ mod historical;
     any(target_os = "linux", target_os = "windows"),
     target_arch = "x86_64"
 ))]
+mod mutations;
+#[cfg(all(
+    any(target_os = "linux", target_os = "windows"),
+    target_arch = "x86_64"
+))]
 mod runner;
 #[cfg(all(
     any(target_os = "linux", target_os = "windows"),

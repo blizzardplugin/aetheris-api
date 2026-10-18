@@ -1,0 +1,13 @@
+   Compiling aetheris-game v0.1.0 (/workspace/aetheris-api/crates/aetheris-game)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.46s
+     Running unittests src/lib.rs (target/debug/deps/aetheris_game-979bf8d139f38c70)
+
+running 5 tests
+test tests::plugin_mutations::inventory_compare_and_set_is_indivisible_and_veto_precedes_all_slots ... ok
+test tests::plugin_mutations::reload_failure_keeps_previous_commands_instance_and_configuration ... ok
+test tests::plugin_mutations::confirmed_wasm_writes_apply_only_after_return_and_traps_discard_them ... ok
+test tests::plugin_mutations::removed_player_does_not_receive_pending_writes ... ok
+test tests::plugin_mutations::player_entity_and_world_writes_use_existing_simulation_paths ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 400 filtered out; finished in 0.22s
+

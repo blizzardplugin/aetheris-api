@@ -38,6 +38,13 @@ pub enum Request {
         /// Tick do engine.
         tick: u64,
     },
+    /// Tick/tarefas com janela autoritativa de mundo.
+    ContextTick {
+        /// Tick monotônico.
+        tick: u64,
+        /// Janela capturada no enqueue.
+        world: aetheris_plugin_api::access::WorldSnapshot,
+    },
     /// Comando registrado, sem argumentos nesta versão.
     Command {
         /// Nome ASCII sem slash.
@@ -73,6 +80,13 @@ pub enum Request {
     },
     /// Resposta intermediária a uma operação histórica.
     DataReply(data::DataReply),
+    /// Barreira sem executar callbacks guest.
+    Fence,
+    /// Rebaseia tarefas sem executar callbacks; barreira do supervisor.
+    Rebase {
+        /// Tick corrente do proprietário.
+        tick: u64,
+    },
     /// Lifecycle controlado.
     Shutdown,
 }
@@ -115,6 +129,9 @@ impl Request {
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Response {
+    /// Escritas admitidas, confirmadas somente após callback e revalidação.
+    #[serde(default)]
+    pub mutations: Vec<aetheris_plugin_api::mutations::Mutation>,
     /// Somente transporte interno ao host; o worker não pode fornecer gravações confirmadas.
     #[serde(skip)]
     pub data_writes: Vec<DataWrite>,
@@ -208,7 +225,12 @@ impl Process {
                             let WorkerMessage::Complete(r) = message else {
                                 return true;
                             };
-                            r.subscriptions.len() <= 21
+                            r.mutations.len() <= 16
+                                && r.mutations.iter().all(|m| {
+                                    m.data.len() + 17
+                                        <= aetheris_plugin_api::mutations::MAX_MUTATION_BYTES
+                                })
+                                && r.subscriptions.len() <= 21
                                 && r.subscriptions.iter().all(|(k, p)| {
                                     aetheris_plugin_api::GameplayEventKind::from_id(*k).is_some()
                                         && (-1000..=1000).contains(p)
@@ -294,6 +316,21 @@ impl Process {
                     if !response.ok {
                         return Err(LuaError("callback ou quota"));
                     }
+                    let (snapshot, world) = match request {
+                        Request::Gameplay {
+                            snapshot, world, ..
+                        } => (snapshot.as_ref(), world.as_ref()),
+                        Request::ContextCommand { snapshot, .. } => (snapshot.as_ref(), None),
+                        Request::ContextTick { world, .. } => (None, Some(world)),
+                        _ => (None, None),
+                    };
+                    if !response
+                        .mutations
+                        .iter()
+                        .all(|m| m.authorized(&self.manifest.permissions, snapshot, world))
+                    {
+                        return Err(LuaError("escrita fora de capacidade/contexto"));
+                    }
                     self.pending.extend(session.finish()?);
                     return Ok(response);
                 }
@@ -362,6 +399,7 @@ impl DataHub {
 }
 /// Supervisor com processos e custódia de dados atribuída ao mundo capturado.
 pub struct LuaManager {
+    mutations: Arc<std::sync::Mutex<Vec<aetheris_plugin_api::mutations::Mutation>>>,
     data: Arc<std::sync::Mutex<DataHub>>,
     subscriptions: Vec<(i16, String, i32)>,
     budget: std::sync::Mutex<(Option<u64>, usize, Duration)>,
@@ -406,6 +444,23 @@ impl LuaManager {
     pub fn load_with_data(
         worker: &Path,
         plugins: &[(std::path::PathBuf, std::path::PathBuf)],
+        before_load: impl FnMut(&Manifest) -> Result<(), LuaError>,
+        context: DataContext,
+    ) -> Result<Self, LuaError> {
+        let sources = plugins
+            .iter()
+            .map(|(manifest, module)| {
+                let m: Manifest = toml::from_str(&read(manifest, 16384)?)
+                    .map_err(|_| LuaError("manifesto TOML"))?;
+                Ok((m, read(module, 32768)?))
+            })
+            .collect::<Result<Vec<_>, LuaError>>()?;
+        Self::load_sources(worker, &sources, before_load, context)
+    }
+    /// Inicializa fontes já capturadas pelo host; não relê arquivos após validar o grafo.
+    pub fn load_sources(
+        worker: &Path,
+        plugins: &[(Manifest, String)],
         mut before_load: impl FnMut(&Manifest) -> Result<(), LuaError>,
         context: DataContext,
     ) -> Result<Self, LuaError> {
@@ -421,9 +476,11 @@ impl LuaManager {
         let mut commands = BTreeMap::new();
         let mut initialized = Vec::new();
         let mut subscriptions = Vec::new();
-        for (manifest_path, module_path) in plugins {
-            let manifest: Manifest = toml::from_str(&read(manifest_path, 16384)?)
-                .map_err(|_| LuaError("manifesto TOML"))?;
+        for (manifest, source) in plugins {
+            let manifest = manifest.clone();
+            if source.len() > 32768 {
+                return Err(LuaError("fonte Lua excede cota"));
+            }
             manifest
                 .validate_for("lua")
                 .map_err(|_| LuaError("política de manifesto inválida"))?;
@@ -438,7 +495,7 @@ impl LuaManager {
                 hub.context(hub.current.clone())
             };
             let (mut process, response) =
-                Process::spawn(worker, manifest.clone(), read(module_path, 32768)?, initial)?;
+                Process::spawn(worker, manifest.clone(), source.clone(), initial)?;
             data.lock()
                 .expect("dados Lua")
                 .publish(std::mem::take(&mut process.pending))?;
@@ -486,6 +543,8 @@ impl LuaManager {
             .map(|(m, s)| (m.name.clone(), s.clone()))
             .collect();
         let worker_data = data.clone();
+        let mutations = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let worker_mutations = mutations.clone();
         let thread = std::thread::spawn(move || {
             while !worker_stop.load(Ordering::Acquire) {
                 let job = match rx.recv_timeout(Duration::from_millis(20)) {
@@ -509,7 +568,9 @@ impl LuaManager {
                         Request::Command { name } => {
                             owners.get(name).cloned().into_iter().collect()
                         }
-                        Request::Tick { .. } => processes.keys().cloned().collect(),
+                        Request::Tick { .. } | Request::ContextTick { .. } => {
+                            processes.keys().cloned().collect()
+                        }
                         _ => Vec::new(),
                     }
                 };
@@ -538,7 +599,9 @@ impl LuaManager {
                     };
                     let mut result = process.call(
                         &job.request,
-                        if job.response.is_some() {
+                        if matches!(job.request, Request::Shutdown) {
+                            Duration::from_millis(100)
+                        } else if job.response.is_some() {
                             Duration::from_millis(10)
                         } else {
                             Duration::from_millis(100)
@@ -549,10 +612,15 @@ impl LuaManager {
                         if job.response.is_some() {
                             response.data_writes = writes;
                         } else {
-                            if let Err(error) =
+                            let mut pending = worker_mutations.lock().expect("escritas Lua");
+                            if pending.len() + response.mutations.len() > 512 {
+                                result = Err(LuaError("backlog de escritas"));
+                            } else if let Err(error) =
                                 worker_data.lock().expect("dados Lua").publish(writes)
                             {
                                 result = Err(error);
+                            } else {
+                                pending.extend(std::mem::take(&mut response.mutations));
                             }
                         }
                     }
@@ -589,7 +657,7 @@ impl LuaManager {
                     {
                         worker_dropped.fetch_add(1, Ordering::Relaxed);
                     }
-                    if failed {
+                    if failed || matches!(job.request, Request::Shutdown) {
                         if let Some(s) = statuses.get(&name) {
                             s.store(false, Ordering::Release);
                         }
@@ -619,6 +687,7 @@ impl LuaManager {
             }
         });
         Ok(Self {
+            mutations,
             data,
             subscriptions,
             budget: std::sync::Mutex::new((None, 128, Duration::ZERO)),
@@ -631,6 +700,72 @@ impl LuaManager {
             dropped,
             thread: Some(thread),
         })
+    }
+    /// Gravações já confirmadas, sem consumi-las durante a validação de reload.
+    pub fn pending_data(&self) -> Vec<DataWrite> {
+        self.data.lock().expect("dados Lua").pending.clone()
+    }
+    /// Finaliza apenas uma instância para permitir cleanup entre runtimes por dependência.
+    pub fn shutdown_plugin(&self, name: &str) -> Result<(), LuaError> {
+        if !self
+            .infos
+            .iter()
+            .any(|(m, s)| m.name == name && s.load(Ordering::Acquire))
+        {
+            return Ok(());
+        }
+        let (tx, rx) = mpsc::sync_channel(1);
+        self.jobs
+            .try_send(Job {
+                request: Request::Shutdown,
+                data: self.data.lock().expect("dados Lua").current.clone(),
+                sender: 0,
+                target: Some(name.into()),
+                response: Some(tx),
+                expires: Some(std::time::Instant::now() + Duration::from_secs(1)),
+            })
+            .map_err(|_| LuaError("fila cheia no shutdown"))?;
+        let mut response = rx
+            .recv_timeout(Duration::from_secs(1))
+            .map_err(|_| LuaError("shutdown expirado"))??;
+        self.data
+            .lock()
+            .expect("dados Lua")
+            .publish(std::mem::take(&mut response.data_writes))?;
+        Ok(())
+    }
+    /// Barreira FIFO e rebase de tarefas sem executar código guest.
+    pub fn rebase(&self, tick: u64) -> Result<(), LuaError> {
+        self.control(Some(tick))
+    }
+    /// Aguarda trabalhos anteriores sem alterar os prazos das tarefas.
+    pub fn fence(&self) -> Result<(), LuaError> {
+        self.control(None)
+    }
+    fn control(&self, tick: Option<u64>) -> Result<(), LuaError> {
+        for (manifest, status) in &self.infos {
+            if !status.load(Ordering::Acquire) {
+                continue;
+            }
+            let (tx, rx) = mpsc::sync_channel(1);
+            self.jobs
+                .try_send(Job {
+                    request: tick.map_or(Request::Fence, |tick| Request::Rebase { tick }),
+                    data: self.data.lock().expect("dados Lua").current.clone(),
+                    sender: 0,
+                    target: Some(manifest.name.clone()),
+                    response: Some(tx),
+                    expires: Some(std::time::Instant::now() + Duration::from_secs(1)),
+                })
+                .map_err(|_| LuaError("fila cheia na barreira"))?;
+            rx.recv_timeout(Duration::from_secs(1))
+                .map_err(|_| LuaError("barreira expirada"))??;
+        }
+        Ok(())
+    }
+    /// Drena pedidos apenas de callbacks síncronos confirmados pelo proprietário.
+    pub fn drain_mutations(&self) -> Vec<aetheris_plugin_api::mutations::Mutation> {
+        std::mem::take(&mut *self.mutations.lock().expect("escritas Lua"))
     }
     /// Troca apenas o contexto dos callbacks futuros; trabalhos enfileirados retêm sua origem.
     pub fn set_data(&self, context: DataContext) {
@@ -673,12 +808,14 @@ impl LuaManager {
     /// Leituras necessárias aos processos habilitados, sem IPC.
     pub fn snapshot_needs(&self) -> (bool, bool) {
         (
-            self.infos
-                .iter()
-                .any(|(m, s)| s.load(Ordering::Acquire) && m.permissions.entities_read),
-            self.infos
-                .iter()
-                .any(|(m, s)| s.load(Ordering::Acquire) && m.permissions.inventory_read),
+            self.infos.iter().any(|(m, s)| {
+                s.load(Ordering::Acquire)
+                    && (m.permissions.entities_read || m.permissions.entities_write)
+            }),
+            self.infos.iter().any(|(m, s)| {
+                s.load(Ordering::Acquire)
+                    && (m.permissions.inventory_read || m.permissions.inventory_write)
+            }),
         )
     }
     /// Estado por processo observado pelo supervisor, sem IPC no tick.
@@ -738,6 +875,27 @@ impl LuaManager {
             })
             .map_err(|_| LuaError("fila cheia/encerrada"))
     }
+    /// Enfileira tarefas com janela limitada, sem herdar jogador de comando anterior.
+    pub fn tick_with_world(
+        &self,
+        tick: u64,
+        world: aetheris_plugin_api::access::WorldSnapshot,
+    ) -> Result<(), LuaError> {
+        if !world.valid() {
+            return Err(LuaError("janela inválida"));
+        }
+        self.begin_tick(tick);
+        self.jobs
+            .try_send(Job {
+                data: self.data.lock().expect("dados Lua").current.clone(),
+                request: Request::ContextTick { tick, world },
+                sender: 0,
+                target: None,
+                response: None,
+                expires: None,
+            })
+            .map_err(|_| LuaError("fila cheia/encerrada"))
+    }
     /// Renova o orçamento global apenas quando o tick avança.
     pub fn begin_tick(&self, tick: u64) {
         let mut budget = self.budget.lock().expect("orçamento Lua");
@@ -775,10 +933,15 @@ impl LuaManager {
             .map_err(|_| LuaError("prazo da decisão"));
         self.budget.lock().expect("orçamento Lua").2 += start.elapsed();
         let mut response = result??;
+        let mut pending = self.mutations.lock().expect("escritas Lua");
+        if pending.len() + response.mutations.len() > 512 {
+            return Err(LuaError("backlog de escritas"));
+        }
         self.data
             .lock()
             .expect("dados Lua")
             .publish(std::mem::take(&mut response.data_writes))?;
+        pending.extend(std::mem::take(&mut response.mutations));
         Ok(response)
     }
     /// Decisão síncrona por prioridade/nome; qualquer erro veta antes do commit.

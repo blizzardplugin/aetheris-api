@@ -1,0 +1,49 @@
+name: Compilar painel iOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-panel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Gerar AetherisPanel.dylib arm64
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Conferir Xcode e SDK do iPhone
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Compilar dylib arm64
+        run: make -C tools/ios-control/panel ARCHS=arm64
+
+      - name: Verificar e identificar o arquivo
+        working-directory: tools/ios-control/panel/build
+        run: |
+          file AetherisPanel.dylib
+          xcrun lipo -verify_arch arm64 AetherisPanel.dylib
+          xcrun otool -hv AetherisPanel.dylib
+          shasum -a 256 AetherisPanel.dylib > SHA256SUMS
+          git rev-parse HEAD > BUILD-INFO.txt
+          xcodebuild -version >> BUILD-INFO.txt
+          xcrun --sdk iphoneos --show-sdk-version >> BUILD-INFO.txt
+
+      - name: Disponibilizar download
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: AetherisPanel-arm64
+          path: |
+            tools/ios-control/panel/build/AetherisPanel.dylib
+            tools/ios-control/panel/build/SHA256SUMS
+            tools/ios-control/panel/build/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 7

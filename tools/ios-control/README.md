@@ -4,7 +4,7 @@ Prévia em código-fonte para um botão flutuante **AE** dentro do cliente, com 
 
 Alvo informado: **iOS 26, ESign, MCPE 0.15.10**. O Makefile seleciona **arm64**. Confira se o executável da sua IPA contém arm64: uma IPA exclusivamente armv7/32 bits não funciona no iOS 26. Injetar a biblioteca não converte a arquitetura do jogo.
 
-**Estado desta entrega:** agente testado em Linux, incluindo um servidor Aetheris nativo real; painel **não compilado, assinado, injetado nem homologado em iPhone/ESign**. Este ambiente não contém Xcode/SDK Apple. Não há uma dylib binária pronta nesta entrega. A compilação abaixo requer macOS/Xcode; a injeção/assinatura fica no ESign do operador.
+**Estado desta entrega:** agente testado em Linux, incluindo um servidor Aetheris nativo real; painel **não compilado, assinado, injetado nem homologado em iPhone/ESign**. Este ambiente não contém Xcode/SDK Apple. Não há uma dylib binária pronta nesta entrega. O workflow manual abaixo permite solicitar um build Apple pelo navegador, usando um runner macOS do GitHub; a injeção/assinatura fica no ESign do operador. A criação do workflow não comprova uma compilação bem-sucedida.
 
 ```text
 MCPE + AetherisPanel.dylib no iPhone
@@ -77,6 +77,23 @@ No Windows, substitua `python3` por `py -3` se necessário. O Aetheris só é in
 O agente requer Bearer de 32–256 caracteres e HTTPS/TLS 1.2+. Oferece ciclo de vida, arquivos nas raízes nomeadas e o **console administrativo do Aetheris**, sem shell do sistema operacional. Esse token concede as funções administrativas do painel; não o distribua a jogadores. O token é salvo no Keychain e nunca é devolvido pelo agente; endpoint e impressão digital ficam nas preferências do app. Certificado/chave/token locais e arquivos de build estão ignorados pelo Git. O cliente recusa redirects e verifica a impressão digital em cada conexão.
 
 ## 2. Compilar a dylib
+
+### Pelo Windows ou navegador da VPS, sem um Mac próprio
+
+O repositório inclui [Compilar painel iOS](../../.github/workflows/ios-panel.yml), executado manualmente no GitHub Actions:
+
+1. Entre na conta GitHub que tem permissão para executar Actions neste repositório.
+2. Abra [a página da compilação](https://github.com/blizzardplugin/aetheris-api/actions/workflows/ios-panel.yml).
+3. Clique **Run workflow** (Executar fluxo de trabalho), selecione a branch **main** e confirme **Run workflow**. Isso solicita uma máquina macOS do GitHub; não instala Xcode na VPS/Windows.
+4. Abra a execução que aparecer na lista. Quando terminar **com sucesso (verde)**, role até **Artifacts** (Artefatos).
+5. Clique **AetherisPanel-arm64** para baixar o ZIP e extraia-o. O arquivo a transferir ao ESign é **AetherisPanel.dylib**. O ZIP também contém `SHA256SUMS` e `BUILD-INFO.txt`, identificando hash, commit e versão do Xcode/SDK usados.
+6. Siga a seção de injeção abaixo. Não é necessário fornecer certificado ou senha de assinatura ao GitHub; a assinatura de instalação ocorre no ESign.
+
+O download fica disponível por **7 dias**. O workflow não roda automaticamente em cada commit. Se Actions estiver desativado, habilite-o nas configurações do repositório; se **Run workflow** não aparecer, confira o login, a permissão de escrita/execução e a presença do arquivo na branch padrão. Restrições de conta, organização ou faturamento de runners precisam ser resolvidas no GitHub. Se a execução ficar vermelha, abra a etapa que falhou para ver o erro; não haverá garantia de um artefato válido.
+
+Esse job compila e verifica a arquitetura do arquivo. Não instala a IPA nem testa a interface no iPhone.
+
+### Em um Mac local
 
 Em um Mac com Xcode e iPhoneOS SDK selecionados:
 

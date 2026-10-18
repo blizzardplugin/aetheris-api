@@ -213,3 +213,9 @@ Causas **26 Cauldron** e **27 SignEdit**, sem renumerar 1..25. SignEdit descreve
 ## Extensão local de plataforma
 
 Entity/Inventory/CommandSender, tarefas por instância e todos os tipos de evento de gameplay expostos pelo GameEvents têm os contratos e limites em [PLATFORM_EXTENSION.md](PLATFORM_EXTENSION.md). Numeração 1..12 e causas 1..27 anteriores preservadas. Exemplos Rust/Lua atualizados; APIs históricas permanecem específicas de WASM.
+
+## Viagem dimensional — extensão aditiva
+
+Kind **21 DimensionTravel**, ator jogador ou zero para entidade. Payload de **50 bytes LE**: mundo de origem u64, destino u64, EID u64 (zero para jogador), dimensão origem u8, dimensão destino u8, posição origem 3×f32, posição destino 3×f32. Mundos devem ser handles distintos não nulos; dimensões 0/1 opostas; posições finitas. O SDK `NativeEvent::parse` valida comprimento e todos os campos antes de iterar. Veto/trap precede custódia e movimento. Não concede mutação arbitrária ou nova capability.
+
+Causa de blocos **28 Portal** adicionada após 26/27, sem renumerar contratos anteriores. Molduras grandes preflightam todos os lotes antes de aplicar; guests com decoders estritos antigos precisam recompilar com o SDK atual. Explosion kind 12 e SDK aceitam força até **5** para camas no Nether. [Contrato funcional](../gameplay/DIMENSIONS_AND_PORTALS.md).

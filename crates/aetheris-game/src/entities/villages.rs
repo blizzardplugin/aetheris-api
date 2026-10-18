@@ -149,6 +149,14 @@ impl Game {
         if v.growth_ticks > 0 {
             return;
         }
+        let farmer = self
+            .dynamics
+            .legacy
+            .entities
+            .iter()
+            .find(|s| s.id == e.id)
+            .and_then(|s| s.variant)
+            .is_none_or(|profession| profession == 0);
         let pickups: Vec<_> = self
             .dynamics
             .entities
@@ -158,7 +166,8 @@ impl Game {
             .collect();
         for (id, item) in pickups {
             let value = food_value(item);
-            let wheat = item.id == 296
+            let wheat = farmer
+                && item.id == 296
                 && item.data == 0
                 && item.name == [0; 32]
                 && item.enchantments == [0; 25];
@@ -202,7 +211,7 @@ impl Game {
             self.dynamics.dirty = true;
         }
         // Agricultor (profissão padrão): colhe/replanta uma lavoura madura por decisão.
-        if v.food < 12 {
+        if v.food < 12 && farmer {
             let base = e.position.map(|v| v.floor() as i32);
             for d in [[1, 0], [-1, 0], [0, 1], [0, -1]] {
                 let p = [base[0] + d[0], base[1], base[2] + d[1]];

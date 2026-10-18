@@ -596,3 +596,17 @@ impl Event for ExplosionEvent {
         self.cancelled
     }
 }
+
+/// Viagem dimensional antes de confirmar custódia e alterar mundo.
+#[derive(Debug)]
+pub struct DimensionTravelEvent {
+    /// Snapshot público idêntico ao recebido pelo WASM/Lua.
+    pub proposal: aetheris_plugin_api::GameplayEvent<'static>,
+    /// Impede a viagem; não autoriza substituição de destino.
+    pub cancelled: bool,
+}
+impl Event for DimensionTravelEvent {
+    fn cancelled(&self) -> bool {
+        self.cancelled
+    }
+}

@@ -60,6 +60,8 @@ pub enum BlockUpdateCause {
     Cauldron = 26,
     /// Edição de texto de placa sem alterar seu bloco.
     SignEdit = 27,
+    /// Ignição, criação ou desativação de portal Nether.
+    Portal = 28,
 }
 /// Estado anterior/posterior imutável; ambos usam IDs/metadata históricos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

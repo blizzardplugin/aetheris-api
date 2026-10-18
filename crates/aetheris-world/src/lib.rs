@@ -13,6 +13,7 @@ pub mod medium;
 pub mod moving;
 pub mod nature;
 mod noise3;
+pub mod portals;
 pub mod rails;
 pub mod redstone;
 pub mod terrain;
@@ -26,7 +27,7 @@ pub const BLOCKS: usize = 16 * 16 * HEIGHT;
 /// Payload columns: ids, metadata, sky/block light, heightmap, biome colors, extra count.
 pub const COLUMNS_BYTES: usize = BLOCKS + 3 * (BLOCKS / 2) + 256 + 1024 + 4;
 /// Reserva payload e representação encoded, mais overhead limitado por entrada.
-pub const CACHE_ENTRY_BYTES: usize = 2 * COLUMNS_BYTES + 512 + 16384 + BLOCKS / 2;
+pub const CACHE_ENTRY_BYTES: usize = 2 * COLUMNS_BYTES + 512 + 20480 + BLOCKS / 2;
 const DATA: usize = BLOCKS;
 const SKY: usize = DATA + BLOCKS / 2;
 const HEIGHTMAP: usize = BLOCKS + 3 * (BLOCKS / 2);
@@ -140,6 +141,14 @@ impl Chunk {
     pub fn columns(&self) -> &[u8] {
         &self.bytes
     }
+    /// Remove solar light for the historical Nether before preparing network columns.
+    pub fn clear_sky(&mut self) {
+        self.bytes[SKY..SKY + BLOCKS / 2].fill(0);
+    }
+    fn clear_sky_column(&mut self, x: u8, z: u8) {
+        let i = index(x, 0, z).expect("valid column");
+        self.bytes[SKY + i / 2..SKY + i / 2 + 64].fill(0);
+    }
     /// Bloco mais alto da coluna residente, incluindo alterações já aplicadas.
     pub fn highest_block(&self, x: u8, z: u8) -> Result<u8, WorldError> {
         index(x, 0, z)?;
@@ -195,6 +204,8 @@ struct Cached {
     winter: Box<[u64; 512]>,
     redstone: Box<[u64; 512]>,
     fluids: Box<[u64; 512]>,
+    portals: Box<[u64; 512]>,
+    portal_count: usize,
     chunk: Chunk,
     used: u64,
     revision: u64,
@@ -206,12 +217,14 @@ pub struct World {
     capacity: usize,
     clock: u64,
     farm_cursor: Option<(ChunkPos, usize)>,
+    portal_cursor: Option<(ChunkPos, usize)>,
     winter_cursor: Option<(ChunkPos, usize)>,
     redstone_cursor: Option<(ChunkPos, usize)>,
     wire_cursor: Option<(ChunkPos, usize)>,
     mob_cursor: Option<(ChunkPos, usize)>,
     surface_cursor: Option<(ChunkPos, u16)>,
     raining: bool,
+    pub(crate) nether: bool,
     moving: moving::MotionCollisions,
     updates: updates::NeighborUpdates,
     lighting: lighting::LightQueue,
@@ -228,16 +241,30 @@ impl World {
             capacity,
             clock: 0,
             farm_cursor: None,
+            portal_cursor: None,
             winter_cursor: None,
             redstone_cursor: None,
             wire_cursor: None,
             mob_cursor: None,
             surface_cursor: None,
             raining: false,
+            nether: false,
             moving: Default::default(),
             updates: Default::default(),
             lighting: Default::default(),
         })
+    }
+    /// Aplica regras físicas antes de inserir chunks; a dimensão acompanha o mundo.
+    pub fn set_nether(&mut self, enabled: bool) {
+        assert!(
+            self.chunks.is_empty(),
+            "dimensão precisa ser fixada antes de carregar chunks"
+        );
+        self.nether = enabled;
+    }
+    /// Dimensão sem céu, chuva ou água natural.
+    pub fn is_nether(&self) -> bool {
+        self.nether
     }
     /// Contagem de chunks realmente residentes.
     pub fn loaded(&self) -> usize {
@@ -259,7 +286,10 @@ impl World {
         self.capacity
     }
     /// Insere chunk carregado. LRU elimina somente entradas persistidas e não fixadas.
-    pub fn insert(&mut self, chunk: Chunk, pinned: &[ChunkPos]) -> Result<(), WorldError> {
+    pub fn insert(&mut self, mut chunk: Chunk, pinned: &[ChunkPos]) -> Result<(), WorldError> {
+        if self.nether {
+            chunk.clear_sky();
+        }
         let pos = chunk.position();
         pos.block_origin()?;
         if self.chunks.contains_key(&pos) {
@@ -280,13 +310,22 @@ impl World {
         self.chunks.insert(
             pos,
             Cached {
-                direct_sky: lighting::direct_sky(&chunk),
+                direct_sky: if self.nether {
+                    Box::new([0; BLOCKS / 2])
+                } else {
+                    lighting::direct_sky(&chunk)
+                },
                 light_scan: 0,
                 light_publish: false,
                 farm: agriculture::index_chunk(&chunk),
                 winter: climate::index_chunk(&chunk),
                 redstone: redstone::index_chunk(&chunk),
                 fluids: fluid_index::index_chunk(&chunk),
+                portals: portals::index_chunk(&chunk),
+                portal_count: chunk.bytes[..BLOCKS]
+                    .iter()
+                    .filter(|id| matches!(id, 90 | 51))
+                    .count(),
                 chunk,
                 used: self.clock,
                 revision: 0,
@@ -318,11 +357,17 @@ impl World {
         let revision = c.revision.checked_add(1).ok_or(WorldError::Capacity)?;
         let before = c.chunk.block(x, y, z)?;
         c.chunk.set_block(x, y, z, block)?;
+        if self.nether {
+            c.chunk.clear_sky_column(x, z);
+        }
         let i = index(x, y, z)?;
         agriculture::mark(&mut c.farm, i, block.id);
         climate::mark(&mut c.winter, i, block.id);
         redstone::mark(&mut c.redstone, i, block.id);
         fluid_index::mark(&mut c.fluids, i, block.id);
+        portals::mark(&mut c.portals, i, block.id);
+        c.portal_count = c.portal_count - usize::from(matches!(before.id, 90 | 51))
+            + usize::from(matches!(block.id, 90 | 51));
         c.revision = revision;
         if before.id != block.id {
             self.light_column_changed(global);

@@ -33,6 +33,10 @@ def run():
         with tempfile.TemporaryDirectory(prefix="aetheris-customer-transition-") as directory:
             path = Path(directory)
             source = path / "world source"; source.mkdir(); prepare(source, format)
+            if format == "anvil":
+                nether = source / "DIM-1"; nether.mkdir()
+                shutil.copytree(source / "region", nether / "region")
+                shutil.copy2(source / "level.dat", nether / "level.dat")
             plugins = path / "plugins"; plugins.mkdir()
             shutil.copytree(tool.parent / "examples/HelloBR", plugins / "HelloBR")
             guard, manifest = read_project(tool.parent / "examples/GuardBR")
@@ -60,7 +64,8 @@ def run():
             assert report["status"] == "prepared" and report["configuration_checked"]
             assert not report["production_ready"] and not report["plugin_runtime_checked"]
             assert report["plugins"] == {"discovered": 2, "converted": 2, "blocked": 0}
-            assert report["world"]["players"] == 1 and report["world"]["plugin_files"] == 2
+            assert report["world"]["players"] == 1
+            assert report["world"]["plugin_files"] == 2 * (1 + len(report["world"].get("dimensions", [])))
             # Relocation must not leave runtime paths pointing to the old destination.
             relocated = path / "relocated package"; output.rename(relocated)
             cfg = (relocated / "server-candidate.toml").read_text()
@@ -71,6 +76,13 @@ def run():
                 assert (relocated / plugin["manifest"]).is_file()
                 assert (relocated / plugin["module"]).is_file()
             assert not output.exists()
+            if format == "anvil":
+                managed = json.loads((relocated / "aetheris.yml").read_text())
+                child = tomllib.loads((relocated / managed["worlds"]["nether"]["config"]).read_text())
+                assert child["world"]["path"] == "migration/worlds/nether"
+                assert (relocated / child["world"]["path"]).is_dir()
+                access = relocated / "migration/world.administration"; access.mkdir()
+                (access / "access.json").write_text(json.dumps({"operators": ["clientebr"]}))
             key = ec.generate_private_key(ec.SECP384R1())
             udp, admin = free_port(socket.SOCK_DGRAM), free_port(socket.SOCK_STREAM)
             cfg = cfg.replace("127.0.0.1:19132", f"127.0.0.1:{udp}").replace("127.0.0.1:9090", f"127.0.0.1:{admin}")
@@ -96,6 +108,15 @@ def run():
                             time.sleep(.55)
                             marker = len(client.records); client.application(chat("/" + label))
                             client.until(lambda: any(p[:2] == b"\x07\0" and expected.encode() in p for p in client.records[marker:]))
+                        if format == "anvil":
+                            time.sleep(.55)
+                            marker = len(client.records); client.application(chat("/worldload nether"))
+                            client.until(lambda: any(p[:2] == b"\x07\0" and b"Carregamento solicitado" in p for p in client.records[marker:]))
+                            for target in ["nether", "default"]:
+                                time.sleep(.55)
+                                marker = len(client.records); client.application(chat("/worldtp " + target))
+                                client.until(lambda: b"\x02\0\0\0\x03" in client.records[marker:] and any(p[:2] == bytes([0x36, 1 if target == "nether" else 0]) and len(p) == 15 and p[-1] == 0 for p in client.records[marker:]))
+                            assert content(client)[0][:3] == (267, 1, 0)
                         assert b"aetheris_plugin_errors_total 0\n" in http(admin, "/metrics")[1]
                     except Exception:
                         log.seek(0); print(log.read()); raise
@@ -125,6 +146,7 @@ def run():
             assert not json.loads(no_identity.stdout)["world_prepared"]
             assert not (missing / "server-candidate.toml").exists()
             results[format] = {"portable_candidate_real_server_restart": "PASS",
+                               "additional_realm_after_relocation": "PASS" if format == "anvil" else "not present",
                                "sources_and_historical_archive_offline": "PASS",
                                "php_profile_inventory_restored": "PASS", "generated_php_modules_commands": "PASS",
                                "source_files_unchanged": "PASS", "blocked_plugin_actionable_no_activation": "PASS",

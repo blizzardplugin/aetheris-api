@@ -23,6 +23,21 @@ pub(crate) struct AuthResult {
     pub identity: Result<Identity, String>,
 }
 pub(crate) enum WorldRequest {
+    EntityPortalSearch {
+        id: u64,
+        token: u64,
+        at: [f32; 3],
+        size: [u8; 2],
+    },
+    PortalSearch {
+        id: ConnectionId,
+        token: u64,
+        at: [f32; 3],
+    },
+    Lease {
+        reply: mpsc::SyncSender<ChunkStore>,
+        resume: mpsc::Receiver<ChunkStore>,
+    },
     Maintenance {
         job: u64,
         action: String,
@@ -43,6 +58,21 @@ pub(crate) enum WorldRequest {
     },
 }
 pub(crate) enum WorldResult {
+    EntityPortalFound {
+        id: u64,
+        token: u64,
+        result: Result<crate::portals::search::Landing, String>,
+    },
+    PortalFound {
+        id: ConnectionId,
+        token: u64,
+        result: Result<crate::portals::search::Landing, String>,
+    },
+    Traveler {
+        id: ConnectionId,
+        key: InventoryKey,
+        route: aetheris_storage::Traveler,
+    },
     Maintenance {
         job: u64,
         result: Result<String, String>,
@@ -102,7 +132,12 @@ fn deliver<T>(tx: &mpsc::SyncSender<T>, mut value: T, stop: &AtomicBool) -> bool
     }
 }
 impl Workers {
-    pub fn start(authenticator: Authenticator, store: ChunkStore, source: Source) -> Self {
+    pub fn start(
+        authenticator: Authenticator,
+        store: ChunkStore,
+        source: Source,
+        nether: bool,
+    ) -> Self {
         let (auth, auth_rx) = mpsc::sync_channel::<AuthRequest>(16);
         let (identity_tx, identities) = mpsc::sync_channel(16);
         let (world, world_rx) = mpsc::sync_channel::<WorldRequest>(16);
@@ -142,12 +177,33 @@ impl Workers {
         });
         let world_stop = stop.clone();
         let world_thread = std::thread::spawn(move || {
+            let mut store = store;
             while !world_stop.load(Ordering::Acquire) {
                 let request = match world_rx.recv_timeout(Duration::from_millis(50)) {
                     Ok(v) => v,
                     Err(mpsc::RecvTimeoutError::Timeout) => continue,
                     Err(_) => break,
                 };
+                if let WorldRequest::Lease { reply, resume } = request {
+                    if reply.send(store).is_err() {
+                        return;
+                    }
+                    loop {
+                        match resume.recv_timeout(Duration::from_millis(50)) {
+                            Ok(returned) => {
+                                store = returned;
+                                break;
+                            }
+                            Err(mpsc::RecvTimeoutError::Timeout)
+                                if !world_stop.load(Ordering::Acquire) =>
+                            {
+                                continue;
+                            }
+                            Err(_) => return,
+                        }
+                    }
+                    continue;
+                }
                 if let WorldRequest::Maintenance { job, action } = request {
                     if !deliver(
                         &chunk_tx,
@@ -166,16 +222,40 @@ impl Workers {
                     continue;
                 }
                 let (pos, result) = match request {
-                    WorldRequest::Maintenance { .. } => unreachable!(),
+                    WorldRequest::Maintenance { .. } | WorldRequest::Lease { .. } => unreachable!(),
+                    WorldRequest::EntityPortalSearch {
+                        id,
+                        token,
+                        at,
+                        size,
+                    } => (
+                        ChunkPos { x: 0, z: 0 },
+                        Ok(WorldResult::EntityPortalFound {
+                            id,
+                            token,
+                            result: crate::portals::search::locate(&store, &source, at, size),
+                        }),
+                    ),
+                    WorldRequest::PortalSearch { id, token, at } => (
+                        ChunkPos { x: 0, z: 0 },
+                        Ok(WorldResult::PortalFound {
+                            id,
+                            token,
+                            result: crate::portals::search::locate(&store, &source, at, [2, 3]),
+                        }),
+                    ),
                     WorldRequest::InventoryLoad { id, key } => (
                         ChunkPos { x: 0, z: 0 },
-                        Ok(WorldResult::InventoryLoaded {
-                            id,
-                            key,
-                            result: store
-                                .load_inventory(key)
-                                .map(|state| state.map(Box::new))
-                                .map_err(|e| e.to_string()),
+                        Ok(match store.traveler(key) {
+                            Ok(Some(route)) => WorldResult::Traveler { id, key, route },
+                            route => WorldResult::InventoryLoaded {
+                                id,
+                                key,
+                                result: route
+                                    .and_then(|_| store.load_inventory(key))
+                                    .map(|s| s.map(Box::new))
+                                    .map_err(|e| e.to_string()),
+                            },
                         }),
                     ),
                     WorldRequest::Commit {
@@ -192,7 +272,7 @@ impl Workers {
                     ),
                     WorldRequest::Load(pos) => {
                         let result = (|| {
-                            let chunk = match store.load(pos).map_err(|e| e.to_string())? {
+                            let mut chunk = match store.load(pos).map_err(|e| e.to_string())? {
                                 Some(c) => c,
                                 None => {
                                     let c = source.load(pos)?;
@@ -200,6 +280,9 @@ impl Workers {
                                     c
                                 }
                             };
+                            if nether {
+                                chunk.clear_sky();
+                            }
                             let containers =
                                 store.load_containers(pos).map_err(|e| e.to_string())?;
                             let packet = packet(&chunk)?;

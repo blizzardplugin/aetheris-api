@@ -23,7 +23,7 @@ As verificações automatizadas aprovam esses contratos e cargas, não todos os 
 
 A retenção de erros do jogo agora tem teto de **capacidade do cache + 256** entradas. Entradas residentes permanecem bloqueadas, preservando a proteção de dados cuja gravação falhou; a memória do conjunto de falhas não cresce indefinidamente com regiões exploradas. Erros continuam nos logs/métricas e causam o tratamento explícito já existente. Regiões não residentes antigas podem ser tentadas novamente numa nova solicitação.
 
-A inicialização também verifica se cabem uma visão completa e o spawn fixado no cache, antes de criar diretório, abrir fonte ou iniciar workers. Mínimos atuais: visão 1 → 2 MiB; 2 → 5 MiB; 3 → 10 MiB; 4 → 16 MiB. São mínimos para uma visão e spawn, não garantia de capacidade para jogadores em regiões distintas. O teste reproduziu a aceitação indevida de cache de 1 MiB para visão 2 antes da correção.
+A inicialização também verifica se cabem uma visão completa e o spawn fixado no cache, antes de criar diretório, abrir fonte ou iniciar workers. Mínimos atuais, incluindo o índice de portais: visão 1 → 2 MiB; 2 → 6 MiB; 3 → 10 MiB; 4 → 16 MiB. São mínimos para uma visão e spawn, não garantia de capacidade para jogadores em regiões distintas. O teste reproduziu a aceitação indevida de cache de 1 MiB para visão 2 antes da correção.
 
 O teste de identidades de gerador também inclui Landscape, antes ausente daquela matriz. Nenhuma configuração, seed, diretório de mundo ou dado do operador foi trocado.
 

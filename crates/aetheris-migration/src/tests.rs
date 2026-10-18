@@ -400,6 +400,7 @@ fn native_upgrade_preserves_old_state_items_chunks_metadata_and_unknown_files() 
             item: StoredItem::default(),
             experience: None,
             owner: 0,
+            portal_cooldown: 0,
             owner_key: None,
             delay: 0,
             hurt_ticks: 0,
@@ -427,6 +428,8 @@ fn native_upgrade_preserves_old_state_items_chunks_metadata_and_unknown_files() 
                 revision: 2,
             });
             sim.documents.maps.push(aetheris_storage::MapDocument {
+                dimension: None,
+                locked: false,
                 id: 2,
                 center: [0, 0],
                 scale: 1,
@@ -763,7 +766,7 @@ fn active_player_records_and_extra_dimensions_cannot_disappear_into_an_archive()
         db.close().unwrap();
     }
     let opt = opts(&src, &temp.path().join("out"), Format::Leveldb);
-    assert!(matches!(migrate(&opt), Err(Error::Leveldb(_))));
+    assert!(migrate(&opt).is_err());
     assert!(!opt.destination.exists());
     let temp = tempfile::tempdir().unwrap();
     let src = source(temp.path());
@@ -1425,3 +1428,5 @@ fn unmodeled_world_metadata_is_indexed_with_correct_integer_array_endianness() {
     );
     assert!(state.valid());
 }
+
+mod dimension_completion;

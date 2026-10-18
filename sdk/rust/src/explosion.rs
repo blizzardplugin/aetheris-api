@@ -30,7 +30,7 @@ impl Explosion {
                 .iter()
                 .any(|v| !v.is_finite() || v.abs() > 30_000_000.0)
             || !strength.is_finite()
-            || !(0.1..=4.0).contains(&strength)
+            || !(0.1..=5.0).contains(&strength)
         {
             return Err(HostError);
         }

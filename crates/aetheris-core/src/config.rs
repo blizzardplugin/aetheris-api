@@ -187,6 +187,10 @@ impl Default for AuthenticationConfig {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorldConfig {
+    /// Regras da dimensão histórica; não altera o algoritmo do terreno existente.
+    pub dimension: Dimension,
+    /// Mundo pareado para portais Nether, nome do catálogo ou default.
+    pub portal_target: Option<String>,
     /// Diretório de persistência própria (não Anvil/LevelDB).
     pub path: PathBuf,
     /// Memória máxima dos chunks residentes.
@@ -205,6 +209,22 @@ pub struct WorldConfig {
     pub source: Option<WorldSourceConfig>,
     /// Posição inicial dos pés, validada antes de abrir sockets.
     pub spawn: [f32; 3],
+}
+/// Dimensões disponíveis no cliente MCPE 0.15.10 (protocolo 84).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Dimension {
+    /// Mundo com céu, clima e ciclo solar.
+    #[default]
+    Overworld,
+    /// Sem chuva/céu; água evapora e lava flui mais rapidamente.
+    Nether,
+}
+impl Dimension {
+    /// Identificador de rede histórico, diferente dos IDs Java -1/0.
+    pub fn network_id(self) -> u8 {
+        u8::from(self == Self::Nether)
+    }
 }
 /// Geradores próprios, independentes dos formatos históricos de armazenamento.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -249,6 +269,8 @@ pub struct WorldSourceConfig {
 impl Default for WorldConfig {
     fn default() -> Self {
         Self {
+            dimension: Dimension::Overworld,
+            portal_target: None,
             path: "../data/world".into(),
             cache_mb: 16,
             view_distance: 2,
@@ -365,6 +387,17 @@ impl Config {
     }
     /// Rejeita valores que comprometem cotas e semântica de rede.
     pub fn validate(&self) -> Result<(), EngineError> {
+        if self.world.portal_target.as_ref().is_some_and(|s| {
+            s.is_empty()
+                || s.len() > 32
+                || !s
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_-".contains(&b))
+        }) {
+            return Err(EngineError::Invalid(
+                "portal_target precisa ser nome válido do catálogo",
+            ));
+        }
         if self.name.is_empty()
             || self.name.len() > 80
             || self.name.chars().any(|c| c == ';' || c.is_control())

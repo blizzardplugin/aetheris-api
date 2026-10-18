@@ -156,11 +156,11 @@ fn climate_block_causes_are_additive_and_unknown_values_remain_rejected() {
         b.extend(p.to_le_bytes());
     }
     b.extend([0, 0, 78, 0]);
-    for cause in [10, 11, 12, 19, 20, 21, 22, 23, 24, 25, 26, 27] {
+    for cause in [10, 11, 12, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28] {
         b[0] = cause;
         assert_eq!(agriculture::Agriculture::parse(&b).unwrap().cause(), cause);
     }
-    b[0] = 28;
+    b[0] = 29;
     assert!(agriculture::Agriculture::parse(&b).is_err());
 }
 
@@ -177,7 +177,7 @@ fn redstone_causes_preserve_existing_records_and_enforce_the_host_batch_limit() 
         assert_eq!(parsed.cause(), cause);
         assert_eq!(parsed.changes().next().unwrap().after, [33, 13]);
     }
-    bytes[0] = 28;
+    bytes[0] = 29;
     assert!(agriculture::Agriculture::parse(&bytes).is_err());
     let mut too_many = vec![13, 129, 0];
     for i in 0i32..129 {
@@ -490,4 +490,37 @@ fn native_damage_and_sign_events_keep_world_and_reject_truncation_and_suffixes()
     ));
     sign.push(0);
     assert!(native_events::NativeEvent::parse(20, &sign).is_err());
+}
+#[test]
+fn dimensional_event_uses_both_worlds_and_rejects_truncation_invalid_geometry_or_alias() {
+    let mut b = 11u64.to_le_bytes().to_vec();
+    b.extend(12u64.to_le_bytes());
+    b.extend(0u64.to_le_bytes());
+    b.extend([0, 1]);
+    for v in [8f32, 4.0, 8.0, 1.0, 4.0, 1.0] {
+        b.extend(v.to_le_bytes());
+    }
+    assert_eq!(b.len(), 50);
+    let (world, event) = native_events::NativeEvent::parse(21, &b).unwrap();
+    assert_eq!(world, 11);
+    assert!(matches!(
+        event,
+        native_events::NativeEvent::DimensionTravel {
+            target: 12,
+            entity: 0,
+            dimensions: [0, 1],
+            ..
+        }
+    ));
+    for end in 0..50 {
+        assert!(native_events::NativeEvent::parse(21, &b[..end]).is_err());
+    }
+    let mut bad = b.clone();
+    bad[8..16].copy_from_slice(&11u64.to_le_bytes());
+    assert!(native_events::NativeEvent::parse(21, &bad).is_err());
+    let mut bad = b.clone();
+    bad[26..30].copy_from_slice(&f32::NAN.to_le_bytes());
+    assert!(native_events::NativeEvent::parse(21, &bad).is_err());
+    b[16..24].copy_from_slice(&(1u64 << 63).to_le_bytes());
+    assert!(native_events::NativeEvent::parse(21, &b).is_ok());
 }

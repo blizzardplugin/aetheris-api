@@ -1,8 +1,12 @@
 //! Migração offline transacional: origem imutável, arquivo histórico e destino exclusivo.
 //! Não autentica identidades nem infere equivalência de comportamentos entre motores.
 mod convert;
+mod dimensions;
+mod global_players;
 mod historical;
 mod nbt;
+mod palette;
+mod relations;
 #[cfg(test)]
 mod tests;
 use aetheris_anvil::{
@@ -15,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs::{self, File, OpenOptions},
+    hash::BuildHasher,
     io::{Read, Write},
     path::{Path, PathBuf},
 };
@@ -101,6 +106,28 @@ pub struct ArchivedFile {
     /// CRC32 do conteúdo preservado.
     pub crc32: u32,
 }
+/// Additional dimension converted into an independent native world.
+#[derive(Debug, Serialize)]
+pub struct DimensionReport {
+    /// Historical ID (Java namespace or numeric dimension ID).
+    pub source_id: String,
+    /// Protocol-84 dimension: 1 only for a recognized Nether, otherwise independent Overworld rules.
+    pub network_dimension: u8,
+    /// Seed of this independent native realm.
+    pub seed: i32,
+    /// Existing WorldManager name; no second realm system is introduced.
+    pub name: String,
+    /// Executable native save under destination/worlds/.
+    pub world: PathBuf,
+    /// Standable imported spawn chosen from actual terrain.
+    pub spawn: [f32; 3],
+    /// Converted terrain records in this dimension.
+    pub chunks: usize,
+    /// Active entities in this dimension.
+    pub entities: usize,
+    /// Profiles assigned to this dimension, without cloning their possessions.
+    pub players: usize,
+}
 /// Evidência serializável da conversão efetivamente validada.
 #[derive(Debug, Serialize)]
 pub struct Report {
@@ -146,6 +173,8 @@ pub struct Report {
     pub item_nbt_documents: usize,
     /// Indexed additional historical compounds; preserved fields do not implement PHP behavior.
     pub retained_nbt_records: usize,
+    /// Additional dimensions; main world stays destination/world. Counters include all realms.
+    pub dimensions: Vec<DimensionReport>,
     /// Arquivos preservados byte a byte.
     pub archive: Vec<ArchivedFile>,
     /// Semânticas deliberadamente distintas que exigem avaliação do operador.
@@ -409,6 +438,7 @@ fn commit_chunk(
     state: &mut SimulationSnapshot,
     opts: &Options,
     report: &mut Report,
+    relations: &mut relations::Relations,
 ) -> Result<()> {
     if report.chunks >= opts.limits.chunks {
         return Err(fail("cota de chunks"));
@@ -418,7 +448,12 @@ fn commit_chunk(
         return Err(fail("chunk fora dos limites"));
     }
     let [entities, tiles, ticks] = records;
-    convert::entities(entities, pos, state, &opts.identities)?;
+    let document_counts = (
+        state.documents.books.len(),
+        state.documents.maps.len(),
+        state.documents.item_nbt.len(),
+    );
+    relations.ingest(entities, pos, state, &opts.identities)?;
     let containers = convert::containers(tiles, &chunk, state, &opts.identities)?;
     report.containers += containers.len();
     convert::ticks(ticks, &chunk, state)?;
@@ -428,6 +463,15 @@ fn commit_chunk(
     store.commit(&DurableBatch {
         chunks: vec![chunk],
         containers: vec![(pos, containers)],
+        // A container may reference a newly imported book/NBT document. Commit custody
+        // and library together; unchanged libraries do not bloat every chunk journal.
+        simulation: (document_counts
+            != (
+                state.documents.books.len(),
+                state.documents.maps.len(),
+                state.documents.item_nbt.len(),
+            ))
+            .then(|| state.clone()),
         ..Default::default()
     })?;
     // A leitura subsequente comprova os codecs persistentes reais.
@@ -444,11 +488,19 @@ fn foreign(
     opts: &Options,
     state: &mut SimulationSnapshot,
     report: &mut Report,
-) -> Result<()> {
+    dimension: &dimensions::Dimension,
+    relations: &mut relations::Relations,
+) -> Result<Vec<ChunkPos>> {
+    let mut positions = Vec::new();
+    // Global map/player documents must exist before validating the first container reference.
+    store.commit(&DurableBatch {
+        simulation: Some(state.clone()),
+        ..Default::default()
+    })?;
     match opts.format {
         Format::Anvil => {
-            let mut regions =
-                fs::read_dir(root.join("region"))?.collect::<std::io::Result<Vec<_>>>()?;
+            let mut regions = fs::read_dir(dimension.root.join("region"))?
+                .collect::<std::io::Result<Vec<_>>>()?;
             regions.sort_by_key(|e| e.file_name());
             for file in regions {
                 let name = file.file_name();
@@ -476,6 +528,7 @@ fn foreign(
                     let canonical = nbt::encode_from(&original, false)?;
                     let trees = parse_many(&canonical, true)?;
                     let level = nbt::required(&trees[0], "Level")?;
+                    positions.push(pos);
                     commit_chunk(
                         store,
                         imported.chunk,
@@ -487,19 +540,24 @@ fn foreign(
                         state,
                         opts,
                         report,
+                        relations,
                     )?;
                 }
             }
         }
         Format::Leveldb => {
             let db = aetheris_leveldb::Database::open(root.join("db"))?;
-            for pos in db.chunk_positions()? {
+            for (id, pos) in db.migration_chunks()? {
+                if id != dimension.database {
+                    continue;
+                }
                 let (chunk, [entity, tiles, ticks, extra]) = db
-                    .read_chunk_with_history(pos)?
+                    .read_dimension_chunk_with_history(pos, id)?
                     .ok_or_else(|| fail("chunk desapareceu"))?;
                 if !extra.is_empty() && extra != [0; 4] {
                     return Err(Error::Unsupported("ExtraData LevelDB não vazio".into()));
                 }
+                positions.push(pos);
                 commit_chunk(
                     store,
                     chunk,
@@ -511,15 +569,16 @@ fn foreign(
                     state,
                     opts,
                     report,
+                    relations,
                 )?;
             }
         }
         Format::Aetheris => unreachable!(),
     }
-    if report.chunks == 0 {
+    if positions.is_empty() {
         return Err(fail("nenhum chunk histórico encontrado"));
     }
-    Ok(())
+    Ok(positions)
 }
 /// Converte, reabre e valida antes de publicar. Nunca modifica arquivos da origem.
 /// Recusa destino existente, sobreposição, links e origem nativa em uso.
@@ -570,6 +629,11 @@ pub fn migrate(opts: &Options) -> Result<Report> {
     {
         return Err(fail("destino existente ou sobreposto à origem"));
     }
+    if opts.format == Format::Aetheris && ChunkStore::has_pending_transit(&source) {
+        return Err(fail(
+            "viagem entre mundos pendente; recupere o catálogo completo antes de migrar",
+        ));
+    }
     let _source_lock = if opts.format == Format::Aetheris {
         let path = source.join("world.lock");
         if path.exists() {
@@ -590,15 +654,13 @@ pub fn migrate(opts: &Options) -> Result<Report> {
     };
     let files = inventory(&source, &opts.limits)?;
     if opts.format != Format::Aetheris
-        && files.iter().any(|f| {
-            f.path.starts_with("playerdata/")
-                || f.path.starts_with("DIM1/")
-                || f.path.starts_with("DIM-1/")
-                || f.path.starts_with("dimensions/")
-                || f.path.ends_with(".mcr")
-        })
+        && files
+            .iter()
+            .any(|f| f.path.starts_with("playerdata/") || f.path.ends_with(".mcr"))
     {
-        return Err(Error::Unsupported("jogadores, dimensões adicionais ou regiões mcr exigem conversão própria; origem preservada".into()));
+        return Err(Error::Unsupported(
+            "playerdata Java ou regiões mcr exigem conversão própria; origem preservada".into(),
+        ));
     }
 
     let temp = tempfile::Builder::new()
@@ -637,6 +699,10 @@ pub fn migrate(opts: &Options) -> Result<Report> {
             }
         }
     }
+    let dimensions = dimensions::discover(&archive, opts.format)?;
+    if opts.format != Format::Aetheris {
+        dimensions::validate_profiles(&archive, opts.format, &dimensions)?;
+    }
     let world = temp.path().join("world");
     let mut state = SimulationSnapshot::default();
     let (seed, generator, spawn) = if opts.format == Format::Aetheris {
@@ -667,23 +733,54 @@ pub fn migrate(opts: &Options) -> Result<Report> {
         containers: 0,
         signs: 0,
         ticks: 0,
-        players: 0, npcs: 0, spawners: 0, plugin_files: 0, historical_tiles: 0, item_nbt_documents: 0, retained_nbt_records: 0,
+        players: 0, npcs: 0, spawners: 0, plugin_files: 0, historical_tiles: 0, item_nbt_documents: 0, retained_nbt_records: 0, dimensions: Vec::new(),
         archive: {let mut all=files;all.extend(associated_files);all.sort_by(|a,b|a.path.cmp(&b.path));if all.len()>opts.limits.files||all.iter().map(|f|f.bytes).sum::<u64>()>opts.limits.source_bytes{return Err(fail("combined snapshot exceeds limits"));}all},
         policies: vec![
             "Arquivo histórico integral preservado; CRC32 detecta corrupção, não autentica os dados.".into(),
             "Migração offline requer origem parada; não há merge com mundo existente.".into(),
         ],
     };
+    let mut map_uuids = std::collections::BTreeSet::new();
+    let map_nonce = std::collections::hash_map::RandomState::new().hash_one(&report.source);
     if opts.format != Format::Aetheris {
-        historical::maps(&archive, &mut state)?;
+        historical::maps(&archive, &mut state, "0", opts.format)?;
         if opts.format == Format::Leveldb {
             historical::database_maps(
                 &aetheris_leveldb::Database::open(archive.join("db"))?,
                 &mut state,
+                "0",
             )?;
         }
-        foreign(&archive, &store, opts, &mut state, &mut report)?;
-        report.players = historical::profiles(&archive, &store, &mut state, &opts.identities)?;
+        dimensions::namespace_maps(&mut state, "0", &mut map_uuids, map_nonce)?;
+        let mut relations = relations::Relations::default();
+        if opts.format == Format::Leveldb {
+            report.players += global_players::import(
+                &aetheris_leveldb::Database::open(archive.join("db"))?,
+                "0",
+                &store,
+                &mut state,
+                &opts.identities,
+                &mut relations,
+            )?;
+        }
+        let main = dimensions::Dimension {
+            id: "0".into(),
+            name: "default".into(),
+            root: archive.clone(),
+            database: 0,
+        };
+        foreign(
+            &archive,
+            &store,
+            opts,
+            &mut state,
+            &mut report,
+            &main,
+            &mut relations,
+        )?;
+        report.players +=
+            historical::profiles(&archive, &store, &mut state, &opts.identities, "0")?;
+        relations.resolve(&mut state)?;
         report.plugin_files = historical::plugin_data(&archive, &mut state)?;
         report.npcs = state.legacy.npcs.len();
         report.spawners = state.legacy.spawners.len();
@@ -700,18 +797,132 @@ pub fn migrate(opts: &Options) -> Result<Report> {
             return Err(fail("spawn fora do terreno importado"));
         }
     }
+    let mut extra_entities = 0;
+    let mut extra_signs = 0;
+    let mut extra_ticks = 0;
+    let mut extra_npcs = 0;
+    let mut extra_spawners = 0;
+    let mut extra_plugins = 0;
+    let mut extra_tiles = 0;
+    let mut extra_items = 0;
+    let mut extra_nbt = 0;
+    for dimension in &dimensions {
+        let path = temp.path().join("worlds").join(&dimension.name);
+        let mut snapshot = SimulationSnapshot::default();
+        let metadata_root = if dimension.root.join("level.dat").is_file() {
+            &dimension.root
+        } else {
+            &archive
+        };
+        let (dimension_seed, _) = world_metadata(metadata_root, opts.format, &mut snapshot)?;
+        historical::maps(&archive, &mut snapshot, &dimension.id, opts.format)?;
+        let extra_store = ChunkStore::open_with_generator(&path, dimension_seed, "imported-v1")?;
+        let mut relations = relations::Relations::default();
+        let mut players = 0;
+        if opts.format == Format::Leveldb {
+            let db = aetheris_leveldb::Database::open(archive.join("db"))?;
+            historical::database_maps(&db, &mut snapshot, &dimension.id)?;
+            dimensions::namespace_maps(&mut snapshot, &dimension.id, &mut map_uuids, map_nonce)?;
+            players += global_players::import(
+                &db,
+                &dimension.id,
+                &extra_store,
+                &mut snapshot,
+                &opts.identities,
+                &mut relations,
+            )?;
+        }
+        if opts.format != Format::Leveldb {
+            dimensions::namespace_maps(&mut snapshot, &dimension.id, &mut map_uuids, map_nonce)?;
+        }
+        let before = report.chunks;
+        let positions = foreign(
+            &archive,
+            &extra_store,
+            opts,
+            &mut snapshot,
+            &mut report,
+            dimension,
+            &mut relations,
+        )?;
+        players += historical::profiles(
+            &archive,
+            &extra_store,
+            &mut snapshot,
+            &opts.identities,
+            &dimension.id,
+        )?;
+        relations.resolve(&mut snapshot)?;
+        historical::plugin_data(&archive, &mut snapshot)?;
+        extra_entities += snapshot.entities.len();
+        extra_signs += snapshot.signs.len();
+        extra_ticks += snapshot.fluid_ticks.len() + snapshot.scheduled_ticks.len();
+        extra_npcs += snapshot.legacy.npcs.len();
+        extra_spawners += snapshot.legacy.spawners.len();
+        extra_plugins += snapshot.legacy.plugins.len();
+        extra_tiles += snapshot.legacy.tiles.len();
+        extra_items += snapshot.documents.item_nbt.len();
+        extra_nbt += snapshot.legacy.nbt_records.len();
+        let entities = snapshot.entities.len();
+        extra_store.commit(&DurableBatch {
+            simulation: Some(snapshot),
+            ..Default::default()
+        })?;
+        extra_store.upgrade_simulation()?;
+        extra_store.check_integrity().map_err(fail)?;
+        let spawn = dimensions::spawn(&extra_store, &positions)?;
+        drop(extra_store);
+        ChunkStore::open_existing(&path)?
+            .check_integrity()
+            .map_err(fail)?;
+        let final_world = destination.join("worlds").join(&dimension.name);
+        fs::create_dir_all(temp.path().join("dimensions"))?;
+        write_new(
+            &temp
+                .path()
+                .join("dimensions")
+                .join(format!("{}.toml", dimension.name)),
+            &dimensions::configuration(
+                &final_world,
+                dimension_seed,
+                spawn,
+                (opts.format == Format::Anvil && dimension.id == "-1")
+                    || (opts.format == Format::Leveldb && dimension.database == 1),
+            )?,
+        )?;
+        report.dimensions.push(DimensionReport {
+            source_id: dimension.id.clone(),
+            network_dimension: u8::from(
+                (opts.format == Format::Anvil && dimension.id == "-1")
+                    || (opts.format == Format::Leveldb && dimension.database == 1),
+            ),
+            seed: dimension_seed,
+            name: dimension.name.clone(),
+            world: final_world,
+            spawn,
+            chunks: report.chunks - before,
+            entities,
+            players,
+        });
+        report.players += players;
+    }
+    if !dimensions.is_empty() {
+        report.version = 2;
+        report.policies.push("Dimensões convertidas em mundos finitos; configurações Overworld/Nether pareadas habilitam portais e regras dimensionais da engine. A conversão não reproduz terreno vanilla nem cria chunks ausentes.".into());
+        report.policies.push("Perfis globais vão somente ao mundo de sua dimensão, sem duplicar itens; dados de plugins são snapshots por mundo. Configurações adicionais são exemplos a conciliar com as regras do operador.".into());
+    }
     store.upgrade_simulation()?;
     store.check_integrity().map_err(fail)?;
     let snapshot = store.load_simulation()?;
-    report.npcs = snapshot.legacy.npcs.len();
-    report.spawners = snapshot.legacy.spawners.len();
-    report.plugin_files = snapshot.legacy.plugins.len();
-    report.historical_tiles = snapshot.legacy.tiles.len();
-    report.item_nbt_documents = snapshot.documents.item_nbt.len();
-    report.retained_nbt_records = snapshot.legacy.nbt_records.len();
-    report.signs = snapshot.signs.len();
-    report.entities = snapshot.entities.len();
-    report.ticks = snapshot.fluid_ticks.len() + snapshot.scheduled_ticks.len();
+    report.npcs = snapshot.legacy.npcs.len() + extra_npcs;
+    report.spawners = snapshot.legacy.spawners.len() + extra_spawners;
+    report.plugin_files = snapshot.legacy.plugins.len() + extra_plugins;
+    report.historical_tiles = snapshot.legacy.tiles.len() + extra_tiles;
+    report.item_nbt_documents = snapshot.documents.item_nbt.len() + extra_items;
+    report.retained_nbt_records = snapshot.legacy.nbt_records.len() + extra_nbt;
+    report.signs = snapshot.signs.len() + extra_signs;
+    report.entities = snapshot.entities.len() + extra_entities;
+    report.ticks = snapshot.fluid_ticks.len() + snapshot.scheduled_ticks.len() + extra_ticks;
     if opts.format == Format::Aetheris {
         for entry in fs::read_dir(&world)? {
             let entry = entry?;
@@ -744,6 +955,10 @@ pub fn migrate(opts: &Options) -> Result<Report> {
     }
     sync_directories(&world)?;
     sync_directories(&archive)?;
+    if !dimensions.is_empty() {
+        sync_directories(&temp.path().join("worlds"))?;
+        sync_directories(&temp.path().join("dimensions"))?;
+    }
     // create_dir é a reserva portátil sem sobrescrita. Nunca limpar diretórios de terceiros.
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
@@ -760,16 +975,52 @@ pub fn migrate(opts: &Options) -> Result<Report> {
         &world.join("MIGRATION_INCOMPLETE"),
         b"publication in progress\n",
     )?;
+    for dimension in &dimensions {
+        write_new(
+            &temp
+                .path()
+                .join("worlds")
+                .join(&dimension.name)
+                .join("MIGRATION_INCOMPLETE"),
+            b"publication in progress\n",
+        )?;
+    }
     fs::rename(&world, destination.join("world"))?;
+    if !dimensions.is_empty() {
+        fs::rename(temp.path().join("worlds"), destination.join("worlds"))?;
+        fs::rename(
+            temp.path().join("dimensions"),
+            destination.join("dimensions"),
+        )?;
+        let mut yaml =
+            String::from("# Merge only worlds into the existing aetheris.yml.\nworlds:\n");
+        for dimension in &dimensions {
+            let config = destination
+                .join("dimensions")
+                .join(format!("{}.toml", dimension.name));
+            yaml.push_str(&format!(
+                "  {}:\n    config: {:?}\n",
+                dimension.name,
+                config.display().to_string()
+            ));
+        }
+        write_new(&destination.join("aetheris-worlds.yml"), yaml.as_bytes())?;
+    }
     fs::rename(&archive, destination.join("archive"))?;
     if report.format != Format::Aetheris {
         let spawn = report.spawn.expect("foreign spawn");
-        let config = format!(
+        let mut config = format!(
             "# Mesclar na configuração; path é relativo ao diretório de execução.\n[world]\npath = {:?}\nseed = {}\ngenerator = \"imported\"\nspawn_on_surface = false\nspawn = {:?}\n",
             report.world.display().to_string(),
             seed,
             spawn
         );
+        if let Some(nether) = report.dimensions.iter().find(|d| d.network_dimension == 1) {
+            config.push_str(&format!(
+                "dimension = \"overworld\"\nportal_target = {:?}\n",
+                nether.name
+            ));
+        }
         write_new(&destination.join("world-config.toml"), config.as_bytes())?;
     }
     report.published = true;
@@ -779,6 +1030,12 @@ pub fn migrate(opts: &Options) -> Result<Report> {
     {
         File::open(temp.path())?.sync_all()?;
         File::open(&parent)?.sync_all()?;
+    }
+    for dimension in &dimensions {
+        let path = destination.join("worlds").join(&dimension.name);
+        fs::remove_file(path.join("MIGRATION_INCOMPLETE"))?;
+        #[cfg(unix)]
+        File::open(path)?.sync_all()?;
     }
     fs::remove_file(destination.join("world/MIGRATION_INCOMPLETE"))?;
     #[cfg(unix)]

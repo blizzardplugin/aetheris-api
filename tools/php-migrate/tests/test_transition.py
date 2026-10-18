@@ -74,6 +74,51 @@ class TransitionTests(unittest.TestCase):
             self.assertEqual("--check" in command, stem == "world-preview")
         self.assertFalse((self.out / "INCOMPLETE").exists())
 
+    def test_additional_realms_stay_portable_and_each_configuration_is_checked(self):
+        def native(command, output, stem, timeout, **kwargs):
+            if stem.startswith("configuration-"):
+                self.calls.append((command, stem))
+                return None
+            result = self.run_native(command, output, stem, timeout, **kwargs)
+            if stem == "world-conversion":
+                (output / "migration/worlds/nether").mkdir(parents=True)
+            result["dimensions"] = [{"name": "nether", "source_id": "-1", "seed": 19, "spawn": [0.5, 4., 0.5]}]
+            return result
+        with patch("aetheris_php.transition._run", side_effect=native):
+            report, code = self.prepare()
+        self.assertEqual(code, 0, report)
+        self.assertTrue(report["configuration_checked"])
+        relocated = self.root / "relocated"
+        self.out.rename(relocated)
+        managed = json.loads((relocated / "aetheris.yml").read_text())
+        filename = managed["worlds"]["nether"]["config"]
+        child = tomllib.loads((relocated / filename).read_text())
+        self.assertEqual(child["world"]["path"], "migration/worlds/nether")
+        self.assertEqual(child["world"]["seed"], 19)
+        self.assertEqual(child["plugins"], [])
+        self.assertTrue((relocated / child["world"]["path"]).is_dir())
+        self.assertTrue(any(stem == "configuration-world-nether" for _, stem in self.calls))
+
+    def test_leveldb_nether_configuration_uses_explicit_network_dimension(self):
+        def native(command, output, stem, timeout, **kwargs):
+            if stem.startswith("configuration-"):
+                self.calls.append((command, stem))
+                return None
+            result = self.run_native(command, output, stem, timeout, **kwargs)
+            if stem == "world-conversion":
+                (output / "migration/worlds/nether").mkdir(parents=True)
+            result["format"] = "leveldb"
+            result["dimensions"] = [{"name": "nether", "source_id": "1", "network_dimension": 1, "seed": 19, "spawn": [0.5, 4., 0.5]}]
+            return result
+        with patch("aetheris_php.transition._run", side_effect=native):
+            report, code = self.prepare(format="leveldb")
+        self.assertEqual(code, 0, report)
+        main = tomllib.loads((self.out / "server-candidate.toml").read_text())
+        child = tomllib.loads((self.out / "world-nether.toml").read_text())
+        self.assertEqual(main["world"]["portal_target"], "nether")
+        self.assertEqual(child["world"]["dimension"], "nether")
+        self.assertEqual(child["world"]["portal_target"], "default")
+
     def test_blocked_plugin_retains_sources_and_generates_adaptation_tasks_without_config(self):
         self.hello()
         (self.plugins / "broken.phar").write_bytes(b"not executable PHP")
@@ -94,7 +139,7 @@ class TransitionTests(unittest.TestCase):
             report, status = self.prepare(plugins=None, players=None)
         self.assertEqual(status, 0, report)
         self.assertEqual(report["plugins"], {"discovered": 0, "converted": 0, "blocked": 0})
-        self.assertNotIn("plugins", tomllib.loads((self.out / "server-candidate.toml").read_text()))
+        self.assertEqual(tomllib.loads((self.out / "server-candidate.toml").read_text())["plugins"], [])
 
     def test_profiles_inside_the_world_are_not_supplied_as_a_duplicate_source(self):
         (self.world / "players").mkdir()

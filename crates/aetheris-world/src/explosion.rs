@@ -101,14 +101,32 @@ pub fn resistance(b: Block) -> f32 {
 }
 impl World {
     /// 1352 surface rays, step .3, force .7..1.3 times strength. Never loads chunks.
-    /// Strength is bounded to four (TNT); no truncation to the public event batch size.
+    /// Strength is bounded to five (Nether beds); no truncation to the public event batch size.
     pub fn explosion_blocks(
         &self,
         center: [f32; 3],
         strength: f32,
-        mut seed: u64,
+        seed: u64,
     ) -> Result<Vec<([i32; 3], Block)>, WorldError> {
-        if center.iter().any(|v| !v.is_finite()) || !(0.1..=4.0).contains(&strength) {
+        self.explosion_reachable(center, strength, seed, false)
+    }
+    /// Same rays including air cells, used only for the post-blast fire decision.
+    pub fn explosion_fire_cells(
+        &self,
+        center: [f32; 3],
+        strength: f32,
+        seed: u64,
+    ) -> Result<Vec<([i32; 3], Block)>, WorldError> {
+        self.explosion_reachable(center, strength, seed, true)
+    }
+    fn explosion_reachable(
+        &self,
+        center: [f32; 3],
+        strength: f32,
+        mut seed: u64,
+        include_air: bool,
+    ) -> Result<Vec<([i32; 3], Block)>, WorldError> {
+        if center.iter().any(|v| !v.is_finite()) || !(0.1..=5.0).contains(&strength) {
             return Err(WorldError::Invalid);
         }
         let mut affected = BTreeMap::new();
@@ -135,9 +153,9 @@ impl World {
                         let b = self.resident_block(p).ok_or(WorldError::Missing)?;
                         if b.id != 0 {
                             force -= (resistance(b) + 0.3) * 0.3;
-                            if force > 0.0 {
-                                affected.insert(p, b);
-                            }
+                        }
+                        if force > 0.0 && (include_air || b.id != 0) {
+                            affected.insert(p, b);
                         }
                         at = std::array::from_fn(|i| at[i] + step[i]);
                         force -= 0.225;

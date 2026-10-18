@@ -68,6 +68,8 @@ python3 scripts/plugin_gameplay_smoke.py
 python3 scripts/historical_world_smoke.py
 python3 scripts/migration_smoke.py
 python3 scripts/historical_full_smoke.py
+python3 scripts/dimension_migration_smoke.py
+python3 scripts/portals_smoke.py
 python3 scripts/sdk_lua_smoke.py
 python3 scripts/compatibility_capture_test.py
 python3 scripts/login_diagnostics_test.py

@@ -246,7 +246,7 @@ pub fn explosion_effect_strength(
     strength: f32,
     blocks: &[[i32; 3]],
 ) -> Result<Vec<u8>, ProtocolError> {
-    if !(0.1..=4.0).contains(&strength) {
+    if !(0.1..=5.0).contains(&strength) {
         return Err(DecodeError::Invalid.into());
     }
     if [at.x, at.y, at.z]
@@ -508,7 +508,7 @@ mod ecology_tests {
     use super::*;
     #[test]
     fn explosion_strength_and_carried_metadata_use_fixed_legacy_widths() {
-        for strength in [1.0f32, 3.0, 4.0] {
+        for strength in [1.0f32, 3.0, 4.0, 5.0] {
             let p = explosion_effect_strength(
                 Position {
                     x: 8.5,
@@ -524,7 +524,7 @@ mod ecology_tests {
             assert_eq!(&p[21..], &[1, 0, 0]);
             assert_eq!(p.len(), 24);
         }
-        for strength in [0.0f32, 5.0, f32::NAN, f32::INFINITY] {
+        for strength in [0.0f32, 6.0, f32::NAN, f32::INFINITY] {
             assert!(
                 explosion_effect_strength(
                     Position {

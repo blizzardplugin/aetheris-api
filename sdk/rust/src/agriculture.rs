@@ -17,7 +17,7 @@ pub struct Agriculture<'a> {
 impl<'a> Agriculture<'a> {
     /// Rejeita causas desconhecidas, truncamentos, duplicações e metadata inválida.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, HostError> {
-        if bytes.len() < 3 || !(1..=27).contains(&bytes[0]) {
+        if bytes.len() < 3 || !(1..=28).contains(&bytes[0]) {
             return Err(HostError);
         }
         let n = u16::from_le_bytes([bytes[1], bytes[2]]) as usize;
@@ -36,7 +36,7 @@ impl<'a> Agriculture<'a> {
         }
         Ok(tx)
     }
-    /// Origem numérica estável: 1..25 anteriores; 26=Cauldron, 27=SignEdit.
+    /// Origem numérica estável: 1..25 anteriores; 26=Cauldron, 27=SignEdit, 28=Portal.
     pub fn cause(&self) -> u8 {
         self.bytes[0]
     }

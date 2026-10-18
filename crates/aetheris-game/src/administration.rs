@@ -587,6 +587,9 @@ impl Game {
         sender: Option<ConnectionId>,
         inv: Invocation,
     ) -> Result<Vec<String>, String> {
+        if self.portal_job.is_some() {
+            return Err("aguarde a confirmação da viagem dimensional".into());
+        }
         let owner = self
             .admin
             .registry

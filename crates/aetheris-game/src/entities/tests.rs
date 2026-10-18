@@ -268,6 +268,13 @@ fn persisted_projectile_owner_does_not_authorize_a_different_identity_reusing_co
     let attacker = actor(&mut game);
     let target = ConnectionId(1002);
     joined(&mut game, target);
+    game.players
+        .get_mut(&target)
+        .unwrap()
+        .identity
+        .as_mut()
+        .unwrap()
+        .uuid = uuid::Uuid::from_u128(1002);
     game.players.get_mut(&target).unwrap().survival = true;
     game.config.gameplay.pvp = true;
     game.tick = 100;
@@ -281,6 +288,27 @@ fn persisted_projectile_owner_does_not_authorize_a_different_identity_reusing_co
         .uuid = uuid::Uuid::from_u128(999);
     game.projectile_damage_player(target, 5, attacker.0, Some(key), [0.0; 3]);
     assert_eq!(game.players[&target].vitals.health, 20);
+    game.projectile_damage_player(target, 5, 0, Some(key), [0.; 3]);
+    assert_eq!(game.players[&target].vitals.health, 20);
+    let eid = game
+        .new_entity(80, [10.5, 10., 0.5], [0.; 3], item(262, 1), 0)
+        .unwrap();
+    let mut projectile = game.dynamics.entities[&eid].clone();
+    projectile.owner_key = Some(key);
+    game.step_projectile(&mut projectile);
+    assert_eq!(
+        projectile.owner, 0,
+        "offline identity is never a guessed session ID"
+    );
+    game.players
+        .get_mut(&attacker)
+        .unwrap()
+        .identity
+        .as_mut()
+        .unwrap()
+        .uuid = uuid::Uuid::from_slice(&key[1..]).unwrap();
+    game.step_projectile(&mut projectile);
+    assert_eq!(projectile.owner, attacker.0);
     game.shutdown().unwrap();
 }
 

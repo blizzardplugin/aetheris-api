@@ -140,6 +140,15 @@ impl Game {
         self.resync_inventory(id);
     }
     pub(crate) fn step_projectile(&mut self, e: &mut StoredEntity) -> bool {
+        if e.owner < (1u64 << 63)
+            && let Some(key) = e.owner_key
+        {
+            e.owner = self
+                .players
+                .iter()
+                .find(|(_, p)| p.identity.as_ref().map(inventory::key) == Some(key))
+                .map_or(0, |(id, _)| id.0);
+        }
         if e.flags & 2 != 0 {
             if e.age > 1200 {
                 return false;
@@ -422,6 +431,9 @@ impl Game {
             .filter(|(_, d)| *d < 4.0)
             .collect();
         for (id, d) in targets {
+            if matches!(effect, 7 | 19 | 18 | 2) && e.owner == 0 && e.owner_key.is_some() {
+                continue;
+            }
             if matches!(effect, 7 | 19 | 18 | 2)
                 && e.owner != 0
                 && e.owner < (1 << 63)
@@ -470,6 +482,9 @@ impl Game {
         owner_key: Option<aetheris_storage::InventoryKey>,
         from: [f32; 3],
     ) {
+        if owner == 0 && owner_key.is_some() {
+            return;
+        }
         if owner != 0
             && owner < (1 << 63)
             && (!self.config.gameplay.pvp

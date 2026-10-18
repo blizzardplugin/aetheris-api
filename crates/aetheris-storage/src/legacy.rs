@@ -119,6 +119,12 @@ impl LegacySpawner {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LegacyEntityState {
+    /// Persistent mob carrier; session/player IDs are never stored here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub riding: Option<u64>,
+    /// Historical villager profession or rabbit coat, restricted by species.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<u8>,
     /// Attached entity ID.
     pub id: u64,
     /// Exact historical yaw/pitch.
@@ -307,6 +313,8 @@ impl LegacyState {
             && self.entities.len() <= 1024
             && self.entities.iter().all(|e| {
                 e.id > 1 << 63
+                    && e.variant.is_none_or(|v| v <= 5)
+                    && e.riding.is_none_or(|id| id > 1u64 << 63 && id != e.id)
                     && e.rotation.iter().all(|n| n.is_finite() && n.abs() <= 360.)
                     && e.air <= 300
                     && e.fall_distance.is_finite()

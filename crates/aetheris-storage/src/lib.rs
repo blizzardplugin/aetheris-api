@@ -1,6 +1,8 @@
 //! Persistência própria com replace atômico, fsync e checksum. Não é Anvil nem LevelDB.
 mod backup;
+mod transit;
 use aetheris_world::{COLUMNS_BYTES, Chunk, ChunkPos};
+pub use transit::Traveler;
 mod containers;
 mod ecology;
 mod equine;
@@ -120,7 +122,10 @@ impl ChunkStore {
     pub fn upgrade_simulation(&self) -> Result<(), StorageError> {
         let state = self.load_simulation()?;
         let mut bytes = state.encode()?;
-        if !matches!(&bytes[..8], b"AESM0011" | b"AESM0012" | b"AESM0013") {
+        if !matches!(
+            &bytes[..8],
+            b"AESM0011" | b"AESM0012" | b"AESM0013" | b"AESM0014"
+        ) {
             bytes[..8].copy_from_slice(b"AESM0010");
         }
         let n = bytes.len() - 4;

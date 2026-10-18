@@ -62,7 +62,7 @@ impl Game {
     }
     pub(super) fn sync_weather_rain(&mut self) {
         self.world
-            .set_raining(kind(self.dynamics.weather).raining());
+            .set_raining(!self.world.is_nether() && kind(self.dynamics.weather).raining());
     }
     fn change_weather(
         &mut self,
@@ -70,6 +70,9 @@ impl Game {
         ticks: u32,
         cause: WeatherCause,
     ) -> Result<(), String> {
+        if self.world.is_nether() && value != WeatherKind::Clear {
+            return Err("Nether não possui precipitação".into());
+        }
         if !(1..=MAX_WEATHER_TICKS).contains(&ticks) {
             return Err("duração climática fora de 1..=1728000 ticks".into());
         }
@@ -103,7 +106,11 @@ impl Game {
     }
     /// Envia ambos os estados, inclusive os STOPs: evita carregar chuva do mundo anterior.
     pub(super) fn sync_weather(&mut self, id: ConnectionId) {
-        let value = kind(self.dynamics.weather);
+        let value = if self.world.is_nether() {
+            WeatherKind::Clear
+        } else {
+            kind(self.dynamics.weather)
+        };
         for packet in game::weather_state(value.raining(), value.thundering()) {
             if !self.send_checked(id, packet) {
                 self.pending_kicks.insert(id);
@@ -203,6 +210,15 @@ impl Game {
         });
     }
     pub(super) fn tick_weather(&mut self) {
+        if self.world.is_nether() {
+            if self.dynamics.weather.kind != 0 {
+                self.dynamics.weather.kind = 0;
+                self.dynamics.dirty = true;
+                self.sync_weather_rain();
+            }
+            self.tick_precipitation();
+            return;
+        }
         self.sync_weather_rain();
         if self.dynamics.weather_last_tick == Some(self.tick) {
             return;

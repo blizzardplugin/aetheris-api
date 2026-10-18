@@ -268,14 +268,35 @@ pub(crate) fn kind(id: &Tag<'_>) -> Result<u8> {
         _ => return Err(Error::Unsupported(format!("entidade histórica: {name}"))),
     })
 }
+fn historical_kind(tag: &Tag<'_>) -> Result<u8> {
+    let kind = kind(required(tag, "id")?)?;
+    let (field_name, kinds): (&str, &[u8]) = match kind {
+        23 => ("Type", &[23, 24, 25, 27, 26]),
+        34 => ("SkeletonType", &[34, 48, 46]),
+        84 => ("Type", &[84, 98, 0, 97, 0, 96]),
+        _ => {
+            return Ok(
+                if kind == 32 && historical_bool(tag, "IsVillager", false)? {
+                    44
+                } else {
+                    kind
+                },
+            );
+        }
+    };
+    let index: usize = checked(value(tag, field_name, 0)?, field_name)?;
+    kinds
+        .get(index)
+        .copied()
+        .filter(|k| *k != 0)
+        .ok_or_else(|| Error::Unsupported(format!("unsupported {field_name} variant {index}")))
+}
 fn identity(tag: &Tag<'_>, map: &BTreeMap<String, InventoryKey>) -> Result<Option<InventoryKey>> {
     for key in ["OwnerUUID", "Owner"] {
         if let Some(v) = field(tag, key)? {
             let name = text(v)?;
             if !name.is_empty() {
-                return map.get(name).copied().map(Some).ok_or_else(|| {
-                    Error::Unsupported(format!("identidade do dono requer --identities: {name}"))
-                });
+                return crate::global_players::identity(name, map).map(Some);
             }
         }
     }
@@ -301,6 +322,9 @@ pub(crate) fn entities(
             tag,
             &[
                 "id",
+                "Riding",
+                "Passengers",
+                "Links",
                 "Pos",
                 "Motion",
                 "Rotation",
@@ -344,7 +368,7 @@ pub(crate) fn entities(
             snapshot,
             nbt_key,
         )?;
-        let kind = kind(required(tag, "id")?)?;
+        let kind = historical_kind(tag)?;
         for (name, permitted) in [
             ("Item", kind == 0),
             (
@@ -371,8 +395,14 @@ pub(crate) fn entities(
             ("Experience", kind == 69),
             ("PotionId", kind == 86),
             ("Potion", kind == 80),
-            ("Owner", matches!(kind, 0 | 14 | 22..=25)),
-            ("OwnerUUID", matches!(kind, 14 | 22..=25)),
+            (
+                "Owner",
+                matches!(kind, 0 | 14 | 22..=25 | 65 | 68 | 77 | 80..=82 | 85 | 86 | 94),
+            ),
+            (
+                "OwnerUUID",
+                matches!(kind, 14 | 22..=25 | 65 | 68 | 77 | 80..=82 | 85 | 86 | 94),
+            ),
             ("Thrower", kind == 0),
         ] {
             if !permitted && field(tag, name)?.is_some() {
@@ -424,6 +454,7 @@ pub(crate) fn entities(
             item: StoredItem::default(),
             experience: None,
             owner: 0,
+            portal_cooldown: 0,
             owner_key: None,
             delay: checked(value(tag, "PickupDelay", 0)?, "PickupDelay")?,
             hurt_ticks: 0,
@@ -456,8 +487,38 @@ pub(crate) fn entities(
                 },
                 ..Default::default()
             });
+        } else if kind == 15 {
+            e.mob.as_mut().expect("villager").villager = Some(VillagerState {
+                growth_ticks: if age < 0 {
+                    checked(
+                        age.checked_neg()
+                            .ok_or_else(|| Error::Data("Age overflow".into()))?,
+                        "villager age",
+                    )?
+                } else {
+                    0
+                },
+                breed_ticks: if age > 0 {
+                    checked(age, "villager breeding age")?
+                } else {
+                    0
+                },
+                ..Default::default()
+            });
         } else {
             e.age = checked(age, "Age")?;
+        }
+        if kind == 90 {
+            let wood = value(tag, "woodID", value(tag, "WoodID", 0)?)?;
+            if !(0..=5).contains(&wood) {
+                return Err(Error::Data("invalid boat wood variant".into()));
+            }
+            e.item = StoredItem {
+                id: 333,
+                count: 1,
+                data: wood as u16,
+                ..Default::default()
+            };
         }
         if kind == 0 {
             e.item = item(required(tag, "Item")?, snapshot, identities)?;
@@ -536,7 +597,9 @@ pub(crate) fn entities(
                     sheared: value(tag, "Sheared", 0)? != 0,
                 });
             }
-            if let Some(owner) = identity(tag, identities)? {
+            if matches!(kind, 14 | 22..=25)
+                && let Some(owner) = identity(tag, identities)?
+            {
                 m.companion = Some(CompanionState {
                     owner,
                     sitting: value(tag, "Sitting", 0)? != 0,

@@ -455,3 +455,53 @@ fn independent_worlds_do_not_reuse_client_texture_ids_and_reject_foreign_documen
         .is_some()
     );
 }
+
+#[test]
+fn imported_foreign_dimension_maps_keep_pixels_without_wrong_markers_or_zoom_costs() {
+    let (_d, mut g, _n) = setup();
+    let id = ConnectionId(1);
+    joined(&mut g, id);
+    g.players.get_mut(&id).unwrap().inventory = [Default::default(); 36];
+    hold(&mut g, plain(395, 1));
+    let map = g.create_map(id).unwrap();
+    let doc = g
+        .dynamics
+        .documents
+        .maps
+        .iter_mut()
+        .find(|m| m.id == map)
+        .unwrap();
+    doc.locked = true;
+    doc.pixels.fill(0x123456ff);
+    g.players.get_mut(&id).unwrap().inventory[3] = plain(339, 8);
+    let inventory = g.players[&id].inventory;
+    g.output.clear();
+    for tick in 1..=20 {
+        g.tick = tick;
+        g.tick_documents();
+    }
+    assert!(
+        g.read_map(id)
+            .unwrap()
+            .pixels
+            .iter()
+            .all(|p| *p == 0x123456ff)
+    );
+    let packets: Vec<_> = g
+        .output
+        .iter()
+        .filter_map(|c| {
+            if let NetworkCommand::Send { packet, .. } = c {
+                (packet[0] == 0x3b).then_some(packet)
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert!(!packets.is_empty());
+    assert!(packets.iter().all(|p| p[14..18] == [0; 4]));
+    assert!(g.zoom_map(id).is_err());
+    assert_eq!(g.players[&id].inventory, inventory);
+    assert!(g.dynamics.snapshot().valid());
+    g.shutdown().unwrap();
+}

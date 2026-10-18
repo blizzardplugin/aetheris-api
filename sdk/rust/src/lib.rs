@@ -120,6 +120,8 @@ pub enum EventKind {
     EntityPickup = 19,
     /// Edição de texto de placa.
     SignChange = 20,
+    /// Viagem dimensional antes de mover qualquer custódia.
+    DimensionTravel = 21,
     /// Chat.
     Chat = 1,
     /// Quebra de bloco.

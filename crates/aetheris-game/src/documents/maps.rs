@@ -27,6 +27,8 @@ impl Game {
             return Err("cota de mapas do mundo atingida".into());
         }
         let doc = MapDocument {
+            dimension: Some(self.config.world.dimension.network_id()),
+            locked: false,
             id: self.document_id()?,
             center: [
                 ((p.position.x.floor() as i32 + 64).div_euclid(128)) * 128,
@@ -76,12 +78,20 @@ impl Game {
     /// Amplia para novo UUID, preserva as cópias antigas e cobra oito papéis. Escala máxima quatro.
     pub fn zoom_map(&mut self, id: ConnectionId) -> Result<u64, String> {
         let old = self.read_map(id)?;
-        if old.scale >= 4 || self.dynamics.documents.maps.len() >= MAX_MAPS {
+        if old.locked
+            || old
+                .dimension
+                .is_some_and(|d| d != self.config.world.dimension.network_id())
+            || old.scale >= 4
+            || self.dynamics.documents.maps.len() >= MAX_MAPS
+        {
             return Err("escala máxima ou cota de mapas atingida".into());
         }
         let scale = old.scale + 1;
         let span = 128_i32 << scale;
         let doc = MapDocument {
+            dimension: Some(self.config.world.dimension.network_id()),
+            locked: false,
             id: self.document_id()?,
             center: old
                 .center
@@ -212,6 +222,24 @@ impl Game {
         true
     }
     fn surface_pixel(&mut self, x: i32, z: i32) -> Option<(u32, u8)> {
+        if self.world.is_nether() {
+            if !self.world.contains(ChunkPos::from_block(x, z)) {
+                return None;
+            }
+            let n = x.wrapping_add(z.wrapping_mul(231871));
+            let n = n
+                .wrapping_mul(n)
+                .wrapping_mul(31287121)
+                .wrapping_add(n.wrapping_mul(11));
+            return Some((
+                if (n >> 20) & 1 == 0 {
+                    0x976d4d
+                } else {
+                    0x707070
+                },
+                100,
+            ));
+        }
         let c = self.world.chunk(ChunkPos::from_block(x, z)).ok()?;
         let lx = x.rem_euclid(16) as u8;
         let lz = z.rem_euclid(16) as u8;
@@ -287,13 +315,12 @@ impl Game {
         if !active.is_empty() {
             let selected = active[self.dynamics.map_turn % active.len()];
             self.dynamics.map_turn = self.dynamics.map_turn.wrapping_add(1);
-            if let Some(index) = self
-                .dynamics
-                .documents
-                .maps
-                .iter()
-                .position(|m| m.id == selected)
-            {
+            if let Some(index) = self.dynamics.documents.maps.iter().position(|m| {
+                m.id == selected
+                    && !m.locked
+                    && m.dimension
+                        .is_none_or(|d| d == self.config.world.dimension.network_id())
+            }) {
                 let m = &self.dynamics.documents.maps[index];
                 let center = m.center;
                 let scale = m.scale;
@@ -430,12 +457,22 @@ impl Game {
             let unit = (1_u32 << m.scale) as f32;
             let x = (p.position.x - m.center[0] as f32) * 2.0 / unit;
             let z = (p.position.z - m.center[1] as f32) * 2.0 / unit;
-            let marker = (x.abs() <= 127.0 && z.abs() <= 127.0).then_some(game::MapMarker {
-                icon: 0,
-                rotation: ((p.rotation[0].rem_euclid(360.0) / 22.5).round() as u8) & 15,
-                x: x.round().clamp(-128.0, 127.0) as i8,
-                z: z.round().clamp(-128.0, 127.0) as i8,
-            });
+            let marker = (!m.locked
+                && m.dimension
+                    .is_none_or(|d| d == self.config.world.dimension.network_id())
+                && x.abs() <= 127.0
+                && z.abs() <= 127.0)
+                .then_some(game::MapMarker {
+                    icon: 0,
+                    rotation: if self.world.is_nether() {
+                        let n = (self.dynamics.time / 10).wrapping_mul(34187121);
+                        ((n.wrapping_mul(n).wrapping_mul(121) >> 15) & 15) as u8
+                    } else {
+                        ((p.rotation[0].rem_euclid(360.0) / 22.5).round() as u8) & 15
+                    },
+                    x: x.round().clamp(-128.0, 127.0) as i8,
+                    z: z.round().clamp(-128.0, 127.0) as i8,
+                });
             let packet = game::map_item_data(
                 map,
                 m.scale,

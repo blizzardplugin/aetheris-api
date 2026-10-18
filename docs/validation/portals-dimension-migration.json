@@ -1,0 +1,9 @@
+{
+  "result": "PASS",
+  "formats": {
+    "anvil": "PASS: preview/archive/2 realms/palette/global inventory/links/variants/UDP/restart without source",
+    "leveldb": "PASS: preview/archive/2 realms/palette/global inventory/links/variants/UDP/restart without source"
+  },
+  "original_client": "NOT VERIFIED",
+  "git_publication": false
+}

@@ -187,7 +187,8 @@ fn desired(
         if !directions?[i ^ 1] {
             continue;
         }
-        let candidate = (if b.data >= 8 { 0 } else { b.data }) + if k == 0 { 1 } else { 2 };
+        let candidate =
+            (if b.data >= 8 { 0 } else { b.data }) + if k == 0 || w.nether { 1 } else { 2 };
         level = level.min(candidate);
     }
     if k == 0
@@ -268,10 +269,15 @@ pub struct FluidSimulation {
     last_tick: Option<u64>,
     difficulty: u8,
     random: u64,
+    nether: bool,
 }
 /// Existing hosts can retain their historical type name.
 pub type WaterSimulation = FluidSimulation;
 impl FluidSimulation {
+    /// Fix dimension-specific lava delay (10 ticks) before restoring deadlines.
+    pub fn set_nether(&mut self, enabled: bool) {
+        self.nether = enabled;
+    }
     /// Persist the random stream with relative deadlines, without advancing it while offline.
     pub fn random_state(&self) -> Option<u64> {
         (self.random != 0).then_some(self.random)
@@ -297,7 +303,12 @@ impl FluidSimulation {
             let wait = 30 + self.next_random() % 11;
             self.schedule(k, cell, self.clock.saturating_add(wait));
         } else {
-            self.schedule(k, cell, self.clock.saturating_add(delay(k)));
+            self.schedule(
+                k,
+                cell,
+                self.clock
+                    .saturating_add(if k == 1 && self.nether { 10 } else { delay(k) }),
+            );
         }
     }
 

@@ -729,12 +729,21 @@ pub fn play_status(status: i32) -> Vec<u8> {
 }
 /// Estado inicial, EntityID local sempre zero conforme referência histórica.
 pub fn start_game(seed: i32, position: Position, game_mode: i32) -> Result<Vec<u8>, ProtocolError> {
-    if !position.valid() || ![0, 1].contains(&game_mode) {
+    start_game_dimension(seed, position, game_mode, 0)
+}
+/// StartGame histórico com dimensão 0/1; preserva o wrapper Overworld público.
+pub fn start_game_dimension(
+    seed: i32,
+    position: Position,
+    game_mode: i32,
+    dimension: u8,
+) -> Result<Vec<u8>, ProtocolError> {
+    if !position.valid() || ![0, 1].contains(&game_mode) || dimension > 1 {
         return Err(DecodeError::Invalid.into());
     }
     let mut out = vec![9];
     out.extend(seed.to_be_bytes());
-    out.push(0);
+    out.push(dimension);
     out.extend(1i32.to_be_bytes());
     out.extend(game_mode.to_be_bytes());
     out.extend(0u64.to_be_bytes());
@@ -1385,4 +1394,40 @@ pub fn item_with_nbt(
         return Err(DecodeError::Invalid.into());
     }
     Ok(item)
+}
+
+/// ChangeDimension 0x36: byte de dimensão, três floats BE e byte final zero.
+/// Layout conferido contra PocketMine API 2.0.0, não o protocolo Bedrock moderno.
+pub fn change_dimension(dimension: u8, position: Position) -> Result<Vec<u8>, ProtocolError> {
+    if dimension > 1 || !position.valid() {
+        return Err(DecodeError::Invalid.into());
+    }
+    let mut out = vec![0x36, dimension];
+    put_position(&mut out, position);
+    out.push(0);
+    Ok(out)
+}
+#[cfg(test)]
+mod dimension_tests {
+    use super::*;
+    #[test]
+    fn dimension_84_is_one_byte_then_fixed_big_endian_position_and_trailing_zero() {
+        let p = Position {
+            x: 1.5,
+            y: 64.0,
+            z: -2.5,
+        };
+        let b = change_dimension(1, p).unwrap();
+        assert_eq!(&b[..2], &[0x36, 1]);
+        assert_eq!(b.len(), 15);
+        assert_eq!(&b[2..6], &1.5f32.to_be_bytes());
+        assert_eq!(&b[6..10], &64f32.to_be_bytes());
+        assert_eq!(&b[10..14], &(-2.5f32).to_be_bytes());
+        assert_eq!(b[14], 0);
+        assert_eq!(start_game_dimension(123, p, 0, 1).unwrap()[5], 1);
+        assert_eq!(start_game(123, p, 0).unwrap()[5], 0);
+        assert!(change_dimension(2, p).is_err());
+        assert!(start_game_dimension(123, p, 0, 2).is_err());
+        assert!(change_dimension(1, Position { x: f32::NAN, ..p }).is_err());
+    }
 }

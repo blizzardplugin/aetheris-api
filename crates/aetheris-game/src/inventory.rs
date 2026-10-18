@@ -38,7 +38,7 @@ pub(super) fn item(stored: StoredItem) -> ItemStack {
     }
 }
 impl Player {
-    fn inventory_snapshot(&self) -> InventorySnapshot {
+    pub(super) fn inventory_snapshot(&self) -> InventorySnapshot {
         InventorySnapshot {
             slots: self.inventory.map(stored),
             armor: self.armor.map(stored),
@@ -224,19 +224,28 @@ impl Game {
             self.kick(id, "world_busy");
             return;
         }
+        self.portal_route_hops.remove(&id);
         player.phase = Phase::Streaming;
         player.since = self.tick;
         player.refresh_view();
         let position = player.position;
-        let mut packets = vec![
-            game::play_status(0),
-            game::start_game(
-                self.config.world.seed,
-                position,
-                i32::from(!player.survival),
-            )
-            .expect("spawn validado"),
-        ];
+        let mut packets = if player.dimension_switch {
+            Vec::new()
+        } else {
+            vec![
+                game::play_status(0),
+                game::start_game_dimension(
+                    self.config.world.seed,
+                    position,
+                    i32::from(!player.survival),
+                    self.config.world.dimension.network_id(),
+                )
+                .expect("spawn validado"),
+            ]
+        };
+        player.world_started = true;
+        player.dimension_switch = false;
+        let initial_index = packets.len();
         packets.extend(game::initial_state_mode(position, !player.survival));
         packets.push(game::dynamic_attribute(
             "generic.health",
@@ -272,7 +281,7 @@ impl Game {
                 .expect("receitas limitadas"),
         );
         let state = self.initial_world_state(position);
-        packets[2] = state[0].clone();
+        packets[initial_index] = state[0].clone();
         // Atualiza dificuldade sem substituir o modo autoritativo do jogador.
         if let Some(value) = self.admin.difficulty.get(&self.active_realm) {
             let mut difficulty = vec![0x35];

@@ -126,12 +126,20 @@ impl World {
         if !(0..128).contains(&p[1]) {
             return None;
         }
-        Climate::for_biome(self.biome_id(p[0], p[2])?)
+        let id = self.biome_id(p[0], p[2])?;
+        if self.nether {
+            Some(Climate {
+                temperature_milli: 2000,
+                precipitation_enabled: false,
+            })
+        } else {
+            Climate::for_biome(id)
+        }
     }
     /// Precipitação efetiva: clima local + chuva global + coluna sem cobertura.
     pub fn precipitation_at(&self, p: [i32; 3]) -> Option<Precipitation> {
         let climate = self.climate_at(p)?;
-        if !self.raining {
+        if !self.raining || self.nether {
             return Some(Precipitation::None);
         }
         let c = &self.chunks.get(&ChunkPos::from_block(p[0], p[2]))?.chunk;

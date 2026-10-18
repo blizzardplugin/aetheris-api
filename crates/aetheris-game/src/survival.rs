@@ -734,6 +734,13 @@ impl Game {
         self.checkpoint_inventory(id);
     }
     pub(super) fn respawn_player(&mut self, id: ConnectionId) {
+        if self.players[&id].vitals.health == 0
+            && self.world.is_nether()
+            && self.config.world.portal_target.is_some()
+        {
+            self.portal_respawns.insert(id);
+            return;
+        }
         if self.players[&id].vitals.health != 0 {
             return;
         }

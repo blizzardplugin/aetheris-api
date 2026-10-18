@@ -60,6 +60,8 @@ block_action_burst = 8
 # snow_max_layers = 1 # 1..8; camadas naturais, sem torres infinitas.
 
 [world]
+# Portais: dimension = "overworld" (padrão), portal_target = "nether".
+# O destino deve estar no catálogo e parear de volta; veja docs/gameplay/DIMENSIONS_AND_PORTALS.md.
 # Overlay próprio crash-safe; fontes históricas opcionais são somente leitura.
 # flat preserva o gerador inicial; terrain cria colinas próprias por seed, sem vanilla completo.
 path = "../data/world"

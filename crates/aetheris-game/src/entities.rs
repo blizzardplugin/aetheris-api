@@ -290,6 +290,7 @@ impl Game {
             item: inventory::stored(item),
             experience: None,
             owner,
+            portal_cooldown: 0,
             owner_key: self
                 .players
                 .get(&ConnectionId(owner))
@@ -531,6 +532,7 @@ impl Game {
             }
             // Links must follow all AddEntity packets, including a restored mob passenger.
             if old != wanted {
+                self.sync_imported_links(id, &wanted);
                 for entity in &wanted {
                     self.sync_vehicle_links(id, *entity);
                 }
@@ -564,6 +566,7 @@ impl Game {
     }
     pub(crate) fn remove_world_entity(&mut self, id: u64) {
         self.dynamics.fishing_targets.remove(&id);
+        self.detach_imported_links(id);
         self.detach_vehicle(id);
         let carriers: Vec<_> = self
             .dynamics
@@ -587,6 +590,7 @@ impl Game {
         self.unseat_entity(id);
         self.dynamics.paths.remove(&id);
         self.dynamics.entities.remove(&id);
+        self.dynamics.legacy.entities.retain(|state| state.id != id);
         self.dynamics.dirty = true;
         self.entity_packet(id, game::remove_entity(id));
         for p in self.players.values_mut() {
@@ -782,6 +786,14 @@ impl Game {
             .values()
             .filter_map(|e| e.vehicle.as_ref().and_then(|v| v.passenger))
             .collect();
+        mounted.extend(
+            self.dynamics
+                .legacy
+                .entities
+                .iter()
+                .filter(|state| state.riding.is_some())
+                .map(|state| state.id),
+        );
         let ids: Vec<_> = self.dynamics.entities.keys().copied().collect();
         for id in ids {
             let Some(mut e) = self.dynamics.entities.get(&id).cloned() else {
@@ -916,6 +928,7 @@ impl Game {
             }
             self.pickup_entity(id);
         }
+        self.sync_imported_mounts();
         self.merge_items();
         self.natural_spawning();
         self.sync_entities();
@@ -1015,4 +1028,13 @@ impl Game {
     pub(super) fn redstone_mob_dimensions(&self, kind: u8) -> Option<(f32, f32)> {
         mobs::definition(kind).map(|d| (d.width, d.height))
     }
+}
+
+/// Seat height uses the same body geometry as creature movement.
+pub(crate) fn imported_mount_height(entity: &StoredEntity) -> f32 {
+    animals::dimensions(entity)
+        .map(|(_, height)| height)
+        .or_else(|| mobs::definition(entity.kind).map(|d| d.height))
+        .unwrap_or(1.)
+        * 0.75
 }

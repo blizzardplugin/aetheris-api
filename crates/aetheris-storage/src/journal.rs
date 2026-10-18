@@ -25,7 +25,7 @@ impl DurableBatch {
             && self.containers.is_empty()
             && self.simulation.is_none()
     }
-    fn encode(&self) -> Result<Vec<u8>, StorageError> {
+    pub(crate) fn encode(&self) -> Result<Vec<u8>, StorageError> {
         if self.chunks.len() > 2048 || self.inventories.len() > 8192 || self.containers.len() > 2048
         {
             return Err(StorageError::Journal);
@@ -157,7 +157,7 @@ impl DurableBatch {
         bytes.extend(crc32fast::hash(&bytes).to_be_bytes());
         Ok(bytes)
     }
-    fn decode(bytes: &[u8]) -> Result<Self, StorageError> {
+    pub(crate) fn decode(bytes: &[u8]) -> Result<Self, StorageError> {
         if bytes.len() < 24
             || bytes.len() > MAX_BYTES
             || (&bytes[..8] != b"AETX0001"
@@ -321,7 +321,10 @@ impl<'a> Reader<'a> {
     }
 }
 impl ChunkStore {
-    fn validate_batch_documents(&self, batch: &DurableBatch) -> Result<(), StorageError> {
+    pub(crate) fn validate_batch_documents(
+        &self,
+        batch: &DurableBatch,
+    ) -> Result<(), StorageError> {
         let items = batch
             .inventories
             .iter()
@@ -670,6 +673,7 @@ mod dynamic_recovery_tests {
             },
             experience: None,
             owner: 0,
+            portal_cooldown: 0,
             owner_key: None,
             delay: 10,
             hurt_ticks: 0,
@@ -795,7 +799,7 @@ mod dynamic_recovery_tests {
             b"AESM0004",
             b"AESM0005",
             b"AESM0006",
-            b"AESM0014",
+            b"AESM0015",
         ] {
             assert!(
                 SimulationSnapshot::decode(&envelope(&state, version)).is_err(),
@@ -1386,6 +1390,8 @@ mod document_recovery_tests {
                 revision: 2,
             }],
             maps: vec![MapDocument {
+                dimension: None,
+                locked: false,
                 id: 2,
                 center: [0, 0],
                 scale: 0,
@@ -1534,6 +1540,7 @@ mod document_recovery_tests {
             item: batch.inventories[0].1.slots[0],
             experience: None,
             owner: 0,
+            portal_cooldown: 0,
             owner_key: None,
             delay: 10,
             hurt_ticks: 0,

@@ -369,6 +369,11 @@ fn save_all_simulation_only_waits_for_its_commit_ack_and_captures_current_time()
     let (dir, mut game, _side) = setup();
     let id = ConnectionId(605);
     joined(&mut game, id);
+    // Isolate the requested save from an already in-flight startup journal.
+    wait_until("confirmação do journal inicial antes de save-all", || {
+        game.results().unwrap();
+        !game.persisting
+    });
     game.tick = 101;
     game.dynamics.time = 12345;
     game.dynamics.dirty = true;
@@ -389,4 +394,40 @@ fn save_all_simulation_only_waits_for_its_commit_ack_and_captures_current_time()
     drop(game);
     let store = aetheris_storage::ChunkStore::open(&dir.path().join("world"), 0).unwrap();
     assert_eq!(store.load_simulation().unwrap().time, 12345);
+}
+
+#[test]
+fn secondary_realms_process_map_requests_in_their_own_tick_context() {
+    let (dir, mut game, _side) = setup();
+    load_extra(&mut game, dir.path());
+    game.activate_realm("extra");
+    let id = ConnectionId(1912);
+    joined(&mut game, id);
+    let player = game.players.get_mut(&id).unwrap();
+    player.inventory = [Default::default(); 36];
+    player.inventory[0] = ItemStack {
+        id: 395,
+        count: 1,
+        ..Default::default()
+    };
+    player.hotbar[0] = Some(0);
+    player.selected = 0;
+    let map = game.create_map(id).unwrap();
+    game.output.clear();
+    assert_eq!(game.dynamics.map_requests[&id].front(), Some(&(map, 0)));
+    game.activate_realm("default");
+    game.tick = 101;
+    game.finish_other_realms().unwrap();
+    assert_eq!(game.active_realm, "default");
+    assert!(game.output.iter().any(
+        |c| matches!(c,NetworkCommand::Send{id:target,packet}if *target==id && packet[0]==0x3b)
+    ));
+    game.activate_realm("extra");
+    assert!(
+        game.dynamics.map_requests[&id]
+            .front()
+            .is_some_and(|(m, row)| *m == map && *row > 0)
+    );
+    game.activate_realm("default");
+    game.shutdown().unwrap();
 }

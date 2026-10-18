@@ -208,7 +208,7 @@ impl Process {
                             let WorkerMessage::Complete(r) = message else {
                                 return true;
                             };
-                            r.subscriptions.len() <= 20
+                            r.subscriptions.len() <= 21
                                 && r.subscriptions.iter().all(|(k, p)| {
                                     aetheris_plugin_api::GameplayEventKind::from_id(*k).is_some()
                                         && (-1000..=1000).contains(p)

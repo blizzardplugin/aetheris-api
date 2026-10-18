@@ -14,7 +14,9 @@ mod historical_ticks;
 mod input;
 mod inventory;
 mod legacy;
+mod legacy_links;
 mod plugin_access;
+mod portals;
 mod random;
 mod realms;
 mod redstone;
@@ -78,6 +80,8 @@ pub enum GameError {
 }
 /// Buses nativos tipados; não há referência mutável a memória do engine no ABI WASM.
 pub struct GameEvents {
+    /// Portal/respawn dimensional antes de transferir inventários ou entidades.
+    pub dimension_travel: EventManager<DimensionTravelEvent>,
     /// Texto de placa antes da gravação e transmissão.
     pub sign_change: EventManager<SignChangeEvent>,
     /// Clima antes de alterar estado, chuva física ou efeitos de rede.
@@ -120,6 +124,7 @@ pub struct GameEvents {
 impl Default for GameEvents {
     fn default() -> Self {
         Self {
+            dimension_travel: EventManager::new(1024, 64),
             sign_change: EventManager::new(256, 32),
             weather: EventManager::new(256, 32),
             agriculture: EventManager::new(1024, 64),
@@ -154,6 +159,9 @@ struct Player {
     phase: Phase,
     identity: Option<Identity>,
     inventory_requested: bool,
+    world_started: bool,
+    dimension_switch: bool,
+    join_announced: bool,
     checkpoint: Option<aetheris_storage::InventorySnapshot>,
     since: u64,
     position: Position,
@@ -190,6 +198,8 @@ struct Player {
     vehicle_input: [f32; 2],
     vehicle_input_tick: u64,
     fire_ticks: u16,
+    portal_ticks: u16,
+    portal_cooldown: u16,
     experience: u32,
     enchanting_seed: u64,
     using_item: Option<(ItemStack, Instant)>,
@@ -231,6 +241,9 @@ impl Player {
             phase: Phase::AwaitingLogin,
             identity: None,
             inventory_requested: false,
+            world_started: false,
+            dimension_switch: false,
+            join_announced: false,
             checkpoint: None,
             since: tick,
             position: Position {
@@ -271,6 +284,8 @@ impl Player {
             vehicle_input: [0.0; 2],
             vehicle_input_tick: 0,
             fire_ticks: 0,
+            portal_ticks: 0,
+            portal_cooldown: 0,
             experience: 0,
             enchanting_seed: 0,
             using_item: None,
@@ -350,6 +365,13 @@ pub struct Game {
     furnace_positions: BTreeSet<[i32; 3]>,
     furnace_cursor: Option<[i32; 3]>,
     machine_cursor: Option<[i32; 3]>,
+    portal_job: Option<portals::TransitJob>,
+    portal_failed: bool,
+    portal_respawns: BTreeSet<ConnectionId>,
+    portal_attempts: BTreeMap<ConnectionId, portals::Attempt>,
+    entity_portal_attempts: BTreeMap<(String, u64), portals::Attempt>,
+    portal_route_hops: BTreeMap<ConnectionId, u8>,
+    portal_routes: BTreeMap<ConnectionId, (aetheris_storage::Traveler, u8)>,
     recipes: Vec<game::CraftingRecipe>,
     water: aetheris_world::water::WaterSimulation,
     loading: BTreeSet<ChunkPos>,
@@ -407,6 +429,8 @@ impl Game {
     /// Abre store exclusivo e workers. I/O inicial ocorre antes do início da simulação.
     pub fn new(mut config: Config, side: GameSide, metrics: Metrics) -> Result<Self, GameError> {
         let mut world = configured_world_cache(&config.world)?;
+        Self::recover_portal_catalog(&config)?;
+        world.set_nether(config.world.dimension == aetheris_core::config::Dimension::Nether);
         let _ = random::next();
         let auth = Authenticator::new(&config.authentication)?;
         let lua = None;
@@ -414,6 +438,7 @@ impl Game {
             source::Source::open(&config.world).map_err(GameError::Service)?;
         let store =
             ChunkStore::open_with_generator(&config.world.path, config.world.seed, &generator)?;
+        store.bind_dimension(config.world.dimension.network_id())?;
         let mut spawn = config.world.spawn;
         let spawn_pos = ChunkPos::from_block(spawn[0].floor() as i32, spawn[2].floor() as i32);
         let chunk = match store.load(spawn_pos)? {
@@ -477,7 +502,13 @@ impl Game {
                 }
             }
         }
-        let simulation = store.load_simulation()?;
+        let mut simulation = store.load_simulation()?;
+        if config.world.dimension == aetheris_core::config::Dimension::Nether {
+            simulation.weather = Some(aetheris_storage::StoredWeather {
+                kind: 0,
+                remaining_ticks: 12000,
+            });
+        }
         let fresh_weather = simulation.weather.is_none();
         let fluid_timers: Vec<_> = simulation
             .fluid_ticks
@@ -491,11 +522,17 @@ impl Game {
             })
             .collect();
         let mut water = aetheris_world::water::WaterSimulation::default();
+        water.set_nether(config.world.dimension == aetheris_core::config::Dimension::Nether);
         water.restore(&fluid_timers, 0);
         water.restore_random_state(simulation.fluid_random);
         let pending_updates = simulation.block_updates.clone();
         let dynamics = entities::Dynamics::load(simulation).map_err(GameError::Service)?;
-        let workers = Workers::start(auth, store, source);
+        let workers = Workers::start(
+            auth,
+            store,
+            source,
+            config.world.dimension == aetheris_core::config::Dimension::Nether,
+        );
         world
             .restore_block_updates(&pending_updates)
             .map_err(|e| GameError::Service(e.to_string()))?;
@@ -519,6 +556,13 @@ impl Game {
             furnace_positions: BTreeSet::new(),
             furnace_cursor: None,
             machine_cursor: None,
+            portal_job: None,
+            portal_failed: false,
+            portal_respawns: BTreeSet::new(),
+            portal_attempts: BTreeMap::new(),
+            entity_portal_attempts: BTreeMap::new(),
+            portal_route_hops: BTreeMap::new(),
+            portal_routes: BTreeMap::new(),
             recipes: crafting::recipes(),
             water,
             loading: BTreeSet::new(),
@@ -614,6 +658,9 @@ impl Game {
     }
     /// Runs global plugin tasks against the primary world's data and journals their successful writes.
     pub fn tick_plugins(&mut self, tick: u64) -> Vec<(String, aetheris_plugin_wasm::PluginError)> {
+        if self.portal_job.is_some() {
+            return Vec::new();
+        }
         self.activate_realm("default");
         self.commit_legacy_plugins();
         let errors = self
@@ -868,6 +915,10 @@ impl Game {
         Ok(())
     }
     fn cleanup(&mut self, id: ConnectionId) {
+        self.portal_respawns.remove(&id);
+        self.portal_attempts.remove(&id);
+        self.portal_routes.remove(&id);
+        self.portal_route_hops.remove(&id);
         if self
             .players
             .get(&id)
@@ -999,6 +1050,9 @@ impl Game {
         }
     }
     fn save_dirty(&mut self) {
+        self.save_dirty_mode(false);
+    }
+    fn save_dirty_mode(&mut self, transit: bool) {
         if self.persisting {
             return;
         }
@@ -1016,8 +1070,10 @@ impl Game {
             .is_some_and(|(_, name)| name == &self.active_realm)
             && !self.admin.backup_flush_submitted
             && !self.admin.backup_flush_done;
-        let forced =
-            force_save || force_backup || self.admin.unload_pending.contains(&self.active_realm);
+        let forced = transit
+            || force_save
+            || force_backup
+            || self.admin.unload_pending.contains(&self.active_realm);
         // Autosave avulso pode pausar; nunca separar efeitos/itens do terreno da mesma fronteira.
         if !self.admin.saving_enabled
             && !forced
@@ -1182,6 +1238,15 @@ impl Game {
         }
         while let Ok(result) = self.workers.chunks.try_recv() {
             match result {
+                WorldResult::EntityPortalFound { id, token, result } => {
+                    self.entity_portal_search_result(id, token, result);
+                }
+                WorldResult::PortalFound { id, token, result } => {
+                    self.portal_search_result(id, token, result);
+                }
+                WorldResult::Traveler { id, key, route } => {
+                    self.queue_portal_route(id, key, route);
+                }
                 WorldResult::Maintenance { job, result } => {
                     if let Some(sender) = self.admin.backup_replies.remove(&job) {
                         let message = result.unwrap_or_else(|e| format!("Manutenção falhou: {e}"));
@@ -1603,7 +1668,7 @@ impl Game {
                     {
                         self.respawn_player(id)
                     }
-                    SpawnSameDimension | Jump => {
+                    SpawnSameDimension | SpawnNether | Jump => {
                         if action.action == Jump {
                             self.riding_jump(id);
                         }
@@ -1926,6 +1991,16 @@ impl Game {
             id,
             game::world_time(self.dynamics.time, self.config.gameplay.daylight_cycle),
         );
+        if std::mem::replace(
+            &mut self
+                .players
+                .get_mut(&id)
+                .expect("spawned player")
+                .join_announced,
+            true,
+        ) {
+            return;
+        }
         if let Some(p) = self.players.get(&id).and_then(|p| p.identity.as_ref()) {
             let name = p.name.clone();
             let _ = self.wasm_cancelled(
@@ -2526,6 +2601,9 @@ impl Game {
             self.kick(id, "invalid_packet");
             return;
         }
+        if self.use_portal_item(id, use_item) {
+            return;
+        }
         if self.use_item_frame(id, use_item) {
             return;
         }
@@ -2714,6 +2792,9 @@ impl Game {
             return;
         };
         placed = oriented;
+        if placed.id == 19 && placed.data == 1 && self.world.is_nether() {
+            placed.data = 0;
+        }
         let replacing_plant = self
             .world
             .block(use_item.x, use_item.y as u8, use_item.z)
@@ -2954,6 +3035,10 @@ impl Game {
     }
     /// Passo limitado: inputs, resultados dos workers, chunks e submissão de persistência.
     pub fn tick(&mut self, tick: u64) -> Result<(), GameError> {
+        self.poll_portal_transit()?;
+        if self.portal_job.is_some() {
+            return self.flush_output();
+        }
         self.poll_realm_jobs();
         self.activate_realm("default");
         self.commit_legacy_plugins();
@@ -3033,6 +3118,11 @@ impl Game {
         self.tick_fluid_currents();
         self.tick_impulses();
         self.tick_neighbor_updates();
+        self.tick_portals();
+        self.tick_portal_routes();
+        if self.portal_job.is_some() {
+            return self.flush_output();
+        }
         self.disconnect_overloaded_players();
         if tick.is_multiple_of(100) {
             for id in self.players.keys().copied().collect::<Vec<_>>() {
@@ -3050,6 +3140,22 @@ impl Game {
     }
     /// Finaliza jogadores e drena gravações dentro de prazo, sem afirmar durabilidade se falhar.
     pub fn shutdown(&mut self) -> Result<(), GameError> {
+        if self.portal_failed {
+            let _ = self.workers.shutdown();
+            for realm in self.realms.values_mut() {
+                let _ = realm.shutdown_workers();
+            }
+            return Err(GameError::Service(
+                "viagem interrompida: checkpoints suspensos; recuperar AETR no próximo startup"
+                    .into(),
+            ));
+        }
+        while self.portal_job.is_some() {
+            self.poll_portal_transit()?;
+            if self.portal_job.is_some() {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        }
         self.activate_realm("default");
         self.commit_legacy_plugins();
         if let Some(lua) = &mut self.lua {

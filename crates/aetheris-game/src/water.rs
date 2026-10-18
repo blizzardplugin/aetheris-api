@@ -128,7 +128,9 @@ impl Game {
                 return;
             }
         }
-        let next = if collect {
+        let next = if self.world.is_nether() && !collect && fluid_id == 8 {
+            old
+        } else if collect {
             Block::default()
         } else {
             Block {

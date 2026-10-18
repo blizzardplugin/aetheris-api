@@ -8,7 +8,7 @@ const MAX_ARRAY: usize = 65536;
 const MAX_STRING: usize = 1024;
 
 /// Valor NBT emprestado; arrays de inteiros conservam a ordem de bytes da entrada.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum Tag<'a> {
     /// Byte assinado.
     Byte(i8),

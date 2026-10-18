@@ -116,7 +116,7 @@ impl World {
         let (x, z) = ChunkPos::local(p[0], p[2]);
         let c = self.chunks.get_mut(&pos).unwrap();
         c.light_publish = true;
-        let mut sky = 15u8;
+        let mut sky = if self.nether { 0u8 } else { 15u8 };
         for y in (0..128u8).rev() {
             let i = index(x, y, z).unwrap();
             sky = sky.saturating_sub(opacity(c.chunk.block(x, y, z).unwrap()));
@@ -211,8 +211,11 @@ impl World {
                 if let Some(level) = crate::agriculture::offset(p, d).and_then(|q| self.light_at(q))
                 {
                     for channel in 0..2 {
-                        next[channel] =
-                            next[channel].max(level[channel].saturating_sub(attenuation));
+                        next[channel] = if channel == 0 && self.nether {
+                            0
+                        } else {
+                            next[channel].max(level[channel].saturating_sub(attenuation))
+                        };
                     }
                 }
             }

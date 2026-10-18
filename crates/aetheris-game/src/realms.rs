@@ -23,6 +23,9 @@ pub(super) struct Realm {
     config: aetheris_core::config::WorldConfig,
 }
 impl Realm {
+    pub(super) fn dimension(&self) -> aetheris_core::config::Dimension {
+        self.config.dimension
+    }
     pub(super) fn player_count(&self) -> usize {
         self.players.len()
     }
@@ -302,9 +305,12 @@ impl Game {
             self.tick_survival();
             self.tick_effects();
             self.tick_entities();
+            self.tick_legacy();
+            self.tick_documents();
             self.tick_fluid_currents();
             self.tick_impulses();
             self.tick_neighbor_updates();
+            self.tick_portals();
             self.inventory_requests();
             if self.tick.is_multiple_of(100) {
                 self.checkpoint_realm_inventories();
@@ -317,6 +323,9 @@ impl Game {
         Ok(())
     }
     pub(super) fn transfer(&mut self, id: ConnectionId, name: &str) -> Result<String, String> {
+        if self.portal_job.is_some() {
+            return Err("viagem dimensional em confirmação".into());
+        }
         if self.realm_errors.contains_key(name) {
             return Err("mundo isolado após falha; consulte /worldinfo".into());
         }
@@ -350,6 +359,16 @@ impl Game {
                 .teleport(id, target)
                 .map(|_| "Teleporte para o spawn".into());
         }
+        self.relocate_player(id, name, target, None)
+    }
+    pub(super) fn relocate_player(
+        &mut self,
+        id: ConnectionId,
+        name: &str,
+        target: Position,
+        survival: Option<bool>,
+    ) -> Result<String, String> {
+        let old_dimension = self.config.world.dimension;
         self.leave_vehicle(id, true);
         self.dismount(id);
         self.close_container(id, true);
@@ -380,6 +399,14 @@ impl Game {
         p.pending.clear();
         p.since = self.tick;
         self.activate_realm(name);
+        p.dimension_switch = p.world_started && old_dimension != self.config.world.dimension;
+        if p.dimension_switch {
+            self.send_checked(
+                id,
+                game::change_dimension(self.config.world.dimension.network_id(), target)
+                    .map_err(|e| e.to_string())?,
+            );
+        }
         // Perfil por mundo: nunca confirmar inventário de outro journal/diretório.
         let fresh = Player::new(
             self.tick,
@@ -391,13 +418,15 @@ impl Game {
         p.armor = fresh.armor;
         p.hotbar = fresh.hotbar;
         p.selected = fresh.selected;
-        p.survival = fresh.survival;
+        p.survival = survival.unwrap_or(fresh.survival);
         p.vitals = fresh.vitals;
         p.effects.clear();
         p.experience = 0;
         p.enchanting_seed = fresh.enchanting_seed;
         p.absorption = 0;
         p.fire_ticks = 0;
+        p.portal_ticks = 0;
+        p.portal_cooldown = 300;
         p.station = None;
         p.impulse = [0.0; 3];
         p.using_item = None;

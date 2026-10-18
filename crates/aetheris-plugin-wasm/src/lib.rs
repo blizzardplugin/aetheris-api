@@ -1503,6 +1503,36 @@ mod tests {
         }
     }
     #[test]
+    fn dimension_travel_payload_is_shared_validated_and_cancelable_in_wasm() {
+        let mut manager = PluginManager::new().unwrap();
+        let module = event_module(
+            21,
+            0,
+            "call $len i32.const 50 i32.ne if unreachable end
+             i32.const 100 i32.const 256 call $read i32.const 50 i32.ne if unreachable end
+             i32.const 124 i32.load8_u i32.const 0 i32.ne if unreachable end
+             i32.const 125 i32.load8_u i32.const 1 i32.ne if unreachable end i32.const 1",
+        );
+        manager.install(manifest(), module.as_bytes()).unwrap();
+        let world = aetheris_plugin_api::WorldHandle(std::num::NonZeroU64::new(1).unwrap());
+        let target = aetheris_plugin_api::WorldHandle(std::num::NonZeroU64::new(2).unwrap());
+        let event = |target| GameplayEvent::Native {
+            world,
+            event: aetheris_plugin_api::native::NativeEvent::DimensionTravel {
+                player: PlayerHandle::new(10),
+                entity: 0,
+                target,
+                dimensions: [0, 1],
+                positions: [[8.0, 4.0, 8.0], [1.0, 4.0, 1.0]],
+            },
+        };
+        assert!(event(world).payload().is_err());
+        let report = manager.dispatch_gameplay(&event(target), false);
+        assert!(report.errors.is_empty());
+        assert!(report.cancelled);
+        assert!(manager.shutdown().is_empty());
+    }
+    #[test]
     fn event_capability_pointer_registration_and_context_are_bounded() {
         let mut manager = PluginManager::new().unwrap();
         let wasm = event_module(1, 0, "i32.const -1 i32.const 256 call $read i32.const -1 i32.ne if unreachable end
@@ -1514,7 +1544,7 @@ mod tests {
         assert!(manager.install(metadata, wasm.as_bytes()).is_err());
         manager.install(manifest(), wasm.as_bytes()).unwrap();
         assert!(manager.dispatch_gameplay(&chat(), false).errors.is_empty());
-        let invalid = event_module(21, 0, "i32.const 0");
+        let invalid = event_module(22, 0, "i32.const 0");
         assert!(manager.install(manifest(), invalid.as_bytes()).is_err());
         let priority = event_module(1, 1001, "i32.const 0");
         assert!(manager.install(manifest(), priority.as_bytes()).is_err());

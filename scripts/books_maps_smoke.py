@@ -90,7 +90,7 @@ def run(binary):
                 return next(i for i,item in enumerate(content(client)) if item[0] == ident and predicate(item))
             def state():
                 data = (path/'world/simulation.aesm').read_bytes()
-                assert data[:8] == b'AESM0009' and zlib.crc32(data[:-4]) == struct.unpack_from('>I',data,len(data)-4)[0]
+                assert data[:8] == b'AESM0014' and zlib.crc32(data[:-4]) == struct.unpack_from('>I',data,len(data)-4)[0]
                 return json.loads(data[12:-4])
             try:
                 launch(); command('clear ClienteBR','Inventário limpo')
@@ -135,6 +135,7 @@ def run(binary):
                 expected = content(client); shutdown(); before = state()
                 assert len(before['documents']['books']) == 2 and before['documents']['books'][0]['pages'][0] == 'Engenharia brasileira 🇧🇷'
                 assert len(before['documents']['maps']) == 2 and any(before['documents']['maps'][0]['pixels'])
+                assert all(m['dimension'] == 0 for m in before['documents']['maps'])
                 assert any(e['item'].get('properties') for e in before['entities'] if e['kind'] == 0 and e['item']['id'] == 358)
                 assert any(f.read_bytes()[:8] == b'AEIN0006' for f in (path/'world/players').glob('*.aein'))
                 launch(); assert content(client) == expected

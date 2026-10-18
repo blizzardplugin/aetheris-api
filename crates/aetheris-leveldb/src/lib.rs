@@ -224,40 +224,117 @@ impl Database {
     /// Terreno e registros NBT concatenados, sem ativação nem descarte de estado.
     /// A ordem dos registros retornados é entities, tiles, ticks e extra-data.
     pub fn read_chunk_with_history(&self, pos: ChunkPos) -> Result<Option<(Chunk, [Vec<u8>; 4])>> {
-        let Some(chunk) = self.read_chunk_data(pos, true)? else {
-            return Ok(None);
-        };
-        let mut records: [Vec<u8>; 4] = std::array::from_fn(|_| Vec::new());
-        for (n, tag) in b"2134".iter().enumerate() {
-            let mut key = Vec::from(pos.x.to_le_bytes());
-            key.extend(pos.z.to_le_bytes());
-            key.push(*tag);
-            records[n] = self.get(&key)?.unwrap_or_default();
-        }
-        Ok(Some((chunk, records)))
+        self.read_dimension_chunk_with_history(pos, 0)
     }
-    /// Historical map records visible after WAL/SST tombstone reconciliation.
-    pub fn global_keys(&self) -> Result<Vec<Vec<u8>>> {
+    /// Live keys after SST/WAL/tombstone reconciliation, with the same reader quotas.
+    pub fn live_keys(&self) -> Result<Vec<Vec<u8>>> {
         let mut keys = std::collections::BTreeSet::new();
+        let mut add = |key: &[u8]| -> Result<()> {
+            if key.len() > 256 || keys.len() >= 262144 {
+                return Err(LevelDbError::Invalid("key limit"));
+            }
+            keys.insert(key.to_vec());
+            Ok(())
+        };
         for key in self.wal.keys() {
-            keys.insert(key.clone());
+            add(key)?;
         }
         for (number, size) in &self.tables {
-            table::visit_keys(&self.table_path(*number)?, *size, &mut |key: &[u8]| {
-                if keys.len() >= 262144 {
-                    return Err(LevelDbError::Invalid("key limit"));
-                }
-                keys.insert(key.to_vec());
-                Ok(())
-            })?;
+            table::visit_keys(&self.table_path(*number)?, *size, &mut add)?;
         }
         let mut out = Vec::new();
         for key in keys {
-            if key.starts_with(b"map_") && self.get(&key)?.is_some() {
+            if self.get(&key)?.is_some() {
                 out.push(key);
             }
         }
         Ok(out)
+    }
+    /// Recognized global maps and player records; never invents an authenticated identity.
+    pub fn global_keys(&self) -> Result<Vec<Vec<u8>>> {
+        Ok(self
+            .live_keys()?
+            .into_iter()
+            .filter(|k| k.starts_with(b"map_") || player_key(k))
+            .collect())
+    }
+    /// Offline migration coordinates, including dimension-prefixed terrain-v2 keys.
+    /// Subchunk/palette terrain remains a separate format and is rejected.
+    pub fn migration_chunks(&self) -> Result<Vec<(i32, ChunkPos)>> {
+        let mut positions = std::collections::BTreeMap::new();
+        for key in self.live_keys()? {
+            if key.starts_with(b"map_") || player_key(&key) {
+                continue;
+            }
+            let offset = match key.len() {
+                9 => 8,
+                13 => 12,
+                _ => {
+                    return Err(LevelDbError::Unsupported(
+                        "unrecognized global/chunk record",
+                    ));
+                }
+            };
+            if !b"vf01234".contains(&key[offset]) {
+                return Err(LevelDbError::Unsupported(
+                    "chunk tag outside terrain-v2 contract",
+                ));
+            }
+            let dimension = if offset == 12 {
+                i32::from_le_bytes(key[8..12].try_into().expect("4"))
+            } else {
+                0
+            };
+            let x = i32::from_le_bytes(key[..4].try_into().expect("4"));
+            let z = i32::from_le_bytes(key[4..8].try_into().expect("4"));
+            if let Some(old) = positions.insert((dimension, x, z), offset)
+                && old != offset
+            {
+                return Err(LevelDbError::Invalid(
+                    "ambiguous duplicate dimension-zero chunk",
+                ));
+            }
+            let mut version = key;
+            version[offset] = b'v';
+            if self.get(&version)?.is_none() {
+                return Err(LevelDbError::Invalid("orphan record without version"));
+            }
+            if positions.len() > 65536 {
+                return Err(LevelDbError::Invalid("chunk limit"));
+            }
+        }
+        Ok(positions
+            .into_keys()
+            .map(|(d, x, z)| (d, ChunkPos { x, z }))
+            .collect())
+    }
+    fn dimension_key(&self, pos: ChunkPos, dimension: i32, tag: u8) -> Result<Vec<u8>> {
+        let mut key = Vec::from(pos.x.to_le_bytes());
+        key.extend(pos.z.to_le_bytes());
+        let mut legacy = key.clone();
+        legacy.push(b'v');
+        if dimension != 0 || self.get(&legacy)?.is_none() {
+            key.extend(dimension.to_le_bytes());
+        }
+        key.push(tag);
+        Ok(key)
+    }
+    /// Offline terrain-v2 dimension reader; returns entities, tiles, ticks and extra-data.
+    pub fn read_dimension_chunk_with_history(
+        &self,
+        pos: ChunkPos,
+        dimension: i32,
+    ) -> Result<Option<(Chunk, [Vec<u8>; 4])>> {
+        let Some(chunk) = self.read_dimension_data(pos, dimension, true)? else {
+            return Ok(None);
+        };
+        let mut records = std::array::from_fn(|_| Vec::new());
+        for (n, tag) in b"2134".iter().enumerate() {
+            records[n] = self
+                .get(&self.dimension_key(pos, dimension, *tag)?)?
+                .unwrap_or_default();
+        }
+        Ok(Some((chunk, records)))
     }
     /// Enumera chunks vivos; tombstones e arquivos obsoletos não ressuscitam terreno.
     pub fn chunk_positions(&self) -> Result<Vec<ChunkPos>> {
@@ -308,10 +385,16 @@ impl Database {
         Ok(positions.into_iter().collect())
     }
     fn read_chunk_data(&self, pos: ChunkPos, history: bool) -> Result<Option<Chunk>> {
-        let mut key = Vec::with_capacity(9);
-        key.extend(pos.x.to_le_bytes());
-        key.extend(pos.z.to_le_bytes());
-        key.push(b'v');
+        self.read_dimension_data(pos, 0, history)
+    }
+    fn read_dimension_data(
+        &self,
+        pos: ChunkPos,
+        dimension: i32,
+        history: bool,
+    ) -> Result<Option<Chunk>> {
+        let mut key = self.dimension_key(pos, dimension, b'v')?;
+        let tag_offset = key.len() - 1;
         let Some(version) = self.get(&key)? else {
             return Ok(None);
         };
@@ -319,7 +402,7 @@ impl Database {
             return Err(LevelDbError::Unsupported("versão terrain diferente de 2"));
         }
         for tag in *b"1234" {
-            key[8] = tag;
+            key[tag_offset] = tag;
             if self
                 .get(&key)?
                 .is_some_and(|v| !v.is_empty() && !(tag == b'4' && v == [0; 4]))
@@ -328,12 +411,12 @@ impl Database {
                 return Err(LevelDbError::Unsupported("entities/tiles/ticks/extra-data"));
             }
         }
-        key[8] = b'f';
+        key[tag_offset] = b'f';
         let flags = self.get(&key)?.unwrap_or_else(|| vec![3]);
         if flags.len() != 1 || flags[0] & !7 != 0 || flags[0] & 3 != 3 {
             return Err(LevelDbError::Unsupported("flags/terreno não populado"));
         }
-        key[8] = b'0';
+        key[tag_offset] = b'0';
         let mut terrain = self
             .get(&key)?
             .ok_or(LevelDbError::Invalid("terrain ausente"))?;
@@ -348,3 +431,7 @@ impl Database {
 }
 #[cfg(test)]
 mod tests;
+
+fn player_key(key: &[u8]) -> bool {
+    key == b"~local_player" || key.starts_with(b"player_")
+}

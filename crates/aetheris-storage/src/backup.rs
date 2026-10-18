@@ -32,6 +32,11 @@ fn bytes(path: &Path, max: u64) -> Result<Vec<u8>, String> {
 fn valid_name(name: &str) -> bool {
     name.strip_prefix("players/")
         .is_some_and(|name| super::inventory::key_from_filename(name).is_some())
+        || name
+            .strip_prefix("traveler_")
+            .and_then(|s| s.strip_suffix(".aetr"))
+            .is_some_and(|s| super::inventory::key_from_filename(&format!("{s}.aein")).is_some())
+        || name == "dimension.aerd"
         || name == "world.toml"
         || name == "simulation.aesm"
         || (name.starts_with("containers_")
@@ -81,6 +86,9 @@ impl ChunkStore {
     /// Valida metadados e todos os chunks comprometidos, sem criar/gerar terreno.
     /// Compartilha o worker escritor para obter uma visão consistente.
     pub fn check_integrity(&self) -> Result<String, String> {
+        if Self::has_pending_transit(&self.root) {
+            return Err("viagem entre mundos pendente: recuperar o catálogo completo antes de verificar/copiar um mundo isolado".into());
+        }
         let data = bytes(&self.root.join("world.toml"), 4096)?;
         let metadata: Metadata =
             toml::from_str(std::str::from_utf8(&data).map_err(|e| e.to_string())?)
@@ -92,6 +100,22 @@ impl ChunkStore {
         for entry in std::fs::read_dir(&self.root).map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
             let name = entry.file_name().to_string_lossy().into_owned();
+            if name == "dimension.aerd" {
+                let b = bytes(&entry.path(), 9)?;
+                if b.len() != 9 || &b[..8] != b"AERD0001" || b[8] > 1 {
+                    return Err("regras dimensionais corrompidas".into());
+                }
+            }
+            if let Some(key) = name
+                .strip_prefix("traveler_")
+                .and_then(|s| s.strip_suffix(".aetr"))
+                .and_then(|s| super::inventory::key_from_filename(&format!("{s}.aein")))
+            {
+                bytes(&entry.path(), 4096)?;
+                self.traveler(key)
+                    .map_err(|e| e.to_string())?
+                    .ok_or("redirecionamento ausente")?;
+            }
             if !name.starts_with("chunk_") || !name.ends_with(".aech") {
                 continue;
             }
@@ -182,7 +206,8 @@ impl ChunkStore {
         let args: Vec<_> = action.split_whitespace().collect();
         match args.first().copied() {
             Some("create") => {
-                if self.root.join("pending.aetx").exists() {
+                if self.root.join("pending.aetx").exists() || Self::has_pending_transit(&self.root)
+                {
                     return Err("journal pendente impede snapshot".into());
                 }
                 self.check_integrity()?;
@@ -198,7 +223,7 @@ impl ChunkStore {
                 std::fs::create_dir(&staging).map_err(|e| e.to_string())?;
                 let result = (|| {
                     let mut manifest = Backup {
-                        version: 3,
+                        version: 4,
                         files: Vec::new(),
                     };
                     let mut total = 0u64;
@@ -323,7 +348,7 @@ impl ChunkStore {
                 let m: Backup =
                     toml::from_str(std::str::from_utf8(&data).map_err(|e| e.to_string())?)
                         .map_err(|e| e.to_string())?;
-                if !matches!(m.version, 1..=3) || m.files.is_empty() || m.files.len() > 65536 {
+                if !matches!(m.version, 1..=4) || m.files.is_empty() || m.files.len() > 65536 {
                     return Err("manifesto inválido".into());
                 }
                 player_files(&path)?; // rejeita diretório players simbólico antes de ler entradas.

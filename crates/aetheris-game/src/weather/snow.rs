@@ -106,7 +106,7 @@ impl Game {
             .is_some_and(|c| c.temperature_at(p[1]) >= 150);
         // Chuva não transforma neve em água. O sol não é confundido com emissão de bloco.
         if warm || self.world.artificial_light(p, 12) {
-            let next = if old.id == 79 {
+            let next = if old.id == 79 && !self.world.is_nether() {
                 Block { id: 8, data: 0 }
             } else {
                 Block::default()

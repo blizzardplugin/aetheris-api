@@ -1,5 +1,12 @@
 # Alterações
 
+## Dimensões históricas e portais — integração com c4a0432
+
+- Migração multidimensional Anvil/LevelDB, perfis globais, mapas Java em paleta e relações/variantes históricas, conciliados com as alterações de plugins/Lua e hospedagem.
+- Portais Overworld/Nether com molduras nos dois eixos, busca segura, viagem 8:1 e custódia durável de inventários, documentos e entidades; recuperação e reconexão no destino.
+- Regras dimensionais de luz/clima, água/lava, camas, mobs e mapas; eventos públicos kind 21 e Portal=28; leitores antigos preservados, escrita AESM0014/AETR0001 quando necessária.
+- Protocolo 84 preservado; sem End, gerador Nether vanilla novo ou certificação do cliente original. [Configuração e limites](docs/gameplay/DIMENSIONS_AND_PORTALS.md).
+
 ## Hospedagem e distribuição — integração com e94c4b0
 
 - Adaptadores Multicraft Linux/AMP Generic, instalação imutável por versão e preservação de configuração, plugins e mundos.

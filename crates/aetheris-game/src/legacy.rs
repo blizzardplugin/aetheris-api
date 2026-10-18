@@ -307,6 +307,13 @@ impl Game {
                 ),
             );
         }
+        if let Some(variant) = state.variant
+            && let Some(entity) = self.dynamics.entities.get(&id)
+            && let Ok(packet) =
+                game::creature_byte(id, if entity.kind == 15 { 16 } else { 18 }, variant)
+        {
+            self.send_checked(viewer, packet);
+        }
         self.send_checked(
             viewer,
             metadata(id, &state.name, state.name_visible, state.air, false),
@@ -726,6 +733,8 @@ mod tests {
             )
             .unwrap();
         g.dynamics.legacy.entities.push(LegacyEntityState {
+            riding: None,
+            variant: None,
             id: e,
             rotation: [90., 15.],
             air: 120,

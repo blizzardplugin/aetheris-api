@@ -21,6 +21,12 @@ impl Game {
     }
     pub(crate) fn is_entity_ridden(&self, entity: u64) -> bool {
         self.dynamics.rides.values().any(|r| r.entity == entity)
+            || self
+                .dynamics
+                .legacy
+                .entities
+                .iter()
+                .any(|s| s.riding == Some(entity) || (s.id == entity && s.riding.is_some()))
     }
     pub(crate) fn riding_jump(&mut self, id: ConnectionId) {
         if let Some(ride) = self.dynamics.rides.get_mut(&id) {
@@ -141,7 +147,7 @@ impl Game {
                     .is_some_and(|v| v.passenger == Some(target))
             })
             || self.dynamics.rides.contains_key(&id)
-            || self.dynamics.rides.values().any(|r| r.entity == target)
+            || self.is_entity_ridden(target)
         {
             return true;
         }

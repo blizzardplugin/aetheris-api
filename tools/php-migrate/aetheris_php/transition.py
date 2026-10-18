@@ -52,6 +52,14 @@ def _run(command, output, stem, timeout, *, json_output=True):
     return json.loads(stdout.read_text(encoding="utf-8")) if json_output else None
 
 
+def _is_nether(world, dimension):
+    if "network_dimension" in dimension:
+        return dimension["network_dimension"] == 1
+    if world.get("format") == "leveldb":
+        return dimension.get("source_id") == "1"
+    return dimension.get("source_id") == "-1"
+
+
 def _candidate(output, world, plugins):
     template = (ROOT / "config/server.toml").read_text(encoding="utf-8")
     if "\n[world]\n" not in template:
@@ -64,6 +72,8 @@ def _candidate(output, world, plugins):
         raise InputError("identidade de geração histórica não reconhecida")
     settings.update(path="migration/world", seed=world["seed"], generator="imported",
                     spawn=world["spawn"], spawn_on_surface=False)
+    if any(_is_nether(world, d) for d in world.get("dimensions", [])):
+        settings.update(dimension="overworld", portal_target="nether")
     fragment = "[world]\n" + "\n".join(
         key + " = " + json.dumps(value, ensure_ascii=False) for key, value in settings.items()) + "\n"
     # Use the batch's topological order, rather than discovery order.
@@ -79,7 +89,8 @@ def _candidate(output, world, plugins):
         entries.extend(["\n[[plugins]]", "manifest = " + json.dumps((folder / "plugin.toml").as_posix()),
                         "module = " + json.dumps((folder / "plugin.wasm").as_posix())])
     fragment += "\n".join(entries) + "\n"
-    config = prefix + "\n" + fragment
+    config_prefix = prefix if entries else prefix.replace('worker_threads = 2', 'plugins = []\nworker_threads = 2')
+    config = config_prefix + "\n" + fragment
     parsed = tomllib.loads(config)
     for plugin in parsed.get("plugins", []):
         for name in ("manifest", "module"):
@@ -87,6 +98,34 @@ def _candidate(output, world, plugins):
                 raise InputError("artefato ausente na configuração candidata")
     (output / "server-fragment.toml").write_text(fragment, encoding="utf-8")
     (output / "server-candidate.toml").write_text(config, encoding="utf-8")
+    generated = ["server-candidate.toml", "server-fragment.toml"]
+    dimensions = world.get("dimensions", [])
+    if len(dimensions) > 8:
+        raise InputError("mais de oito dimensões para o WorldManager existente")
+    managed = {}
+    for dimension in dimensions:
+        name = dimension["name"]
+        if not re.fullmatch(r"[a-z0-9_-]{1,32}", name) or name == "default" or name in managed:
+            raise InputError("nome de dimensão inválido ou duplicado")
+        relative = Path("migration/worlds") / name
+        if not (output / relative).is_dir() or (output / relative).is_symlink():
+            raise InputError("mundo adicional ausente na saída da migração")
+        dim_settings = dict(settings, path=relative.as_posix(), seed=dimension["seed"], spawn=dimension["spawn"])
+        dim_settings.pop("portal_target", None)
+        dim_settings["dimension"] = "nether" if _is_nether(world, dimension) else "overworld"
+        if _is_nether(world, dimension):
+            dim_settings["portal_target"] = "default"
+        child = prefix.replace('worker_threads = 2', 'plugins = []\nworker_threads = 2') + "\n[world]\n"
+        child += "\n".join(key + " = " + json.dumps(value, ensure_ascii=False) for key, value in dim_settings.items()) + "\n"
+        filename = "world-" + name + ".toml"
+        (output / filename).write_text(child, encoding="utf-8")
+        generated.append(filename)
+        managed[name] = {"config": filename}
+    if managed:
+        # JSON is valid YAML and keeps Unicode/path escaping exact without interpolation.
+        _json(output / "aetheris.yml", {"worlds": managed})
+        generated.append("aetheris.yml")
+    return generated
 
 
 def _tasks(output, report, batch):
@@ -202,15 +241,19 @@ def prepare_transition(source, output, *, client_id, format, plugins=None, playe
             else:
                 report["blockers"].append("Dados de plugins excedem as cotas de importação; nada foi truncado.")
         if not report["blockers"]:
-            _candidate(output, report["world"], batch)
+            candidate_files = _candidate(output, report["world"], batch)
             try:
                 _run([str(server), "--config", str(output / "server-candidate.toml"), "--check"],
                      output, "configuration-check", timeout, json_output=False)
+                for filename in candidate_files:
+                    if filename.startswith("world-") and filename.endswith(".toml"):
+                        _run([str(server), "--config", str(output / filename), "--check"],
+                             output, "configuration-" + filename[:-5], timeout, json_output=False)
                 report["configuration_checked"] = True
             except (InputError, OSError, subprocess.TimeoutExpired) as error:
                 report["blockers"].append(str(error))
-                (output / "server-candidate.toml").unlink()
-                (output / "server-fragment.toml").unlink()
+                for filename in candidate_files:
+                    (output / filename).unlink(missing_ok=True)
         report["status"] = "needs_adaptation" if report["blockers"] else "prepared"
         _tasks(output, report, batch)
         _json(output / "transition-report.json", report)

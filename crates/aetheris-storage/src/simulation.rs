@@ -183,6 +183,9 @@ fn valid_cell(p: [i32; 3]) -> bool {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StoredEntity {
+    /// Ticks de bloqueio do portal; reinício não provoca retorno imediato.
+    #[serde(default, skip_serializing_if = "zero_u16")]
+    pub portal_cooldown: u16,
     /// EID persistente.
     pub id: u64,
     /// 0=item; tipos vivos/projéteis usam o ID numérico legado.
@@ -238,8 +241,10 @@ fn armor_empty(armor: &[StoredItem; 4]) -> bool {
 impl StoredEntity {
     /// Validação estrutural antes de aceitar disco ou journal.
     pub fn valid(&self) -> bool {
-        self.experience
-            .is_none_or(|xp| self.kind == 69 && (1..=1_000_000).contains(&xp))
+        self.portal_cooldown <= 300
+            && self
+                .experience
+                .is_none_or(|xp| self.kind == 69 && (1..=1_000_000).contains(&xp))
             && (self.kind != 66
                 || (self.item.id > 0
                     && self.item.id <= 255
@@ -553,6 +558,19 @@ impl SimulationSnapshot {
             && self.entities.len() <= MAX_ENTITIES
             && self.players.len() <= 8192
             && self.entities.iter().all(|e| e.valid() && ids.insert(e.id))
+            && self.historical_links_valid()
+            && self.legacy.entities.iter().all(|e| {
+                e.variant.is_none_or(|v| {
+                    self.entities.iter().any(|entity| {
+                        entity.id == e.id
+                            && match entity.kind {
+                                15 => v <= 4,
+                                18 => v <= 5,
+                                _ => false,
+                            }
+                    })
+                })
+            })
             && self.entities.iter().all(|e| {
                 e.vehicle.as_ref().is_none_or(|v| {
                     v.passenger.is_none_or(|id| {
@@ -629,14 +647,68 @@ impl SimulationSnapshot {
             0
         }
     }
+    fn historical_links_valid(&self) -> bool {
+        let mut carriers = std::collections::BTreeSet::new();
+        let vehicle_passengers: std::collections::BTreeSet<_> = self
+            .entities
+            .iter()
+            .filter_map(|e| e.vehicle.as_ref()?.passenger)
+            .collect();
+        for link in &self.legacy.entities {
+            if let Some(carrier) = link.riding {
+                if !carriers.insert(carrier)
+                    || vehicle_passengers.contains(&link.id)
+                    || !self
+                        .entities
+                        .iter()
+                        .any(|e| e.id == link.id && matches!(e.kind,10..=27|32..=48))
+                    || !self
+                        .entities
+                        .iter()
+                        .any(|e| e.id == carrier && matches!(e.kind,10..=27|32..=48))
+                {
+                    return false;
+                }
+                let mut seen = std::collections::BTreeSet::from([link.id]);
+                let mut at = Some(carrier);
+                let mut depth = 0;
+                while let Some(id) = at {
+                    depth += 1;
+                    if depth > 16 || !seen.insert(id) {
+                        return false;
+                    }
+                    at = self
+                        .legacy
+                        .entities
+                        .iter()
+                        .find(|e| e.id == id)
+                        .and_then(|e| e.riding);
+                }
+            }
+        }
+        true
+    }
+    fn requires_v14(&self) -> bool {
+        self.documents.maps.iter().any(|m| m.dimension.is_some())
+            || self.entities.iter().any(|e| e.portal_cooldown > 0)
+    }
     fn requires_v13(&self) -> bool {
-        self.entities.iter().any(|e| {
-            e.mob.as_ref().is_some_and(|m| {
-                m.cure_ticks > 0
-                    || m.fishing_pull_ticks > 0
-                    || (e.kind == 44 && m.villager.is_some())
+        self.entities
+            .iter()
+            .any(|e| e.owner == 0 && e.owner_key.is_some())
+            || self.documents.maps.iter().any(|m| m.locked)
+            || self
+                .legacy
+                .entities
+                .iter()
+                .any(|e| e.variant.is_some() || e.riding.is_some())
+            || self.entities.iter().any(|e| {
+                e.mob.as_ref().is_some_and(|m| {
+                    m.cure_ticks > 0
+                        || m.fishing_pull_ticks > 0
+                        || (e.kind == 44 && m.villager.is_some())
+                })
             })
-        })
     }
     fn requires_v12(&self) -> bool {
         !self.legacy.nbt_records.is_empty()
@@ -744,7 +816,9 @@ impl SimulationSnapshot {
             return Err(StorageError::Simulation);
         }
         // Leitores anteriores ignorariam name dentro de StoredItem: a versão nova impede perda silenciosa.
-        let mut bytes = if self.requires_v13() {
+        let mut bytes = if self.requires_v14() {
+            b"AESM0014".to_vec()
+        } else if self.requires_v13() {
             b"AESM0013".to_vec()
         } else if self.requires_v12() {
             b"AESM0012".to_vec()
@@ -789,7 +863,8 @@ impl SimulationSnapshot {
                 && &bytes[..8] != b"AESM0010"
                 && &bytes[..8] != b"AESM0011"
                 && &bytes[..8] != b"AESM0012"
-                && &bytes[..8] != b"AESM0013")
+                && &bytes[..8] != b"AESM0013"
+                && &bytes[..8] != b"AESM0014")
             || u32::from_be_bytes(bytes[8..12].try_into().expect("tamanho")) as usize
                 != bytes.len() - 16
             || crc32fast::hash(&bytes[..bytes.len() - 4])
@@ -819,8 +894,9 @@ impl SimulationSnapshot {
         // são encantamentos/documentos. Somente 10 representa ambos sem ambiguidade.
         let mixed_v10 = state.requires_v10() && (state.requires_v8() || state.requires_v9());
         if !state.valid()
-            || (state.requires_v13() && version < 13)
+            || (state.requires_v14() && version < 14)
             || version < minimum
+            || (state.requires_v13() && version < 13)
             || (state.requires_v12() && version < 12)
             || (state.requires_v11() && version < 11)
             || (state.mixed_extensions() && version < 7)
@@ -856,6 +932,30 @@ impl ChunkStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dimensional_map_origin_cannot_be_downgraded_or_forged() {
+        let mut state = SimulationSnapshot::default();
+        state.documents.maps.push(crate::MapDocument {
+            dimension: Some(1),
+            locked: false,
+            id: 42,
+            center: [0, 0],
+            scale: 0,
+            pixels: vec![0; 16384],
+            cursor: 0,
+        });
+        let bytes = state.encode().unwrap();
+        assert_eq!(&bytes[..8], b"AESM0014");
+        assert_eq!(SimulationSnapshot::decode(&bytes).unwrap(), state);
+        let mut downgraded = bytes;
+        downgraded[..8].copy_from_slice(b"AESM0013");
+        let n = downgraded.len() - 4;
+        let crc = crc32fast::hash(&downgraded[..n]);
+        downgraded[n..].copy_from_slice(&crc.to_be_bytes());
+        assert!(SimulationSnapshot::decode(&downgraded).is_err());
+        state.documents.maps[0].dimension = Some(2);
+        assert!(state.encode().is_err());
+    }
     #[test]
     fn weather_snapshot_requires_v3_and_preserves_historical_snapshots() {
         let old = SimulationSnapshot::default();
@@ -975,6 +1075,7 @@ mod tests {
             },
             experience: None,
             owner: 0,
+            portal_cooldown: 0,
             owner_key: None,
             delay: 10,
             hurt_ticks: 0,
@@ -1315,4 +1416,8 @@ mod parity_persistence_tests {
             0.0
         );
     }
+}
+
+fn zero_u16(value: &u16) -> bool {
+    *value == 0
 }

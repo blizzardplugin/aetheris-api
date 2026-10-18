@@ -2,22 +2,31 @@
 use super::*;
 impl Game {
     pub(crate) fn rs_explode(&mut self, point: [f32; 3]) -> bool {
-        self.blast(point, 4.0, None)
+        self.blast(point, 4.0, None, false)
     }
     pub(crate) fn rs_mob_explode(
         &mut self,
         source: &aetheris_storage::StoredEntity,
         strength: f32,
     ) -> bool {
-        self.blast(source.position, strength, Some(source))
+        self.blast(source.position, strength, Some(source), false)
+    }
+    pub(crate) fn rs_bed_explode(&mut self, at: [i32; 3]) -> bool {
+        self.blast(
+            [at[0] as f32 + 0.5, at[1] as f32 + 0.5, at[2] as f32 + 0.5],
+            5.0,
+            None,
+            true,
+        )
     }
     fn blast(
         &mut self,
         point: [f32; 3],
         strength: f32,
         source: Option<&aetheris_storage::StoredEntity>,
+        ignite: bool,
     ) -> bool {
-        if !(0.1..=4.0).contains(&strength) || point.iter().any(|v| !v.is_finite()) {
+        if !(0.1..=5.0).contains(&strength) || point.iter().any(|v| !v.is_finite()) {
             return false;
         }
         let cause = if source.is_some() {
@@ -51,15 +60,26 @@ impl Game {
             return false;
         }
         let seed = self.config.world.seed as u64 ^ self.tick.rotate_left(17) ^ random::next();
-        let Ok(affected) = self.world.explosion_blocks(point, strength, seed) else {
+        let affected = if ignite {
+            self.world.explosion_fire_cells(point, strength, seed)
+        } else {
+            self.world.explosion_blocks(point, strength, seed)
+        };
+        let Ok(affected) = affected else {
             return false;
+        };
+        let fire_candidates: Vec<_> = if ignite {
+            affected.iter().map(|(p, _)| *p).collect()
+        } else {
+            Vec::new()
         };
         let mut changes = Vec::new();
         let mut tnt = Vec::new();
         let mut tiles = Vec::new();
         let mut slots = Vec::new();
         let mut drops = Vec::new();
-        let mut affected: BTreeMap<_, _> = affected.into_iter().collect();
+        let mut affected: BTreeMap<_, _> =
+            affected.into_iter().filter(|(_, b)| b.id != 0).collect();
         let doors: Vec<_> = affected
             .iter()
             .filter(|(_, b)| matches!(b.id, 64 | 71 | 193..=197))
@@ -93,6 +113,7 @@ impl Game {
                 }
             }
             if b.id != 46
+                && !(ignite && b.id == 26)
                 && !(matches!(b.id, 64 | 71 | 193..=197) && b.data & 8 != 0)
                 && random::next().is_multiple_of(strength.ceil() as u64)
             {
@@ -127,7 +148,7 @@ impl Game {
             .filter(|_| {
                 source.is_none_or(|e| {
                     e.kind != 85
-                        || e.owner == 0
+                        || (e.owner == 0 && e.owner_key.is_none())
                         || e.owner >= (1 << 63)
                         || (self.config.gameplay.pvp
                             && e.owner_key.is_some()
@@ -334,6 +355,28 @@ impl Game {
                     game::explosion_effect_strength(at(point), strength, &records)
                         .expect("bounded TNT ray records"),
                 );
+            }
+        }
+        if ignite {
+            let fires: Vec<_> = fire_candidates
+                .into_iter()
+                .filter(|p| {
+                    random::next().is_multiple_of(3)
+                        && p[1] > 0
+                        && self.world.resident_block(*p).is_some_and(|b| b.id == 0)
+                        && self
+                            .world
+                            .resident_block([p[0], p[1] - 1, p[2]])
+                            .is_some_and(aetheris_world::redstone::conductor)
+                })
+                .map(|position| BlockChange {
+                    position,
+                    before: [0, 0],
+                    after: [51, 0],
+                })
+                .collect();
+            for batch in fires.chunks(aetheris_plugin_api::block_updates::MAX_BLOCK_CHANGES) {
+                self.farm_commit(None, Cause::Fire, batch.to_vec(), None, vec![]);
             }
         }
         true

@@ -1,5 +1,12 @@
 # Estado de implementação — AETHERIS ENTERPRISE
 
+## Portais e regras dimensionais — integração sobre c4a0432
+
+Integra a entrega local de migração com a plataforma mais recente de plugins/Lua, sem remover cura, anzol, placas, caldeirões ou extensões anteriores do snapshot. Overworld/Nether históricos, portais nos dois eixos, viagem 8:1 com busca segura e custódia durável de jogadores/entidades, respawn, pacotes 0x36 e regras dimensionais de luz/clima, água/lava, camas, mobs e mapas. Mesma API de eventos nativos/WASM/Lua (kind 21, causa Portal=28), configuração opcional e formatos antigos legíveis. [Contrato completo, configuração e limites](gameplay/DIMENSIONS_AND_PORTALS.md).
+
+Publicação autorizada pelo usuário nesta etapa; proibições nas entregas anteriores são históricas. **Validação integrada:** `bash scripts/check.sh` completo, exit 0; **789 testes Rust, 19 parsers SDK e 51 testes Python**, fmt, Clippy estrito/all-targets, release, guests WASM e cenários UDP/CLI aprovados. Mais **55 testes do conversor PHP** e transição portátil PHP→WASM com reinício aprovados. Conferidas 431 fontes/configurações por SHA-256; cópia original e entregas anteriores preservadas. [Relatório](validation/portals.json), [log integral](validation/portals-check.txt) e [protocolo/reinício dos portais](validation/portals-udp.json). Cliente original permanece NOT VERIFIED; não há declaração de gerador Nether vanilla, End no protocolo 84 ou paridade integral de toda a engine.
+
+
 ## Integração da hospedagem com e94c4b0
 
 A atualização remota de plugins, dados históricos Lua e isolamento Windows foi preservada junto das integrações Multicraft/AMP e distribuição. Conflitos de conteúdo em README e neste histórico foram resolvidos mantendo as duas entregas; o runner conserva tanto a validação de expansão quanto os testes de hospedagem. As instruções e o manifesto de release agora reconhecem AppContainer/Job Object em Windows. A publicação Git desta integração está autorizada; referências anteriores a “sem publicação” são registros da entrega indicada e não acionam publicação de binários/imagens. A homologação dos painéis abaixo foi executada no binário f354169, identificado nos respectivos relatórios; não equivale a novo ensaio das interfaces após a atualização do motor.
@@ -39,6 +46,14 @@ Validação original da entrega local: nove testes de instalação/contratos; am
 ## Cura, anzol, placas e caldeirão
 
 Os quatro caminhos nativos estão implementados: cura com fraqueza/maçã e contador persistente; anzol com colisão/tração, custo e veto; colocação/edição de placas por BlockEntityData; caldeirão com baldes, garrafas, poções, tinturas e couro. **AESM0013** protege a conversão e a família infectada; causas WASM aditivas 26/27, sem renumerar as anteriores. [Contrato e limites](gameplay/LEGACY_INTERACTIONS.md), [evidência](validation/legacy-interactions.json). Validação: `scripts/check.sh` completo, 713 testes Rust e 17 parsers SDK; nova rodada nativa/Clippy e cenário UDP no binário final, além de 53 testes Python/7 Rust e quatro cenários reais do conversor. Interface original continua sem homologação nesta revisão.
+
+## Dimensões, perfis globais, paleta Java e relações — entrega local sobre fcce89e
+
+Implementada a continuação do importador existente: dimensões Anvil/LevelDB terrain-v2 tornam-se mundos independentes e configurações para WorldManager/WorldTP; perfis globais LevelDB usam slots diretos e identidade explícita, com inventário somente na dimensão correspondente. Mapas de paleta Java têm RGBA e tonalidades reais, UUIDs de textura separados por mundo e congelamento de mapas estrangeiros. Montarias/lançadores resolvem IDs persistentes/UUIDs após os chunks; passageiros têm movimento/vínculo nativo, remoção segura e persistência. Subtipos de cavalos/esqueletos/zumbis/carrinhos, madeira de barcos, profissões e pelagens de coelho possuem conversão nativa.
+
+AESM0013 impede downgrade silencioso de mapas congelados, variantes e montarias. A rotina de transição também prepara configurações relativas dos mundos adicionais. [Contrato, uso e limites](world/MIGRATION.md). Validação final: `scripts/check.sh` completo (exit 0), **725 testes Rust, 17 parsers SDK e 42 testes Python**, fmt, Clippy estrito, release e cenários integrados/UDP aprovados. Complemento: **54 testes Python do conversor/transição** e cenário real de pacote movido/mundo adicional/WASM/reinício aprovados. [Evidência](validation/dimension-migration.json).
+
+**ISOLAMENTO:** cópia da versão fcce89e do GitHub; sem commit, push, PR ou publicação de imagem. As autorizações e publicações abaixo são históricas. Não houve substituição de servidor ou de dados do operador. Dimensões importadas continuam com a simulação do Aetheris; isto não acrescenta portais/geração/física vanilla nem terreno moderno Anvil/Bedrock. Cliente original e mundos reais permanecem sem homologação nesta revisão.
 
 ## Transição reutilizável por cliente
 

@@ -120,6 +120,8 @@ pub enum GameplayEventKind {
     EntityPickup = 19,
     /// Texto proposto para placa antes de persistir.
     SignChange = 20,
+    /// Viagem dimensional antes de mover qualquer custódia.
+    DimensionTravel = 21,
     /// Explosão inteira antes de terreno, dano ou impulso.
     Explosion = 12,
     /// Inventário embarcado, com ou sem jogador.
@@ -169,6 +171,7 @@ impl GameplayEventKind {
             18 => Some(Self::EntityBreed),
             19 => Some(Self::EntityPickup),
             20 => Some(Self::SignChange),
+            21 => Some(Self::DimensionTravel),
             _ => None,
         }
     }
@@ -346,6 +349,10 @@ impl GameplayEvent<'_> {
     pub fn payload(&self) -> Result<Vec<u8>, GameplayEventError> {
         match self {
             Self::Native { world, event } => {
+                if matches!(event, native::NativeEvent::DimensionTravel { target, .. } if target == world)
+                {
+                    return Err(GameplayEventError);
+                }
                 let mut bytes = world.0.get().to_le_bytes().to_vec();
                 bytes.extend(event.payload()?);
                 Ok(bytes)
@@ -359,7 +366,7 @@ impl GameplayEvent<'_> {
                     .iter()
                     .any(|v| !v.is_finite() || v.abs() > 30_000_000.0)
                     || !strength.is_finite()
-                    || !(0.1..=4.0).contains(strength)
+                    || !(0.1..=5.0).contains(strength)
                 {
                     return Err(GameplayEventError);
                 }
@@ -585,7 +592,11 @@ mod tests {
             GameplayEventKind::from_id(9),
             Some(GameplayEventKind::WeatherChange)
         );
-        assert!(GameplayEventKind::from_id(21).is_none());
+        assert_eq!(
+            GameplayEventKind::from_id(21),
+            Some(GameplayEventKind::DimensionTravel)
+        );
+        assert!(GameplayEventKind::from_id(22).is_none());
         assert!(
             GameplayEvent::Chat {
                 player,

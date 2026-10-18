@@ -83,6 +83,10 @@ fn loot(kind: u8) -> Vec<ItemStack> {
 }
 impl Game {
     pub(crate) fn natural_spawning(&mut self) {
+        if self.world.is_nether() {
+            self.nether_spawning();
+            return;
+        }
         if !self.config.gameplay.mob_spawning
             || !self.tick.is_multiple_of(200)
             || self.dynamics.entities.len() > MAX_ENTITIES - 16
@@ -127,6 +131,69 @@ impl Game {
                             Position {
                                 x: x as f32 + 0.5,
                                 y: y as f32 + 1.0,
+                                z: z as f32 + 0.5,
+                            },
+                        )
+                        .is_some()
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    fn nether_spawning(&mut self) {
+        if !self.config.gameplay.mob_spawning
+            || self.world_difficulty() == 0
+            || !self.tick.is_multiple_of(200)
+            || self.dynamics.entities.len() >= MAX_ENTITIES - 16
+            || self
+                .dynamics
+                .entities
+                .values()
+                .filter(|e| definition(e.kind).is_some())
+                .count()
+                >= 64
+        {
+            return;
+        }
+        let players: Vec<_> = self
+            .players
+            .values()
+            .filter(|p| p.phase == Phase::Spawned && p.survival && p.vitals.health > 0)
+            .map(|p| p.position)
+            .take(4)
+            .collect();
+        for p in players {
+            for _ in 0..4 {
+                let r = random::next();
+                let x =
+                    p.x.floor() as i32 + (24 + (r % 8) as i32) * if r & 8 == 0 { 1 } else { -1 };
+                let z = p.z.floor() as i32 + ((r >> 8) % 33) as i32 - 16;
+                let kind = match (r >> 16) % 152 {
+                    0..=99 => 36,
+                    100..=149 => 41,
+                    _ => 42,
+                };
+                if kind == 41 && !(r >> 32).is_multiple_of(20) {
+                    continue;
+                }
+                for y in ((p.y as i32 - 8).max(1)..=(p.y as i32 + 8).min(124)).rev() {
+                    let floor = self.world.resident_block([x, y - 1, z]);
+                    if floor.is_some_and(|b| {
+                        b.id != 7
+                            && !matches!(b.id, 8..=11 | 51)
+                            && aetheris_world::blocks::collides(
+                                b,
+                                [0.0, 0.99, 0.0],
+                                [1.0, 1.0, 1.0],
+                            )
+                    }) && self
+                        .spawn_mob(
+                            kind,
+                            Position {
+                                x: x as f32 + 0.5,
+                                y: y as f32,
                                 z: z as f32 + 0.5,
                             },
                         )

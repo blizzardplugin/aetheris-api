@@ -54,6 +54,12 @@ impl BookDocument {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MapDocument {
+    /// Rede histórica da origem; None nos saves anteriores à viagem dimensional.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dimension: Option<u8>,
+    /// Frozen raster (e.g. an imported map belonging to another dimension).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
     /// UUID positivo no NBT map_uuid, independente de damage/metadata.
     pub id: u64,
     /// Centro inteiro do quadrado de 128 blocos.
@@ -69,6 +75,7 @@ impl MapDocument {
     /// Geometria e memória válidas, sem coordenadas fora do mundo suportado.
     pub fn valid(&self) -> bool {
         (1..=i64::MAX as u64).contains(&self.id)
+            && self.dimension.is_none_or(|d| d <= 1)
             && self.scale <= 4
             && self.center.iter().all(|c| c.abs_diff(0) <= 1_000_000)
             && self.pixels.len() == 128 * 128

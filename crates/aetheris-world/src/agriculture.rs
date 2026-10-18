@@ -114,7 +114,7 @@ impl World {
     }
     /// Recebe chuva do proprietário/provedor de clima; o estado é isolado com o próprio mundo.
     pub fn set_raining(&mut self, raining: bool) {
-        self.raining = raining;
+        self.raining = raining && !self.nether;
     }
     /// Chuva alcança a coluna sem cobertura; transparência de vidro não permite atravessar o teto.
     pub fn rain_reaches(&self, p: [i32; 3]) -> bool {
@@ -122,6 +122,9 @@ impl World {
     }
     /// Visão direta do céu, independente do horário; cultivos expostos sobrevivem à noite.
     pub fn agriculture_sky(&self, p: [i32; 3]) -> bool {
+        if self.nether {
+            return false;
+        }
         if !(0..128).contains(&p[1]) {
             return false;
         }
@@ -162,7 +165,7 @@ impl World {
             )
             .saturating_sub(darken);
             let emitted = crate::lighting::emission(block);
-            if (if include_sky { sky } else { 0 }).max(emitted) >= minimum + cost {
+            if (if include_sky && !self.nether { sky } else { 0 }).max(emitted) >= minimum + cost {
                 return true;
             }
             if cost >= 15 - minimum || (at != p && crate::lighting::opacity(block) >= 15) {

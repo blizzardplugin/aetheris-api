@@ -132,9 +132,13 @@ impl Game {
                         return Some(false);
                     }
                     (
-                        Block {
-                            id: held.data as u8,
-                            data: 0,
+                        if self.world.is_nether() && held.data == 8 {
+                            front
+                        } else {
+                            Block {
+                                id: held.data as u8,
+                                data: 0,
+                            }
                         },
                         item(325, 1, 0),
                     )

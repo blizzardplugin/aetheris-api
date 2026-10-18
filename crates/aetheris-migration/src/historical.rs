@@ -471,6 +471,16 @@ pub(crate) fn entity_state(
     s: &mut SimulationSnapshot,
 ) -> Result<()> {
     let state = LegacyEntityState {
+        riding: None,
+        variant: match e.kind {
+            15 => field(tag, "Profession")?
+                .map(|v| checked(integer(v)?, "Profession"))
+                .transpose()?,
+            18 => field(tag, "RabbitType")?
+                .map(|v| checked(integer(v)?, "RabbitType"))
+                .transpose()?,
+            _ => None,
+        },
         id: e.id,
         rotation: if field(tag, "Rotation")?.is_some() {
             vector(tag, "Rotation", 2)?.try_into().expect("two")
@@ -491,7 +501,8 @@ pub(crate) fn entity_state(
         name_visible: historical_bool(tag, "CustomNameVisible", true)?,
         invulnerable: value(tag, "Invulnerable", 0)? != 0,
     };
-    if state.rotation != [0.; 2]
+    if state.variant.is_some()
+        || state.rotation != [0.; 2]
         || state.air != 300
         || state.on_ground
         || state.fall_distance != 0.
@@ -532,6 +543,7 @@ pub(crate) fn profiles(
     store: &ChunkStore,
     s: &mut SimulationSnapshot,
     ids: &BTreeMap<String, InventoryKey>,
+    dimension: &str,
 ) -> Result<usize> {
     let dir = root.join("players");
     if !dir.exists() {
@@ -569,77 +581,122 @@ pub(crate) fn profiles(
         let canonical = encode_from(&parsed, false)?;
         let trees = aetheris_anvil::nbt::parse_many(&canonical, true)?;
         let tag = &trees[0];
+        if crate::dimensions::profile_dimension(tag)? != dimension {
+            continue;
+        }
         let inv = inventory(tag, s, ids)?;
-        // Unsigned PHP books have no author/owner tag. The explicit profile identity
-        // owns that editable custody; signed or explicitly attributed books stay unchanged.
-        for item in &inv.slots {
-            if let Some(book) = s
-                .documents
-                .books
-                .iter_mut()
-                .find(|b| b.id == item.properties.book_id)
-                && !book.signed
-                && book.owner == [0; 17]
-                && book.author == "Historical author"
-            {
-                book.owner = key;
-                book.author = ids
-                    .iter()
-                    .find(|(_, k)| **k == key)
-                    .map(|(n, _)| n.clone())
-                    .unwrap_or_else(|| name.to_owned());
-            }
-        }
-        retain_unknown(
-            tag,
-            &[
-                "Inventory",
-                "SelectedInventorySlot",
-                "Health",
-                "foodLevel",
-                "foodSaturationLevel",
-                "foodExhaustionLevel",
-                "XpTotal",
-                "XpLevel",
-                "XpP",
-                "XpSeed",
-                "ActiveEffects",
-                "Fire",
-            ],
+        let seed = u64::from(
+            i32::try_from(value(tag, "XpSeed", 0)?)
+                .map_err(|_| data("XpSeed outside signed 32-bit range"))? as u32,
+        );
+        apply_profile(
+            Profile {
+                tag,
+                name,
+                key,
+                inventory: inv,
+                seed,
+            },
+            store,
             s,
-            format!(
-                "player/{}",
-                key.iter().map(|b| format!("{b:02x}")).collect::<String>()
-            ),
+            ids,
         )?;
-        store.save_inventory(key, &inv)?;
-        let mut effects = Vec::new();
-        for e in optional_list(tag, "ActiveEffects")? {
-            effects.push(StoredEffect {
-                id: checked(value(e, "Id", -1)?, "effect.Id")?,
-                amplifier: checked(value(e, "Amplifier", 0)?, "Amplifier")?,
-                ticks: checked(value(e, "Duration", 0)?, "Duration")?,
-            });
-        }
-        let experience = player_experience(tag)?;
-        s.players.push(PlayerExtras {
-            key,
-            effects,
-            experience,
-            // PHP's signed seed stores the original 32-bit bit pattern.
-            enchanting_seed: u64::from(
-                i32::try_from(value(tag, "XpSeed", 0)?)
-                    .map_err(|_| data("XpSeed outside signed 32-bit range"))?
-                    as u32,
-            ),
-            absorption: 0,
-            fire_ticks: checked(value(tag, "Fire", 0)?.max(0), "Fire")?,
-            station: None,
-        });
-        s.legacy.players.push((name.to_owned(), key));
         count += 1;
     }
     Ok(count)
+}
+pub(crate) struct Profile<'t, 'a> {
+    pub tag: &'t Tag<'a>,
+    pub name: &'t str,
+    pub key: InventoryKey,
+    pub inventory: InventorySnapshot,
+    pub seed: u64,
+}
+pub(crate) fn apply_profile(
+    profile: Profile<'_, '_>,
+    store: &ChunkStore,
+    s: &mut SimulationSnapshot,
+    ids: &BTreeMap<String, InventoryKey>,
+) -> Result<()> {
+    let Profile {
+        tag,
+        name,
+        key,
+        inventory: inv,
+        seed,
+    } = profile;
+    if s.players.iter().any(|p| p.key == key) {
+        return Err(data("duplicate profile identity across historical sources"));
+    }
+    // Unsigned PHP books have no author/owner tag. The explicit profile identity
+    // owns that editable custody; signed or explicitly attributed books stay unchanged.
+    for item in &inv.slots {
+        if let Some(book) = s
+            .documents
+            .books
+            .iter_mut()
+            .find(|b| b.id == item.properties.book_id)
+            && !book.signed
+            && book.owner == [0; 17]
+            && book.author == "Historical author"
+        {
+            book.owner = key;
+            book.author = ids
+                .iter()
+                .find(|(n, k)| **k == key && n.len() <= 32 && !n.chars().any(char::is_control))
+                .map(|(n, _)| n.clone())
+                .unwrap_or_else(|| {
+                    if name.len() <= 32 {
+                        name.to_owned()
+                    } else {
+                        "Historical player".to_owned()
+                    }
+                });
+        }
+    }
+    retain_unknown(
+        tag,
+        &[
+            "Inventory",
+            "SelectedInventorySlot",
+            "Health",
+            "foodLevel",
+            "foodSaturationLevel",
+            "foodExhaustionLevel",
+            "XpTotal",
+            "XpLevel",
+            "XpP",
+            "XpSeed",
+            "ActiveEffects",
+            "Fire",
+        ],
+        s,
+        format!(
+            "player/{}",
+            key.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        ),
+    )?;
+    store.save_inventory(key, &inv)?;
+    let mut effects = Vec::new();
+    for e in optional_list(tag, "ActiveEffects")? {
+        effects.push(StoredEffect {
+            id: checked(value(e, "Id", -1)?, "effect.Id")?,
+            amplifier: checked(value(e, "Amplifier", 0)?, "Amplifier")?,
+            ticks: checked(value(e, "Duration", 0)?, "Duration")?,
+        });
+    }
+    let experience = player_experience(tag)?;
+    s.players.push(PlayerExtras {
+        key,
+        effects,
+        experience,
+        enchanting_seed: seed,
+        absorption: 0,
+        fire_ticks: checked(value(tag, "Fire", 0)?.max(0), "Fire")?,
+        station: None,
+    });
+    s.legacy.players.push((name.to_owned(), key));
+    Ok(())
 }
 pub(crate) fn plugin_data(root: &std::path::Path, s: &mut SimulationSnapshot) -> Result<usize> {
     let dir = root.join("plugins");
@@ -662,7 +719,13 @@ pub(crate) fn plugin_data(root: &std::path::Path, s: &mut SimulationSnapshot) ->
     }
     Ok(files.len())
 }
-fn load_map(tag: &Tag<'_>, fallback: Option<u64>, s: &mut SimulationSnapshot) -> Result<()> {
+fn load_map(
+    tag: &Tag<'_>,
+    fallback: Option<u64>,
+    s: &mut SimulationSnapshot,
+    dimension: &str,
+    format: crate::Format,
+) -> Result<()> {
     let tag = field(tag, "data")?.unwrap_or(tag);
     let id = field(tag, "mapId")?
         .or(field(tag, "map_uuid")?)
@@ -683,30 +746,41 @@ fn load_map(tag: &Tag<'_>, fallback: Option<u64>, s: &mut SimulationSnapshot) ->
         document_id(s)?
     };
     let pixels = binary(required(tag, "colors")?)?;
-    if pixels.len() != 128 * 128 * 4 {
-        return Err(Error::Unsupported(
-            "historical maps require exact 128x128 RGBA pixels, without inventing a Java palette"
-                .into(),
-        ));
+    for name in ["width", "height"] {
+        if value(tag, name, 128)? != 128 {
+            return Err(data("map dimensions must be 128x128"));
+        }
     }
-    if value(tag, "dimension", 0)? != 0 {
-        return Err(Error::Unsupported(
-            "map dimension other than overworld".into(),
-        ));
+    let mut map_dimension = crate::dimensions::tag_dimension(tag, "dimension", "0")?;
+    // Java indexed maps use -1/1 for Nether/End; Bedrock terrain keys use 1/2.
+    if pixels.len() == 16384 && format == crate::Format::Leveldb {
+        map_dimension = match map_dimension.as_str() {
+            "-1" => "1".into(),
+            "1" => "2".into(),
+            _ => map_dimension,
+        };
     }
+    let locked = historical_bool(tag, "locked", false)? || map_dimension != dimension;
+    let pixels = match pixels.len() {
+        16384 => crate::palette::pixels(pixels)?,
+        65536 => pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| u32::from_be_bytes(*b))
+            .collect(),
+        _ => return Err(data("map requires 128x128 palette indices or RGBA pixels")),
+    };
     let doc = MapDocument {
+        dimension: None,
+        locked,
         id,
         center: [
             checked(value(tag, "xCenter", 0)?, "xCenter")?,
             checked(value(tag, "zCenter", 0)?, "zCenter")?,
         ],
         scale: checked(value(tag, "scale", 0)?, "scale")?,
-        pixels: pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|b| u32::from_be_bytes(*b))
-            .collect(),
+        pixels,
         cursor: 0,
     };
     if !doc.valid() || s.documents.maps.iter().any(|m| m.id == id) {
@@ -714,15 +788,7 @@ fn load_map(tag: &Tag<'_>, fallback: Option<u64>, s: &mut SimulationSnapshot) ->
     }
     retain_unknown(
         tag,
-        &[
-            "mapId",
-            "map_uuid",
-            "colors",
-            "dimension",
-            "xCenter",
-            "zCenter",
-            "scale",
-        ],
+        &["mapId", "map_uuid", "colors", "xCenter", "zCenter", "scale"],
         s,
         format!("map/{id}"),
     )?;
@@ -730,7 +796,12 @@ fn load_map(tag: &Tag<'_>, fallback: Option<u64>, s: &mut SimulationSnapshot) ->
     s.documents.maps.push(doc);
     Ok(())
 }
-pub(crate) fn maps(root: &std::path::Path, s: &mut SimulationSnapshot) -> Result<()> {
+pub(crate) fn maps(
+    root: &std::path::Path,
+    s: &mut SimulationSnapshot,
+    dimension: &str,
+    format: crate::Format,
+) -> Result<()> {
     let dir = root.join("data");
     if !dir.exists() {
         return Ok(());
@@ -759,13 +830,14 @@ pub(crate) fn maps(root: &std::path::Path, s: &mut SimulationSnapshot) -> Result
         let tag = aetheris_anvil::nbt::parse(&raw)?;
         let canonical = encode_from(&tag, false)?;
         let tags = aetheris_anvil::nbt::parse_many(&canonical, true)?;
-        load_map(&tags[0], Some(id), s)?;
+        load_map(&tags[0], Some(id), s, dimension, format)?;
     }
     Ok(())
 }
 pub(crate) fn database_maps(
     db: &aetheris_leveldb::Database,
     s: &mut SimulationSnapshot,
+    dimension: &str,
 ) -> Result<()> {
     for key in db.global_keys()? {
         if key.starts_with(b"map_") {
@@ -777,12 +849,7 @@ pub(crate) fn database_maps(
             let id = std::str::from_utf8(&key[4..])
                 .ok()
                 .and_then(|v| v.parse().ok());
-            load_map(&roots[0], id, s)?;
-        } else {
-            return Err(Error::Unsupported(format!(
-                "global LevelDB record requires decoder: {}",
-                String::from_utf8_lossy(&key)
-            )));
+            load_map(&roots[0], id, s, dimension, crate::Format::Leveldb)?;
         }
     }
     Ok(())

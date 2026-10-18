@@ -3,6 +3,19 @@ use crate::{GameplayEventError, GameplayEventKind as K, PlayerHandle};
 /// Payloads LE; notificações de join/quit/death não podem desfazer fatos confirmados.
 #[derive(Clone, Copy, Debug)]
 pub enum NativeEvent<'a> {
+    /// Viagem antes da transferência durável; cancelamento preserva a origem.
+    DimensionTravel {
+        /// Conexão, quando o viajante é um jogador.
+        player: Option<PlayerHandle>,
+        /// EID nativo ou zero para jogador.
+        entity: u64,
+        /// Mundo de destino, diferente do mundo no cabeçalho.
+        target: crate::WorldHandle,
+        /// IDs de rede históricos [origem, destino].
+        dimensions: [u8; 2],
+        /// Pés na origem e no destino.
+        positions: [[f32; 3]; 2],
+    },
     /// Entrada confirmada com nome UTF-8.
     Join {
         /// Handle da conexão corrente.
@@ -70,6 +83,7 @@ impl NativeEvent<'_> {
     /// Discriminante estável da extensão.
     pub fn kind(&self) -> K {
         match self {
+            Self::DimensionTravel { .. } => K::DimensionTravel,
             Self::Join { .. } => K::Join,
             Self::Quit { .. } => K::Quit,
             Self::Damage { .. } => K::Damage,
@@ -83,6 +97,7 @@ impl NativeEvent<'_> {
     /// Jogador associado, quando realmente existe.
     pub fn player(&self) -> Option<PlayerHandle> {
         match self {
+            Self::DimensionTravel { player, .. } => *player,
             Self::Join { player, .. }
             | Self::Quit { player }
             | Self::Death { player }
@@ -96,6 +111,28 @@ impl NativeEvent<'_> {
     pub fn payload(&self) -> Result<Vec<u8>, GameplayEventError> {
         let mut out = Vec::new();
         match self {
+            Self::DimensionTravel {
+                player,
+                entity,
+                target,
+                dimensions,
+                positions,
+            } => {
+                if player.is_some() != (*entity == 0)
+                    || (player.is_none() && *entity < 1 << 63)
+                    || dimensions.iter().any(|d| *d > 1)
+                    || dimensions[0] == dimensions[1]
+                    || positions.iter().flatten().any(|p| !p.is_finite())
+                {
+                    return Err(GameplayEventError);
+                }
+                out.extend(target.0.get().to_le_bytes());
+                out.extend(entity.to_le_bytes());
+                out.extend(dimensions);
+                for p in positions.iter().flatten() {
+                    out.extend(p.to_le_bytes());
+                }
+            }
             Self::Join { name, .. } => {
                 if name.is_empty() || name.len() > 64 || name.chars().any(char::is_control) {
                     return Err(GameplayEventError);

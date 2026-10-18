@@ -1,0 +1,29 @@
+{
+  "result": "PASS",
+  "scenario": "reusable customer transition",
+  "formats": {
+    "anvil": {
+      "portable_candidate_real_server_restart": "PASS",
+      "additional_realm_after_relocation": "PASS",
+      "sources_and_historical_archive_offline": "PASS",
+      "php_profile_inventory_restored": "PASS",
+      "generated_php_modules_commands": "PASS",
+      "source_files_unchanged": "PASS",
+      "blocked_plugin_actionable_no_activation": "PASS",
+      "missing_identities_no_invention": "PASS"
+    },
+    "leveldb": {
+      "portable_candidate_real_server_restart": "PASS",
+      "additional_realm_after_relocation": "not present",
+      "sources_and_historical_archive_offline": "PASS",
+      "php_profile_inventory_restored": "PASS",
+      "generated_php_modules_commands": "PASS",
+      "source_files_unchanged": "PASS",
+      "blocked_plugin_actionable_no_activation": "PASS",
+      "missing_identities_no_invention": "PASS"
+    }
+  },
+  "binary_sha256": "7f5e6e3e966cfd9da9f3f6b2cd1495878857e161bc511a8e42499d20d6c2b636",
+  "customer_projects": "NOT PROVIDED",
+  "original_client": "NOT VERIFIED"
+}

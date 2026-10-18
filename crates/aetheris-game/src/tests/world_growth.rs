@@ -50,7 +50,7 @@ fn undersized_cache_is_rejected_before_creating_the_world() {
 
 #[test]
 fn cache_budget_covers_each_view_radius_and_a_separate_spawn() {
-    for (radius, minimum_mb) in [(1, 2), (2, 5), (3, 10), (4, 16)] {
+    for (radius, minimum_mb) in [(1, 2), (2, 6), (3, 10), (4, 16)] {
         let mut config = aetheris_core::config::WorldConfig {
             view_distance: radius,
             cache_mb: minimum_mb,

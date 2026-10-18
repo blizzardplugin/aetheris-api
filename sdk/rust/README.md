@@ -31,3 +31,5 @@ Redstone reutiliza o lote `agriculture::Agriculture` kind 8 com causas aditivas 
 O evento kind 8 também reconhece Graze=19 e MobExplosion=20. A pastagem restaura lã somente depois do lote aprovado; o veto de terreno da explosão completa agora impede também seu dano; cada alvo conserva veto de dano. Anvil=21 e ItemFrame=22 permanecem estáveis; causas 23/24/25 representam pegar/recolocar bloco de enderman e portas por IA. O decoder continua rejeitando causas desconhecidas. Consulte [MOBS.md](../../docs/gameplay/MOBS.md).
 
 Dados históricos de itens podem usar o marcador ABI 254 e propriedades de 811 bytes (NBT adicional limitado a 512). `InventoryTransaction` e `WorldTransaction` validam a extensão; use buffers de 32768 bytes para `event_read` e recompile guests. Contrato em [ABI_V1.md](../../docs/plugin-api/ABI_V1.md).
+
+Kind 21 `DimensionTravel` usa o dispatcher público, payload validado de 50 bytes e veto antes da custódia. `agriculture` reconhece Portal=28; `explosion` aceita força até 5. Exemplos e limites em [DIMENSIONS_AND_PORTALS.md](../../docs/gameplay/DIMENSIONS_AND_PORTALS.md).

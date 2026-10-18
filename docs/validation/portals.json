@@ -1,0 +1,63 @@
+{
+  "result": "PASS",
+  "date_utc": "2026-10-18T06:26:23.029479+00:00",
+  "integrated_remote_base": "c4a04328c5cbcaef314f4ca95cd9cdbf2cd9f028",
+  "prior_migration_patch_base": "fcce89e2cfd201c9eaf796cb01fcdb053c9ea8af",
+  "publication_authorized": true,
+  "main_command": "bash scripts/check.sh",
+  "main_exit_code": 0,
+  "rust_workspace_tests": 789,
+  "sdk_parser_tests": 19,
+  "main_python_unittests": 51,
+  "php_converter_unittests": 55,
+  "fmt": "PASS",
+  "strict_clippy_workspace_all_targets": "PASS",
+  "release": "PASS",
+  "wasm_guests": "PASS",
+  "server_sha256": "7f5e6e3e966cfd9da9f3f6b2cd1495878857e161bc511a8e42499d20d6c2b636",
+  "cli_sha256": "0cba2f29aac4f613e5801f67bdc88acc0f0dd4b25026f75725c59448a27bb0f7",
+  "protocol": 84,
+  "portal_udp": "portals-udp.json",
+  "dimension_migration_udp": "portals-dimension-migration.json",
+  "php_portable_transition": "portals-transition.json",
+  "source_files_verified": 431,
+  "source_manifest": "portals-sources.json",
+  "source_manifest_sha256": "783f2c6a5b1b4e22679b8e887137690f16371b6d76541d205d53b155330409b5",
+  "protected_previous_work": [
+    {
+      "source": "original_checkout",
+      "files": 277,
+      "sha256_unchanged": true
+    },
+    {
+      "source": "migration_delivery",
+      "files": 524,
+      "sha256_unchanged": true
+    },
+    {
+      "source": "books_delivery",
+      "files": 442,
+      "sha256_unchanged": true
+    }
+  ],
+  "storage_fault_injection": "six interruption phases; idempotent custody recovery; corrupted, unconfigured and newer destinations rejected",
+  "integration_fixes": [
+    "preserve both AESM0013 field sets from migration and remote cure/fishing changes",
+    "preserve Lua/Windows platform and hosting commits",
+    "protocol-84 ChangeDimension instead of a second StartGame",
+    "format-specific Nether: Anvil -1, LevelDB 1; Anvil End 1 remains independent",
+    "atomic preflight of all portal batches and occupied/container guards",
+    "continuous autosave cannot starve a portal search",
+    "portal geometry revalidated before departure/arrival, including metadata-zero axes and body-edge contact",
+    "stale memory cannot checkpoint over a prepared recovery intent"
+  ],
+  "limits": [
+    "MCPE 0.15.10 Overworld/Nether only; End has no native protocol support",
+    "no new vanilla Nether terrain/fortress generator; finite imports never fabricate chunks",
+    "independent destination inventory/profile protected: reconcile before portal travel",
+    "riders/open entity interfaces/fishing hooks do not cross portals",
+    "restore linked worlds from the same stopped checkpoint",
+    "original iPhone/Android and native Windows execution NOT VERIFIED",
+    "fault injection does not certify physical storage power-loss behavior"
+  ]
+}

@@ -1,8 +1,19 @@
-//! Parser sem alocação dos eventos nativos aditivos 13..20; todos começam com world:u64 LE.
+//! Parser sem alocação dos eventos nativos aditivos 13..21; todos começam com world:u64 LE.
 use crate::HostError;
 /// Corpo de um evento nativo, com referências válidas apenas durante o callback.
 #[derive(Debug)]
 pub enum NativeEvent<'a> {
+    /// Portal/respawn dimensional antes de mover qualquer custódia.
+    DimensionTravel {
+        /// Mundo de destino.
+        target: u64,
+        /// EID nativo ou zero para o jogador de on_event.
+        entity: u64,
+        /// IDs de rede [origem,destino].
+        dimensions: [u8; 2],
+        /// Pés na origem e no destino.
+        positions: [[f32; 3]; 2],
+    },
     /// Nome do jogador que entrou; o handle vem de on_event.
     Join(&'a str),
     /// Saída confirmada, não cancelável.
@@ -68,6 +79,35 @@ impl<'a> NativeEvent<'a> {
         }
         let b = &bytes[8..];
         let event = match kind {
+            21 if b.len() == 42 => {
+                let target = u64_at(b, 0)?;
+                let entity = u64_at(b, 8)?;
+                let dimensions = [b[16], b[17]];
+                let mut positions = [[0f32; 3]; 2];
+                for (i, p) in positions.iter_mut().flatten().enumerate() {
+                    *p = f32::from_le_bytes(
+                        b[18 + i * 4..22 + i * 4]
+                            .try_into()
+                            .map_err(|_| HostError)?,
+                    );
+                }
+                if target == 0
+                    || target == world
+                    || (entity != 0 && entity < 1 << 63)
+                    || dimensions[0] > 1
+                    || dimensions[1] > 1
+                    || dimensions[0] == dimensions[1]
+                    || positions.iter().flatten().any(|p| !p.is_finite())
+                {
+                    return Err(HostError);
+                }
+                Self::DimensionTravel {
+                    target,
+                    entity,
+                    dimensions,
+                    positions,
+                }
+            }
             13 if !b.is_empty() && b.len() <= 64 => {
                 let name = core::str::from_utf8(b).map_err(|_| HostError)?;
                 if name.chars().any(char::is_control) {

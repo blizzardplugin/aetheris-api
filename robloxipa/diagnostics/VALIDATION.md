@@ -10,8 +10,9 @@
 - PASS: quatro testes nativos de layout: retrato, paisagem com notch, iPhone
   compacto e rejeicao de geometria invalida/janela ainda encolhida.
 - PASS: hashes das fontes associados ao build e verificados antes do Mach-O.
-- PASS: tres testes do catalogo: runtime com mais de 50 mil classes, limite
-  de 100 mil, diretorio do aplicativo renomeado e selecao de pontes nativas.
+- PASS: cinco testes do catalogo: runtime com mais de 50 mil classes, amostra
+  real de 113.423 sem corte, limite de 200 mil, diretorio renomeado, pontes
+  nativas, exclusao dos renderizadores GAD relatados e nomes UTF-8 limitados.
 
 Feedback do aparelho na versao 0.1: captura mostrou o botao BT; operador informou
 que tocar nele nao produziu resposta visivel. Isso comprova o carregamento do
@@ -35,8 +36,24 @@ executada no aparelho: leitura dos metadados, custo dos lotes e novas contagens
 precisam de verificacao manual. Classes Objective-C nao equivalem a estados de
 objetos Luau nem fornecem automaticamente posicoes, velocidades ou colisores.
 
+Feedback do aparelho na versao 0.3: lista disponivel, 113.423 classes retornadas,
+100.000 examinadas e 20 nomes impressos, todos GAD/renderizadores de anuncios.
+Havia 966 classes dos binarios Roblox/RobloxLib no prefixo e 42 correspondencias
+de nomes. O filtro generico Render incluiu SDKs estaticamente vinculados e
+preencheu as vagas antes de pontes uteis. Esse relatorio valida a coleta em lotes
+e evidencia tanto o corte do prefixo quanto a selecao inadequada; nao valida
+leitura de objetos do jogo ou identificacao automatica de Beatball.
+
+A versao 0.4 troca o filtro amplo por pontes de jogo/views, exclui GAD, permite
+examinar ate 200 mil classes e registra controladores/views visiveis pela API
+UIKit. Inclui encodings de metodos e metadados de ivars limitados, reservando
+espaco para contagens. Nao le os valores de ivars e nao chama metodos privados.
+O filtro nao garante que uma ponte util exista. A hierarquia visivel nao prova
+qual place esta aberto. Encodings Objective-C nao validam layouts ou contratos
+privados C++ de DataModel/camera/fisica.
+
 O codigo usa imports dynamic_lookup porque foi compilado sem SDK Apple. Nao
-foi carregado no iPhone, assinado no ESign nem executado no Roblox na versao 0.3. As chamadas
+foi carregado no iPhone, assinado no ESign nem executado no Roblox na versao 0.4. As chamadas
 UIKit por ABI C precisam de verificacao no aparelho. A inspecao estatica nao
 comprova que todas as bibliotecas estao disponiveis no namespace do hospedeiro.
 

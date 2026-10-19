@@ -37,6 +37,11 @@ unsafe extern "C" {
     fn class_getImageName(class: Class) -> *const c_char;
     fn class_copyMethodList(class: Class, count: *mut u32) -> *mut *mut c_void;
     fn method_getName(method: *mut c_void) -> Sel;
+    fn method_getTypeEncoding(method: *mut c_void) -> *const c_char;
+    fn class_copyIvarList(class: Class, count: *mut u32) -> *mut *mut c_void;
+    fn ivar_getName(ivar: *mut c_void) -> *const c_char;
+    fn ivar_getTypeEncoding(ivar: *mut c_void) -> *const c_char;
+    fn ivar_getOffset(ivar: *mut c_void) -> isize;
     fn sel_getName(selector: Sel) -> *const c_char;
     fn object_getClass(object: Obj) -> Class;
     fn free(pointer: *mut c_void);
@@ -88,6 +93,7 @@ struct Census {
     module_classes: usize,
     matching_classes: usize,
     listed: usize,
+    metadata_truncated: bool,
     generation: usize,
 }
 impl Report {
@@ -204,9 +210,98 @@ unsafe fn active_window() -> Obj {
     }
 }
 
+// Apenas a hierarquia UIKit visivel; nao le textos, nomes de jogadores ou dados da experiencia.
+unsafe fn write_visible_interface(report: &mut Report, window: Obj) {
+    unsafe {
+        let _ = writeln!(report, "\nVisible controller chain (UIKit only):");
+        let mut controller = msg!(window, c"rootViewController" => Obj);
+        for _ in 0..12 {
+            if controller.is_null() {
+                break;
+            }
+            let name =
+                runtime_catalog::short_name(text(class_getName(object_getClass(controller))), 160);
+            let _ = writeln!(report, "  {name}");
+            let presented = msg!(controller, c"presentedViewController" => Obj);
+            let next = if !presented.is_null() {
+                presented
+            } else if responds(controller, c"visibleViewController") {
+                msg!(controller, c"visibleViewController" => Obj)
+            } else if responds(controller, c"selectedViewController") {
+                msg!(controller, c"selectedViewController" => Obj)
+            } else {
+                ptr::null_mut()
+            };
+            if next.is_null() || next == controller {
+                break;
+            }
+            controller = next;
+        }
+        let _ = writeln!(report, "Visible app/render view classes (no view text):");
+        let root = if responds(controller, c"viewIfLoaded") {
+            msg!(controller, c"viewIfLoaded" => Obj)
+        } else {
+            ptr::null_mut()
+        };
+        if root.is_null() {
+            let _ = writeln!(report, "  [visible controller view unavailable]");
+            return;
+        }
+        let mut pending = [(ptr::null_mut::<c_void>(), 0u8); 64];
+        pending[0] = (root, 0);
+        let mut count = 1;
+        let mut examined = 0;
+        let mut listed = 0;
+        let mut clipped = false;
+        while count > 0 && examined < 128 {
+            count -= 1;
+            let (view, depth) = pending[count];
+            examined += 1;
+            let class = object_getClass(view);
+            let name = text(class_getName(class));
+            let layer = msg!(view, c"layer" => Obj);
+            let layer_name = text(class_getName(object_getClass(layer)));
+            let own = runtime_catalog::is_roblox_image(text(class_getImageName(class)));
+            if own || layer_name == "CAMetalLayer" || layer_name == "CAEAGLLayer" {
+                if listed < 12 {
+                    let _ = writeln!(
+                        report,
+                        "  depth {depth}: {} | layer {}",
+                        runtime_catalog::short_name(name, 160),
+                        runtime_catalog::short_name(layer_name, 120)
+                    );
+                    listed += 1;
+                } else {
+                    clipped = true;
+                }
+            }
+            let children = msg!(view, c"subviews" => Obj);
+            let child_count = msg!(children, c"count" => usize);
+            if depth >= 10 {
+                clipped |= child_count > 0;
+                continue;
+            }
+            let take = child_count.min(16).min(pending.len() - count);
+            clipped |= take < child_count;
+            for i in 0..take {
+                pending[count] = (
+                    msg!(children, c"objectAtIndex:" => Obj, i => usize),
+                    depth + 1,
+                );
+                count += 1;
+            }
+        }
+        let _ = writeln!(
+            report,
+            "View nodes examined: {examined}; view sample truncated: {}",
+            clipped || count > 0
+        );
+    }
+}
+
 unsafe fn write_report(report: &mut Report, window: Obj) {
     unsafe {
-        let _ = writeln!(report, "Beatball Native Diagnostics 0.3\n");
+        let _ = writeln!(report, "Beatball Native Diagnostics 0.4\n");
         let _ = writeln!(report, "Trajectory adapter: NOT IMPLEMENTED");
         let _ = writeln!(report, "Place selected by operator: 105452889569708");
         let _ = writeln!(report, "Place was NOT detected by this module.\n");
@@ -247,6 +342,8 @@ unsafe fn write_report(report: &mut Report, window: Obj) {
                 msg!(window, c"rootViewController" => Obj)
             )))
         );
+
+        write_visible_interface(report, window);
 
         // Somente nomes dos modulos Roblox; nao exporta enderecos nem caminhos do container.
         let _ = writeln!(report, "\nLoaded Roblox images:");
@@ -315,17 +412,31 @@ unsafe extern "C" fn census_step(context: Obj) {
             if job.listed >= runtime_catalog::MAX_LISTED {
                 continue;
             }
-            let _ = writeln!(job.report, "  {name}");
+            if job.report.len >= CAPACITY - 2048 {
+                job.metadata_truncated = true;
+                continue;
+            }
+            let _ = writeln!(job.report, "  {}", runtime_catalog::short_name(name, 160));
             let mut method_count = 0;
             let methods = class_copyMethodList(class, &mut method_count);
             if !methods.is_null() {
                 let mut listed = 0;
                 // O prefixo e limitado; a classe inteira nao e descartada por exceder o limite.
-                let examined = method_count.min(128);
+                let examined = method_count.min(512);
                 for j in 0..examined as usize {
                     let selector = text(sel_getName(method_getName(*methods.add(j))));
                     if runtime_catalog::wanted_method(selector) {
-                        let _ = writeln!(job.report, "    {selector}");
+                        if job.report.len >= CAPACITY - 2048 {
+                            job.metadata_truncated = true;
+                            break;
+                        }
+                        let signature = text(method_getTypeEncoding(*methods.add(j)));
+                        let _ = writeln!(
+                            job.report,
+                            "    {} | types {}",
+                            runtime_catalog::short_name(selector, 96),
+                            runtime_catalog::short_name(signature, 128)
+                        );
                         listed += 1;
                         if listed >= 6 {
                             break;
@@ -335,7 +446,7 @@ unsafe extern "C" fn census_step(context: Obj) {
                 if method_count > examined {
                     let _ = writeln!(
                         job.report,
-                        "    [method scan capped at {examined}/{method_count}]"
+                        "    [method scan limit {examined}/{method_count}]"
                     );
                 }
             } else {
@@ -345,6 +456,34 @@ unsafe extern "C" fn census_step(context: Obj) {
                 );
             }
             free(methods.cast());
+            let mut ivar_count = 0;
+            let ivars = class_copyIvarList(class, &mut ivar_count);
+            if !ivars.is_null() {
+                let mut listed = 0;
+                for j in 0..ivar_count.min(64) as usize {
+                    let ivar = *ivars.add(j);
+                    let name = text(ivar_getName(ivar));
+                    if !runtime_catalog::wanted_ivar(name) {
+                        continue;
+                    }
+                    if job.report.len >= CAPACITY - 2048 {
+                        job.metadata_truncated = true;
+                        break;
+                    }
+                    let _ = writeln!(
+                        job.report,
+                        "    ivar {} | type {} | byte offset {} (metadata only)",
+                        runtime_catalog::short_name(name, 96),
+                        runtime_catalog::short_name(text(ivar_getTypeEncoding(ivar)), 128),
+                        ivar_getOffset(ivar)
+                    );
+                    listed += 1;
+                    if listed >= 4 {
+                        break;
+                    }
+                }
+            }
+            free(ivars.cast());
             job.listed += 1;
         }
         if job.cursor < limit {
@@ -377,6 +516,11 @@ unsafe extern "C" fn census_step(context: Obj) {
                 job.report,
                 "Runtime scan truncated: {}",
                 job.cursor < job.total as usize
+            );
+            let _ = writeln!(
+                job.report,
+                "Metadata rows truncated by text budget: {}",
+                job.metadata_truncated
             );
             publish_report(&mut job.report);
             free(job.classes.cast());
@@ -425,7 +569,7 @@ unsafe fn ensure_panel(root_view: Obj) {
         msg!(panel, c"setBackgroundColor:" => (), background => Obj);
         msg!(msg!(panel, c"layer" => Obj), c"setCornerRadius:" => (), 12.0f64 => f64);
         let title = child(c"UILabel", panel);
-        msg!(title, c"setText:" => (), nsstring(c"Diagnostico BT3") => Obj);
+        msg!(title, c"setText:" => (), nsstring(c"Diagnostico BT4") => Obj);
         msg!(title, c"setTextColor:" => (), white => Obj);
         let text_view = child(c"UITextView", panel);
         msg!(text_view, c"setEditable:" => (), false => bool);
@@ -499,6 +643,7 @@ unsafe extern "C" fn generate_report(context: Obj) {
                         module_classes: 0,
                         matching_classes: 0,
                         listed: 0,
+                        metadata_truncated: false,
                         generation: context as usize,
                     });
                     dispatch_after_f(
@@ -670,11 +815,11 @@ unsafe extern "C" fn attach(_context: Obj) {
             return;
         }
         if OVERLAY.load(Ordering::Relaxed).is_null() {
-            let mut class = objc_getClass(c"BTDiagnosticsTarget_03".as_ptr());
+            let mut class = objc_getClass(c"BTDiagnosticsTarget_04".as_ptr());
             if class.is_null() {
                 class = objc_allocateClassPair(
                     objc_getClass(c"NSObject".as_ptr()),
-                    c"BTDiagnosticsTarget_03".as_ptr(),
+                    c"BTDiagnosticsTarget_04".as_ptr(),
                     0,
                 );
                 if class.is_null() {
@@ -729,8 +874,8 @@ unsafe extern "C" fn attach(_context: Obj) {
             };
             msg!(button, c"setFrame:" => (), button_frame => Rect);
             msg!(button, c"setTag:" => (), TAG => isize);
-            msg!(button, c"setTitle:forState:" => (), nsstring(c"BT3") => Obj, 0usize => usize);
-            msg!(button, c"setAccessibilityLabel:" => (), nsstring(c"Abrir painel de diagnostico BT3") => Obj);
+            msg!(button, c"setTitle:forState:" => (), nsstring(c"BT4") => Obj, 0usize => usize);
+            msg!(button, c"setAccessibilityLabel:" => (), nsstring(c"Abrir painel de diagnostico BT4") => Obj);
             let color = msg!(objc_getClass(c"UIColor".as_ptr()), c"colorWithRed:green:blue:alpha:" => Obj,
                 0.05f64 => f64, 0.4f64 => f64, 0.5f64 => f64, 0.95f64 => f64);
             msg!(button, c"setBackgroundColor:" => (), color => Obj);

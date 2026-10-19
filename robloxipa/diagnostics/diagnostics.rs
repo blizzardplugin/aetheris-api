@@ -1,0 +1,509 @@
+//! Diagnostico UIKit para a IPA do Roblox fornecida. Nao implementa preditor.
+//! Usa somente ABI C e mensagens Objective-C de APIs publicas do sistema.
+//! Compilacao cruzada sem SDK Apple: a execucao real ainda precisa ser testada.
+#![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
+
+use core::ffi::{CStr, c_char, c_void};
+use core::fmt::{self, Write};
+use core::ptr;
+use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
+
+type Obj = *mut c_void;
+type Sel = *mut c_void;
+type Class = *mut c_void;
+const CAPACITY: usize = 16_384;
+const TAG: isize = 0x42544454;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Point {
+    x: f64,
+    y: f64,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Size {
+    width: f64,
+    height: f64,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Rect {
+    origin: Point,
+    size: Size,
+}
+
+unsafe extern "C" {
+    fn objc_getClass(name: *const c_char) -> Class;
+    fn objc_allocateClassPair(superclass: Class, name: *const c_char, extra: usize) -> Class;
+    fn objc_registerClassPair(class: Class);
+    fn class_addMethod(
+        class: Class,
+        selector: Sel,
+        implementation: *const c_void,
+        types: *const c_char,
+    ) -> bool;
+    fn sel_registerName(name: *const c_char) -> Sel;
+    fn objc_msgSend();
+    fn objc_autoreleasePoolPush() -> Obj;
+    fn objc_autoreleasePoolPop(pool: Obj);
+    fn objc_copyClassList(count: *mut u32) -> *mut Class;
+    fn class_getName(class: Class) -> *const c_char;
+    fn class_getImageName(class: Class) -> *const c_char;
+    fn class_copyMethodList(class: Class, count: *mut u32) -> *mut *mut c_void;
+    fn method_getName(method: *mut c_void) -> Sel;
+    fn sel_getName(selector: Sel) -> *const c_char;
+    fn object_getClass(object: Obj) -> Class;
+    fn free(pointer: *mut c_void);
+    fn abort() -> !;
+    fn dispatch_time(when: u64, delta: i64) -> u64;
+    fn dispatch_after_f(when: u64, queue: Obj, context: Obj, work: unsafe extern "C" fn(Obj));
+    static _dispatch_main_q: u8;
+    fn _dyld_image_count() -> u32;
+    fn _dyld_get_image_name(index: u32) -> *const c_char;
+}
+
+// Cada chamada fornece o prototipo completo de objc_msgSend. Isso e essencial
+// para o ABI arm64, especialmente argumentos CGFloat/CGRect.
+macro_rules! msg {
+    ($receiver:expr, $selector:expr => $return_type:ty $(, $argument:expr => $argument_type:ty)*) => {{
+        let call: unsafe extern "C" fn(Obj, Sel $(, $argument_type)*) -> $return_type =
+            core::mem::transmute(objc_msgSend as *const ());
+        call($receiver, sel_registerName($selector.as_ptr()) $(, $argument)*)
+    }};
+}
+
+static ATTEMPTS: AtomicUsize = AtomicUsize::new(0);
+static TARGET: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static OVERLAY: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+
+struct Report {
+    bytes: [u8; CAPACITY],
+    len: usize,
+}
+impl Report {
+    fn new() -> Self {
+        Self {
+            bytes: [0; CAPACITY],
+            len: 0,
+        }
+    }
+    fn as_c_ptr(&mut self) -> *const c_char {
+        self.bytes[self.len] = 0;
+        self.bytes.as_ptr().cast()
+    }
+}
+impl Write for Report {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        let mut n = text.len().min(CAPACITY - 1 - self.len);
+        while !text.is_char_boundary(n) {
+            n -= 1;
+        }
+        self.bytes[self.len..self.len + n].copy_from_slice(&text.as_bytes()[..n]);
+        self.len += n;
+        Ok(())
+    }
+}
+
+unsafe fn text<'a>(pointer: *const c_char) -> &'a str {
+    if pointer.is_null() {
+        return "<nil>";
+    }
+    unsafe { CStr::from_ptr(pointer) }
+        .to_str()
+        .unwrap_or("<non-UTF8>")
+}
+unsafe fn nsstring(value: &CStr) -> Obj {
+    unsafe {
+        msg!(objc_getClass(c"NSString".as_ptr()), c"stringWithUTF8String:" => Obj,
+        value.as_ptr() => *const c_char)
+    }
+}
+unsafe fn responds(object: Obj, name: &CStr) -> bool {
+    !object.is_null()
+        && unsafe {
+            msg!(object, c"respondsToSelector:" => bool,
+        sel_registerName(name.as_ptr()) => Sel)
+        }
+}
+unsafe fn ns_text<'a>(object: Obj) -> &'a str {
+    if !unsafe { responds(object, c"UTF8String") } {
+        return "<unavailable>";
+    }
+    unsafe { text(msg!(object, c"UTF8String" => *const c_char)) }
+}
+unsafe fn info(key: &CStr) -> Obj {
+    unsafe {
+        let bundle = msg!(objc_getClass(c"NSBundle".as_ptr()), c"mainBundle" => Obj);
+        msg!(bundle, c"objectForInfoDictionaryKey:" => Obj, nsstring(key) => Obj)
+    }
+}
+
+unsafe fn select_window(windows: Obj) -> Obj {
+    if windows.is_null() {
+        return ptr::null_mut();
+    }
+    unsafe {
+        let count = msg!(windows, c"count" => usize).min(32);
+        let mut fallback = ptr::null_mut();
+        for i in 0..count {
+            let window = msg!(windows, c"objectAtIndex:" => Obj, i => usize);
+            if msg!(window, c"isHidden" => bool) {
+                continue;
+            }
+            if msg!(window, c"isKeyWindow" => bool) {
+                return window;
+            }
+            let root = msg!(window, c"rootViewController" => Obj);
+            let level = msg!(window, c"windowLevel" => f64);
+            if !root.is_null() && level == 0.0 {
+                fallback = window;
+            }
+        }
+        fallback
+    }
+}
+
+unsafe fn active_window() -> Obj {
+    unsafe {
+        let app = msg!(objc_getClass(c"UIApplication".as_ptr()), c"sharedApplication" => Obj);
+        if responds(app, c"connectedScenes") {
+            let scenes = msg!(msg!(app, c"connectedScenes" => Obj), c"allObjects" => Obj);
+            let count = msg!(scenes, c"count" => usize).min(16);
+            for i in 0..count {
+                let scene = msg!(scenes, c"objectAtIndex:" => Obj, i => usize);
+                if !responds(scene, c"windows") || msg!(scene, c"activationState" => isize) != 0 {
+                    continue;
+                }
+                let window = select_window(msg!(scene, c"windows" => Obj));
+                if !window.is_null() {
+                    return window;
+                }
+            }
+        }
+        select_window(msg!(app, c"windows" => Obj))
+    }
+}
+
+unsafe fn top_controller(window: Obj) -> Obj {
+    unsafe {
+        let mut current = msg!(window, c"rootViewController" => Obj);
+        for _ in 0..16 {
+            if current.is_null() {
+                break;
+            }
+            let presented = msg!(current, c"presentedViewController" => Obj);
+            if !presented.is_null() {
+                current = presented;
+                continue;
+            }
+            let mut child = ptr::null_mut();
+            if responds(current, c"visibleViewController") {
+                child = msg!(current, c"visibleViewController" => Obj);
+            } else if responds(current, c"selectedViewController") {
+                child = msg!(current, c"selectedViewController" => Obj);
+            }
+            if child.is_null() || child == current {
+                break;
+            }
+            current = child;
+        }
+        current
+    }
+}
+
+unsafe fn write_report(report: &mut Report, window: Obj) {
+    unsafe {
+        let _ = writeln!(report, "Beatball Native Diagnostics 0.1\n");
+        let _ = writeln!(report, "Trajectory adapter: NOT IMPLEMENTED");
+        let _ = writeln!(report, "Place selected by operator: 105452889569708");
+        let _ = writeln!(report, "Place was NOT detected by this module.\n");
+        let _ = writeln!(report, "Bundle: {}", ns_text(info(c"CFBundleIdentifier")));
+        let _ = writeln!(
+            report,
+            "Version: {}",
+            ns_text(info(c"CFBundleShortVersionString"))
+        );
+        let _ = writeln!(report, "Build: {}", ns_text(info(c"CFBundleVersion")));
+        let device = msg!(objc_getClass(c"UIDevice".as_ptr()), c"currentDevice" => Obj);
+        let _ = writeln!(
+            report,
+            "iOS: {}",
+            ns_text(msg!(device, c"systemVersion" => Obj))
+        );
+        let bounds = msg!(window, c"bounds" => Rect);
+        let _ = writeln!(
+            report,
+            "Window points: {:.0} x {:.0}",
+            bounds.size.width, bounds.size.height
+        );
+        let _ = writeln!(
+            report,
+            "Window class: {}",
+            text(class_getName(object_getClass(window)))
+        );
+        let _ = writeln!(
+            report,
+            "Root class: {}",
+            text(class_getName(object_getClass(
+                msg!(window, c"rootViewController" => Obj)
+            )))
+        );
+
+        // Somente nomes dos modulos Roblox; nao exporta enderecos nem caminhos do container.
+        let _ = writeln!(report, "\nLoaded Roblox images:");
+        let image_count = _dyld_image_count().min(8192);
+        let mut printed = 0;
+        for i in 0..image_count {
+            let name = text(_dyld_get_image_name(i));
+            if name.contains("Roblox") || name.contains("BeatballDiagnostics") {
+                let filename = name.rsplit('/').next().unwrap_or(name);
+                let _ = writeln!(report, "  {filename}");
+                printed += 1;
+                if printed >= 24 {
+                    break;
+                }
+            }
+        }
+
+        // Consulta metadados Objective-C, sem ler propriedades/objetos do jogo.
+        let _ = writeln!(report, "\nSelected app class/method NAMES (no values):");
+        let mut class_count = 0;
+        let classes = objc_copyClassList(&mut class_count);
+        if !classes.is_null() && class_count <= 50_000 {
+            let mut matched = 0;
+            for i in 0..class_count as usize {
+                let class = *classes.add(i);
+                let image = text(class_getImageName(class));
+                if !image.contains("Roblox.app/") {
+                    continue;
+                }
+                let name = text(class_getName(class));
+                if !(name.contains("GameView")
+                    || name.contains("GameController")
+                    || name.contains("DataModel")
+                    || name.contains("GameSession")
+                    || name.contains("RenderView"))
+                {
+                    continue;
+                }
+                let _ = writeln!(report, "  {name}");
+                let mut method_count = 0;
+                let methods = class_copyMethodList(class, &mut method_count);
+                if !methods.is_null() && method_count <= 4096 {
+                    let mut listed = 0;
+                    for j in 0..method_count as usize {
+                        let selector = text(sel_getName(method_getName(*methods.add(j))));
+                        if selector.contains("game")
+                            || selector.contains("Game")
+                            || selector.contains("render")
+                            || selector.contains("Render")
+                            || selector.contains("Model")
+                            || selector.contains("camera")
+                            || selector.contains("Camera")
+                            || selector.contains("view")
+                        {
+                            let _ = writeln!(report, "    {selector}");
+                            listed += 1;
+                            if listed >= 6 {
+                                break;
+                            }
+                        }
+                    }
+                }
+                free(methods.cast());
+                matched += 1;
+                if matched >= 20 {
+                    break;
+                }
+            }
+            let _ = writeln!(report, "Matching classes reported: {matched}");
+        }
+        free(classes.cast());
+        let _ = writeln!(
+            report,
+            "\nNot collected: account, credentials, chat, screenshots, memory dumps."
+        );
+        let _ = writeln!(
+            report,
+            "No ball/wall/camera adapter has been resolved or called."
+        );
+    }
+}
+
+unsafe extern "C" fn share_report(_target: Obj, _selector: Sel, _sender: Obj) {
+    unsafe {
+        let pool = objc_autoreleasePoolPush();
+        let window = active_window();
+        let controller = top_controller(window);
+        if !controller.is_null()
+            && msg!(controller, c"isKindOfClass:" => bool,
+            objc_getClass(c"UIActivityViewController".as_ptr()) => Class)
+        {
+            objc_autoreleasePoolPop(pool);
+            return;
+        }
+        if !window.is_null() && !controller.is_null() {
+            let mut report = Report::new();
+            write_report(&mut report, window);
+            let report_text = msg!(objc_getClass(c"NSString".as_ptr()), c"stringWithUTF8String:" => Obj,
+                report.as_c_ptr() => *const c_char);
+            if !report_text.is_null() {
+                let items = [report_text];
+                let array = msg!(objc_getClass(c"NSArray".as_ptr()), c"arrayWithObjects:count:" => Obj,
+                    items.as_ptr() => *const Obj, 1usize => usize);
+                let sheet = msg!(msg!(objc_getClass(c"UIActivityViewController".as_ptr()), c"alloc" => Obj),
+                    c"initWithActivityItems:applicationActivities:" => Obj,
+                    array => Obj, ptr::null_mut::<c_void>() => Obj);
+                let popover = msg!(sheet, c"popoverPresentationController" => Obj);
+                if !popover.is_null() {
+                    // Ancora na janela do apresentador, nao na janela flutuante.
+                    let bounds = msg!(window, c"bounds" => Rect);
+                    let anchor = Rect {
+                        origin: Point {
+                            x: bounds.size.width * 0.5,
+                            y: bounds.size.height * 0.5,
+                        },
+                        size: Size {
+                            width: 1.0,
+                            height: 1.0,
+                        },
+                    };
+                    msg!(popover, c"setSourceView:" => (), window => Obj);
+                    msg!(popover, c"setSourceRect:" => (), anchor => Rect);
+                }
+                msg!(controller, c"presentViewController:animated:completion:" => (),
+                    sheet => Obj, true => bool, ptr::null_mut::<c_void>() => Obj);
+                msg!(sheet, c"release" => ());
+            }
+        }
+        objc_autoreleasePoolPop(pool);
+    }
+}
+
+unsafe extern "C" fn attach(_context: Obj) {
+    unsafe {
+        let pool = objc_autoreleasePoolPush();
+        // ESign pode alterar o bundle identifier; o nome do executavel permanece.
+        let executable = ns_text(info(c"CFBundleExecutable"));
+        if executable != "Roblox" {
+            objc_autoreleasePoolPop(pool);
+            return;
+        }
+        let window = active_window();
+        if window.is_null() {
+            if ATTEMPTS.fetch_add(1, Ordering::Relaxed) < 15 {
+                dispatch_after_f(
+                    dispatch_time(0, 2_000_000_000),
+                    ptr::addr_of!(_dispatch_main_q).cast_mut().cast(),
+                    ptr::null_mut(),
+                    attach,
+                );
+            }
+            objc_autoreleasePoolPop(pool);
+            return;
+        }
+        if OVERLAY.load(Ordering::Relaxed).is_null() {
+            let mut class = objc_getClass(c"BTDiagnosticsTarget_01".as_ptr());
+            if class.is_null() {
+                class = objc_allocateClassPair(
+                    objc_getClass(c"NSObject".as_ptr()),
+                    c"BTDiagnosticsTarget_01".as_ptr(),
+                    0,
+                );
+                if class.is_null() {
+                    objc_autoreleasePoolPop(pool);
+                    return;
+                }
+                if !class_addMethod(
+                    class,
+                    sel_registerName(c"shareDiagnostics:".as_ptr()),
+                    share_report as *const c_void,
+                    c"v@:@".as_ptr(),
+                ) {
+                    objc_autoreleasePoolPop(pool);
+                    return;
+                }
+                objc_registerClassPair(class);
+            }
+            let mut target = TARGET.load(Ordering::Relaxed);
+            if target.is_null() {
+                target = msg!(class, c"new" => Obj);
+                TARGET.store(target, Ordering::Relaxed); // retido durante a vida do processo
+            }
+            let button = msg!(objc_getClass(c"UIButton".as_ptr()), c"buttonWithType:" => Obj, 0isize => isize);
+            let frame = Rect {
+                origin: Point { x: 18.0, y: 100.0 },
+                size: Size {
+                    width: 52.0,
+                    height: 44.0,
+                },
+            };
+            // Janela limitada ao botao: nao toma foco nem cobre os controles do jogo.
+            let allocated = msg!(objc_getClass(c"UIWindow".as_ptr()), c"alloc" => Obj);
+            let scene = msg!(window, c"windowScene" => Obj);
+            let overlay = if !scene.is_null() {
+                msg!(allocated, c"initWithWindowScene:" => Obj, scene => Obj)
+            } else {
+                msg!(allocated, c"initWithFrame:" => Obj, frame => Rect)
+            };
+            msg!(overlay, c"setFrame:" => (), frame => Rect);
+            msg!(overlay, c"setWindowLevel:" => (), 2001.0f64 => f64);
+            let root = msg!(objc_getClass(c"UIViewController".as_ptr()), c"new" => Obj);
+            let clear = msg!(objc_getClass(c"UIColor".as_ptr()), c"clearColor" => Obj);
+            msg!(overlay, c"setRootViewController:" => (), root => Obj);
+            msg!(overlay, c"setBackgroundColor:" => (), clear => Obj);
+            let view = msg!(root, c"view" => Obj);
+            msg!(view, c"setBackgroundColor:" => (), clear => Obj);
+            let button_frame = Rect {
+                origin: Point { x: 0.0, y: 0.0 },
+                size: frame.size,
+            };
+            msg!(button, c"setFrame:" => (), button_frame => Rect);
+            msg!(button, c"setTag:" => (), TAG => isize);
+            msg!(button, c"setTitle:forState:" => (), nsstring(c"BT") => Obj, 0usize => usize);
+            msg!(button, c"setAccessibilityLabel:" => (), nsstring(c"Compartilhar diagnostico nativo") => Obj);
+            let color = msg!(objc_getClass(c"UIColor".as_ptr()), c"colorWithRed:green:blue:alpha:" => Obj,
+                0.05f64 => f64, 0.4f64 => f64, 0.5f64 => f64, 0.95f64 => f64);
+            msg!(button, c"setBackgroundColor:" => (), color => Obj);
+            msg!(msg!(button, c"layer" => Obj), c"setCornerRadius:" => (), 12.0f64 => f64);
+            msg!(button, c"addTarget:action:forControlEvents:" => (), target => Obj,
+                sel_registerName(c"shareDiagnostics:".as_ptr()) => Sel, 64usize => usize);
+            msg!(view, c"addSubview:" => (), button => Obj);
+            msg!(root, c"release" => ());
+            OVERLAY.store(overlay, Ordering::Relaxed); // +1 de alloc/init, sem makeKeyWindow
+            msg!(overlay, c"setHidden:" => (), false => bool);
+        }
+        objc_autoreleasePoolPop(pool);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn BTDiagnosticsInitialize() {
+    unsafe {
+        dispatch_after_f(
+            dispatch_time(0, 2_000_000_000),
+            ptr::addr_of!(_dispatch_main_q).cast_mut().cast(),
+            ptr::null_mut(),
+            attach,
+        );
+    }
+}
+
+#[used]
+#[unsafe(link_section = "__DATA,__mod_init_func")]
+static INITIALIZER: unsafe extern "C" fn() = BTDiagnosticsInitialize;
+
+#[panic_handler]
+fn panic(_info: &core::panic::PanicInfo<'_>) -> ! {
+    unsafe { abort() }
+}
+
+// libcore precompilada pode manter referencia a uma personalidade de unwind.
+// O modulo inteiro e panic=abort: uma tentativa excepcional de unwind termina
+// o processo, em vez de deixar um simbolo Rust impossivel de resolver no iOS.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rust_eh_personality() -> ! {
+    unsafe { abort() }
+}

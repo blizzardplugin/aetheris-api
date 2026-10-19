@@ -6,8 +6,13 @@
   "install_name": "@rpath/BeatballDiagnostics.dylib",
   "initializer": "verified against BTDiagnosticsInitialize",
   "initializer_section": "__init_offsets",
-  "bytes": 364800,
-  "sha256": "b6245d231979f454a91d012a3b9e0558bf1d03b052b56e0ff9f178c5eec9d234",
+  "bytes": 382784,
+  "sha256": "4d42b1ee4fa5271b4e2309be4ed58cdee4c83ffbb62f270e8dda3ff858c887d7",
+  "source_hashes": {
+    "diagnostics.rs": "f142ffb1bd1d649b23dc56413b5ea282564d75d5dca72dd1a843be0ac1b27c6d",
+    "ui_layout.rs": "d0cabc8f160db7c7be6485b8fc4f261daf63297e596fe5792a22f27c6655ed96",
+    "build.sh": "4291b6987ea0b0fd7f9b19212828eda995e85f29e3be4aefa205dd20ca18165e"
+  },
   "undefined_imports": [
     "__dispatch_main_q",
     "__dyld_get_image_name",

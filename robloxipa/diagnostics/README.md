@@ -1,4 +1,4 @@
-# BeatballDiagnostics 0.1 — diagnostico nativo, sem preditor
+# BeatballDiagnostics 0.2 — painel de diagnostico nativo, sem preditor
 
 Esta dylib arm64 para iOS 14+ verifica a injecao/carregamento da biblioteca e
 permite compartilhar um relatorio local de metadados no Roblox. Nao implementa
@@ -13,17 +13,22 @@ O pacote `BeatballDiagnostics-ios-arm64.zip` inclui fonte e artefatos.
 
 1. Guarde uma copia da IPA original ja baixada.
 2. Importe a IPA e `BeatballDiagnostics.dylib` no ESign.
-3. Na preparacao da assinatura da IPA, adicione/injete essa biblioteca e assine
+3. Se ja injetou a versao anterior, remova a referencia a dylib antiga antes de
+   adicionar esta. Na preparacao da assinatura da IPA, adicione/injete a biblioteca e assine
    tambem a dylib com o mesmo certificado. Conclua a instalacao da IPA resultante.
    Os nomes das opcoes variam entre versoes do ESign.
-4. Abra o Roblox. A biblioteca tenta adicionar um botao `BT` apos dois segundos;
-   se a janela ainda nao existir, tenta por cerca de 30 segundos.
-5. Entre no Beatball e toque em `BT`. O botao abre o compartilhamento do iOS com
-   um relatorio em texto. Copie o texto ou salve/compartilhe e envie-o ao chat.
-6. Se o aplicativo fechar ou o botao nao aparecer, informe o comportamento e a
+4. Abra o Roblox. A biblioteca tenta adicionar um botao `BT2` apos dois segundos;
+   se a janela ainda nao existir, tenta por cerca de 30 segundos. O painel abre
+   automaticamente uma vez para verificar a exibicao mesmo sem tocar no botao.
+5. Feche o painel, entre no Beatball e toque em `BT2` para gerar um novo relatorio.
+   O painel mostra o texto, com os botoes `Copiar`, `Compartilhar` e `Fechar`.
+   Toque em `Copiar`, espere o titulo mudar para `Copiado` e cole o texto no chat.
+   O compartilhamento e uma opcao adicional, apresentada pela janela do diagnostico.
+6. Se aparecer apenas `BT`, a versao antiga ainda esta carregada. Se o aplicativo
+   fechar ou o botao/painel nao aparecer, informe o comportamento e a
    versao do ESign. Um eventual registro de falha pode ser revisado antes do envio.
 
-O teste inicial deve apenas confirmar abertura do aplicativo e do relatorio.
+O teste inicial deve apenas confirmar abertura do aplicativo, do painel e do relatorio.
 Ele nao comprova que existe uma forma de obter dados internos do Beatball.
 Pode ser necessario um trabalho de analise independente; nenhum offset foi
 presumido nem contrato C++ privado foi chamado.
@@ -35,11 +40,16 @@ presumido nem contrato C++ privado foi chamado.
 - Nomes selecionados de classes/metodos Objective-C do aplicativo.
 
 Nao le valores de propriedades do jogo, conta, credenciais, chat, imagens ou
-dumps de memoria. Nao envia rede. O compartilhamento so abre apos tocar no botao.
-Utiliza APIs publicas UIKit/Objective-C/dyld. A janela flutuante ocupa somente
-52 x 44 pontos, sem tomar o foco da janela do aplicativo; o restante da tela
-continua recebendo os eventos normais de toque. Rotacao e transicoes de janela
-ainda precisam ser verificadas no aparelho.
+dumps de memoria. Nao envia rede. Clipboard e compartilhamento sao usados
+somente ao tocar nos respectivos botoes.
+Utiliza APIs publicas UIKit/Objective-C/dyld. Fechado, o controle flutuante ocupa
+52 x 44 pontos. Aberto, o painel ocupa a tela para receber os toques em seus
+controles. Fechar restaura o tamanho do botao e a janela do aplicativo.
+A coleta e adiada brevemente para dar feedback visual antes da enumeracao.
+Mesmo sem encontrar a janela principal, o painel abre usando a geometria da
+scene e o relatorio identifica o fallback para a janela do diagnostico.
+Para mudar de orientacao, feche o painel e reabra depois da rotacao. Rotacao e
+transicoes de janela ainda precisam ser verificadas no aparelho.
 
 ## Construcao e limites da verificacao
 
@@ -51,6 +61,10 @@ O link nao substitui a assinatura: o ESign precisa reassinar a biblioteca com
 a IPA. A assinatura ad-hoc eventualmente emitida pelo linker nao e distribuicao.
 
 Construir: ativar Rust, executar `bash build.sh` (Rust 1.99.0 usado neste ambiente).
+O script grava hashes das fontes em build/SOURCE-SHA256SUMS; o validador rejeita
+um binario antigo se as fontes forem alteradas depois da compilacao.
+Testes de geometria, sem UIKit: `rustc --edition=2024 --test -D warnings ui_layout.rs -o build/ui-layout-tests`
+e `build/ui-layout-tests`.
 Nao altere seu projeto Aetheris para compilar este modulo; a pasta e independente.
 Compilacao/estrutura Mach-O e teste no iPhone sao
 verificacoes distintas; consulte VALIDATION.md para o resultado concreto.

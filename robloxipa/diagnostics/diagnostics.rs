@@ -14,25 +14,8 @@ type Sel = *mut c_void;
 type Class = *mut c_void;
 const CAPACITY: usize = 16_384;
 const TAG: isize = 0x42544454;
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Point {
-    x: f64,
-    y: f64,
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Size {
-    width: f64,
-    height: f64,
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Rect {
-    origin: Point,
-    size: Size,
-}
+mod ui_layout;
+use ui_layout::{Insets, Rect, collapsed_frame, panel_layout};
 
 unsafe extern "C" {
     fn objc_getClass(name: *const c_char) -> Class;
@@ -77,6 +60,16 @@ macro_rules! msg {
 static ATTEMPTS: AtomicUsize = AtomicUsize::new(0);
 static TARGET: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
 static OVERLAY: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static BUTTON: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static PANEL: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static TITLE: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static TEXT_VIEW: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static CLOSE_BUTTON: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static COPY_BUTTON: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static SHARE_BUTTON: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static REPORT_TEXT: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static MAIN_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static GENERATION: AtomicUsize = AtomicUsize::new(0);
 
 struct Report {
     bytes: [u8; CAPACITY],
@@ -146,22 +139,32 @@ unsafe fn select_window(windows: Obj) -> Obj {
     }
     unsafe {
         let count = msg!(windows, c"count" => usize).min(32);
-        let mut fallback = ptr::null_mut();
+        let mut fallback: Obj = ptr::null_mut();
+        let mut normal: Obj = ptr::null_mut();
         for i in 0..count {
             let window = msg!(windows, c"objectAtIndex:" => Obj, i => usize);
+            if window == OVERLAY.load(Ordering::Relaxed) {
+                continue;
+            }
             if msg!(window, c"isHidden" => bool) {
+                continue;
+            }
+            let root = msg!(window, c"rootViewController" => Obj);
+            if root.is_null() {
                 continue;
             }
             if msg!(window, c"isKeyWindow" => bool) {
                 return window;
             }
-            let root = msg!(window, c"rootViewController" => Obj);
             let level = msg!(window, c"windowLevel" => f64);
-            if !root.is_null() && level == 0.0 {
+            if level == 0.0 {
+                normal = window;
+            }
+            if fallback.is_null() {
                 fallback = window;
             }
         }
-        fallback
+        if normal.is_null() { fallback } else { normal }
     }
 }
 
@@ -186,39 +189,18 @@ unsafe fn active_window() -> Obj {
     }
 }
 
-unsafe fn top_controller(window: Obj) -> Obj {
-    unsafe {
-        let mut current = msg!(window, c"rootViewController" => Obj);
-        for _ in 0..16 {
-            if current.is_null() {
-                break;
-            }
-            let presented = msg!(current, c"presentedViewController" => Obj);
-            if !presented.is_null() {
-                current = presented;
-                continue;
-            }
-            let mut child = ptr::null_mut();
-            if responds(current, c"visibleViewController") {
-                child = msg!(current, c"visibleViewController" => Obj);
-            } else if responds(current, c"selectedViewController") {
-                child = msg!(current, c"selectedViewController" => Obj);
-            }
-            if child.is_null() || child == current {
-                break;
-            }
-            current = child;
-        }
-        current
-    }
-}
-
 unsafe fn write_report(report: &mut Report, window: Obj) {
     unsafe {
-        let _ = writeln!(report, "Beatball Native Diagnostics 0.1\n");
+        let _ = writeln!(report, "Beatball Native Diagnostics 0.2\n");
         let _ = writeln!(report, "Trajectory adapter: NOT IMPLEMENTED");
         let _ = writeln!(report, "Place selected by operator: 105452889569708");
         let _ = writeln!(report, "Place was NOT detected by this module.\n");
+        let source = if window == OVERLAY.load(Ordering::Relaxed) {
+            "diagnostic overlay fallback (application window unavailable)"
+        } else {
+            "application window"
+        };
+        let _ = writeln!(report, "Window source: {source}");
         let _ = writeln!(report, "Bundle: {}", ns_text(info(c"CFBundleIdentifier")));
         let _ = writeln!(
             report,
@@ -332,52 +314,233 @@ unsafe fn write_report(report: &mut Report, window: Obj) {
     }
 }
 
-unsafe extern "C" fn share_report(_target: Obj, _selector: Sel, _sender: Obj) {
+// O painel pertence a nossa janela. Abrir o diagnostico nao depende de descobrir
+// qual UIViewController privado do Roblox esta apto a apresentar um modal.
+unsafe fn child(class: &CStr, parent: Obj) -> Obj {
+    unsafe {
+        let view = msg!(objc_getClass(class.as_ptr()), c"new" => Obj);
+        msg!(parent, c"addSubview:" => (), view => Obj);
+        msg!(view, c"release" => ()); // parent agora mantem a referencia
+        view
+    }
+}
+
+unsafe fn panel_button(parent: Obj, title: &CStr, action: &CStr) -> Obj {
+    unsafe {
+        let button =
+            msg!(objc_getClass(c"UIButton".as_ptr()), c"buttonWithType:" => Obj, 0isize => isize);
+        msg!(button, c"setTitle:forState:" => (), nsstring(title) => Obj, 0usize => usize);
+        let color = msg!(objc_getClass(c"UIColor".as_ptr()), c"colorWithRed:green:blue:alpha:" => Obj,
+            0.05f64 => f64, 0.4f64 => f64, 0.5f64 => f64, 1.0f64 => f64);
+        msg!(button, c"setBackgroundColor:" => (), color => Obj);
+        msg!(msg!(button, c"layer" => Obj), c"setCornerRadius:" => (), 8.0f64 => f64);
+        msg!(button, c"addTarget:action:forControlEvents:" => (), TARGET.load(Ordering::Relaxed) => Obj,
+            sel_registerName(action.as_ptr()) => Sel, 64usize => usize);
+        msg!(parent, c"addSubview:" => (), button => Obj);
+        button
+    }
+}
+
+unsafe fn ensure_panel(root_view: Obj) {
+    unsafe {
+        if !PANEL.load(Ordering::Relaxed).is_null() {
+            return;
+        }
+        let panel = child(c"UIView", root_view);
+        let background = msg!(objc_getClass(c"UIColor".as_ptr()), c"colorWithRed:green:blue:alpha:" => Obj,
+            0.08f64 => f64, 0.09f64 => f64, 0.12f64 => f64, 1.0f64 => f64);
+        let white = msg!(objc_getClass(c"UIColor".as_ptr()), c"whiteColor" => Obj);
+        msg!(panel, c"setBackgroundColor:" => (), background => Obj);
+        msg!(msg!(panel, c"layer" => Obj), c"setCornerRadius:" => (), 12.0f64 => f64);
+        let title = child(c"UILabel", panel);
+        msg!(title, c"setText:" => (), nsstring(c"Diagnostico BT2") => Obj);
+        msg!(title, c"setTextColor:" => (), white => Obj);
+        let text_view = child(c"UITextView", panel);
+        msg!(text_view, c"setEditable:" => (), false => bool);
+        msg!(text_view, c"setSelectable:" => (), true => bool);
+        msg!(text_view, c"setScrollEnabled:" => (), true => bool);
+        msg!(text_view, c"setTextColor:" => (), white => Obj);
+        msg!(text_view, c"setBackgroundColor:" => (), background => Obj);
+        let font = msg!(objc_getClass(c"UIFont".as_ptr()), c"monospacedSystemFontOfSize:weight:" => Obj,
+            12.0f64 => f64, 0.0f64 => f64);
+        msg!(text_view, c"setFont:" => (), font => Obj);
+        TITLE.store(title, Ordering::Relaxed);
+        TEXT_VIEW.store(text_view, Ordering::Relaxed);
+        CLOSE_BUTTON.store(
+            panel_button(panel, c"Fechar", c"closeDiagnostics:"),
+            Ordering::Relaxed,
+        );
+        COPY_BUTTON.store(
+            panel_button(panel, c"Copiar", c"copyDiagnostics:"),
+            Ordering::Relaxed,
+        );
+        SHARE_BUTTON.store(
+            panel_button(panel, c"Compartilhar", c"shareDiagnostics:"),
+            Ordering::Relaxed,
+        );
+        PANEL.store(panel, Ordering::Relaxed);
+    }
+}
+
+unsafe extern "C" fn generate_report(context: Obj) {
+    unsafe {
+        if GENERATION.load(Ordering::Relaxed) != context as usize {
+            return;
+        }
+        let pool = objc_autoreleasePoolPush();
+        let main = MAIN_WINDOW.load(Ordering::Relaxed);
+        let window = if main.is_null() {
+            OVERLAY.load(Ordering::Relaxed)
+        } else {
+            main
+        };
+        if !window.is_null() {
+            let mut report = Report::new();
+            write_report(&mut report, window);
+            let value = msg!(objc_getClass(c"NSString".as_ptr()), c"stringWithUTF8String:" => Obj,
+                report.as_c_ptr() => *const c_char);
+            if !value.is_null() {
+                let retained = msg!(value, c"retain" => Obj);
+                let old = REPORT_TEXT.swap(retained, Ordering::Relaxed);
+                msg!(old, c"release" => ());
+                msg!(TEXT_VIEW.load(Ordering::Relaxed), c"setText:" => (), value => Obj);
+                msg!(COPY_BUTTON.load(Ordering::Relaxed), c"setEnabled:" => (), true => bool);
+                msg!(SHARE_BUTTON.load(Ordering::Relaxed), c"setEnabled:" => (), true => bool);
+            }
+        } else {
+            msg!(TEXT_VIEW.load(Ordering::Relaxed), c"setText:" => (),
+                nsstring(c"Janela do Roblox indisponivel. Feche e abra o painel novamente.") => Obj);
+        }
+        objc_autoreleasePoolPop(pool);
+    }
+}
+
+unsafe extern "C" fn open_panel(_target: Obj, _selector: Sel, _sender: Obj) {
     unsafe {
         let pool = objc_autoreleasePoolPush();
         let window = active_window();
-        let controller = top_controller(window);
-        if !controller.is_null()
-            && msg!(controller, c"isKindOfClass:" => bool,
-            objc_getClass(c"UIActivityViewController".as_ptr()) => Class)
-        {
+        let overlay = OVERLAY.load(Ordering::Relaxed);
+        if !overlay.is_null() {
+            let scene = msg!(overlay, c"windowScene" => Obj);
+            let frame = if scene.is_null() {
+                msg!(msg!(objc_getClass(c"UIScreen".as_ptr()), c"mainScreen" => Obj), c"bounds" => Rect)
+            } else {
+                msg!(msg!(scene, c"coordinateSpace" => Obj), c"bounds" => Rect)
+            };
+            msg!(overlay, c"setFrame:" => (), frame => Rect);
+            let root_view = msg!(msg!(overlay, c"rootViewController" => Obj), c"view" => Obj);
+            let bounds = msg!(overlay, c"bounds" => Rect);
+            msg!(root_view, c"setFrame:" => (), bounds => Rect);
+            let safe_source = if window.is_null() { overlay } else { window };
+            let safe = msg!(safe_source, c"safeAreaInsets" => Insets);
+            if let Some(layout) = panel_layout(bounds, safe) {
+                let retained_window = msg!(window, c"retain" => Obj);
+                let old_window = MAIN_WINDOW.swap(retained_window, Ordering::Relaxed);
+                msg!(old_window, c"release" => ());
+                ensure_panel(root_view);
+                msg!(PANEL.load(Ordering::Relaxed), c"setFrame:" => (), layout.panel => Rect);
+                msg!(TITLE.load(Ordering::Relaxed), c"setFrame:" => (), layout.title => Rect);
+                msg!(TEXT_VIEW.load(Ordering::Relaxed), c"setFrame:" => (), layout.text => Rect);
+                msg!(CLOSE_BUTTON.load(Ordering::Relaxed), c"setFrame:" => (), layout.close => Rect);
+                msg!(COPY_BUTTON.load(Ordering::Relaxed), c"setFrame:" => (), layout.copy => Rect);
+                msg!(SHARE_BUTTON.load(Ordering::Relaxed), c"setFrame:" => (), layout.share => Rect);
+                msg!(PANEL.load(Ordering::Relaxed), c"setHidden:" => (), false => bool);
+                msg!(BUTTON.load(Ordering::Relaxed), c"setHidden:" => (), true => bool);
+                let dim = msg!(objc_getClass(c"UIColor".as_ptr()), c"colorWithWhite:alpha:" => Obj,
+                    0.0f64 => f64, 0.82f64 => f64);
+                msg!(root_view, c"setBackgroundColor:" => (), dim => Obj);
+                msg!(COPY_BUTTON.load(Ordering::Relaxed), c"setTitle:forState:" => (), nsstring(c"Copiar") => Obj, 0usize => usize);
+                msg!(COPY_BUTTON.load(Ordering::Relaxed), c"setEnabled:" => (), false => bool);
+                msg!(SHARE_BUTTON.load(Ordering::Relaxed), c"setEnabled:" => (), false => bool);
+                msg!(TEXT_VIEW.load(Ordering::Relaxed), c"setText:" => (), nsstring(c"Coletando diagnostico...") => Obj);
+                let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
+                // Deixa UIKit exibir o painel antes da enumeracao de metadados.
+                dispatch_after_f(
+                    dispatch_time(0, 30_000_000),
+                    ptr::addr_of!(_dispatch_main_q).cast_mut().cast(),
+                    generation as Obj,
+                    generate_report,
+                );
+            } else {
+                msg!(overlay, c"setFrame:" => (), collapsed_frame() => Rect);
+                msg!(root_view, c"setFrame:" => (), msg!(overlay, c"bounds" => Rect) => Rect);
+                msg!(BUTTON.load(Ordering::Relaxed), c"setTitle:forState:" => (), nsstring(c"BT!") => Obj, 0usize => usize);
+            }
+        }
+        objc_autoreleasePoolPop(pool);
+    }
+}
+
+unsafe extern "C" fn initial_panel(_context: Obj) {
+    unsafe {
+        // Abre uma vez sem depender do evento de toque que falhou na versao 0.1.
+        if PANEL.load(Ordering::Relaxed).is_null() {
+            open_panel(ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+        }
+    }
+}
+
+unsafe extern "C" fn close_panel(_target: Obj, _selector: Sel, _sender: Obj) {
+    unsafe {
+        let pool = objc_autoreleasePoolPush();
+        GENERATION.fetch_add(1, Ordering::Relaxed); // cancela coleta ainda enfileirada
+        let overlay = OVERLAY.load(Ordering::Relaxed);
+        msg!(PANEL.load(Ordering::Relaxed), c"setHidden:" => (), true => bool);
+        msg!(overlay, c"setFrame:" => (), collapsed_frame() => Rect);
+        let view = msg!(msg!(overlay, c"rootViewController" => Obj), c"view" => Obj);
+        msg!(view, c"setFrame:" => (), msg!(overlay, c"bounds" => Rect) => Rect);
+        msg!(view, c"setBackgroundColor:" => (), msg!(objc_getClass(c"UIColor".as_ptr()), c"clearColor" => Obj) => Obj);
+        msg!(BUTTON.load(Ordering::Relaxed), c"setHidden:" => (), false => bool);
+        let main = MAIN_WINDOW.swap(ptr::null_mut(), Ordering::Relaxed);
+        if !main.is_null() {
+            msg!(main, c"makeKeyWindow" => ());
+            msg!(main, c"release" => ());
+        }
+        objc_autoreleasePoolPop(pool);
+    }
+}
+
+unsafe extern "C" fn copy_report(_target: Obj, _selector: Sel, _sender: Obj) {
+    unsafe {
+        let value = REPORT_TEXT.load(Ordering::Relaxed);
+        if value.is_null() {
+            return;
+        }
+        let pool = objc_autoreleasePoolPush();
+        let pasteboard = msg!(objc_getClass(c"UIPasteboard".as_ptr()), c"generalPasteboard" => Obj);
+        msg!(pasteboard, c"setString:" => (), value => Obj);
+        msg!(COPY_BUTTON.load(Ordering::Relaxed), c"setTitle:forState:" => (), nsstring(c"Copiado") => Obj, 0usize => usize);
+        objc_autoreleasePoolPop(pool);
+    }
+}
+
+unsafe extern "C" fn share_report(_target: Obj, _selector: Sel, _sender: Obj) {
+    unsafe {
+        let value = REPORT_TEXT.load(Ordering::Relaxed);
+        if value.is_null() {
+            return;
+        }
+        let pool = objc_autoreleasePoolPush();
+        let overlay = OVERLAY.load(Ordering::Relaxed);
+        let controller = msg!(overlay, c"rootViewController" => Obj);
+        if !msg!(controller, c"presentedViewController" => Obj).is_null() {
             objc_autoreleasePoolPop(pool);
             return;
         }
-        if !window.is_null() && !controller.is_null() {
-            let mut report = Report::new();
-            write_report(&mut report, window);
-            let report_text = msg!(objc_getClass(c"NSString".as_ptr()), c"stringWithUTF8String:" => Obj,
-                report.as_c_ptr() => *const c_char);
-            if !report_text.is_null() {
-                let items = [report_text];
-                let array = msg!(objc_getClass(c"NSArray".as_ptr()), c"arrayWithObjects:count:" => Obj,
-                    items.as_ptr() => *const Obj, 1usize => usize);
-                let sheet = msg!(msg!(objc_getClass(c"UIActivityViewController".as_ptr()), c"alloc" => Obj),
-                    c"initWithActivityItems:applicationActivities:" => Obj,
-                    array => Obj, ptr::null_mut::<c_void>() => Obj);
-                let popover = msg!(sheet, c"popoverPresentationController" => Obj);
-                if !popover.is_null() {
-                    // Ancora na janela do apresentador, nao na janela flutuante.
-                    let bounds = msg!(window, c"bounds" => Rect);
-                    let anchor = Rect {
-                        origin: Point {
-                            x: bounds.size.width * 0.5,
-                            y: bounds.size.height * 0.5,
-                        },
-                        size: Size {
-                            width: 1.0,
-                            height: 1.0,
-                        },
-                    };
-                    msg!(popover, c"setSourceView:" => (), window => Obj);
-                    msg!(popover, c"setSourceRect:" => (), anchor => Rect);
-                }
-                msg!(controller, c"presentViewController:animated:completion:" => (),
-                    sheet => Obj, true => bool, ptr::null_mut::<c_void>() => Obj);
-                msg!(sheet, c"release" => ());
-            }
+        let items = [value];
+        let array = msg!(objc_getClass(c"NSArray".as_ptr()), c"arrayWithObjects:count:" => Obj,
+            items.as_ptr() => *const Obj, 1usize => usize);
+        let sheet = msg!(msg!(objc_getClass(c"UIActivityViewController".as_ptr()), c"alloc" => Obj),
+            c"initWithActivityItems:applicationActivities:" => Obj, array => Obj, ptr::null_mut::<c_void>() => Obj);
+        let popover = msg!(sheet, c"popoverPresentationController" => Obj);
+        if !popover.is_null() {
+            let source = SHARE_BUTTON.load(Ordering::Relaxed);
+            msg!(popover, c"setSourceView:" => (), source => Obj);
+            msg!(popover, c"setSourceRect:" => (), msg!(source, c"bounds" => Rect) => Rect);
         }
+        msg!(controller, c"presentViewController:animated:completion:" => (),
+            sheet => Obj, true => bool, ptr::null_mut::<c_void>() => Obj);
+        msg!(sheet, c"release" => ());
         objc_autoreleasePoolPop(pool);
     }
 }
@@ -405,25 +568,33 @@ unsafe extern "C" fn attach(_context: Obj) {
             return;
         }
         if OVERLAY.load(Ordering::Relaxed).is_null() {
-            let mut class = objc_getClass(c"BTDiagnosticsTarget_01".as_ptr());
+            let mut class = objc_getClass(c"BTDiagnosticsTarget_02".as_ptr());
             if class.is_null() {
                 class = objc_allocateClassPair(
                     objc_getClass(c"NSObject".as_ptr()),
-                    c"BTDiagnosticsTarget_01".as_ptr(),
+                    c"BTDiagnosticsTarget_02".as_ptr(),
                     0,
                 );
                 if class.is_null() {
                     objc_autoreleasePoolPop(pool);
                     return;
                 }
-                if !class_addMethod(
-                    class,
-                    sel_registerName(c"shareDiagnostics:".as_ptr()),
-                    share_report as *const c_void,
-                    c"v@:@".as_ptr(),
-                ) {
-                    objc_autoreleasePoolPop(pool);
-                    return;
+                let actions = [
+                    (c"openDiagnostics:", open_panel as *const c_void),
+                    (c"closeDiagnostics:", close_panel as *const c_void),
+                    (c"copyDiagnostics:", copy_report as *const c_void),
+                    (c"shareDiagnostics:", share_report as *const c_void),
+                ];
+                for (selector, implementation) in actions {
+                    if !class_addMethod(
+                        class,
+                        sel_registerName(selector.as_ptr()),
+                        implementation,
+                        c"v@:@".as_ptr(),
+                    ) {
+                        objc_autoreleasePoolPop(pool);
+                        return;
+                    }
                 }
                 objc_registerClassPair(class);
             }
@@ -433,13 +604,7 @@ unsafe extern "C" fn attach(_context: Obj) {
                 TARGET.store(target, Ordering::Relaxed); // retido durante a vida do processo
             }
             let button = msg!(objc_getClass(c"UIButton".as_ptr()), c"buttonWithType:" => Obj, 0isize => isize);
-            let frame = Rect {
-                origin: Point { x: 18.0, y: 100.0 },
-                size: Size {
-                    width: 52.0,
-                    height: 44.0,
-                },
-            };
+            let frame = collapsed_frame();
             // Janela limitada ao botao: nao toma foco nem cobre os controles do jogo.
             let allocated = msg!(objc_getClass(c"UIWindow".as_ptr()), c"alloc" => Obj);
             let scene = msg!(window, c"windowScene" => Obj);
@@ -457,23 +622,30 @@ unsafe extern "C" fn attach(_context: Obj) {
             let view = msg!(root, c"view" => Obj);
             msg!(view, c"setBackgroundColor:" => (), clear => Obj);
             let button_frame = Rect {
-                origin: Point { x: 0.0, y: 0.0 },
+                origin: ui_layout::Point { x: 0.0, y: 0.0 },
                 size: frame.size,
             };
             msg!(button, c"setFrame:" => (), button_frame => Rect);
             msg!(button, c"setTag:" => (), TAG => isize);
-            msg!(button, c"setTitle:forState:" => (), nsstring(c"BT") => Obj, 0usize => usize);
-            msg!(button, c"setAccessibilityLabel:" => (), nsstring(c"Compartilhar diagnostico nativo") => Obj);
+            msg!(button, c"setTitle:forState:" => (), nsstring(c"BT2") => Obj, 0usize => usize);
+            msg!(button, c"setAccessibilityLabel:" => (), nsstring(c"Abrir painel de diagnostico BT2") => Obj);
             let color = msg!(objc_getClass(c"UIColor".as_ptr()), c"colorWithRed:green:blue:alpha:" => Obj,
                 0.05f64 => f64, 0.4f64 => f64, 0.5f64 => f64, 0.95f64 => f64);
             msg!(button, c"setBackgroundColor:" => (), color => Obj);
             msg!(msg!(button, c"layer" => Obj), c"setCornerRadius:" => (), 12.0f64 => f64);
             msg!(button, c"addTarget:action:forControlEvents:" => (), target => Obj,
-                sel_registerName(c"shareDiagnostics:".as_ptr()) => Sel, 64usize => usize);
+                sel_registerName(c"openDiagnostics:".as_ptr()) => Sel, 64usize => usize);
+            BUTTON.store(button, Ordering::Relaxed);
             msg!(view, c"addSubview:" => (), button => Obj);
             msg!(root, c"release" => ());
             OVERLAY.store(overlay, Ordering::Relaxed); // +1 de alloc/init, sem makeKeyWindow
             msg!(overlay, c"setHidden:" => (), false => bool);
+            dispatch_after_f(
+                dispatch_time(0, 500_000_000),
+                ptr::addr_of!(_dispatch_main_q).cast_mut().cast(),
+                ptr::null_mut(),
+                initial_panel,
+            );
         }
         objc_autoreleasePoolPop(pool);
     }

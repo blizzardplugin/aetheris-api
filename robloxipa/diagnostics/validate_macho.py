@@ -6,6 +6,13 @@ import struct
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
+source_hashes = {}
+for line in (root / "build/SOURCE-SHA256SUMS").read_text().splitlines():
+    digest, name = line.split("  ", 1)
+    source_hashes[name] = digest
+assert set(source_hashes) == {"diagnostics.rs", "ui_layout.rs", "build.sh"}
+for name, digest in source_hashes.items():
+    assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest, f"Fonte alterada apos build: {name}"
 path = root / "build/BeatballDiagnostics.dylib"
 data = path.read_bytes()
 header = struct.unpack_from("<8I", data)
@@ -91,6 +98,7 @@ report = {
     "initializer": "verified against BTDiagnosticsInitialize",
     "initializer_section": init["name"], "bytes": len(data),
     "sha256": hashlib.sha256(data).hexdigest(),
+    "source_hashes": source_hashes,
     "undefined_imports": imports, "unexpected_imports": unexpected,
     "import_resolution": "dynamic_lookup; host resolution NOT TESTED", "runtime_test": "NOT RUN",
     "esign_signature_test": "NOT RUN",

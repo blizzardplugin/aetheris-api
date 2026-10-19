@@ -7,9 +7,19 @@
 - PASS: imports limitados a APIs do sistema e bibliotecas C/Objective-C do host;
   sem simbolos Rust pendentes e sem chamadas para contratos privados do Roblox.
 - PASS: formatacao Rust e compilacao com avisos tratados como erros.
+- PASS: quatro testes nativos de layout: retrato, paisagem com notch, iPhone
+  compacto e rejeicao de geometria invalida/janela ainda encolhida.
+- PASS: hashes das fontes associados ao build e verificados antes do Mach-O.
+
+Feedback do aparelho na versao 0.1: captura mostrou o botao BT; operador informou
+que tocar nele nao produziu resposta visivel. Isso comprova o carregamento do
+bootstrap antigo, mas nao o funcionamento do compartilhamento. A causa em runtime
+nao foi determinada. A versao 0.2 elimina a dependencia desse compartilhamento
+para visualizar/copiar: cria painel proprio, abre uma vez automaticamente e
+mantem a folha de compartilhamento como opcao adicional.
 
 O codigo usa imports dynamic_lookup porque foi compilado sem SDK Apple. Nao
-foi carregado no iPhone, assinado no ESign nem executado no Roblox. As chamadas
+foi carregado no iPhone, assinado no ESign nem executado no Roblox na versao 0.2. As chamadas
 UIKit por ABI C precisam de verificacao no aparelho. A inspecao estatica nao
 comprova que todas as bibliotecas estao disponiveis no namespace do hospedeiro.
 

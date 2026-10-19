@@ -10,16 +10,33 @@
 - PASS: quatro testes nativos de layout: retrato, paisagem com notch, iPhone
   compacto e rejeicao de geometria invalida/janela ainda encolhida.
 - PASS: hashes das fontes associados ao build e verificados antes do Mach-O.
+- PASS: tres testes do catalogo: runtime com mais de 50 mil classes, limite
+  de 100 mil, diretorio do aplicativo renomeado e selecao de pontes nativas.
 
 Feedback do aparelho na versao 0.1: captura mostrou o botao BT; operador informou
 que tocar nele nao produziu resposta visivel. Isso comprova o carregamento do
 bootstrap antigo, mas nao o funcionamento do compartilhamento. A causa em runtime
-nao foi determinada. A versao 0.2 elimina a dependencia desse compartilhamento
+nao foi determinada. A versao 0.2 eliminou a dependencia desse compartilhamento
 para visualizar/copiar: cria painel proprio, abre uma vez automaticamente e
 mantem a folha de compartilhamento como opcao adicional.
 
+Feedback do aparelho na versao 0.2: operador forneceu o relatorio completo,
+com janela do aplicativo 844x390 pontos, RBMainNavigationController e RobloxLib
+carregado. Isso comprova a coleta basica e disponibilizacao desse relatorio,
+sem validar acesso ao DataModel ou reconhecer o jogo ativo. A secao de classes
+veio vazia inclusive sem a contagem final. O codigo da 0.2 pula a secao se a
+lista for NULL ou se houver mais de 50 mil classes; o relatorio nao distingue
+essas condicoes. Nao ha prova de qual aconteceu no aparelho.
+
+A versao 0.3 informa essas condicoes, evita descartar o runtime inteiro por ser
+grande e examina um prefixo limitado em callbacks sucessivos. A lista fica
+alocada durante a coleta e e liberada ao finalizar ou cancelar. Nao foi
+executada no aparelho: leitura dos metadados, custo dos lotes e novas contagens
+precisam de verificacao manual. Classes Objective-C nao equivalem a estados de
+objetos Luau nem fornecem automaticamente posicoes, velocidades ou colisores.
+
 O codigo usa imports dynamic_lookup porque foi compilado sem SDK Apple. Nao
-foi carregado no iPhone, assinado no ESign nem executado no Roblox na versao 0.2. As chamadas
+foi carregado no iPhone, assinado no ESign nem executado no Roblox na versao 0.3. As chamadas
 UIKit por ABI C precisam de verificacao no aparelho. A inspecao estatica nao
 comprova que todas as bibliotecas estao disponiveis no namespace do hospedeiro.
 

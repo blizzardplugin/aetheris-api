@@ -16,6 +16,7 @@ const CAPACITY: usize = 16_384;
 const TAG: isize = 0x42544454;
 mod ui_layout;
 use ui_layout::{Insets, Rect, collapsed_frame, panel_layout};
+mod runtime_catalog;
 
 unsafe extern "C" {
     fn objc_getClass(name: *const c_char) -> Class;
@@ -39,6 +40,7 @@ unsafe extern "C" {
     fn sel_getName(selector: Sel) -> *const c_char;
     fn object_getClass(object: Obj) -> Class;
     fn free(pointer: *mut c_void);
+    fn malloc(size: usize) -> Obj;
     fn abort() -> !;
     fn dispatch_time(when: u64, delta: i64) -> u64;
     fn dispatch_after_f(when: u64, queue: Obj, context: Obj, work: unsafe extern "C" fn(Obj));
@@ -74,6 +76,19 @@ static GENERATION: AtomicUsize = AtomicUsize::new(0);
 struct Report {
     bytes: [u8; CAPACITY],
     len: usize,
+}
+
+// Trabalho alocado uma vez por coleta e consumido em lotes na fila principal.
+// A lista e liberada tambem quando Fechar cancela uma coleta ainda pendente.
+struct Census {
+    report: Report,
+    classes: *mut Class,
+    total: u32,
+    cursor: usize,
+    module_classes: usize,
+    matching_classes: usize,
+    listed: usize,
+    generation: usize,
 }
 impl Report {
     fn new() -> Self {
@@ -191,7 +206,7 @@ unsafe fn active_window() -> Obj {
 
 unsafe fn write_report(report: &mut Report, window: Obj) {
     unsafe {
-        let _ = writeln!(report, "Beatball Native Diagnostics 0.2\n");
+        let _ = writeln!(report, "Beatball Native Diagnostics 0.3\n");
         let _ = writeln!(report, "Trajectory adapter: NOT IMPLEMENTED");
         let _ = writeln!(report, "Place selected by operator: 105452889569708");
         let _ = writeln!(report, "Place was NOT detected by this module.\n");
@@ -248,61 +263,11 @@ unsafe fn write_report(report: &mut Report, window: Obj) {
                 }
             }
         }
+    }
+}
 
-        // Consulta metadados Objective-C, sem ler propriedades/objetos do jogo.
-        let _ = writeln!(report, "\nSelected app class/method NAMES (no values):");
-        let mut class_count = 0;
-        let classes = objc_copyClassList(&mut class_count);
-        if !classes.is_null() && class_count <= 50_000 {
-            let mut matched = 0;
-            for i in 0..class_count as usize {
-                let class = *classes.add(i);
-                let image = text(class_getImageName(class));
-                if !image.contains("Roblox.app/") {
-                    continue;
-                }
-                let name = text(class_getName(class));
-                if !(name.contains("GameView")
-                    || name.contains("GameController")
-                    || name.contains("DataModel")
-                    || name.contains("GameSession")
-                    || name.contains("RenderView"))
-                {
-                    continue;
-                }
-                let _ = writeln!(report, "  {name}");
-                let mut method_count = 0;
-                let methods = class_copyMethodList(class, &mut method_count);
-                if !methods.is_null() && method_count <= 4096 {
-                    let mut listed = 0;
-                    for j in 0..method_count as usize {
-                        let selector = text(sel_getName(method_getName(*methods.add(j))));
-                        if selector.contains("game")
-                            || selector.contains("Game")
-                            || selector.contains("render")
-                            || selector.contains("Render")
-                            || selector.contains("Model")
-                            || selector.contains("camera")
-                            || selector.contains("Camera")
-                            || selector.contains("view")
-                        {
-                            let _ = writeln!(report, "    {selector}");
-                            listed += 1;
-                            if listed >= 6 {
-                                break;
-                            }
-                        }
-                    }
-                }
-                free(methods.cast());
-                matched += 1;
-                if matched >= 20 {
-                    break;
-                }
-            }
-            let _ = writeln!(report, "Matching classes reported: {matched}");
-        }
-        free(classes.cast());
+unsafe fn publish_report(report: &mut Report) {
+    unsafe {
         let _ = writeln!(
             report,
             "\nNot collected: account, credentials, chat, screenshots, memory dumps."
@@ -311,6 +276,113 @@ unsafe fn write_report(report: &mut Report, window: Obj) {
             report,
             "No ball/wall/camera adapter has been resolved or called."
         );
+        let value = msg!(objc_getClass(c"NSString".as_ptr()), c"stringWithUTF8String:" => Obj,
+            report.as_c_ptr() => *const c_char);
+        if !value.is_null() {
+            let retained = msg!(value, c"retain" => Obj);
+            let old = REPORT_TEXT.swap(retained, Ordering::Relaxed);
+            msg!(old, c"release" => ());
+            msg!(TEXT_VIEW.load(Ordering::Relaxed), c"setText:" => (), value => Obj);
+            msg!(COPY_BUTTON.load(Ordering::Relaxed), c"setEnabled:" => (), true => bool);
+            msg!(SHARE_BUTTON.load(Ordering::Relaxed), c"setEnabled:" => (), true => bool);
+        }
+    }
+}
+
+unsafe extern "C" fn census_step(context: Obj) {
+    unsafe {
+        let job = &mut *context.cast::<Census>();
+        if GENERATION.load(Ordering::Relaxed) != job.generation {
+            free(job.classes.cast());
+            free(context);
+            return;
+        }
+        let pool = objc_autoreleasePoolPush();
+        let limit = runtime_catalog::scan_limit(job.total);
+        let end = (job.cursor + runtime_catalog::BATCH_SIZE).min(limit);
+        while job.cursor < end {
+            let class = *job.classes.add(job.cursor);
+            job.cursor += 1;
+            if !runtime_catalog::is_roblox_image(text(class_getImageName(class))) {
+                continue;
+            }
+            job.module_classes += 1;
+            let name = text(class_getName(class));
+            if !runtime_catalog::wanted_class(name) {
+                continue;
+            }
+            job.matching_classes += 1;
+            if job.listed >= runtime_catalog::MAX_LISTED {
+                continue;
+            }
+            let _ = writeln!(job.report, "  {name}");
+            let mut method_count = 0;
+            let methods = class_copyMethodList(class, &mut method_count);
+            if !methods.is_null() {
+                let mut listed = 0;
+                // O prefixo e limitado; a classe inteira nao e descartada por exceder o limite.
+                let examined = method_count.min(128);
+                for j in 0..examined as usize {
+                    let selector = text(sel_getName(method_getName(*methods.add(j))));
+                    if runtime_catalog::wanted_method(selector) {
+                        let _ = writeln!(job.report, "    {selector}");
+                        listed += 1;
+                        if listed >= 6 {
+                            break;
+                        }
+                    }
+                }
+                if method_count > examined {
+                    let _ = writeln!(
+                        job.report,
+                        "    [method scan capped at {examined}/{method_count}]"
+                    );
+                }
+            } else {
+                let _ = writeln!(
+                    job.report,
+                    "    [method list unavailable or empty: {method_count}]"
+                );
+            }
+            free(methods.cast());
+            job.listed += 1;
+        }
+        if job.cursor < limit {
+            // Devolve o controle ao run loop entre os lotes; nao acumula callbacks.
+            dispatch_after_f(
+                dispatch_time(0, 2_000_000),
+                ptr::addr_of!(_dispatch_main_q).cast_mut().cast(),
+                context,
+                census_step,
+            );
+        } else {
+            let _ = writeln!(job.report, "Classes examined: {}/{}", job.cursor, job.total);
+            let _ = writeln!(
+                job.report,
+                "Roblox image classes in examined prefix: {}",
+                job.module_classes
+            );
+            let _ = writeln!(
+                job.report,
+                "Name matches in examined prefix: {}",
+                job.matching_classes
+            );
+            let _ = writeln!(
+                job.report,
+                "Matching classes listed: {} (limit {})",
+                job.listed,
+                runtime_catalog::MAX_LISTED
+            );
+            let _ = writeln!(
+                job.report,
+                "Runtime scan truncated: {}",
+                job.cursor < job.total as usize
+            );
+            publish_report(&mut job.report);
+            free(job.classes.cast());
+            free(context);
+        }
+        objc_autoreleasePoolPop(pool);
     }
 }
 
@@ -353,7 +425,7 @@ unsafe fn ensure_panel(root_view: Obj) {
         msg!(panel, c"setBackgroundColor:" => (), background => Obj);
         msg!(msg!(panel, c"layer" => Obj), c"setCornerRadius:" => (), 12.0f64 => f64);
         let title = child(c"UILabel", panel);
-        msg!(title, c"setText:" => (), nsstring(c"Diagnostico BT2") => Obj);
+        msg!(title, c"setText:" => (), nsstring(c"Diagnostico BT3") => Obj);
         msg!(title, c"setTextColor:" => (), white => Obj);
         let text_view = child(c"UITextView", panel);
         msg!(text_view, c"setEditable:" => (), false => bool);
@@ -397,15 +469,45 @@ unsafe extern "C" fn generate_report(context: Obj) {
         if !window.is_null() {
             let mut report = Report::new();
             write_report(&mut report, window);
-            let value = msg!(objc_getClass(c"NSString".as_ptr()), c"stringWithUTF8String:" => Obj,
-                report.as_c_ptr() => *const c_char);
-            if !value.is_null() {
-                let retained = msg!(value, c"retain" => Obj);
-                let old = REPORT_TEXT.swap(retained, Ordering::Relaxed);
-                msg!(old, c"release" => ());
-                msg!(TEXT_VIEW.load(Ordering::Relaxed), c"setText:" => (), value => Obj);
-                msg!(COPY_BUTTON.load(Ordering::Relaxed), c"setEnabled:" => (), true => bool);
-                msg!(SHARE_BUTTON.load(Ordering::Relaxed), c"setEnabled:" => (), true => bool);
+            let _ = writeln!(report, "\nSelected app class/method NAMES (no values):");
+            let mut total = 0;
+            let classes = objc_copyClassList(&mut total);
+            let _ = writeln!(report, "Runtime class count returned: {total}");
+            if classes.is_null() {
+                let _ = writeln!(report, "Class list status: NULL (no scan performed)");
+                publish_report(&mut report);
+            } else {
+                let allocation = malloc(core::mem::size_of::<Census>());
+                if allocation.is_null() {
+                    free(classes.cast());
+                    let _ = writeln!(
+                        report,
+                        "Class list status: allocation failed (no scan performed)"
+                    );
+                    publish_report(&mut report);
+                } else {
+                    let _ = writeln!(
+                        report,
+                        "Class list status: available; scan limit {}",
+                        runtime_catalog::scan_limit(total)
+                    );
+                    allocation.cast::<Census>().write(Census {
+                        report,
+                        classes,
+                        total,
+                        cursor: 0,
+                        module_classes: 0,
+                        matching_classes: 0,
+                        listed: 0,
+                        generation: context as usize,
+                    });
+                    dispatch_after_f(
+                        dispatch_time(0, 2_000_000),
+                        ptr::addr_of!(_dispatch_main_q).cast_mut().cast(),
+                        allocation,
+                        census_step,
+                    );
+                }
             }
         } else {
             msg!(TEXT_VIEW.load(Ordering::Relaxed), c"setText:" => (),
@@ -568,11 +670,11 @@ unsafe extern "C" fn attach(_context: Obj) {
             return;
         }
         if OVERLAY.load(Ordering::Relaxed).is_null() {
-            let mut class = objc_getClass(c"BTDiagnosticsTarget_02".as_ptr());
+            let mut class = objc_getClass(c"BTDiagnosticsTarget_03".as_ptr());
             if class.is_null() {
                 class = objc_allocateClassPair(
                     objc_getClass(c"NSObject".as_ptr()),
-                    c"BTDiagnosticsTarget_02".as_ptr(),
+                    c"BTDiagnosticsTarget_03".as_ptr(),
                     0,
                 );
                 if class.is_null() {
@@ -627,8 +729,8 @@ unsafe extern "C" fn attach(_context: Obj) {
             };
             msg!(button, c"setFrame:" => (), button_frame => Rect);
             msg!(button, c"setTag:" => (), TAG => isize);
-            msg!(button, c"setTitle:forState:" => (), nsstring(c"BT2") => Obj, 0usize => usize);
-            msg!(button, c"setAccessibilityLabel:" => (), nsstring(c"Abrir painel de diagnostico BT2") => Obj);
+            msg!(button, c"setTitle:forState:" => (), nsstring(c"BT3") => Obj, 0usize => usize);
+            msg!(button, c"setAccessibilityLabel:" => (), nsstring(c"Abrir painel de diagnostico BT3") => Obj);
             let color = msg!(objc_getClass(c"UIColor".as_ptr()), c"colorWithRed:green:blue:alpha:" => Obj,
                 0.05f64 => f64, 0.4f64 => f64, 0.5f64 => f64, 0.95f64 => f64);
             msg!(button, c"setBackgroundColor:" => (), color => Obj);

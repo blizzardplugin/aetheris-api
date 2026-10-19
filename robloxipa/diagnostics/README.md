@@ -1,4 +1,4 @@
-# BeatballDiagnostics 0.2 — painel de diagnostico nativo, sem preditor
+# BeatballDiagnostics 0.3 — painel de diagnostico nativo, sem preditor
 
 Esta dylib arm64 para iOS 14+ verifica a injecao/carregamento da biblioteca e
 permite compartilhar um relatorio local de metadados no Roblox. Nao implementa
@@ -17,14 +17,14 @@ O pacote `BeatballDiagnostics-ios-arm64.zip` inclui fonte e artefatos.
    adicionar esta. Na preparacao da assinatura da IPA, adicione/injete a biblioteca e assine
    tambem a dylib com o mesmo certificado. Conclua a instalacao da IPA resultante.
    Os nomes das opcoes variam entre versoes do ESign.
-4. Abra o Roblox. A biblioteca tenta adicionar um botao `BT2` apos dois segundos;
+4. Abra o Roblox. A biblioteca tenta adicionar um botao `BT3` apos dois segundos;
    se a janela ainda nao existir, tenta por cerca de 30 segundos. O painel abre
    automaticamente uma vez para verificar a exibicao mesmo sem tocar no botao.
-5. Feche o painel, entre no Beatball e toque em `BT2` para gerar um novo relatorio.
+5. Feche o painel, entre no Beatball e toque em `BT3` para gerar um novo relatorio.
    O painel mostra o texto, com os botoes `Copiar`, `Compartilhar` e `Fechar`.
    Toque em `Copiar`, espere o titulo mudar para `Copiado` e cole o texto no chat.
    O compartilhamento e uma opcao adicional, apresentada pela janela do diagnostico.
-6. Se aparecer apenas `BT`, a versao antiga ainda esta carregada. Se o aplicativo
+6. Se aparecer `BT` ou `BT2`, a versao antiga ainda esta carregada. Se o aplicativo
    fechar ou o botao/painel nao aparecer, informe o comportamento e a
    versao do ESign. Um eventual registro de falha pode ser revisado antes do envio.
 
@@ -46,6 +46,14 @@ Utiliza APIs publicas UIKit/Objective-C/dyld. Fechado, o controle flutuante ocup
 52 x 44 pontos. Aberto, o painel ocupa a tela para receber os toques em seus
 controles. Fechar restaura o tamanho do botao e a janela do aplicativo.
 A coleta e adiada brevemente para dar feedback visual antes da enumeracao.
+O catalogo de classes e examinado em lotes de 256 por callback (ate 100 mil),
+com devolucao do controle ao run loop entre os lotes. O texto informa total,
+prefixo examinado, nomes selecionados e truncamento. Uma lista NULL ou falha
+de alocacao e descrita explicitamente; runtimes grandes nao sao mais descartados
+por inteiro. O filtro identifica Roblox/RobloxLib pelo nome do binario, sem
+exigir um diretorio chamado Roblox.app. A tela pode mostrar Coletando por alguns
+segundos; somente ao terminar habilita Copiar/Compartilhar. Fechar cancela o
+trabalho restante e libera a lista. O limite de lote nao garante tempo de quadro.
 Mesmo sem encontrar a janela principal, o painel abre usando a geometria da
 scene e o relatorio identifica o fallback para a janela do diagnostico.
 Para mudar de orientacao, feche o painel e reabra depois da rotacao. Rotacao e
@@ -65,6 +73,8 @@ O script grava hashes das fontes em build/SOURCE-SHA256SUMS; o validador rejeita
 um binario antigo se as fontes forem alteradas depois da compilacao.
 Testes de geometria, sem UIKit: `rustc --edition=2024 --test -D warnings ui_layout.rs -o build/ui-layout-tests`
 e `build/ui-layout-tests`.
+Testes do catalogo: `rustc --edition=2024 --test -D warnings runtime_catalog.rs -o build/runtime-catalog-tests`
+e `build/runtime-catalog-tests`.
 Nao altere seu projeto Aetheris para compilar este modulo; a pasta e independente.
 Compilacao/estrutura Mach-O e teste no iPhone sao
 verificacoes distintas; consulte VALIDATION.md para o resultado concreto.

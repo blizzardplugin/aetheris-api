@@ -6,12 +6,13 @@
   "install_name": "@rpath/BeatballDiagnostics.dylib",
   "initializer": "verified against BTDiagnosticsInitialize",
   "initializer_section": "__init_offsets",
-  "bytes": 382784,
-  "sha256": "4d42b1ee4fa5271b4e2309be4ed58cdee4c83ffbb62f270e8dda3ff858c887d7",
+  "bytes": 383192,
+  "sha256": "1bd73511a4a1a9f4703d0d89a58cb0ce596858e37ec3be8d379ccf3dcc10c878",
   "source_hashes": {
-    "diagnostics.rs": "f142ffb1bd1d649b23dc56413b5ea282564d75d5dca72dd1a843be0ac1b27c6d",
+    "diagnostics.rs": "00c83b6dc720c254afbcaeb143c5716aa501be18e777a49ff9b4dd8d03e5f29b",
     "ui_layout.rs": "d0cabc8f160db7c7be6485b8fc4f261daf63297e596fe5792a22f27c6655ed96",
-    "build.sh": "4291b6987ea0b0fd7f9b19212828eda995e85f29e3be4aefa205dd20ca18165e"
+    "runtime_catalog.rs": "7f87dc62a01f3c518388cfc620c4f2fc2326625d4d80645ee0526acf8ed8599e",
+    "build.sh": "dc1638d3a18f41a7158dd3e7ccbda26e7fb6052aaa443b252f581f49c6b7e385"
   },
   "undefined_imports": [
     "__dispatch_main_q",
@@ -26,6 +27,7 @@
     "_dispatch_after_f",
     "_dispatch_time",
     "_free",
+    "_malloc",
     "_memcmp",
     "_memcpy",
     "_method_getName",

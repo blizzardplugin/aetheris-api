@@ -10,7 +10,7 @@ source_hashes = {}
 for line in (root / "build/SOURCE-SHA256SUMS").read_text().splitlines():
     digest, name = line.split("  ", 1)
     source_hashes[name] = digest
-assert set(source_hashes) == {"diagnostics.rs", "ui_layout.rs", "build.sh"}
+assert set(source_hashes) == {"diagnostics.rs", "ui_layout.rs", "runtime_catalog.rs", "build.sh"}
 for name, digest in source_hashes.items():
     assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest, f"Fonte alterada apos build: {name}"
 path = root / "build/BeatballDiagnostics.dylib"
@@ -69,7 +69,7 @@ for i in range(nsyms):
 allowed = {
     "_abort", "_bzero", "_class_addMethod", "_class_copyMethodList",
     "_class_getImageName", "_class_getName", "_dispatch_after_f", "_dispatch_time",
-    "_free", "_memcpy", "_memmove", "_memset", "_bcmp", "_memcmp", "_strlen",
+    "_free", "_malloc", "_memcpy", "_memmove", "_memset", "_bcmp", "_memcmp", "_strlen",
     "_method_getName", "_objc_allocateClassPair", "_objc_autoreleasePoolPop",
     "_objc_autoreleasePoolPush", "_objc_copyClassList", "_objc_getClass",
     "_objc_msgSend", "_objc_registerClassPair", "_object_getClass", "_sel_getName",

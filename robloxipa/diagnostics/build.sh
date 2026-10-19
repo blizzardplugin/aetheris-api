@@ -15,4 +15,4 @@ linker="$toolchain_root/lib/rustlib/$host_triple/bin/rust-lld"
   -install_name @rpath/BeatballDiagnostics.dylib \
   build/libbeatball_diagnostics.a -o build/BeatballDiagnostics.dylib
 sha256sum build/BeatballDiagnostics.dylib > build/SHA256SUMS
-sha256sum diagnostics.rs ui_layout.rs build.sh > build/SOURCE-SHA256SUMS
+sha256sum diagnostics.rs ui_layout.rs runtime_catalog.rs build.sh > build/SOURCE-SHA256SUMS

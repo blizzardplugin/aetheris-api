@@ -61,3 +61,25 @@ resultado precisa ser observado no dispositivo antes de afirmar compatibilidade.
 
 O arquivo já gerado está em [downloads/](downloads/README.md), acompanhado das
 instruções, relatório e checksums.
+
+## Revisão da falha ao abrir
+
+O teste do usuário confirmou a importação do perfil e overall 100, mas a
+carreira não abriu. `legacy_world.py` acrescenta uma projeção das competições
+domésticas em registros `large_json_chunks/world_leagues`, com o manifesto
+`world_manifest_v1`, estado da liga do jogador, clubes, partidas e resultados.
+
+```sh
+python3 strikersaga/save-tools/legacy_world.py \
+  strikersaga/save-tools/downloads/StrikerSaga-overall100-experimental.sssave \
+  carreira-overall100-support.zip carreira-revisao2.sssave --report revisao2.json
+python3 -m unittest discover -s strikersaga/save-tools -p 'test_legacy*.py'
+```
+
+A projeção combina edições domésticas com inscrições sobrepostas, conserva
+os placares e recalcula tabelas consistentes com esses jogos. O motor V1 pode
+reagendar o calendário. Copas e o estado integral do motor V2 continuam fora
+do conversor. A revisão 2 necessita de um novo teste de abertura no iPhone.
+
+Para outra conta ou sessão do Codex, comece pelo
+[documento de continuidade](CONTINUAR-NO-CODEX.md).

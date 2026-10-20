@@ -1,0 +1,4 @@
+work/
+*.jsonl
+*.bin
+__pycache__/

@@ -55,8 +55,8 @@ def validate_projection(payload):
     """Check recovered structural rules for this deliberately restricted projection.
 
     This is a Python check, not execution of the game's Dart validator.
-    Pending transactions and packed legacy worlds are rejected rather than
-    pretending all their semantic validation has been reproduced.
+    Pending transactions and unknown world projections are rejected. The
+    reviewed domestic-world projection has a separate semantic validator.
     """
     require(type(payload) is dict and set(payload) == {"metadata", "tables"}, "Invalid payload")
     tables = payload["tables"]
@@ -84,8 +84,8 @@ def validate_projection(payload):
             if table == "save_entries":
                 require(allowed_entry(row["namespace"], row["key"]), "Disallowed save entry")
     # The current backup has no packed legacy world or pending transactions.
-    require(all(not tables[t] for t in SCHEMA if t != "save_entries"),
-            "Only journey-only projections have been reviewed")
+    require(all(not tables[t] for t in SCHEMA if t not in {"save_entries", "large_json_chunks"}),
+            "Packed player pools or pending snapshots require separate validation")
     keys = [(r["namespace"], r["key"]) for r in tables["save_entries"]]
     require(len(keys) == len(set(keys)), "Duplicate logical save entry")
     players = [r for r in tables["save_entries"] if (r["namespace"], r["key"]) == ("player_box", "current_player")]
@@ -104,6 +104,9 @@ def validate_projection(payload):
             v = json.loads(row["value"])
             require(type(v) is int and 0 <= v <= 2,
                     "Unsupported legacy storage version")
+    if tables["large_json_chunks"]:
+        from legacy_world import validate_world_payload
+        validate_world_payload(payload)
     return player
 
 

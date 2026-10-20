@@ -1,0 +1,74 @@
+{
+  "status": "revised-experimental-legacy-domestic-world",
+  "previous_device_result": "Profile import and overall 100 confirmed by user; career opening failed",
+  "fix": "Populate missing world records, membership manifest, selected league state and schedule",
+  "input_sha256": {
+    "strikersaga/save-tools/downloads/StrikerSaga-overall100-experimental.sssave": "f7ff7fdba46e204e1f65e6d7b9efd504c6760633bf20b086ef0fb51a9621d663",
+    "/workspace/artifacts/StrikerSaga-overall100-support.zip": "0787d51ea088f837f9e535e51902643b55fa34d1eb174467ef28243d5de8f602"
+  },
+  "output_sha256": "1e220959d5984c5c3b429d22956e913077d41bafd2fb4b4a5ea30692c0213d2d",
+  "output_bytes": 272194,
+  "source_domestic_editions": 43,
+  "projected_domestic_leagues": 38,
+  "clubs": 789,
+  "fixtures_preserved": 13271,
+  "completed_results_preserved": 2663,
+  "merged_split_season_editions": [
+    {
+      "source_editions": [
+        42,
+        44
+      ],
+      "legacy_league": "v2:competition:2165e1453c42b6badf7b18f8"
+    },
+    {
+      "source_editions": [
+        43,
+        46
+      ],
+      "legacy_league": "v2:competition:b29e07d5922e09caeb7ab457"
+    },
+    {
+      "source_editions": [
+        48,
+        56
+      ],
+      "legacy_league": "v2:competition:add7488764fcd02dc693934a"
+    },
+    {
+      "source_editions": [
+        50,
+        54
+      ],
+      "legacy_league": "v2:competition:e481409f1006e254152f2771"
+    },
+    {
+      "source_editions": [
+        57,
+        58
+      ],
+      "legacy_league": "v2:competition:d606cf8a613288771185c100"
+    }
+  ],
+  "chunk_rows": 443,
+  "original_journey_rows_preserved": 439,
+  "originals_preserved": true,
+  "all_15_attributes": 100,
+  "world_references_manifest_and_tables": "verified",
+  "iphone_import_tested": false,
+  "iphone_career_open_tested": false,
+  "full_v2_restore": false,
+  "limitations": [
+    "Domestic staged competitions are flattened; V1 scheduling rules differ from V2 dates",
+    "Cups, national competitions, V2 engine jobs, exact NPC rosters, finances and assets are not restored",
+    "Club strengths use roster averages; legacy budget defaults to zero and colors are neutral",
+    "Career opening and subsequent gameplay still need validation on the iPhone"
+  ],
+  "independent_verification": {
+    "source_fixture_multiset_matches": true,
+    "sqlite_chunk_reassembly_matches": true,
+    "all_439_prior_journey_rows_identical": true,
+    "test_cases_passed": 11,
+    "device_confirmation_still_required": true
+  }
+}

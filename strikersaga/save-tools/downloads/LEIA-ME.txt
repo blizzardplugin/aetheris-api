@@ -1,30 +1,36 @@
-TENTATIVA DE SAVE .SSSAVE — OVERALL 100
+REVISÃO 2 DO SAVE .SSSAVE — OVERALL 100
 
-Arquivo: StrikerSaga-overall100-experimental.sssave
+Arquivo: StrikerSaga-overall100-revisao2.sssave
 
 Este é um pacote novo em GZIP/JSON com SHA-256, construído a partir do
 formato identificado no importador da IPA. Não é o ZIP apenas renomeado.
-Contém os 439 registros de jornada disponíveis e o jogador com os 15
-atributos em 100.
+Preserva os 439 registros de jornada e os 15 atributos em 100. Acrescenta
+38 ligas, 789 clubes, 13.271 partidas, 2.663 resultados já registrados,
+o manifesto do mundo e o estado da liga do jogador.
 
 COMO TESTAR NO IPHONE
 
 1. Baixe o arquivo .sssave e salve no app Arquivos.
 2. Mantenha sua carreira original e seu backup guardados.
 3. No Striker Saga, abra Configurações e Exportar / importar save.
-4. Toque em Importar save e selecione o arquivo .sssave.
-5. Se o jogo reconhecer o arquivo, escolha um espaço de carreira vazio.
-6. Tente abrir a carreira importada. Confirme os atributos na tela do jogador.
+4. Toque em Importar save e selecione o novo arquivo .sssave.
+5. Se o jogo reconhecer o arquivo, escolha um espaço vazio (o espaço 3
+   estava vazio na imagem enviada). Preserve a carreira original no espaço 1.
+6. Feche e abra novamente o jogo, depois tente abrir a carreira importada.
 
 LIMITAÇÃO EXATA
 
-A estrutura GZIP/JSON e o checksum foram conferidos neste ambiente, mas
-esta tentativa ainda não foi importada ou aberta em um iPhone.
+A primeira tentativa importou o overall 100, conforme confirmado pelo
+usuário, mas não abriu a carreira. A revisão 2 acrescenta os registros de
+mundo que faltavam. Onze testes passaram; envelope, checksum, referências,
+partidas e reconstrução SQL dos blocos foram conferidos neste ambiente.
+Esta revisão ainda não foi importada ou aberta em um iPhone.
 
-O estado completo do mundo V2 está em v2_state.sqlite e não foi convertido
-para o mundo legado. O jogador conserva um vínculo de clube V2, que pode
-não ser reconhecido pelo motor legado. Portanto, o jogo pode recusar a
-importação ou a carreira pode não abrir corretamente depois de importada.
+Esta é uma adaptação das ligas domésticas para V1. O clube do jogador está
+presente no mundo reconstruído. Campeonatos em duas etapas foram combinados
+para evitar dupla inscrição de clubes. Copas, seleções, tarefas do motor V2,
+elencos exatos, finanças dos clubes e assets não foram restaurados integralmente.
+O calendário legado pode reagendar partidas. Não é uma restauração V2 completa.
 
 Se aparecer um erro, anote o texto e em qual etapa ocorreu: selecionar,
 confirmar a importação ou abrir a carreira. Isso distingue rejeição do

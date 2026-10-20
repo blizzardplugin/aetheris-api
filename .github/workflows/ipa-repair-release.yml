@@ -1,0 +1,40 @@
+name: Publicar IPA arm64 reparada
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: striker-ipa-repair-release
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Testar reparador
+        run: python3 -m unittest discover -s strikersaga/ipa-repair -p 'test_*.py' -v
+      - name: Baixar a entrada revisada e verificar SHA-256
+        run: python3 strikersaga/ipa-repair/download_source.py "$RUNNER_TEMP/original.ipa"
+      - name: Reparar e validar pacote
+        working-directory: strikersaga/ipa-repair
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/repaired"
+          python3 repair_ipa.py "$RUNNER_TEMP/original.ipa" "$RUNNER_TEMP/repaired/StrikerSaga-1.2.55-arm64-compat.ipa" --report "$RUNNER_TEMP/repaired/REPAIR-REPORT.json"
+          python3 validate_objc.py "$RUNNER_TEMP/repaired/StrikerSaga-1.2.55-arm64-compat.ipa" --report "$RUNNER_TEMP/repaired/OBJC-VALIDATION.json"
+          cp README.md "$RUNNER_TEMP/repaired/README.md"
+          cd "$RUNNER_TEMP/repaired"
+          sha256sum StrikerSaga-1.2.55-arm64-compat.ipa REPAIR-REPORT.json OBJC-VALIDATION.json > SHA256SUMS
+      - name: Anexar à Release preparada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/repaired"
+          gh release upload striker-saga-1.2.55-arm64-compat-v1 StrikerSaga-1.2.55-arm64-compat.ipa REPAIR-REPORT.json OBJC-VALIDATION.json SHA256SUMS README.md --clobber

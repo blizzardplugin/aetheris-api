@@ -1,0 +1,63 @@
+# Edição offline de uma cópia de suporte V2
+
+Este utilitário coloca o personagem controlado em overall 100, com seus 15
+atributos em 100. Ele trabalha com uma **cópia** de um ZIP de suporte V2 do
+Striker Saga. **Não cria um `.sssave` importável e não implementa restauração V2.**
+
+```sh
+python3 strikersaga/save-tools/set_overall.py carreira-original.zip \
+  carreira-overall100-support.zip --report relatorio.json
+```
+
+O editor verifica os checksums do manifesto e a integridade SQLite antes da
+edição. Atualiza somente o personagem identificado pelo banco V2 e a cópia de
+seus atributos no banco de jornada, exigindo correspondência única de nome,
+atributos e nível. A qualidade usa a escala 0–10000, os atributos individuais
+usam 0–100 e a soma dos 15 atributos passa a 1500. O potencial é elevado a pelo
+menos 10000. As habilidades atuais na escala 0–10000 passam a 10000.
+
+Os gatilhos, limites e chaves estrangeiras continuam ativos. As revisões dos
+registros editados são incrementadas. O histórico, atributos iniciais,
+compras, saldo, partidas, recompensas e metadados de integridade do jogo
+permanecem preservados. O script não altera o app nem escreve em serviços de
+ranking. Não há garantia de aceitação pela validação interna do jogo.
+
+O WAL de jornada é lido com SQLite e consolidado no banco de saída, para não
+reaplicar um WAL antigo sobre dados editados. O manifesto recebe os novos
+checksums. Arquivos ausentes continuam ausentes e são identificados no
+diagnóstico. O indicador `restorable` permanece `false`.
+
+Na versão 1.2.55, as mensagens do próprio app distinguem o importador legado
+`.sssave` do ZIP de suporte V2, que não é importável. Alterar a extensão não
+converte esses formatos. A execução no iPhone e a aceitação dos dados editados
+pelo motor do jogo não foram verificadas.
+
+O original nunca é sobrescrito; saídas existentes são recusadas. Backups de
+carreira podem conter dados pessoais; sua distribuição depende da autorização
+de quem forneceu os dados. O pacote em `downloads/` foi incluído a pedido
+expresso do usuário no repositório privado.
+
+## Tentativa de conversão legada
+
+`legacy_package.py` é uma segunda ferramenta, experimental, criada após a
+investigação do importador compilado. Ela monta um pacote `.sssave` no formato
+GZIP/JSON e SHA-256 recuperado da IPA. Consulte [IMPORT-FORMAT.md](IMPORT-FORMAT.md).
+
+```sh
+python3 strikersaga/save-tools/legacy_package.py carreira-overall100-support.zip \
+  carreira-overall100-experimental.sssave --report tentativa.json
+python3 -m unittest discover -s strikersaga/save-tools -p 'test_legacy_package.py'
+```
+
+A tentativa transfere os registros de jornada disponíveis, normalizando as
+chaves do espaço de carreira. Não converte o mundo SQL V2 para o mundo legado.
+No backup examinado, o jogador ainda referencia um clube V2; a aceitação desse
+vínculo pelo mundo legado não está demonstrada. Não se deve apresentar a
+validação Python como execução do importador Dart ou como teste no iPhone.
+
+O uso experimental deve ocorrer em um espaço vazio, preservando a carreira
+original. Se o importador recusar o pacote ou a carreira não abrir, esse
+resultado precisa ser observado no dispositivo antes de afirmar compatibilidade.
+
+O arquivo já gerado está em [downloads/](downloads/README.md), acompanhado das
+instruções, relatório e checksums.

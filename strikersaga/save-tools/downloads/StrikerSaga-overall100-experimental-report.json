@@ -1,0 +1,47 @@
+{
+  "status": "experimental-journey-only-projection",
+  "format": "striker-saga-career",
+  "version": 3,
+  "source_sha256": "0787d51ea088f837f9e535e51902643b55fa34d1eb174467ef28243d5de8f602",
+  "output_sha256": "f7ff7fdba46e204e1f65e6d7b9efd504c6760633bf20b086ef0fb51a9621d663",
+  "output_bytes": 155788,
+  "envelope_gzip_json_sha256": "verified",
+  "python_structural_checks": "passed",
+  "original_dart_validator_executed": false,
+  "rows_per_table": {
+    "save_entries": 439,
+    "world_player_chunks": 0,
+    "world_player_deltas": 0,
+    "large_json_chunks": 0,
+    "match_commit_snapshots": 0,
+    "match_commit_large_json_chunks": 0
+  },
+  "other_slot_rows_excluded": 0,
+  "all_15_attributes": 100,
+  "source_storage_versions_preserved": true,
+  "original_preserved": true,
+  "game_import_tested": false,
+  "gameplay_tested": false,
+  "full_v2_world_restored": false,
+  "source_missing_files": [
+    "presentation/pack.zip"
+  ],
+  "unresolved": [
+    "v2_state.sqlite is not represented by the legacy six-table format",
+    "The player retains a V2 club reference; legacy world compatibility is unverified",
+    "No iPhone import or career-open test has been performed"
+  ],
+  "independent_verification": {
+    "all_439_journey_records_preserved": true,
+    "changes_to_journey_values_during_conversion": 0,
+    "only_slot_key_prefixes_removed": true,
+    "storage_versions_unchanged": {
+      "save_version": 2,
+      "world_league_system_version": 2
+    },
+    "envelope_checksum_matches": true,
+    "overwrite_rejected": true,
+    "original_zip_preserved": true,
+    "unit_tests_passed": 5
+  }
+}

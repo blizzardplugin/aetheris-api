@@ -1,0 +1,34 @@
+TENTATIVA DE SAVE .SSSAVE — OVERALL 100
+
+Arquivo: StrikerSaga-overall100-experimental.sssave
+
+Este é um pacote novo em GZIP/JSON com SHA-256, construído a partir do
+formato identificado no importador da IPA. Não é o ZIP apenas renomeado.
+Contém os 439 registros de jornada disponíveis e o jogador com os 15
+atributos em 100.
+
+COMO TESTAR NO IPHONE
+
+1. Baixe o arquivo .sssave e salve no app Arquivos.
+2. Mantenha sua carreira original e seu backup guardados.
+3. No Striker Saga, abra Configurações e Exportar / importar save.
+4. Toque em Importar save e selecione o arquivo .sssave.
+5. Se o jogo reconhecer o arquivo, escolha um espaço de carreira vazio.
+6. Tente abrir a carreira importada. Confirme os atributos na tela do jogador.
+
+LIMITAÇÃO EXATA
+
+A estrutura GZIP/JSON e o checksum foram conferidos neste ambiente, mas
+esta tentativa ainda não foi importada ou aberta em um iPhone.
+
+O estado completo do mundo V2 está em v2_state.sqlite e não foi convertido
+para o mundo legado. O jogador conserva um vínculo de clube V2, que pode
+não ser reconhecido pelo motor legado. Portanto, o jogo pode recusar a
+importação ou a carreira pode não abrir corretamente depois de importada.
+
+Se aparecer um erro, anote o texto e em qual etapa ocorreu: selecionar,
+confirmar a importação ou abrir a carreira. Isso distingue rejeição do
+pacote de incompatibilidade com o mundo V2.
+
+O original não foi alterado. Esta tentativa foi publicada no repositório
+privado do usuário, mediante sua solicitação expressa.

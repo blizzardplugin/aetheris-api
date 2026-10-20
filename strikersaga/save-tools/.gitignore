@@ -1,0 +1,6 @@
+__pycache__/
+*.zip
+*.sqlite*
+*.sssave
+!/downloads/*.sssave
+!/downloads/*.zip

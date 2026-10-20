@@ -1,0 +1,45 @@
+name: Compilar Striker Assist iOS
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'strikersaga/client/**'
+      - '.github/workflows/striker-assist.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Testar cálculos, rastreamento e falhas
+        run: make -C strikersaga/client test sanitize
+      - name: Compilar dylib iPhone arm64
+        run: make -C strikersaga/client ios
+      - name: Validar binário
+        working-directory: strikersaga/client/build
+        run: |
+          set -euo pipefail
+          file StrikerAssist.dylib
+          xcrun lipo StrikerAssist.dylib -verify_arch arm64
+          xcrun otool -L StrikerAssist.dylib
+          xcrun nm -gU StrikerAssist.dylib | grep '_SSAssistRegisterTimingAction'
+          git rev-parse HEAD > BUILD-INFO.txt
+          xcodebuild -version >> BUILD-INFO.txt
+          xcrun --sdk iphoneos --show-sdk-version >> BUILD-INFO.txt
+      - name: Disponibilizar dylib e instruções
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: StrikerAssist-arm64
+          path: |
+            strikersaga/client/build/StrikerAssist.dylib
+            strikersaga/client/build/SHA256SUMS
+            strikersaga/client/build/BUILD-INFO.txt
+            strikersaga/client/README.md
+            strikersaga/client/VALIDATION.md
+            strikersaga/client/TROUBLESHOOTING.md
+          if-no-files-found: error

@@ -1,0 +1,30 @@
+{
+  "sha256": "6b35d07e1436f9c652a69912228ff7d0225d724360f2a4d2d46150450b8434d9",
+  "size": 171832,
+  "architecture": "arm64",
+  "file_type": "MH_DYLIB",
+  "install_names": [
+    "@rpath/StrikerAssist.dylib"
+  ],
+  "platforms": [
+    {
+      "platform": 2,
+      "minimum": "16.0.0",
+      "sdk": "18.5.0"
+    }
+  ],
+  "initializer_sections": [
+    {
+      "section": "__init_offsets",
+      "size": 4
+    }
+  ],
+  "code_signature_load_command_present": false,
+  "timing_bridge_exported": true,
+  "source_commit": "2a97612e26068159ac4ad0ca433ae41c60936c56",
+  "build_run": "https://github.com/blizzardplugin/aetheris-api/actions/runs/39434811648",
+  "ci_archive_sha256": "6f3dbda36ba7484eb3f03f308f37325f8b60b77c241224e701dd59a753861612",
+  "ci_tests": "50 assertions, 9 synthetic scenarios; normal + ASan/UBSan passed",
+  "ios_device_runtime": "NOT TESTED",
+  "base_ipa_crash": "USER CONFIRMED WITHOUT ANY DYLIB; CAUSE NOT YET DETERMINED"
+}

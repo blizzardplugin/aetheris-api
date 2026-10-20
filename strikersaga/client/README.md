@@ -4,9 +4,16 @@ Código de uma dylib arm64 para o Striker Saga 1.2.55 / build 1026, cuja IPA foi
 examinada. Não contém a IPA, os binários do jogo ou seus assets. O app é Flutter
 AOT/Flame; nenhum método interno Dart foi resolvido como uma interface chamável.
 
-**Estado:** cálculo e reconhecimento testados em imagens sintéticas no Linux;
-integração UIKit/ReplayKit e compilação com Xcode ainda não executadas neste
-ambiente. Não há uma dylib iOS homologada ou resultado de partida garantido.
+**Estado:** dylib arm64 compilada e verificada no GitHub Actions com Xcode 16.4 /
+iPhoneOS SDK 18.5. Os testes sintéticos passaram também no macOS. A integração
+UIKit/ReplayKit e o funcionamento no jogo ainda não foram testados no iPhone;
+compilação não significa homologação ou resultado de partida garantido.
+
+Arquivos publicados nesta pasta: `StrikerAssist.dylib`,
+`StrikerAssist-ios-arm64.zip`, `SHA256SUMS`, `BUILD-INFO.txt` e
+`MACHO-VALIDATION.json`. O binário foi produzido a partir do commit
+`2a97612e26068159ac4ad0ca433ae41c60936c56`; ele precisa ser assinado ao ser injetado.
+[Execução de compilação aprovada](https://github.com/blizzardplugin/aetheris-api/actions/runs/39434811648).
 
 | Recurso | Implementação | Limite atual |
 | --- | --- | --- |
@@ -44,9 +51,10 @@ validado no dispositivo.
 
 O workflow `.github/workflows/striker-assist.yml` executa testes, sanitizers,
 compilação arm64 e verificações Mach-O em `macos-15`, e disponibiliza o artefato
-`StrikerAssist-arm64`. Ele pode ser iniciado manualmente **após esse código ser
-publicado no repositório**. A presença do arquivo local não significa que o
-workflow foi publicado ou executado. Consulte `VALIDATION.md` para o estado real.
+`StrikerAssist-arm64`. Ele pode ser iniciado manualmente para recompilar. O código
+e o workflow foram publicados e a execução acima concluiu com sucesso. Consulte
+`VALIDATION.md` para os testes realizados e as verificações no aparelho que
+continuam pendentes.
 
 ## Primeiro uso no iPhone
 

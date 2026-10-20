@@ -8,6 +8,10 @@ instalou **somente a IPA, sem nenhuma dylib**. Portanto o fechamento relatado
 acontece antes da instalação do Striker Assist e não é evidência de uma falha
 deste módulo.
 
+O usuário também confirmou que a versão instalada pela App Store abre normalmente
+no mesmo iPhone. A falha está associada ao caminho da IPA externa, mas o vídeo e
+essa comparação não distinguem assinatura, pacote ou exceção de inicialização.
+
 Na IPA original fornecida, a análise dos 18 binários Mach-O reconhecidos
 encontrou arquitetura arm64, nenhum `cryptid` diferente de zero e nenhuma
 dependência `@rpath` sem candidato no pacote. O Runner declara iOS mínimo 16.0.

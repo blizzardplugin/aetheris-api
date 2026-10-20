@@ -20,16 +20,33 @@
 Os testes usam imagens geradas pelo próprio teste. Eles **não** medem a precisão
 do rastreamento em gravações reais, nem demonstram que a captura no iPhone funciona.
 
-## Bloqueio de compilação iOS
+## Compilação iOS no GitHub Actions — aprovada
 
-`make ios` foi tentado neste Linux e encerrou com erro: falta `xcrun`, Xcode e o
-iPhoneOS SDK. Nenhuma dylib de Striker Assist foi gerada. Não foi usada uma dylib
-antiga ou do Beatball para substituir esse resultado.
+O bloqueio inicial deste Linux (sem Xcode/SDK) foi superado executando a
+compilação em um runner macOS do próprio repositório:
 
-O workflow macOS foi escrito, mas não foi publicado/executado nesta etapa.
-Compilação Objective-C++, link com frameworks Apple, verificação Mach-O,
-assinatura e carregamento permanecem pendentes. A compilação C++ no Linux não
-substitui nenhuma dessas verificações.
+- [Execução 39434811648](https://github.com/blizzardplugin/aetheris-api/actions/runs/39434811648).
+- Código-fonte: `2a97612e26068159ac4ad0ca433ae41c60936c56`.
+- Xcode 16.4, build 16F6, iPhoneOS SDK 18.5; target iOS mínimo 16.0.
+- Compilação Objective-C++/C++ com avisos tratados como erro: aprovada.
+- Testes normais e ASan/UBSan no macOS: 50 verificações em nove cenários, aprovados.
+- `file`, `lipo -verify_arch arm64`, dependências e símbolo público: aprovados.
+- Dylib: 171832 bytes; SHA-256
+  `6b35d07e1436f9c652a69912228ff7d0225d724360f2a4d2d46150450b8434d9`.
+- ZIP original do CI conferido com o digest fornecido pela API do GitHub; CRC e
+  hash da dylib extraída conferidos. `MACHO-VALIDATION.json` registra também a
+  identidade `@rpath/StrikerAssist.dylib`, a seção de inicialização e o export da
+  ponte de timing.
+
+Não foi usada uma dylib antiga ou do Beatball. Esta dylib ainda requer assinatura
+junto da IPA e teste de carregamento no aparelho.
+
+## Fechamento da IPA base
+
+O usuário confirmou que a IPA externa fecha **sem nenhuma dylib**, enquanto a
+instalação da App Store abre no mesmo iPhone. Isso direciona a investigação para
+o pacote externo e sua instalação/assinatura, mas não determina a causa exata.
+O relatório `.ips` do encerramento continua necessário. Veja `TROUBLESHOOTING.md`.
 
 ## Ainda não verificado no jogo
 

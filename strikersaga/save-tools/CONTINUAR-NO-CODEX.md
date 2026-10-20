@@ -21,10 +21,30 @@ Aetheris, os painéis iOS e outros projetos deste repositório.
   overall 72, temporada 2. O espaço 2 contém a cópia V1, Santa Cruz, overall 100.
   O espaço 3 está vazio.
 
-**Revisão 2 produzida e conferida localmente:** acrescenta o mundo doméstico
-que faltava. Sua importação, abertura e jogabilidade ainda não foram testadas
-no iPhone. Não diga que o problema de abertura foi homologado ou que houve
-migração V2 integral. O próximo teste é importar a revisão 2 no espaço vazio.
+**Retorno posterior:** após testar a revisão 2, o usuário disse “foiii” e pediu
+3.000 gols e nível máximo. A abertura da revisão 2 passa a ser confirmada pelo
+usuário; não há ainda confirmação de partidas subsequentes ou de estabilidade
+prolongada. O relatório original da revisão 2 registra o estado anterior a esse
+retorno e foi preservado.
+
+**Revisão 2:** acrescenta o mundo doméstico que faltava, e o usuário confirmou
+que funcionou no iPhone. Isso não demonstra migração V2 integral ou funcionamento
+completo de todas as competições.
+
+**Nova cópia:** `downloads/StrikerSaga-overall100-gols3000-nivel200.sssave`,
+gerada por `set_career_stats.py`, com relatório ao lado. Altera apenas cinco
+campos do `current_player`: careerGoals/seasonGoals = 3000, level = 200,
+levelXp = 0, levelXpRequired = 720674. Todos os demais registros e campos são
+iguais aos da revisão 2. Esta cópia nova ainda aguarda teste no iPhone.
+
+O limite 200 vem do clamp da curva `PlayerLevelCurve.requiredXpForLevel`,
+endereço `0x3d994`. Constantes do pool PP+0xc6f8 e PP+0xc708 são doubles 1.6
+e 75; fórmula `truncate(75 * clamp(level,1,200)^1.6)`, multiplicada por 2 para
+nível >= 10. O nível 11 produz 6954, igual ao save original; 200 produz 720674.
+O clamp limita a referência da curva; a progressão de partidas pode incrementar
+o contador além disso. Não afirme que foi demonstrado um teto absoluto global.
+Pontos de habilidade, marcos, placares, históricos, caches e careerGoalPoints
+permanecem iguais. O jogo pode reconstruir contadores/caches; conferir no aparelho.
 
 ## O que baixar e onde trabalhar
 
@@ -178,7 +198,8 @@ um calendário próprio e pode reagendar partidas. Não prometa equivalência V2
 ## Próximos passos para a nova conta
 
 1. Leia este documento e o relatório antes de mudar o código.
-2. Confirme o resultado de importar e abrir a **revisão 2** no espaço vazio.
+2. A revisão 2 já funcionou segundo o usuário. Confirme o resultado da nova
+   cópia com **gols 3000 / nível 200**, ainda pendente de teste no iPhone.
    Não repita a pergunta sobre “Obter suporte” sem um método novo para extrair
    o erro. Não peça para apagar o espaço 1 original.
 3. Se ainda falhar, investigue as próximas validações do carregador: manifesto,
@@ -234,6 +255,7 @@ Endereços relativos úteis neste `App`:
 
 > Continue o trabalho no repositório privado blizzardplugin/aetheris-api, main.
 > Leia primeiro strikersaga/save-tools/CONTINUAR-NO-CODEX.md. A primeira versão
-> importa overall 100, mas falha ao abrir. A revisão 2 reconstrói o mundo
-> doméstico e está aguardando teste no iPhone. Preserve a carreira V2 original,
-> investigue qualquer nova falha e não afirme homologação sem teste real.
+> importou overall 100, mas falhou ao abrir. A revisão 2 reconstruiu o mundo
+> doméstico e o usuário confirmou que funcionou. A nova cópia com gols 3000 e
+> nível 200 aguarda teste. Preserve a carreira original, investigue novas falhas
+> e não confunda o limite da curva de XP com um teto absoluto de nível.

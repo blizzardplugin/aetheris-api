@@ -79,7 +79,22 @@ python3 -m unittest discover -s strikersaga/save-tools -p 'test_legacy*.py'
 A projeção combina edições domésticas com inscrições sobrepostas, conserva
 os placares e recalcula tabelas consistentes com esses jogos. O motor V1 pode
 reagendar o calendário. Copas e o estado integral do motor V2 continuam fora
-do conversor. A revisão 2 necessita de um novo teste de abertura no iPhone.
+do conversor. O usuário confirmou posteriormente que a revisão 2 funcionou.
+
+## Edição dos contadores após a revisão 2
+
+Uma nova cópia pode ser gerada alterando somente o perfil, sem reconstruir o mundo:
+
+```sh
+python3 strikersaga/save-tools/set_career_stats.py \
+  strikersaga/save-tools/downloads/StrikerSaga-overall100-revisao2.sssave \
+  nova-carreira.sssave --report nova-carreira.json --goals 3000 --level 200
+```
+
+O nível 200 é a referência superior da curva de XP de 1.2.55/build 1026.
+O script mantém os resultados e as outras linhas iguais e valida o novo pacote.
+Os contadores alterados não reescrevem partidas antigas; sua persistência após
+o jogo recalculá-los ainda precisa ser verificada no iPhone.
 
 Para outra conta ou sessão do Codex, comece pelo
 [documento de continuidade](CONTINUAR-NO-CODEX.md).

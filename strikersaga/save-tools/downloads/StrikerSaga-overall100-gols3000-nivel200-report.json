@@ -1,0 +1,57 @@
+{
+  "status": "profile-counters-edited-awaiting-device-test",
+  "source_sha256": "1e220959d5984c5c3b429d22956e913077d41bafd2fb4b4a5ea30692c0213d2d",
+  "output_sha256": "028c0c00d8752bddc9f0a8815b1a81e23679d0e7feaf8512372a95c73fe5fc55",
+  "output_bytes": 272200,
+  "before": {
+    "careerGoals": 25,
+    "seasonGoals": 25,
+    "levelState": {
+      "level": 11,
+      "levelXp": 1075,
+      "levelXpRequired": 6954,
+      "spMilestonesClaimed": []
+    }
+  },
+  "after": {
+    "careerGoals": 3000,
+    "seasonGoals": 3000,
+    "level": 200,
+    "levelXp": 0,
+    "levelXpRequired": 720674
+  },
+  "changed_rows": [
+    [
+      "save_entries",
+      "player_box",
+      "current_player"
+    ]
+  ],
+  "world_chunks_and_results_identical": true,
+  "base_revision_2_opening_confirmed_by_user": true,
+  "this_revision_iphone_tested": false,
+  "level_evidence": {
+    "app_version": "1.2.55/build 1026",
+    "app_sha256": "e0b43de7bbfd0ba505ec43a8cd2a13802d477d2cabe368e6975f18af889d3638",
+    "curve_address": "0x3d994",
+    "curve_input_limit": 200,
+    "formula": "truncate(75 * clamp(level, 1, 200)^1.6) * (level >= 10 ? 2 : 1)",
+    "scope": "XP curve reference limit; not proof of an absolute level cap in every runtime"
+  },
+  "preserved": [
+    "original source",
+    "overall and attributes",
+    "world and fixture results",
+    "match history",
+    "weighted careerGoalPoints",
+    "money",
+    "skill points",
+    "skill unlocks and milestone claims",
+    "cached historical summaries"
+  ],
+  "limitations": [
+    "Counters are edited; historical match scores are not rewritten to total 3000 goals",
+    "The game may recompute counters or cached summaries during play; device test required",
+    "This uses the revision 2 snapshot, not any subsequent progress on the iPhone"
+  ]
+}

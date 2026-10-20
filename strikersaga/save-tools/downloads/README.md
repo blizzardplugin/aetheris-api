@@ -1,4 +1,24 @@
-# Striker Saga — revisão 2 do save overall 100
+# Striker Saga — saves de carreira
+
+## Novo: 3.000 gols e nível 200
+
+[Baixar .sssave — overall 100, gols 3000 e nível 200](StrikerSaga-overall100-gols3000-nivel200.sssave?raw=true)
+
+O usuário confirmou que a revisão 2 funcionou no iPhone. Esta nova cópia parte
+daquela revisão e altera somente os contadores de gols da carreira e da
+temporada para 3.000, o nível para 200, XP atual para zero e XP necessário para
+720.674. Overall e atributos continuam em 100; mundo e resultados são idênticos.
+O nível 200 é o limite de referência da curva de XP identificada no aplicativo;
+isso não comprova um limite absoluto em todos os modos de execução do jogo.
+
+Importe pelo mesmo procedimento abaixo, usando o novo nome de arquivo e um
+espaço de teste. Esta cópia ainda precisa ser testada no iPhone. Ela representa
+o progresso da revisão 2, sem incorporar partidas jogadas depois da importação.
+O histórico de placares e os resumos antigos ficam preservados: o jogo pode
+recalcular os contadores durante a partida. Consulte o
+[relatório específico](StrikerSaga-overall100-gols3000-nivel200-report.json).
+
+## Revisão 2 — abertura confirmada pelo usuário
 
 [Baixar o arquivo .sssave — revisão 2](StrikerSaga-overall100-revisao2.sssave?raw=true)
 
@@ -25,7 +45,9 @@ e os 439 registros de jornada anteriores. Os 15 atributos continuam em 100.
 
 O envelope, o hash, os vínculos, as tabelas e a reconstrução SQL dos blocos foram
 conferidos. As partidas foram comparadas com o banco original. Onze testes
-passaram. **A revisão 2 ainda não foi importada nem aberta no iPhone.**
+passaram. **Depois da publicação, o usuário confirmou que a revisão 2 funcionou.**
+O relatório original foi mantido como registro das verificações anteriores ao
+retorno do dispositivo; sua indicação de teste pendente corresponde àquele momento.
 
 Esta é uma adaptação doméstica para V1. Competições divididas em duas etapas
 foram combinadas, e o calendário segue as regras do motor legado. Copas,

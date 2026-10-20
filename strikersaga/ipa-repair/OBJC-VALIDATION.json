@@ -1,0 +1,72 @@
+{
+  "scope": "Referenced Objective-C classes, metaclasses, categories and selectors in repaired IPA",
+  "images_examined": 9,
+  "method_entries": 22916,
+  "issues": [],
+  "images": [
+    {
+      "member": "Payload/Runner.app/Frameworks/games_services.framework/games_services",
+      "classes": 14,
+      "method_lists": 7,
+      "method_entries": 13,
+      "issues": []
+    },
+    {
+      "member": "Payload/Runner.app/Frameworks/Flutter.framework/Flutter",
+      "classes": 210,
+      "method_lists": 138,
+      "method_entries": 1839,
+      "issues": []
+    },
+    {
+      "member": "Payload/Runner.app/Frameworks/FBSDKCoreKit_Basics.framework/FBSDKCoreKit_Basics",
+      "classes": 14,
+      "method_lists": 16,
+      "method_entries": 150,
+      "issues": []
+    },
+    {
+      "member": "Payload/Runner.app/Frameworks/FBSDKCoreKit.framework/FBSDKCoreKit",
+      "classes": 324,
+      "method_lists": 222,
+      "method_entries": 2380,
+      "issues": []
+    },
+    {
+      "member": "Payload/Runner.app/Frameworks/TikTokBusinessSDK.framework/TikTokBusinessSDK",
+      "classes": 200,
+      "method_lists": 143,
+      "method_entries": 1227,
+      "issues": []
+    },
+    {
+      "member": "Payload/Runner.app/Frameworks/FBAEMKit.framework/FBAEMKit",
+      "classes": 22,
+      "method_lists": 15,
+      "method_entries": 106,
+      "issues": []
+    },
+    {
+      "member": "Payload/Runner.app/Frameworks/webview_flutter_wkwebview.framework/webview_flutter_wkwebview",
+      "classes": 206,
+      "method_lists": 19,
+      "method_entries": 68,
+      "issues": []
+    },
+    {
+      "member": "Payload/Runner.app/Frameworks/striker_tiktok_events.framework/striker_tiktok_events",
+      "classes": 4,
+      "method_lists": 2,
+      "method_entries": 8,
+      "issues": []
+    },
+    {
+      "member": "Payload/Runner.app/Runner",
+      "classes": 4152,
+      "method_lists": 1936,
+      "method_entries": 17125,
+      "issues": []
+    }
+  ],
+  "device_runtime": "NOT TESTED"
+}

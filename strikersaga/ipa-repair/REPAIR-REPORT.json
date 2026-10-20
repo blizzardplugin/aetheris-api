@@ -1,0 +1,73 @@
+{
+  "source_sha256": "ecb66934b063bbc694cef4e9dd5013966475d2980e67d5c2108a1f98e273bf6c",
+  "output_sha256": "c00f53d5a80317fcbff89b33149d9e69742acd82cd0ba367c9274dbf08a075cb",
+  "output_size": 295311194,
+  "members": 4657,
+  "changes": [
+    {
+      "member": "Payload/Runner.app/Frameworks/FBSDKCoreKit_Basics.framework/FBSDKCoreKit_Basics",
+      "original_size": 358320,
+      "output_size": 162576,
+      "original_sha256": "af3279af48a443cbd7eacbccbe48955a191b188ed3607ac3311c80ee2fbcaf24",
+      "selected_sha256": "7552e26e5f04709254d5a3ff6f0e07c77f923a35c905068be11d914123e79df9",
+      "discarded": [
+        {
+          "subtype": "0x80000002",
+          "issue": "Malformed Objective-C method list at 0xbd40: flags=0x9db220ba, count=1756406323"
+        }
+      ],
+      "selected_validation": {
+        "cpu": 16777228,
+        "subtype": 0,
+        "filetype": 6,
+        "method_lists_in_text": 0,
+        "relative_section_methods": 0
+      }
+    },
+    {
+      "member": "Payload/Runner.app/Frameworks/FBSDKCoreKit.framework/FBSDKCoreKit",
+      "original_size": 8205776,
+      "output_size": 4061776,
+      "original_sha256": "e7f4be25c32384d81ee3cf3614cff73020f503890b8dafe9557eaa6eed5eeecc",
+      "selected_sha256": "96b9d937cd88d7d8c868e7456e2b05f8da8d292e2fbaddaa21e0a36a319fa6fa",
+      "discarded": [
+        {
+          "subtype": "0x80000002",
+          "issue": "Malformed Objective-C method list at 0x13e428: flags=0x40e0effa, count=272084673"
+        }
+      ],
+      "selected_validation": {
+        "cpu": 16777228,
+        "subtype": 0,
+        "filetype": 6,
+        "method_lists_in_text": 0,
+        "relative_section_methods": 0
+      }
+    },
+    {
+      "member": "Payload/Runner.app/Frameworks/FBAEMKit.framework/FBAEMKit",
+      "original_size": 1237984,
+      "output_size": 601856,
+      "original_sha256": "719ced3e3591ffb89338edc8d87c0985a2631d7629f5d835659b965ce2822de4",
+      "selected_sha256": "1a06ad54fa48970bbf35aac31fb20665bb8b6bee13c032e386b692a9ee2a4791",
+      "discarded": [
+        {
+          "subtype": "0x80000002",
+          "issue": "Malformed Objective-C method list at 0x34ea8: flags=0x3207d911, count=658860664"
+        }
+      ],
+      "selected_validation": {
+        "cpu": 16777228,
+        "subtype": 0,
+        "filetype": 6,
+        "method_lists_in_text": 0,
+        "relative_section_methods": 0
+      }
+    }
+  ],
+  "zip_crc": "PASS",
+  "all_member_hashes": "PASS",
+  "unmodified_members": 4654,
+  "signature": "Must be re-signed with all frameworks before device installation",
+  "device_runtime": "NOT TESTED; user must test IPA without client first"
+}

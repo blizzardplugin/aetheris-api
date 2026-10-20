@@ -46,7 +46,11 @@ junto da IPA e teste de carregamento no aparelho.
 O usuário confirmou que a IPA externa fecha **sem nenhuma dylib**, enquanto a
 instalação da App Store abre no mesmo iPhone. Isso direciona a investigação para
 o pacote externo e sua instalação/assinatura, mas não determina a causa exata.
-O relatório `.ips` do encerramento continua necessário. Veja `TROUBLESHOOTING.md`.
+O `.ips` posteriormente recebido aponta a otimização Objective-C do dyld.
+Uma inspeção completa encontrou fatias arm64e malformadas de três frameworks,
+removidas por seleção das fatias arm64 legíveis já presentes. O reparo e seus
+relatórios estão em `../ipa-repair/`; abertura no aparelho permanece pendente.
+Veja `TROUBLESHOOTING.md`.
 
 ## Ainda não verificado no jogo
 

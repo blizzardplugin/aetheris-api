@@ -1,0 +1,27 @@
+name: Testar reparador de IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'strikersaga/ipa-repair/**'
+      - '.github/workflows/ipa-repair.yml'
+  pull_request:
+    paths:
+      - 'strikersaga/ipa-repair/**'
+      - '.github/workflows/ipa-repair.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Verificar parser, seleção e integridade
+        run: |
+          python3 --version
+          python3 -m unittest discover -s strikersaga/ipa-repair -p 'test_*.py' -v

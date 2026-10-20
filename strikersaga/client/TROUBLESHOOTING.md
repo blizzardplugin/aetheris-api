@@ -38,7 +38,11 @@ encerrou o processo permitem distinguir problemas de assinatura, dependência,
 erro nativo, watchdog ou pressão de memória. Não se deve atribuir o fechamento a
 uma dessas causas antes de ler o registro correspondente.
 
-Não há correção confirmada para a IPA original neste pacote. O client só deve
+O relatório posteriormente recebido identificou falha do dyld ao percorrer
+métodos Objective-C. Foram encontradas fatias arm64e malformadas em três
+frameworks e preparada uma IPA com as fatias arm64 legíveis já existentes.
+Veja [reparo da IPA](../ipa-repair/README.md) e os relatórios de integridade.
+Essa nova IPA ainda precisa de assinatura e teste no aparelho. O client só deve
 ser testado quando a instalação sem ele conseguir abrir normalmente.
 
 ## Compilação ou carregamento do client

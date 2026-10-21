@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-10-21",
+  "artifact": "StrikerSaga-Benfica-g1224-j721-a322-nivel38-V1-experimental.sssave",
+  "artifact_sha256": "d977082f488d046cf604214e173537d6d5c4671a563e0ecf398ff9a588f50f7a",
+  "requested_weekly_goals_or_points": 1024,
+  "meaning_confirmed_by_user": true,
+  "career_goals_preserved": 1224,
+  "career_matches": 721,
+  "career_assists": 322,
+  "level": 38,
+  "weekly_points_applied": false,
+  "weekly_position_set": false,
+  "reason": "No authoritative weekly goal/point or ranking field was identified in the exported legacy save; the reviewed online event path is separate from career summary synchronization.",
+  "exported_weekly_fields_observed": [
+    "weeklyIncome",
+    "contract.weeklySalary",
+    "weekly_award narrative identifiers"
+  ],
+  "events_or_match_receipts_fabricated": false,
+  "remote_endpoints_called": false,
+  "generation_report_is_historical": "Its pending interpretation note predates this user clarification; the save bytes have not changed.",
+  "next_analysis_dependency": "Verified App 1.2.55/build 1026 and snapshot metadata, or device data demonstrating the actual weekly storage contract. Drive access is currently blocked; a network draft for the official Google domains was saved."
+}

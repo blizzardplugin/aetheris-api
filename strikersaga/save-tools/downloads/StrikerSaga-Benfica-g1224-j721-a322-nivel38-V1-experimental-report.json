@@ -1,0 +1,86 @@
+{
+  "status": "experimental-independent-legacy-career-awaiting-iphone-test",
+  "app_version": "1.2.55/build 1026",
+  "source_sha256": "d2d774379131ffb7d9d90e803441e70dc8f737f049ad2ec8451ffea343b31886",
+  "output_sha256": "d977082f488d046cf604214e173537d6d5c4671a563e0ecf398ff9a588f50f7a",
+  "output_bytes": 123606,
+  "team": "SL Benfica",
+  "team_id": "v2:club:749",
+  "league": "Liga Portugal",
+  "new_local_career_id": "1792542335471",
+  "removed_entry_count": 401,
+  "removed_entry_categories": [
+    "_meta/match_result_receipt",
+    "league_box/v2_receipt",
+    "life_box/narrative_checkpoint",
+    "life_box/narrative_usage_v1",
+    "life_box/world_memory_v1",
+    "life_box/x_social_state",
+    "player_box/manager_career_v1"
+  ],
+  "profile": {
+    "careerGoals": 1224,
+    "seasonGoals": 1224,
+    "careerGoalPoints": 1224.0,
+    "careerAssists": 322,
+    "seasonAssists": 322,
+    "careerMatches": 721,
+    "seasonMatches": 721,
+    "seasonDifficulty": {
+      "normal": 721
+    },
+    "levelState": {
+      "level": 38,
+      "levelXp": 0,
+      "levelXpRequired": 50552,
+      "spMilestonesClaimed": []
+    },
+    "skillPoints": 2147483647
+  },
+  "unlocked_skills_preserved": [
+    "atk_fk_1",
+    "atk_finish_1",
+    "tech_touch",
+    "phy_stamina_1",
+    "atk_volley",
+    "tech_dribble"
+  ],
+  "personas_preserved": [
+    "balanced",
+    "match_player",
+    "academy_product",
+    "speedster"
+  ],
+  "all_15_attributes": 100,
+  "form": 100,
+  "morale": 100,
+  "fatigue": 0,
+  "reputation_fields": 100,
+  "bank_balance": 2147483647,
+  "editor_balance_bound_not_game_cap": true,
+  "world_chunks_and_results_identical": true,
+  "source_career_id_absent_from_output": true,
+  "old_match_receipts_reissued": false,
+  "iphone_tested": false,
+  "server_distinct_career_acceptance_verified": false,
+  "full_v2_conversion": false,
+  "all_skills_and_traits_unlocked": false,
+  "weekly_rank_set": false,
+  "remote_endpoints_called": false,
+  "limitations": [
+    "The reviewed .sssave importer is legacy; no supported V2 import path or integral V2 database is available",
+    "A different local career ID needs acceptance testing on iPhone; it does not create another user account",
+    "The complete skill/persona catalog is unavailable; existing valid unlocks are preserved with level 38 and int32 SP",
+    "No ownership of every property, vehicle, cosmetic or purchase is asserted",
+    "A weekly online position cannot be guaranteed by local counters; no events or receipts are forged",
+    "Career counters are edited, not backed by 721 newly completed match records",
+    "The calendar/world inherit the existing V1 adaptation, not an exact native V2 Benfica career",
+    "The input snapshot predates any later progress played on the iPhone"
+  ],
+  "weekly_request": {
+    "requested_value": 1024,
+    "meaning": "pending clarification: weekly goals/points or ranking position",
+    "applied": false,
+    "reason": "no authoritative weekly ranking value identified in exported legacy tables; career goal points remain 1224"
+  }
+}

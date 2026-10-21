@@ -1,15 +1,57 @@
 # Continuidade: Striker Saga, save overall 100
 
+## Etapa atual — cópia Benfica solicitada em 21/10/2026
+
+O usuário pediu tentar V2 integral, clube europeu, carreira separada, 1224 gols,
+721 jogos, 322 assistências, atributos/desbloqueios máximos e top 1 semanal.
+Foi preparada uma **nova cópia experimental V1**, com ID local diferente,
+SL Benfica/Liga Portugal, os contadores pedidos, atributos 100, **nível 38** (instrução posterior),
+SP e saldo 2147483647. A origem e os saves anteriores permanecem intactos.
+
+Leia [NOVA-CARREIRA-BENFICA.md](NOVA-CARREIRA-BENFICA.md) antes de continuar.
+Arquivo atual: `downloads/StrikerSaga-Benfica-g1224-j721-a322-nivel38-V1-experimental.sssave`.
+A primeira cópia Benfica de nível 200 foi preservada. O pedido semanal 1024
+é **1024 gols/pontos semanais**, conforme esclarecido pelo usuário, e ainda
+não foi aplicado: não há campo autoritativo de ranking semanal identificado
+no `.sssave`. A carreira permanece com 1224 gols/pontos de gol.
+A nova cópia **não foi testada no iPhone**. Sua geração remove recibos/caches
+ligados à identidade antiga, sem reemitir eventos. Os chunks e placares do mundo
+são preservados; a liga selecionada passa a Portugal. 17 testes passaram.
+
+Pendências explícitas: não há conversão V2 importável nos scripts existentes;
+o catálogo completo de habilidades/personas ainda precisa ser conferido;
+top 1 semanal é controlado pelo serviço online e não foi definido no arquivo.
+A cópia preserva os desbloqueios conhecidos, sem alegar tudo liberado. Acesso à
+IPA privada retornou 404, e o Drive foi bloqueado pelo proxy. Foi salvo rascunho
+para os dois domínios oficiais do Drive, ainda dependente de aplicação nas
+configurações do ambiente. Essa etapa não altera a confirmação da base abaixo.
+
+Publicação desta etapa autorizada pelo usuário: somente `strikersaga/save-tools`,
+em `main`, após conferir `origin/main`; preservar os saves anteriores e não usar
+force push. V2 integral, desbloqueios completos e pontos semanais continuam pendentes.
+
 ## Objetivo e situação real
 
-**Atualização mais recente:** o usuário confirmou 3000 gols e nível 200 dentro
-da carreira importada, mas o perfil público continuou em 25 gols/nível 11.
-A nova cópia `downloads/StrikerSaga-g3000-j1866-a852-sp.sssave` acrescenta
-1866 jogos, 852 assistências, SP 2147483647 e careerGoalPoints 3000. Leia
-[RANKING-E-SP.md](RANKING-E-SP.md) antes de investigar a sincronização: o perfil
-remoto e os eventos competitivos têm caminhos distintos; a aceitação no ranking
-online não foi verificada. SP usa o limite int32 do editor, sem teto do jogo
-comprovado. Esta nova cópia ainda aguarda teste no iPhone.
+**Atualização mais recente — confirmação recebida em 21/10/2026:** o usuário
+confirmou que `downloads/StrikerSaga-g3000-j1866-a852-sp.sssave` funcionou no
+iPhone, **inclusive a atualização do perfil/ranking**. Esse retorno é posterior
+às notas de teste remoto pendente e prevalece sobre elas. Não reabrir a
+investigação da sincronização como se essa cópia ainda não tivesse sido testada.
+
+Estado da cópia confirmada:
+
+- Overall 100 e todos os 15 atributos em 100.
+- Nível 200; 3.000 gols e 3.000 pontos de gol.
+- 1.866 jogos; 852 assistências; SP 2.147.483.647.
+- SHA-256: `d2d774379131ffb7d9d90e803441e70dc8f737f049ad2ec8451ffea343b31886`.
+
+Leia [RANKING-E-SP.md](RANKING-E-SP.md) e o
+[registro posterior de confirmação](downloads/StrikerSaga-g3000-j1866-a852-sp-device-confirmation.json).
+O relatório de geração original foi preservado: os campos de teste pendente
+registram o momento da geração, antes do retorno do usuário. A confirmação é
+relatada pelo usuário no aparelho; não houve execução do app ou inspeção de
+logs do backend neste ambiente. Não demonstra estabilidade prolongada, um teto
+real de SP ou migração V2 integral. A adaptação continua sendo do mundo V2 para V1.
 
 O usuário quer jogar uma cópia de sua carreira com overall 100 e todos os 15
 atributos em 100. Usa somente iPhone, iOS 26, e conhece ESign, mas o trabalho
@@ -40,7 +82,7 @@ retorno e foi preservado.
 que funcionou no iPhone. Isso não demonstra migração V2 integral ou funcionamento
 completo de todas as competições.
 
-**Nova cópia:** `downloads/StrikerSaga-overall100-gols3000-nivel200.sssave`,
+**Cópia anterior:** `downloads/StrikerSaga-overall100-gols3000-nivel200.sssave`,
 gerada por `set_career_stats.py`, com relatório ao lado. Altera apenas cinco
 campos do `current_player`: careerGoals/seasonGoals = 3000, level = 200,
 levelXp = 0, levelXpRequired = 720674. Todos os demais registros e campos são
@@ -53,12 +95,16 @@ e 75; fórmula `truncate(75 * clamp(level,1,200)^1.6)`, multiplicada por 2 para
 nível >= 10. O nível 11 produz 6954, igual ao save original; 200 produz 720674.
 O clamp limita a referência da curva; a progressão de partidas pode incrementar
 o contador além disso. Não afirme que foi demonstrado um teto absoluto global.
-Pontos de habilidade, marcos, placares, históricos, caches e careerGoalPoints
-permanecem iguais. O jogo pode reconstruir contadores/caches; conferir no aparelho.
+Nessa cópia anterior, pontos de habilidade, marcos, placares, históricos, caches
+e careerGoalPoints permaneciam iguais. A cópia G3000/J1866/A852/SP posterior
+altera também os campos descritos em RANKING-E-SP.md e já foi confirmada no aparelho.
 
 ## O que baixar e onde trabalhar
 
-- Save revisado: `downloads/StrikerSaga-overall100-revisao2.sssave`.
+- Base confirmada atual: `downloads/StrikerSaga-g3000-j1866-a852-sp.sssave`.
+- Relatório histórico da geração: `downloads/StrikerSaga-g3000-j1866-a852-sp-report.json`.
+- Confirmação posterior: `downloads/StrikerSaga-g3000-j1866-a852-sp-device-confirmation.json`.
+- Revisão 2 preservada: `downloads/StrikerSaga-overall100-revisao2.sssave`.
 - ZIP para o iPhone: `downloads/StrikerSaga-overall100-revisao2.zip`.
 - Relatório: `downloads/StrikerSaga-overall100-revisao2-report.json`.
 - Primeira versão que reproduz a falha: `downloads/StrikerSaga-overall100-experimental.sssave`.
@@ -208,12 +254,12 @@ um calendário próprio e pode reagendar partidas. Não prometa equivalência V2
 ## Próximos passos para a nova conta
 
 1. Leia este documento e o relatório antes de mudar o código.
-2. A revisão 2 funcionou e a cópia posterior mostrou gols 3000 / nível 200 dentro
-   da carreira. Teste agora a cópia **G3000/J1866/A852/SP**, distinguindo os valores
-   locais da sincronização e aceitação no perfil remoto.
+2. Use a cópia **G3000/J1866/A852/SP** como base já confirmada: funcionou no
+   iPhone, inclusive a atualização do perfil/ranking. Para qualquer nova alteração,
+   gere outra cópia com nome novo e registre seu teste separadamente.
    Não repita a pergunta sobre “Obter suporte” sem um método novo para extrair
    o erro. Não peça para apagar o espaço 1 original.
-3. Se ainda falhar, investigue as próximas validações do carregador: manifesto,
+3. Se uma revisão futura regredir, investigue as validações do carregador: manifesto,
    hidratação de chunks, `CareerIdentity.domesticLeague`, definição derivada,
    calendário e recuperação dos elencos. Verifique também o desligamento do
    contexto V2 ao alternar para um espaço legado.
@@ -264,10 +310,16 @@ Endereços relativos úteis neste `App`:
 
 ## Mensagem para iniciar a outra sessão
 
-> Continue o trabalho no repositório privado blizzardplugin/aetheris-api, main.
-> Leia primeiro strikersaga/save-tools/CONTINUAR-NO-CODEX.md. A primeira versão
-> importou overall 100, mas falhou ao abrir. A revisão 2 reconstruiu o mundo
-> doméstico e o usuário confirmou que funcionou. Gols 3000 e nível 200 aparecem
-> localmente, mas o perfil remoto ficou antigo. Leia também RANKING-E-SP.md;
-> a cópia G3000/J1866/A852/SP aguarda teste, inclusive da sincronização remota.
-> Preserve a carreira original e não confunda limites do editor com tetos do jogo.
+> Continue no repositório privado blizzardplugin/aetheris-api, branch main.
+> Leia também NOVA-CARREIRA-BENFICA.md: há clone Benfica V1 experimental,
+> ID local novo, 1224 gols/721 jogos/322 assistências e nível 38, ainda sem teste no aparelho.
+> O usuário também pediu 1024 gols/pontos semanais; não foi aplicado no ranking.
+> V2 integral, catálogo completo de desbloqueios e top 1 semanal não foram concluídos.
+> Sincronize origin/main e leia CONTINUAR-NO-CODEX.md e RANKING-E-SP.md.
+> A cópia StrikerSaga-g3000-j1866-a852-sp.sssave foi confirmada pelo usuário no
+> iPhone, inclusive a atualização do perfil/ranking. Overall e 15 atributos 100,
+> nível 200, 3000 gols/pontos de gol, 1866 jogos, 852 assistências e SP 2147483647.
+> Essa confirmação é posterior aos relatórios de geração que indicam teste pendente.
+> Preserve a carreira original e todos os saves; novas alterações exigem novas
+> cópias. Não confunda o limite int32 do editor com o teto do jogo nem a adaptação
+> V2 para V1 com migração integral. Não altere outros projetos do repositório.

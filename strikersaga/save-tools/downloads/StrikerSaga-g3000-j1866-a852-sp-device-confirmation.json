@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-10-21",
+  "source_revision": "f0556e282457cebf0dc46d7d302ef6a1912946b1",
+  "artifact": {
+    "file": "StrikerSaga-g3000-j1866-a852-sp.sssave",
+    "sha256": "d2d774379131ffb7d9d90e803441e70dc8f737f049ad2ec8451ffea343b31886",
+    "bytes": 272214
+  },
+  "app": {
+    "version": "1.2.55",
+    "build": 1026,
+    "device_platform": "iPhone"
+  },
+  "evidence_source": "latest user message; device test reported by user, not executed in this environment",
+  "user_confirmation": {
+    "quote": "testei e funcionou, inclusive a atualização do perfil/ranking",
+    "save_working_on_iphone": true,
+    "public_profile_ranking_updated": true,
+    "reported_state": {
+      "overall": 100,
+      "attributes": {
+        "finishing": 100,
+        "passing": 100,
+        "dribbling": 100,
+        "pace": 100,
+        "stamina": 100,
+        "composure": 100,
+        "iq": 100,
+        "shotPower": 100,
+        "ballControl": 100,
+        "strength": 100,
+        "positioning": 100,
+        "vision": 100,
+        "aggression": 100,
+        "flair": 100,
+        "teamPlay": 100
+      },
+      "level": 200,
+      "goals": 3000,
+      "goal_points": 3000,
+      "matches": 1866,
+      "assists": 852,
+      "skill_points": 2147483647
+    },
+    "supersedes_pending_device_and_remote_test_notes_for_this_artifact": true
+  },
+  "historical_generation_report": {
+    "file": "StrikerSaga-g3000-j1866-a852-sp-report.json",
+    "preserved_unchanged": true,
+    "pending_flags_describe_generation_time_before_user_confirmation": true
+  },
+  "offline_validation": {
+    "existing_unit_tests_passed": 11,
+    "envelope_checksum_and_domestic_world_validation": "PASS",
+    "profile_fields_match_generation_report": "PASS",
+    "all_15_attributes_are_100": "PASS",
+    "only_current_player_row_differs_from_prior_copy": "PASS",
+    "reproduced_byte_for_byte_with_existing_script": true,
+    "existing_save_zip_and_report_artifacts_preserved": 10
+  },
+  "limits": {
+    "world_format": "adaptation of V2 domestic world to legacy V1; not an integral V2 migration",
+    "real_skill_point_cap": "not established; 2147483647 is the editor signed-int32 bound",
+    "backend_source_or_logs_inspected": false,
+    "general_backend_acceptance_rules": "not established by this single user confirmation",
+    "long_term_persistence_and_stability": "not established",
+    "new_device_export_after_test_available": false
+  },
+  "changes_to_saves": "none; this record documents subsequent feedback only"
+}

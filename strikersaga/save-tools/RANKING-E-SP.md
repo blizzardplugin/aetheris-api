@@ -1,15 +1,28 @@
 # Contadores da carreira, perfil publicado e SP
 
-## Retorno do usuário
+## Confirmação vigente — 21/10/2026
 
-A revisão com gols 3000 / nível 200 mostrou esses números dentro da carreira.
-Na tela pública “Carreira do jogador”, continuaram aparecendo os dados anteriores
-da cópia Santa Cruz: nível 11, 25 gols, 6 assistências e 17 jogos. O total exibido
-era 116 pontos de gol, com outra carreira Botafogo de 91 gols. Isso demonstra
-que a importação local funciona e que o perfil remoto ainda não refletiu a
-edição. Não foi obtido um log da sincronização do dispositivo.
+O usuário confirmou que `downloads/StrikerSaga-g3000-j1866-a852-sp.sssave`
+funcionou no iPhone, **inclusive a atualização do perfil/ranking**. Esta
+confirmação é posterior à investigação e ao relatório de geração abaixo.
+A atualização remota dessa cópia não deve continuar marcada como teste pendente.
+O [registro da confirmação](downloads/StrikerSaga-g3000-j1866-a852-sp-device-confirmation.json)
+identifica o arquivo e distingue o retorno do aparelho das verificações offline.
 
-## Nova cópia
+Não foram obtidos logs do backend nem uma exportação posterior ao teste.
+A confirmação não estabelece teto de SP, estabilidade prolongada ou regras de
+aceitação para outras cópias/eventos competitivos. O save continua sendo uma
+adaptação do mundo V2 para o formato legado V1, sem migração V2 integral.
+
+## Retorno anterior, preservado como histórico
+
+A revisão anterior com gols 3000 / nível 200 mostrou esses números dentro da
+carreira, enquanto a tela pública “Carreira do jogador” ainda exibia nível 11,
+25 gols, 6 assistências e 17 jogos da cópia Santa Cruz. Naquele teste, eram
+116 pontos de gol com outra carreira Botafogo de 91 gols. Esse foi o motivo da
+investigação; não descreve o resultado mais recente da cópia G3000/J1866/A852/SP.
+
+## Cópia atual confirmada
 
 `downloads/StrikerSaga-g3000-j1866-a852-sp.sssave` contém:
 
@@ -25,13 +38,16 @@ Só a linha `player_box/current_player` muda. Mundo, resultados, histórico,
 dinheiro, identidade, caches, habilidades desbloqueadas e autenticação são
 idênticos. O arquivo parte do mesmo snapshot usado anteriormente; não incorpora
 o progresso jogado depois no telefone. O relatório JSON ao lado registra hashes,
-campos e limitações. A nova cópia ainda precisa ser testada no dispositivo.
+campos e limitações na data da geração. O usuário confirmou posteriormente
+o funcionamento no dispositivo, inclusive a atualização do perfil/ranking.
+O relatório original permanece inalterado como registro histórico.
 
 SP é lido por `PlayerMapper.fromMap` como inteiro, sem clamp específico de SP
 identificado nesse caminho. 2147483647 é o limite positivo de int32 adotado
 pelo editor, **não um teto máximo demonstrado do jogo**. O runtime Dart usa
-inteiros maiores; não há motivo para chamá-lo de “SP infinito”. A usabilidade
-e a persistência desse saldo ainda dependem de teste no jogo.
+inteiros maiores; não há motivo para chamá-lo de “SP infinito”. O usuário
+confirmou o funcionamento da cópia; o comportamento ao gastar esse saldo,
+sua persistência prolongada e o teto real do jogo não foram estabelecidos.
 
 ## O que a análise demonstra sobre o ranking
 
@@ -57,15 +73,28 @@ também ficou antigo no perfil público.
 
 A sincronização de resumo e a contabilização competitiva de eventos são fluxos
 distintos. O código do backend e seus logs não estão neste repositório. Não
-foi demonstrado se o backend aceita uma alteração importada, quais limites
-aplica, nem se seus rankings reutilizam o resumo ou somente eventos aceitos.
-Editar o save **não garante** alterar o ranking online. Nenhum evento ou recibo
+foram estabelecidos os limites gerais do backend ou se seus rankings reutilizam
+o resumo ou somente eventos aceitos. A atualização do perfil/ranking desta
+cópia foi confirmada posteriormente pelo usuário; isso não garante a mesma
+aceitação para outra edição ou comprova eventos competitivos. Nenhum evento ou recibo
 de partida foi criado, nenhum endpoint remoto foi chamado por estas ferramentas
 e não foi alterada a identidade da carreira para provocar recontagem.
 
-## Teste no iPhone
+## Novo clone Benfica e posição semanal
 
-1. Preserve o save que já abre e importe esta nova cópia em um espaço de teste.
+A confirmação acima não foi estendida à nova cópia Benfica. Ela tem outro ID
+local e os totais 1224 gols / 721 jogos / 322 assistências, mas não teve teste
+no iPhone nem de aceitação como carreira distinta. Top 1 semanal não foi
+definido: não é um campo de posição demonstrado no pacote legado. O usuário
+esclareceu o pedido posterior como **1024 gols/pontos semanais**, mantendo os
+1224 gols da carreira; a alteração semanal ainda não foi aplicada. Veja
+[NOVA-CARREIRA-BENFICA.md](NOVA-CARREIRA-BENFICA.md).
+
+## Procedimento de conferência para novas cópias
+
+A cópia atual já foi testada com sucesso. Para revisões futuras:
+
+1. Preserve o save confirmado e importe a nova cópia em um espaço de teste.
 2. Abra a carreira e confira gols, jogos, assistências, nível e SP localmente.
 3. Com internet, feche e reabra o aplicativo e entre nessa carreira. Isso dá
    oportunidade ao fluxo normal de inicialização/retomada de sincronizar.
@@ -74,9 +103,9 @@ e não foi alterada a identidade da carreira para provocar recontagem.
    exportado dessa cópia depois do teste confirma os valores persistidos; não
    fornece necessariamente logs do servidor.
 
-Se os dados estiverem corretos localmente e antigos remotamente, o ponto ainda
-não verificado é a sincronização/aceitação pelo backend. Não chamar a próxima
-revisão de “ranking corrigido” sem confirmar essa etapa no dispositivo.
+Se uma revisão futura apresentar dados locais corretos e remotos antigos,
+investigue a sincronização/aceitação daquela revisão. Não atribua automaticamente
+a novas cópias a confirmação obtida para o arquivo atual.
 
 ## Reprodução
 

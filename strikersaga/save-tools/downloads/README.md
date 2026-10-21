@@ -1,21 +1,54 @@
 # Striker Saga — saves de carreira
 
-## Mais recente: gols, jogos, assistências e SP
+## Revisão mais recente: Benfica, nível 38
+
+[Baixar .sssave — Benfica, nível 38](StrikerSaga-Benfica-g1224-j721-a322-nivel38-V1-experimental.sssave?raw=true)
+
+[Baixar ZIP para o iPhone — nível 38](StrikerSaga-Benfica-g1224-j721-a322-nivel38-V1-experimental.zip?raw=true)
+
+1224 gols/pontos de gol, 721 jogos, 322 assistências, 15 atributos 100,
+nível **38** e SP 2147483647. Nova identidade local, SL Benfica/Liga Portugal.
+V1 experimental, ainda sem teste no aparelho. **1024 gols/pontos semanais**
+foi o pedido esclarecido pelo usuário e ainda não foi aplicado;
+classificação semanal não é garantida por este arquivo. Todos os arquivos
+anteriores, inclusive a primeira cópia Benfica de nível 200, foram preservados.
+[Detalhes e pendências](../NOVA-CARREIRA-BENFICA.md).
+
+## Nova cópia experimental: Benfica, 1224 gols / 721 jogos / 322 assistências
+
+[Baixar .sssave Benfica — V1 experimental](StrikerSaga-Benfica-nova-g1224-j721-a322-V1-experimental.sssave?raw=true)
+
+[Baixar ZIP para o iPhone](StrikerSaga-Benfica-nova-g1224-j721-a322-V1-experimental.zip?raw=true)
+
+Nova identidade local, SL Benfica/Liga Portugal, atributos 100, nível 200,
+SP e saldo 2147483647, reputação 100 e fadiga/lesões zeradas. Origem e saves
+anteriores preservados. Esta cópia ainda não foi testada no iPhone ou como
+carreira distinta no serviço online. Importe em espaço vazio.
+
+**Ainda é V1.** Os desbloqueios conhecidos foram preservados; não há catálogo
+verificado para afirmar todas as características/habilidades. Top 1 semanal não
+foi definido. Consulte [escopo e pendências](../NOVA-CARREIRA-BENFICA.md) e o
+[relatório](StrikerSaga-Benfica-nova-g1224-j721-a322-V1-experimental-report.json).
+
+## Base confirmada: gols, jogos, assistências e SP
 
 [Baixar .sssave — G 3000 / J 1866 / A 852 / SP 2147483647](StrikerSaga-g3000-j1866-a852-sp.sssave?raw=true)
 
-Mantém nível 200, overall e atributos em 100. Acrescenta os novos contadores e
-altera também `careerGoalPoints` para 3000; esse campo continuava em 25 na
-cópia anterior. O usuário confirmou 3000 gols e nível 200 dentro da carreira
-anterior, enquanto o perfil online mostrava os dados antigos.
+**Confirmado pelo usuário no iPhone em retorno recebido em 21/10/2026:**
+funcionou, inclusive a atualização do perfil/ranking. Mantém nível 200, overall
+e os 15 atributos em 100, com 3000 gols, 3000 pontos de gol, 1866 jogos,
+852 assistências e SP 2147483647.
 
-Importe a nova cópia em um espaço de teste, confira os valores na carreira e,
-com internet, feche/reabra o jogo e atualize a tela pública pelo botão no canto
-superior direito. **Ainda não foi demonstrado que o servidor aceitará os novos
-valores no ranking.** A edição local e os eventos competitivos são fluxos distintos.
-SP 2147483647 é o limite int32 escolhido pelo editor, sem teto do jogo comprovado.
-Consulte a [investigação e os passos de teste](../RANKING-E-SP.md) e o
-[relatório da nova cópia](StrikerSaga-g3000-j1866-a852-sp-report.json).
+Essa confirmação é posterior ao [relatório de geração](StrikerSaga-g3000-j1866-a852-sp-report.json),
+preservado com o estado original de teste pendente. Consulte o
+[registro posterior](StrikerSaga-g3000-j1866-a852-sp-device-confirmation.json) e
+[RANKING-E-SP.md](../RANKING-E-SP.md) para a cronologia.
+
+SP 2147483647 é o limite int32 escolhido pelo editor, sem teto real do jogo
+comprovado. O arquivo continua sendo uma adaptação do mundo V2 para V1.
+Preserve esta cópia confirmada e sua carreira original; novas alterações devem
+gerar arquivos com nomes novos. A cópia não incorpora progresso posterior jogado
+no telefone. Os ZIPs e relatórios anteriores permanecem como arquivos históricos.
 
 ## Novo: 3.000 gols e nível 200
 
@@ -49,7 +82,7 @@ download automaticamente.
 
 1. Salve o `.sssave` no app **Arquivos**. Se baixar o ZIP, extraia primeiro.
 2. No Striker Saga, abra **Exportar / importar save → Importar save**.
-3. Selecione `StrikerSaga-overall100-revisao2.sssave`.
+3. Selecione `StrikerSaga-g3000-j1866-a852-sp.sssave` para a cópia atual; os arquivos anteriores continuam disponíveis.
 4. Se o jogo reconhecer o arquivo, escolha um **espaço vazio** — o espaço 3 estava vazio na imagem enviada.
 5. Feche e abra novamente o jogo, depois tente abrir a carreira importada.
 6. Preserve a carreira V2 original do espaço 1.

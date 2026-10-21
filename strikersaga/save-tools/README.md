@@ -1,5 +1,11 @@
 # Edição offline de uma cópia de suporte V2
 
+**Estado atual — 21/10/2026:** a cópia importável
+`downloads/StrikerSaga-g3000-j1866-a852-sp.sssave` foi confirmada pelo usuário
+no iPhone, inclusive a atualização do perfil/ranking. Leia
+[CONTINUAR-NO-CODEX.md](CONTINUAR-NO-CODEX.md) antes de retomar. As seções
+iniciais abaixo descrevem as etapas anteriores e seus formatos específicos.
+
 Este utilitário coloca o personagem controlado em overall 100, com seus 15
 atributos em 100. Ele trabalha com uma **cópia** de um ZIP de suporte V2 do
 Striker Saga. **Não cria um `.sssave` importável e não implementa restauração V2.**
@@ -96,11 +102,20 @@ O script mantém os resultados e as outras linhas iguais e valida o novo pacote.
 Os contadores alterados não reescrevem partidas antigas; sua persistência após
 o jogo recalculá-los ainda precisa ser verificada no iPhone.
 
-O usuário confirmou posteriormente os contadores locais, mas o perfil online
-permaneceu desatualizado. A ferramenta agora aceita `--matches`, `--assists`,
-`--skill-points` e `--goal-points`. Leia [RANKING-E-SP.md](RANKING-E-SP.md) para
-distinguir o campo local de pontos, a sincronização do resumo e os eventos
-competitivos. A aceitação de dados editados pelo backend continua não verificada.
+O teste de uma cópia anterior confirmou os contadores locais, mas mostrou o
+perfil online antigo. A cópia G3000/J1866/A852/SP posterior foi confirmada pelo
+usuário, inclusive a atualização do perfil/ranking. A ferramenta aceita
+`--matches`, `--assists`, `--skill-points` e `--goal-points`. Leia
+[RANKING-E-SP.md](RANKING-E-SP.md) para distinguir esses retornos e os fluxos de
+resumo/eventos. Essa confirmação não estabelece limites gerais do backend ou
+um teto real de SP, nem se estende automaticamente a novas cópias.
 
 Para outra conta ou sessão do Codex, comece pelo
 [documento de continuidade](CONTINUAR-NO-CODEX.md).
+
+## Clone experimental em outro clube
+
+`clone_career.py` prepara uma cópia com outro ID local, clube/contrato/liga
+coerentes e os contadores desejados, removendo recibos e caches da carreira
+anterior. O mundo e os resultados são preservados. A cópia Benfica ainda é
+V1 e precisa de teste no iPhone. [Escopo, reprodução e pendências](NOVA-CARREIRA-BENFICA.md).

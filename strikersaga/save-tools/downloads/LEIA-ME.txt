@@ -1,3 +1,20 @@
+CÓPIA ATUAL CONFIRMADA — RETORNO RECEBIDO EM 21/10/2026
+
+Arquivo: StrikerSaga-g3000-j1866-a852-sp.sssave
+
+O usuário confirmou que funcionou no iPhone, inclusive a atualização do
+perfil/ranking. Estado: overall e 15 atributos 100; nível 200; 3000 gols e
+3000 pontos de gol; 1866 jogos; 852 assistências; SP 2147483647.
+
+Essa confirmação é posterior aos relatórios de geração com teste pendente.
+Veja StrikerSaga-g3000-j1866-a852-sp-device-confirmation.json e README.md.
+Preserve o arquivo confirmado e sua carreira original. Para outra alteração,
+gere uma nova cópia. O teto real de SP não foi comprovado; a adaptação do mundo
+V2 para o formato legado V1 não é uma migração V2 integral.
+
+O texto a seguir descreve a revisão 2 preservada. Os ZIPs antigos não foram
+reescritos e podem conter instruções anteriores à confirmação do aparelho.
+
 REVISÃO 2 DO SAVE .SSSAVE — OVERALL 100
 
 Arquivo: StrikerSaga-overall100-revisao2.sssave
@@ -24,7 +41,8 @@ A primeira tentativa importou o overall 100, conforme confirmado pelo
 usuário, mas não abriu a carreira. A revisão 2 acrescenta os registros de
 mundo que faltavam. Onze testes passaram; envelope, checksum, referências,
 partidas e reconstrução SQL dos blocos foram conferidos neste ambiente.
-Esta revisão ainda não foi importada ou aberta em um iPhone.
+O usuário confirmou posteriormente que a revisão 2 funcionou no iPhone.
+O relatório de geração preservado antecede essa confirmação.
 
 Esta é uma adaptação das ligas domésticas para V1. O clube do jogador está
 presente no mundo reconstruído. Campeonatos em duas etapas foram combinados

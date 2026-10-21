@@ -96,5 +96,11 @@ O script mantém os resultados e as outras linhas iguais e valida o novo pacote.
 Os contadores alterados não reescrevem partidas antigas; sua persistência após
 o jogo recalculá-los ainda precisa ser verificada no iPhone.
 
+O usuário confirmou posteriormente os contadores locais, mas o perfil online
+permaneceu desatualizado. A ferramenta agora aceita `--matches`, `--assists`,
+`--skill-points` e `--goal-points`. Leia [RANKING-E-SP.md](RANKING-E-SP.md) para
+distinguir o campo local de pontos, a sincronização do resumo e os eventos
+competitivos. A aceitação de dados editados pelo backend continua não verificada.
+
 Para outra conta ou sessão do Codex, comece pelo
 [documento de continuidade](CONTINUAR-NO-CODEX.md).

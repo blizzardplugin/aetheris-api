@@ -1,0 +1,90 @@
+{
+  "status": "profile-counters-edited-awaiting-device-test",
+  "source_sha256": "028c0c00d8752bddc9f0a8815b1a81e23679d0e7feaf8512372a95c73fe5fc55",
+  "output_sha256": "d2d774379131ffb7d9d90e803441e70dc8f737f049ad2ec8451ffea343b31886",
+  "output_bytes": 272214,
+  "before": {
+    "careerGoals": 3000,
+    "seasonGoals": 3000,
+    "careerGoalPoints": 25.0,
+    "careerAssists": 6,
+    "seasonAssists": 6,
+    "careerMatches": 17,
+    "seasonMatches": 17,
+    "seasonDifficulty": {
+      "normal": 17
+    },
+    "levelState": {
+      "level": 200,
+      "levelXp": 0,
+      "levelXpRequired": 720674,
+      "spMilestonesClaimed": []
+    },
+    "skillPoints": 2
+  },
+  "after": {
+    "careerGoals": 3000,
+    "seasonGoals": 3000,
+    "careerGoalPoints": 3000.0,
+    "careerAssists": 852,
+    "seasonAssists": 852,
+    "careerMatches": 1866,
+    "seasonMatches": 1866,
+    "seasonDifficulty": {
+      "normal": 1866
+    },
+    "levelState": {
+      "level": 200,
+      "levelXp": 0,
+      "levelXpRequired": 720674,
+      "spMilestonesClaimed": []
+    },
+    "skillPoints": 2147483647
+  },
+  "changed_rows": [
+    [
+      "save_entries",
+      "player_box",
+      "current_player"
+    ]
+  ],
+  "world_chunks_and_results_identical": true,
+  "base_revision_2_opening_confirmed_by_user": true,
+  "this_revision_iphone_tested": false,
+  "level_evidence": {
+    "app_version": "1.2.55/build 1026",
+    "app_sha256": "e0b43de7bbfd0ba505ec43a8cd2a13802d477d2cabe368e6975f18af889d3638",
+    "curve_address": "0x3d994",
+    "curve_input_limit": 200,
+    "formula": "truncate(75 * clamp(level, 1, 200)^1.6) * (level >= 10 ? 2 : 1)",
+    "scope": "XP curve reference limit; not proof of an absolute level cap in every runtime"
+  },
+  "editor_integer_limit": 2147483647,
+  "skill_point_cap_in_game": "not identified; editor uses a signed-int32 bound",
+  "server_ranking_updated": false,
+  "server_career_summary_acceptance_verified": false,
+  "previous_revision_device_feedback": "3000 goals and level 200 visible inside career; online profile still old",
+  "ranking_findings": [
+    "Previous file preserved careerGoalPoints=25 despite careerGoals=3000",
+    "Career summary sync includes careerGoals, careerGoalPoints, matches, assists and level",
+    "Public profile is loaded through getGoalLeaderboardPlayerProfile, not directly from this file",
+    "Competitive goal events use a separate recordGoalMatch flow; no such events are generated here",
+    "Backend rejection, stale summary and synchronization state cannot be diagnosed from a local save alone"
+  ],
+  "preserved": [
+    "original source",
+    "overall and attributes",
+    "world and fixture results",
+    "match history",
+    "money",
+    "skill unlocks and milestone claims",
+    "cached historical summaries",
+    "identity and server authentication data"
+  ],
+  "limitations": [
+    "Counters are edited; historical match records are not rewritten to match the totals",
+    "The game may recompute counters or cached summaries during play; device test required",
+    "This uses the revision 2 snapshot, not any subsequent progress on the iPhone",
+    "An edited local weighted counter does not guarantee acceptance in the online ranking"
+  ]
+}

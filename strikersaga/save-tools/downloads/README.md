@@ -1,5 +1,22 @@
 # Striker Saga — saves de carreira
 
+## Mais recente: gols, jogos, assistências e SP
+
+[Baixar .sssave — G 3000 / J 1866 / A 852 / SP 2147483647](StrikerSaga-g3000-j1866-a852-sp.sssave?raw=true)
+
+Mantém nível 200, overall e atributos em 100. Acrescenta os novos contadores e
+altera também `careerGoalPoints` para 3000; esse campo continuava em 25 na
+cópia anterior. O usuário confirmou 3000 gols e nível 200 dentro da carreira
+anterior, enquanto o perfil online mostrava os dados antigos.
+
+Importe a nova cópia em um espaço de teste, confira os valores na carreira e,
+com internet, feche/reabra o jogo e atualize a tela pública pelo botão no canto
+superior direito. **Ainda não foi demonstrado que o servidor aceitará os novos
+valores no ranking.** A edição local e os eventos competitivos são fluxos distintos.
+SP 2147483647 é o limite int32 escolhido pelo editor, sem teto do jogo comprovado.
+Consulte a [investigação e os passos de teste](../RANKING-E-SP.md) e o
+[relatório da nova cópia](StrikerSaga-g3000-j1866-a852-sp-report.json).
+
 ## Novo: 3.000 gols e nível 200
 
 [Baixar .sssave — overall 100, gols 3000 e nível 200](StrikerSaga-overall100-gols3000-nivel200.sssave?raw=true)
@@ -12,7 +29,7 @@ O nível 200 é o limite de referência da curva de XP identificada no aplicativ
 isso não comprova um limite absoluto em todos os modos de execução do jogo.
 
 Importe pelo mesmo procedimento abaixo, usando o novo nome de arquivo e um
-espaço de teste. Esta cópia ainda precisa ser testada no iPhone. Ela representa
+espaço de teste. O usuário confirmou esses contadores dentro da carreira. Ela representa
 o progresso da revisão 2, sem incorporar partidas jogadas depois da importação.
 O histórico de placares e os resumos antigos ficam preservados: o jogo pode
 recalcular os contadores durante a partida. Consulte o

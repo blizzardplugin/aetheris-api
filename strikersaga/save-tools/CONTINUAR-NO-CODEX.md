@@ -2,6 +2,15 @@
 
 ## Objetivo e situação real
 
+**Atualização mais recente:** o usuário confirmou 3000 gols e nível 200 dentro
+da carreira importada, mas o perfil público continuou em 25 gols/nível 11.
+A nova cópia `downloads/StrikerSaga-g3000-j1866-a852-sp.sssave` acrescenta
+1866 jogos, 852 assistências, SP 2147483647 e careerGoalPoints 3000. Leia
+[RANKING-E-SP.md](RANKING-E-SP.md) antes de investigar a sincronização: o perfil
+remoto e os eventos competitivos têm caminhos distintos; a aceitação no ranking
+online não foi verificada. SP usa o limite int32 do editor, sem teto do jogo
+comprovado. Esta nova cópia ainda aguarda teste no iPhone.
+
 O usuário quer jogar uma cópia de sua carreira com overall 100 e todos os 15
 atributos em 100. Usa somente iPhone, iOS 26, e conhece ESign, mas o trabalho
 atual é com arquivos de carreira importados pelo próprio jogo. Não precisa
@@ -35,7 +44,8 @@ completo de todas as competições.
 gerada por `set_career_stats.py`, com relatório ao lado. Altera apenas cinco
 campos do `current_player`: careerGoals/seasonGoals = 3000, level = 200,
 levelXp = 0, levelXpRequired = 720674. Todos os demais registros e campos são
-iguais aos da revisão 2. Esta cópia nova ainda aguarda teste no iPhone.
+iguais aos da revisão 2. O usuário confirmou esses contadores dentro da carreira;
+o perfil online permaneceu antigo. Esta é a cópia anterior à atualização de jogos/SP.
 
 O limite 200 vem do clamp da curva `PlayerLevelCurve.requiredXpForLevel`,
 endereço `0x3d994`. Constantes do pool PP+0xc6f8 e PP+0xc708 são doubles 1.6
@@ -198,8 +208,9 @@ um calendário próprio e pode reagendar partidas. Não prometa equivalência V2
 ## Próximos passos para a nova conta
 
 1. Leia este documento e o relatório antes de mudar o código.
-2. A revisão 2 já funcionou segundo o usuário. Confirme o resultado da nova
-   cópia com **gols 3000 / nível 200**, ainda pendente de teste no iPhone.
+2. A revisão 2 funcionou e a cópia posterior mostrou gols 3000 / nível 200 dentro
+   da carreira. Teste agora a cópia **G3000/J1866/A852/SP**, distinguindo os valores
+   locais da sincronização e aceitação no perfil remoto.
    Não repita a pergunta sobre “Obter suporte” sem um método novo para extrair
    o erro. Não peça para apagar o espaço 1 original.
 3. Se ainda falhar, investigue as próximas validações do carregador: manifesto,
@@ -256,6 +267,7 @@ Endereços relativos úteis neste `App`:
 > Continue o trabalho no repositório privado blizzardplugin/aetheris-api, main.
 > Leia primeiro strikersaga/save-tools/CONTINUAR-NO-CODEX.md. A primeira versão
 > importou overall 100, mas falhou ao abrir. A revisão 2 reconstruiu o mundo
-> doméstico e o usuário confirmou que funcionou. A nova cópia com gols 3000 e
-> nível 200 aguarda teste. Preserve a carreira original, investigue novas falhas
-> e não confunda o limite da curva de XP com um teto absoluto de nível.
+> doméstico e o usuário confirmou que funcionou. Gols 3000 e nível 200 aparecem
+> localmente, mas o perfil remoto ficou antigo. Leia também RANKING-E-SP.md;
+> a cópia G3000/J1866/A852/SP aguarda teste, inclusive da sincronização remota.
+> Preserve a carreira original e não confunda limites do editor com tetos do jogo.

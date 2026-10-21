@@ -1,6 +1,68 @@
 # Continuidade: Striker Saga, save overall 100
 
-## Etapa atual — cópia Benfica solicitada em 21/10/2026
+## Pedido mais recente — Benfica G6620/J1153/A1225/P19440
+
+O usuário pediu outra alteração de contadores. Foi criada uma nova cópia:
+`downloads/StrikerSaga-Benfica-g6620-j1153-a1225-p19440-nivel38-V1-experimental.sssave`.
+SHA-256: `d06aad36d08237e480b78ab691a7f43dd229262d0da49089b768d54c4a0ec0ec`;
+123610 bytes. Há relatório e ZIP próprios, sem sobrescrever nenhum artefato anterior.
+
+- 6620 gols, 1153 jogos, 1225 assistências e `careerGoalPoints=19440.0`.
+- Os contadores da temporada acompanham os da carreira; dificuldade normal=1153.
+- Preservados nível 38, SP 2147483647, os 15 atributos 100, Benfica e ID local.
+- Somente oito campos do perfil mudaram; mundo, resultados, demais linhas,
+  metadados e timestamps permanecem idênticos à base publicada.
+- A base publicada foi usada após comprovar suas seis tabelas exatamente iguais
+  às da exportação do espaço 3. Assim o validador restrito continua inalterado.
+
+**Esta revisão ainda não foi testada no iPhone e não corrige a separação online.**
+19440 altera o contador local da carreira, não define diretamente o total remoto
+da conta ou a pontuação semanal. O pedido semanal 1024 continua sem aplicação.
+A referência necessária para investigar identidade continua descrita abaixo.
+
+## Retorno mais recente — Benfica abre, mas não aparece como terceira carreira online
+
+O usuário confirmou que importou a cópia Benfica/nível 38 **em espaço vazio**
+e que a carreira abre com Benfica e nível 38. A imagem do perfil online ainda
+mostra duas carreiras (Botafogo e Real Madrid), sem uma entrada Benfica.
+Ele relata que a cópia parece continuar vinculada à antiga carreira Santa Cruz.
+Isso não prova por si só que houve fusão no backend: omissão/rejeição da
+sincronização e agrupamento remoto continuam sem diagnóstico conclusivo.
+
+O `.sssave` publicado em f44190b foi conferido contra o arquivo local e tem
+ID de jogador diferente do original, Benfica, nível 38 e os contadores pedidos.
+**Essa alteração do ID local não demonstrou separação online.** Não apresentar
+a clonagem como uma nova carreira online já reconhecida.
+
+Registro inicial: [retorno do dispositivo](downloads/StrikerSaga-Benfica-nivel38-device-feedback-identity.json).
+**A exportação do espaço 3 já foi recebida e analisada.** Arquivo enviado:
+`striker-saga-slot-3-1792543282665.sssave`, 133981 bytes, SHA-256
+`4fc368a03086c1bc982ac7a5197e8ea90d0442758ee3e74c54dace96d6eabf98`.
+As seis tabelas são exatamente iguais às do Benfica publicado, inclusive
+timestamps: 49 entradas e 443 chunks. O jogo preservou o ID local novo,
+nível 38 e os contadores 1224/721/322. Só os metadados mudaram: data de
+exportação, versão `1.2.55+1026`, espaço de origem 3 e remoção do marcador
+particular `worldProjection`. O validador restrito dos scripts não foi relaxado;
+a comparação fez leitura do envelope/checksum sem editar o save.
+
+O usuário também confirmou partida concluída com internet e atualização do
+perfil, ainda sem Benfica. A relação temporal dessa partida com a exportação
+não foi estabelecida; não afirmar que ele não jogou porque os registros são
+idênticos. A ausência de `career_definition_v1` é compartilhada pela base G3000
+com sincronização antes confirmada e, isoladamente, não explica a falha.
+Veja o [comparativo posterior](downloads/StrikerSaga-Benfica-nivel38-post-import-comparison.json).
+
+**Próxima evidência necessária:** exportação sem edição de uma carreira de
+teste criada pelo próprio jogo, preferencialmente reconhecida como entrada
+separada no perfil. Comparar identidade/definição legítimas antes de transplantar
+os atributos pedidos. Não pedir novamente a exportação do mesmo Benfica nem
+repetir a pergunta sobre espaço vazio, clube/nível ou partida online: respondidas.
+Não gerar outra revisão trocando IDs/flags sem evidência nem pedir que o usuário
+sobrescreva a carreira original ou a cópia G3000 confirmada. A exportação recebida
+foi preservada fora do repositório, em análise local; nenhum novo save foi gerado.
+Os relatórios de geração e ZIPs permanecem intactos como registros anteriores.
+
+## Etapa anterior — cópia Benfica G1224 solicitada em 21/10/2026
 
 O usuário pediu tentar V2 integral, clube europeu, carreira separada, 1224 gols,
 721 jogos, 322 assistências, atributos/desbloqueios máximos e top 1 semanal.
@@ -14,7 +76,8 @@ A primeira cópia Benfica de nível 200 foi preservada. O pedido semanal 1024
 é **1024 gols/pontos semanais**, conforme esclarecido pelo usuário, e ainda
 não foi aplicado: não há campo autoritativo de ranking semanal identificado
 no `.sssave`. A carreira permanece com 1224 gols/pontos de gol.
-A nova cópia **não foi testada no iPhone**. Sua geração remove recibos/caches
+O teste posterior confirmou abertura como Benfica/nível 38 em espaço vazio,
+mas não a separação online (veja o retorno acima). Sua geração remove recibos/caches
 ligados à identidade antiga, sem reemitir eventos. Os chunks e placares do mundo
 são preservados; a liga selecionada passa a Portugal. 17 testes passaram.
 

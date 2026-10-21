@@ -82,9 +82,24 @@ e não foi alterada a identidade da carreira para provocar recontagem.
 
 ## Novo clone Benfica e posição semanal
 
+**Pedido posterior:** uma nova cópia Benfica aplica 6620 gols, 1153 jogos,
+1225 assistências e `careerGoalPoints=19440.0`, mantendo nível 38. A edição
+corresponde ao contador local da carreira: não é uma atribuição direta do total
+remoto da conta, do valor semanal ou da posição no ranking. A nova revisão
+ainda precisa de teste no iPhone e preserva o ID local do Benfica.
+
 A confirmação acima não foi estendida à nova cópia Benfica. Ela tem outro ID
-local e os totais 1224 gols / 721 jogos / 322 assistências, mas não teve teste
-no iPhone nem de aceitação como carreira distinta. Top 1 semanal não foi
+local e, na revisão anterior, os totais 1224 gols / 721 jogos / 322 assistências. O usuário confirmou
+posteriormente importação em espaço vazio e abertura como Benfica/nível 38,
+mas o perfil online continuou exibindo apenas Botafogo e Real Madrid.
+A exportação posterior do espaço 3 foi recebida e confirmou todas as seis
+tabelas idênticas às importadas, inclusive o ID novo e timestamps. O usuário
+também confirmou partida online e atualização do perfil, sem uma entrada Benfica.
+Isso não demonstra submissão/aceitação nem fusão no backend. A separação online
+continua pendente. O [comparativo](downloads/StrikerSaga-Benfica-nivel38-post-import-comparison.json)
+registra os hashes e limites da análise. É necessária uma referência sem edição
+de carreira criada pelo jogo para comparar seus dados legítimos de identidade;
+não basta trocar novamente o ID do clone. Top 1 semanal não foi
 definido: não é um campo de posição demonstrado no pacote legado. O usuário
 esclareceu o pedido posterior como **1024 gols/pontos semanais**, mantendo os
 1224 gols da carreira; a alteração semanal ainda não foi aplicada. Veja

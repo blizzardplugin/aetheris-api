@@ -1,6 +1,23 @@
 # Striker Saga — saves de carreira
 
-## Revisão mais recente: Benfica, nível 38
+## Revisão mais recente: Benfica G6620/J1153/A1225/P19440
+
+[Baixar .sssave — Benfica, 6620 gols](StrikerSaga-Benfica-g6620-j1153-a1225-p19440-nivel38-V1-experimental.sssave?raw=true)
+
+[Baixar ZIP para o iPhone](StrikerSaga-Benfica-g6620-j1153-a1225-p19440-nivel38-V1-experimental.zip?raw=true)
+
+**6620 gols, 1153 jogos, 1225 assistências e 19440 pontos de gol da carreira.**
+Mantidos nível 38, os 15 atributos em 100, SP 2147483647, Benfica e o ID local.
+Os contadores da temporada acompanham os totais da carreira. Mundo e resultados
+não foram alterados; as cópias anteriores continuam intactas.
+
+**Ainda não testado no iPhone.** Esta revisão não resolve a separação no perfil
+online. 19440 é o contador local `careerGoalPoints`, não uma definição direta
+do total da conta ou da pontuação semanal. O pedido semanal 1024 não foi aplicado.
+Guarde o backup do Benfica antes de substituir sua cópia de teste e preserve as
+carreiras original e G3000. [Relatório desta revisão](StrikerSaga-Benfica-g6620-j1153-a1225-p19440-nivel38-V1-experimental-report.json).
+
+## Revisão anterior: Benfica, 1224 gols, nível 38
 
 [Baixar .sssave — Benfica, nível 38](StrikerSaga-Benfica-g1224-j721-a322-nivel38-V1-experimental.sssave?raw=true)
 
@@ -8,11 +25,19 @@
 
 1224 gols/pontos de gol, 721 jogos, 322 assistências, 15 atributos 100,
 nível **38** e SP 2147483647. Nova identidade local, SL Benfica/Liga Portugal.
-V1 experimental, ainda sem teste no aparelho. **1024 gols/pontos semanais**
+V1 experimental: o usuário confirmou importação em espaço vazio e abertura
+como Benfica/nível 38; a nova carreira ainda **não apareceu separadamente no
+perfil online**. **1024 gols/pontos semanais**
 foi o pedido esclarecido pelo usuário e ainda não foi aplicado;
 classificação semanal não é garantida por este arquivo. Todos os arquivos
 anteriores, inclusive a primeira cópia Benfica de nível 200, foram preservados.
 [Detalhes e pendências](../NOVA-CARREIRA-BENFICA.md).
+
+A exportação posterior feita no jogo a partir do espaço 3 preservou todas as
+tabelas, inclusive o ID local novo e os contadores. Mesmo após uma partida online
+e atualização do perfil, o usuário informou que o Benfica não apareceu.
+[Comparação do arquivo recebido](StrikerSaga-Benfica-nivel38-post-import-comparison.json).
+Não foi gerado outro save como suposta correção: a separação online segue pendente.
 
 ## Nova cópia experimental: Benfica, 1224 gols / 721 jogos / 322 assistências
 

@@ -4,7 +4,49 @@ Pedido recebido em 21/10/2026: tentar uma cópia V2, escolher um clube europeu,
 separar a carreira da anterior, usar 1224 gols / 721 jogos / 322 assistências,
 maximizar atributos/desbloqueios e obter top 1 semanal.
 
-## Revisão atual — nível 38
+## Revisão mais recente — 6620 gols, 1153 jogos, 1225 assistências
+
+[Novo .sssave Benfica G6620/J1153/A1225/P19440](downloads/StrikerSaga-Benfica-g6620-j1153-a1225-p19440-nivel38-V1-experimental.sssave)
+([relatório](downloads/StrikerSaga-Benfica-g6620-j1153-a1225-p19440-nivel38-V1-experimental-report.json),
+[ZIP](downloads/StrikerSaga-Benfica-g6620-j1153-a1225-p19440-nivel38-V1-experimental.zip)).
+
+Pedido posterior aplicado em **nova cópia**, com 19440 pontos de gol da carreira
+(`careerGoalPoints`), nível 38 e os 15 atributos em 100. Gols, jogos e assistências
+da temporada acompanham os da carreira. ID local, clube, mundo, resultados e
+desbloqueios são preservados. Apenas oito campos do perfil mudam.
+
+As tabelas da base publicada são idênticas às da exportação do espaço 3 recebida;
+o relatório identifica os dois hashes. Nenhum save anterior foi sobrescrito.
+Esta revisão precisa de teste no iPhone. **Não resolve a ausência do Benfica
+no perfil online**, não define diretamente o total da conta, não aplica os 1024
+pontos semanais e permanece na adaptação V1.
+
+## Retorno do dispositivo — abertura local confirmada, separação online falhou
+
+O usuário confirmou importação em espaço vazio e abertura como Benfica/nível 38.
+A imagem do perfil online continua com duas carreiras, Botafogo e Real Madrid,
+sem uma entrada Benfica. O novo ID local do arquivo publicado foi conferido;
+a causa de a terceira carreira não aparecer ainda não foi determinada.
+O [registro inicial](downloads/StrikerSaga-Benfica-nivel38-device-feedback-identity.json)
+complementa os relatórios de geração preservados.
+
+A exportação posterior do espaço 3 foi recebida: SHA-256
+`4fc368a03086c1bc982ac7a5197e8ea90d0442758ee3e74c54dace96d6eabf98`,
+133981 bytes. **As seis tabelas e o perfil são exatamente iguais ao arquivo
+importado, inclusive os timestamps. O ID local novo foi preservado.** Só os
+metadados do exportador mudaram; não houve reversão do ID no arquivo exportado.
+O usuário também confirmou partida online concluída e atualização do perfil,
+ainda sem Benfica. Não há registro de aceitação pelo serviço online no pacote.
+O momento da exportação em relação à partida não está estabelecido.
+Veja o [comparativo posterior](downloads/StrikerSaga-Benfica-nivel38-post-import-comparison.json).
+
+O próximo comparativo precisa de uma carreira de teste **criada pelo próprio
+jogo e exportada sem edição**, preferencialmente já reconhecida no perfil como
+carreira separada. Isso permite examinar sua identidade/definição legítima,
+preservando a original e G3000. Não há correção comprovada para a separação
+online; outra troca especulativa de ID não foi produzida.
+
+## Revisão anterior — nível 38, 1224 gols
 
 [Save experimental Benfica, nível 38](downloads/StrikerSaga-Benfica-g1224-j721-a322-nivel38-V1-experimental.sssave)
 ([relatório](downloads/StrikerSaga-Benfica-g1224-j721-a322-nivel38-V1-experimental-report.json),
@@ -31,7 +73,8 @@ complementa a nota histórica de interpretação pendente no relatório de gera�
 A base é a cópia G3000/J1866/A852/SP confirmada pelo usuário. Nenhum save anterior
 foi sobrescrito; o novo pacote não incorpora progresso posterior do telefone.
 Nova identidade local não cria outra conta nem comprova independência no backend.
-Importação, abertura e tratamento como outra carreira precisam de teste no iPhone.
+Importação e abertura como Benfica/nível 38 foram confirmadas pelo usuário.
+O tratamento como outra carreira no perfil online não funcionou no teste relatado.
 
 ## Separação e preservação
 
@@ -92,4 +135,5 @@ dos chunks e da origem, remoção de recibos e recusas de sobreposição e XP co
 
 No iPhone: salve o `.sssave` no app Arquivos, importe em um espaço vazio e
 confira clube, liga, atributos e contadores. Preserve os espaços da carreira
-original e da cópia G3000 confirmada. Não há teste de dispositivo deste clone ainda.
+original e da cópia G3000 confirmada. O teste relatado confirma abertura local,
+mas a independência online permanece sem solução.

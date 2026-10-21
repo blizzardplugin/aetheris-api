@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "generated_on": "2026-10-21",
+  "status": "new-counter-revision-awaiting-iphone-test-online-separation-unresolved",
+  "artifact": "StrikerSaga-Benfica-g6620-j1153-a1225-p19440-nivel38-V1-experimental.sssave",
+  "output_sha256": "d06aad36d08237e480b78ab691a7f43dd229262d0da49089b768d54c4a0ec0ec",
+  "output_bytes": 123610,
+  "source_artifact": "StrikerSaga-Benfica-g1224-j721-a322-nivel38-V1-experimental.sssave",
+  "source_sha256": "d977082f488d046cf604214e173537d6d5c4671a563e0ecf398ff9a588f50f7a",
+  "device_export_reference_sha256": "4fc368a03086c1bc982ac7a5197e8ea90d0442758ee3e74c54dace96d6eabf98",
+  "all_source_tables_exactly_match_received_device_export": true,
+  "source_selection": "Published validated Benfica projection; all six tables match the actual slot-3 export, whose exporter removes custom worldProjection metadata. No validator was weakened.",
+  "before": {
+    "careerGoals": 1224,
+    "seasonGoals": 1224,
+    "careerGoalPoints": 1224.0,
+    "careerAssists": 322,
+    "seasonAssists": 322,
+    "careerMatches": 721,
+    "seasonMatches": 721,
+    "seasonDifficulty": {
+      "normal": 721
+    },
+    "levelState": {
+      "level": 38,
+      "levelXp": 0,
+      "levelXpRequired": 50552,
+      "spMilestonesClaimed": []
+    },
+    "skillPoints": 2147483647
+  },
+  "after": {
+    "careerGoals": 6620,
+    "seasonGoals": 6620,
+    "careerGoalPoints": 19440.0,
+    "careerAssists": 1225,
+    "seasonAssists": 1225,
+    "careerMatches": 1153,
+    "seasonMatches": 1153,
+    "seasonDifficulty": {
+      "normal": 1153
+    },
+    "levelState": {
+      "level": 38,
+      "levelXp": 0,
+      "levelXpRequired": 50552,
+      "spMilestonesClaimed": []
+    },
+    "skillPoints": 2147483647
+  },
+  "changed_profile_fields": [
+    "careerAssists",
+    "careerGoalPoints",
+    "careerGoals",
+    "careerMatches",
+    "seasonAssists",
+    "seasonDifficulty",
+    "seasonGoals",
+    "seasonMatches"
+  ],
+  "changed_rows": [
+    [
+      "save_entries",
+      "player_box",
+      "current_player"
+    ]
+  ],
+  "all_15_attributes": 100,
+  "club": "SL Benfica",
+  "level": 38,
+  "local_identity_preserved": true,
+  "new_local_identity_created": false,
+  "world_chunks_and_results_identical": true,
+  "metadata_and_row_timestamps_preserved": true,
+  "previous_artifacts_preserved": true,
+  "this_revision_iphone_tested": false,
+  "original_benfica_opening_confirmed_by_user": true,
+  "previous_benfica_separate_online_profile_entry_visible": false,
+  "server_career_summary_acceptance_verified": false,
+  "weekly_points_requested_previously": 1024,
+  "weekly_points_changed": false,
+  "weekly_rank_set": false,
+  "full_v2_conversion": false,
+  "all_skills_and_traits_unlocked": false,
+  "online_endpoints_called": false,
+  "match_events_or_receipts_created": false,
+  "limitations": [
+    "19440 is the local careerGoalPoints field, not a direct assignment of the account-wide total or weekly score.",
+    "Career and season counters were both edited; the history is not replaced with 1153 new completed matches.",
+    "This keeps the existing Benfica local ID and does not fix the unresolved online career registration.",
+    "The user reported completing an online match and refreshing the profile without a distinct Benfica entry.",
+    "An unedited game-created career export is still needed for a legitimate identity/definition comparison.",
+    "The same legacy V1 adaptation and known skill/persona unlocks are preserved."
+  ]
+}

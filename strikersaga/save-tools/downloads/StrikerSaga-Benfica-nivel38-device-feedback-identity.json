@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-10-21",
+  "artifact": "StrikerSaga-Benfica-g1224-j721-a322-nivel38-V1-experimental.sssave",
+  "artifact_sha256": "d977082f488d046cf604214e173537d6d5c4671a563e0ecf398ff9a588f50f7a",
+  "evidence_source": "user screenshot and follow-up answer in this conversation",
+  "user_confirmed": {
+    "imported_into_empty_slot": true,
+    "career_opens_as_benfica": true,
+    "level_visible_inside_career": 38
+  },
+  "online_observation": {
+    "new_benfica_entry_visible": false,
+    "visible_career_count": 2,
+    "visible_clubs": [
+      "Botafogo de Futebol e Regatas",
+      "Real Madrid"
+    ],
+    "user_reports_treated_like_previous_santa_cruz_copy": true
+  },
+  "scope": "Local import/opening and club/level confirmed; independent online career registration not confirmed.",
+  "independent_file_check": {
+    "published_artifact_matches_local": true,
+    "local_player_id_differs_from_source": true,
+    "club": "SL Benfica",
+    "level": 38,
+    "career_goals": 1224,
+    "career_matches": 721,
+    "career_assists": 322
+  },
+  "root_cause": "not established; cannot distinguish identifier rewriting, synchronization omission/rejection or remote grouping from screenshot alone",
+  "post_import_device_export_available": false,
+  "next_required_input": "Export the Benfica level-38 career from its new slot after opening it, and attach that .sssave. Preserve all existing careers.",
+  "saves_modified_during_this_review": false,
+  "online_endpoints_called": false
+}

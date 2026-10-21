@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-10-21",
+  "status": "local-identity-preserved-online-separation-unresolved",
+  "published_artifact": "StrikerSaga-Benfica-g1224-j721-a322-nivel38-V1-experimental.sssave",
+  "published_sha256": "d977082f488d046cf604214e173537d6d5c4671a563e0ecf398ff9a588f50f7a",
+  "device_export_filename": "striker-saga-slot-3-1792543282665.sssave",
+  "device_export_sha256": "4fc368a03086c1bc982ac7a5197e8ea90d0442758ee3e74c54dace96d6eabf98",
+  "device_export_bytes": 133981,
+  "checks": {
+    "gzip_and_envelope_checksums_verified": true,
+    "envelope_versions": {
+      "before": 3,
+      "after": 3
+    },
+    "all_six_tables_exactly_equal_including_timestamps": true,
+    "player_profile_exactly_equal": true,
+    "new_local_player_id_preserved": true,
+    "player_id_differs_from_original_confirmed_career": true,
+    "table_row_counts": {
+      "save_entries": 49,
+      "world_player_chunks": 0,
+      "world_player_deltas": 0,
+      "large_json_chunks": 443,
+      "match_commit_snapshots": 0,
+      "match_commit_large_json_chunks": 0
+    },
+    "metadata_before": {
+      "createdAt": "2026-10-21T00:25:35.471000+00:00",
+      "appVersion": "1.2.55",
+      "sourceSlot": 1,
+      "careerDefinitionPresent": false,
+      "worldProjection": "v2-domestic-flat-v1"
+    },
+    "metadata_after": {
+      "createdAt": "2026-10-21T00:41:22.558435Z",
+      "appVersion": "1.2.55+1026",
+      "sourceSlot": 3,
+      "careerDefinitionPresent": false
+    },
+    "metadata_changed_keys": [
+      "appVersion",
+      "createdAt",
+      "sourceSlot",
+      "worldProjection"
+    ],
+    "career_definition_entry_present": false,
+    "original_confirmed_career_also_has_no_definition_entry": true,
+    "pending_match_or_journal_present": false
+  },
+  "persisted_profile": {
+    "local_player_id": "1792542335471",
+    "club_id": "v2:club:749",
+    "level": 38,
+    "career_goals": 1224,
+    "career_goal_points": 1224.0,
+    "career_matches": 721,
+    "career_assists": 322,
+    "skill_points": 2147483647
+  },
+  "conclusions": [
+    "The actual game export identifies sourceSlot 3 and preserves all imported table rows exactly.",
+    "Import-time rewriting of the exported player ID was not observed.",
+    "Missing career_definition_v1 is shared by the previously confirmed G3000 save; its absence alone does not explain this failure.",
+    "The export contains no evidence that a distinct career was submitted to or accepted by the online profile service.",
+    "No new save or speculative ID/definition/version change was produced."
+  ],
+  "subsequent_user_feedback": {
+    "completed_a_match_while_online_and_refreshed_profile": true,
+    "benfica_still_not_visible_afterwards": true,
+    "evidence_source": "follow-up answer in this conversation",
+    "timing_relative_to_attached_export_not_established": true
+  },
+  "limitations": [
+    "No game execution, backend logs or online endpoints available to this offline comparison.",
+    "The export tables equal the imported snapshot; this does not contradict the user-reported match because export timing relative to that match is not established. It supplies no evidence of an accepted online sync.",
+    "The game exporter omits custom metadata.worldProjection; envelope-only inspection was used without weakening the restricted projection validator.",
+    "No weekly score or position has been set."
+  ],
+  "next_evidence": [
+    "An unedited game-created test career export, ideally already visible as a separate entry in the online profile, to compare its legitimate identity/definition data. Preserve the original and G3000 careers."
+  ],
+  "saves_modified": false,
+  "remote_endpoints_called": false
+}
